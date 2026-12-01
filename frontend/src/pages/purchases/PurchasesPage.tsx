@@ -26,6 +26,7 @@ import {
     type PurchaseView,
 } from "@/lib/api";
 import { resolveEmptyListMessage } from "@/lib/emptyListMessage";
+import { allTableRowsPageSize } from "@/lib/theme";
 import { formatSortOption, parseSortParams, type TableSort } from "@/lib/tableSort";
 import type { PurchaseItemDto } from "@/types/dtos";
 import { History, ListMinus, Pencil, Trash2, Undo2 } from "lucide-react";
@@ -62,7 +63,8 @@ const PurchasesPage = () => {
     const sortValue = searchParams.get(listUrlParams.sort);
     // Senza `sort` nell'indirizzo decide il server (l'ultima aggiunta in cima, nello storico l'ultima tolta).
     const sortParams = sortValue ? parseSortParams<PurchaseSortBy>(sortValue, sortFields, "createdAt:desc") : null;
-    const [pageSize, setStoredPageSize] = useTableRowsPerPage(tableKey);
+    // Di serie «Tutte»: è una lista della spesa, si guarda tutta insieme senza sfogliare pagine.
+    const [pageSize, setStoredPageSize] = useTableRowsPerPage(tableKey, allTableRowsPageSize);
 
     const { rows, totalItems, totalPages, isLoading, isInitialLoading, isRefetching, error, reload } =
         usePaginatedRows<PurchaseItemDto>({

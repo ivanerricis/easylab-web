@@ -7,9 +7,12 @@ import { getStoredTableRowsPerPage, setStoredTableRowsPerPage, type TableRowsPer
  * `tableKey` identifica la tabella (es. "interventions"): due pagine diverse ricordano
  * valori diversi. Prima il valore era globale e per giunta letto una sola volta nel
  * costruttore dello stato, quindi cambiarlo non aveva effetto finché non si cambiava pagina.
+ * `defaultPageSize` è il valore di partenza finché l'utente non ne sceglie un altro.
  */
-export const useTableRowsPerPage = (tableKey: string) => {
-    const [pageSize, setPageSize] = useState<TableRowsPerPageKey>(() => getStoredTableRowsPerPage(tableKey));
+export const useTableRowsPerPage = (tableKey: string, defaultPageSize?: TableRowsPerPageKey) => {
+    const [pageSize, setPageSize] = useState<TableRowsPerPageKey>(() =>
+        getStoredTableRowsPerPage(tableKey, defaultPageSize)
+    );
 
     const changePageSize = useCallback(
         (nextPageSize: TableRowsPerPageKey) => {

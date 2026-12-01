@@ -8,12 +8,13 @@ import {
     updateTechnicianById,
 } from "../db/queries/technician";
 import { createCrudRouter } from "./crudRouter";
+import { phoneNumberSchema } from "./phone";
 
 const technicianCreateBodySchema = z
     .object({
         firstName: z.string().trim().min(1).max(255),
         lastName: z.string().trim().min(1).max(255).nullable().optional(),
-        phoneNumber: z.string().trim().min(1).max(20).nullable().optional(),
+        phoneNumber: phoneNumberSchema.nullable().optional(),
         vatNumber: z.string().trim().min(1).max(20).nullable().optional(),
     })
     .strict();

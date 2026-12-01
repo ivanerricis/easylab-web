@@ -3,6 +3,7 @@ import { Router } from "express";
 import multer from "multer";
 import { z } from "zod";
 import { sendListResponse } from "./crudRouter";
+import { isValidPhoneNumber, PHONE_INVALID_MESSAGE } from "./phone";
 import { validate } from "./validation";
 import { requireAdmin } from "../middleware/requireAuth";
 import { assertOwnPassword } from "../services/authManager";
@@ -127,7 +128,12 @@ const companySettingsSchema = z
         name: z.string().trim().min(1).max(255),
         email: z.string().trim().max(255),
         address: z.string().trim().max(512),
-        phone: z.string().trim().max(50),
+        // Facoltativo (può restare vuoto), ma se è compilato vale la regola dei telefoni.
+        phone: z
+            .string()
+            .trim()
+            .max(50)
+            .refine((value) => value === "" || isValidPhoneNumber(value), { message: PHONE_INVALID_MESSAGE }),
         // Facoltativo: chi non lo manda tiene il fuso salvato. Il nome si verifica qui con lo
         // stesso criterio del servizio, così un fuso inventato risponde 400 con un messaggio chiaro.
         timeZone: z

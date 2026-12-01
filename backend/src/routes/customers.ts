@@ -18,6 +18,7 @@ import { formatDayLabel, formatPhoneLabel } from "./formatting";
 import { createCrudRouter, idParamsSchema } from "./crudRouter";
 import { createCustomerContractsPdfBuffer } from "../services/contractPdf";
 import { registerSummaryPrintRoutes } from "./summaryPrint";
+import { phoneNumberSchema } from "./phone";
 import { validate } from "./validation";
 
 const customerExportQuerySchema = z.object({
@@ -36,8 +37,8 @@ const customerBodySchemaBase = z.object({
     // update (`.partial()`) lo diventa "se presente deve essere valido", proprio come
     // `firstName`. Vedi anche il vincolo `NOT NULL` nella migration
     // 0038_customer_phone_not_null.
-    phoneNumber: z.string().trim().min(1).max(20),
-    phoneNumberSecondary: z.string().trim().min(1).max(20).nullable().optional(),
+    phoneNumber: phoneNumberSchema,
+    phoneNumberSecondary: phoneNumberSchema.nullable().optional(),
     city: z.string().trim().min(1).max(255).nullable().optional(),
 });
 

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import express from "express";
 import request from "supertest";
+import { PHONE_INVALID_MESSAGE } from "./phone";
 
 // Stesso schema di devices.test.ts: query layer mockato, si copre routing/validazione/forma.
 vi.mock("../db/queries/collaborator", () => ({
@@ -94,6 +95,24 @@ describe("collaborators router", () => {
 
         expect(response.status).toBe(400);
         expect(createCollaborator).not.toHaveBeenCalled();
+    });
+
+    it("rifiuta un telefono non valido su create e update, accetta null", async () => {
+        const created = await request(buildApp())
+            .post("/api/collaborators")
+            .send({ firstName: "Mario", phoneNumber: "12345" });
+        const updated = await request(buildApp()).put("/api/collaborators/1").send({ phoneNumber: "333 (123)" });
+
+        for (const response of [created, updated]) {
+            expect(response.status).toBe(400);
+            expect(response.body.message).toBe(PHONE_INVALID_MESSAGE);
+        }
+        expect(createCollaborator).not.toHaveBeenCalled();
+        expect(updateCollaboratorById).not.toHaveBeenCalled();
+
+        vi.mocked(updateCollaboratorById).mockResolvedValue([collaborator] as never);
+        const cleared = await request(buildApp()).put("/api/collaborators/1").send({ phoneNumber: null });
+        expect(cleared.status).toBe(200);
     });
 
     it("rifiuta un update senza campi", async () => {

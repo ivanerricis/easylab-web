@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import express from "express";
 import request from "supertest";
+import { PHONE_INVALID_MESSAGE } from "./phone";
 
 // Tutti i servizi sono mockati: qui interessano soltanto i permessi e la validazione
 // delle rotte, non cosa fanno backup, log o impostazioni una volta autorizzati.
@@ -753,6 +754,23 @@ describe("settings router: logo, azienda, email e aggiornamento", () => {
 
         expect(response.status).toBe(200);
         expect(resetLogo).toHaveBeenCalledOnce();
+    });
+
+    it("accetta il telefono dell'azienda vuoto o valido e rifiuta uno non valido", async () => {
+        vi.mocked(updateCompanySettings).mockResolvedValue({} as never);
+        const body = { name: "Laboratorio", email: "", address: "" };
+
+        const valid = await request(buildApp(true))
+            .put("/api/settings/company")
+            .send({ ...body, phone: " +39 081 1234567 " });
+        const invalid = await request(buildApp(true))
+            .put("/api/settings/company")
+            .send({ ...body, phone: "081/1234567" });
+
+        expect(valid.status).toBe(200);
+        expect(updateCompanySettings).toHaveBeenCalledWith({ ...body, phone: "+39 081 1234567" });
+        expect(invalid.status).toBe(400);
+        expect(invalid.body.message).toBe(PHONE_INVALID_MESSAGE);
     });
 
     it("salva i dati dell'azienda ripuliti dagli spazi, e rifiuta un nome vuoto", async () => {

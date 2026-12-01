@@ -1,8 +1,9 @@
 import CustomDialog from "@/components/dialogs/customDialog";
 import FormField from "@/components/form-field";
-import { fieldProps, hasFormChanged } from "@/lib/formField";
+import { fieldProps, hasFormChanged, reportFieldErrors } from "@/lib/formField";
 import { Input } from "@/components/ui/input";
 import { getApiErrorMessage } from "@/lib/api";
+import { phoneNumberError } from "@/lib/phone";
 import type { CollaboratorDto } from "@/types/dtos";
 import { startTransition, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -25,7 +26,10 @@ type Props = {
     initialValues?: CollaboratorDto | null;
 };
 
-type FieldErrors = Partial<Record<"firstName", string>>;
+type FieldErrors = Partial<Record<"firstName" | "phoneNumber", string>>;
+
+/** L'ordine in cui i campi stanno nel dialogo: decide su quale si posa il focus. */
+const fieldOrder = ["firstName", "phoneNumber"] as const;
 
 const CreateCollaboratorDialog = ({ open, onOpenChange, onSubmit, mode = "create", initialValues = null }: Props) => {
     const [formValues, setFormValues] = useState({
@@ -56,13 +60,18 @@ const CreateCollaboratorDialog = ({ open, onOpenChange, onSubmit, mode = "create
     }, [open, initialFormValues]);
 
     const handleConfirm = async () => {
+        const nextErrors: FieldErrors = {};
+
         if (formValues.firstName.trim() === "") {
-            setErrors({ firstName: "Il nome non può essere vuoto" });
-            document.getElementById("firstName")?.focus();
-            return;
+            nextErrors.firstName = "Il nome non può essere vuoto";
         }
 
-        setErrors({});
+        // Facoltativo: vuoto va bene, ma se è compilato deve essere un numero valido.
+        nextErrors.phoneNumber = phoneNumberError(formValues.phoneNumber);
+
+        if (reportFieldErrors(nextErrors, fieldOrder, setErrors)) {
+            return;
+        }
 
         if (isSubmitting) {
             return;
@@ -126,16 +135,18 @@ const CreateCollaboratorDialog = ({ open, onOpenChange, onSubmit, mode = "create
                             onChange={(event) => setFormValues((prev) => ({ ...prev, lastName: event.target.value }))}
                         />
                     </FormField>
-                    <FormField id="phoneNumber" label="Telefono">
+                    <FormField id="phoneNumber" label="Telefono" error={errors.phoneNumber}>
                         <Input
-                            {...fieldProps("phoneNumber")}
+                            {...fieldProps("phoneNumber", { error: errors.phoneNumber })}
                             type="tel"
+                            inputMode="tel"
                             autoComplete="off"
                             placeholder="Es. 333 1234567"
                             value={formValues.phoneNumber}
-                            onChange={(event) =>
-                                setFormValues((prev) => ({ ...prev, phoneNumber: event.target.value }))
-                            }
+                            onChange={(event) => {
+                                setFormValues((prev) => ({ ...prev, phoneNumber: event.target.value }));
+                                setErrors((prev) => ({ ...prev, phoneNumber: undefined }));
+                            }}
                         />
                     </FormField>
                 </div>

@@ -282,12 +282,18 @@ describe("CustomerPage", () => {
         const dialog = await screen.findByRole("dialog");
         const city = within(dialog).getByLabelText(/Località/);
         await userEvent.type(city, "  Roma ");
+        // Il telefono di prova ("333") ha troppe poche cifre: in modifica va corretto prima di salvare.
+        await userEvent.click(within(dialog).getByRole("button", { name: /Salva/ }));
+        expect(api.updateCustomer).not.toHaveBeenCalled();
+        const phone = within(dialog).getByLabelText(/Telefono 1/);
+        await userEvent.clear(phone);
+        await userEvent.type(phone, "333 1234567");
         await userEvent.click(within(dialog).getByRole("button", { name: /Salva/ }));
 
         await waitFor(() => {
             expect(api.updateCustomer).toHaveBeenCalledWith(
                 3,
-                expect.objectContaining({ city: "Roma", lastName: "Rossi" })
+                expect.objectContaining({ city: "Roma", lastName: "Rossi", phoneNumber: "333 1234567" })
             );
         });
         expect(await screen.findByText("Roma")).toBeInTheDocument();

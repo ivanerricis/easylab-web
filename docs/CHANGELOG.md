@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-01 — Numeri di telefono validati: da 6 a 15 cifre, niente lettere](changelog/2026-12.md#2026-12-01-numeri-di-telefono-validati-da-6-a-15-cifre-niente-lettere)
 - [2026-12-01 — Tabelle più leggere, menu ⋯ per le azioni e colori di stato personalizzabili](changelog/2026-12.md#2026-12-01-tabelle-piu-leggere-menu-per-le-azioni-e-colori-di-stato-personalizzabili)
 - [2026-12-01 — «Da acquistare» mostra tutte le righe di serie](changelog/2026-12.md#2026-12-01-da-acquistare-mostra-tutte-le-righe-di-serie)
 - [2026-12-01 — «Riprova» nella pagina d'errore ricarica se l'errore torna subito](changelog/2026-12.md#2026-12-01-riprova-nella-pagina-derrore-ricarica-se-lerrore-torna-subito)

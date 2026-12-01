@@ -80,7 +80,7 @@ const InterventionPage = () => {
     const handleEditIntervention = async (values: EditInterventionSubmitValues) => {
         await updateIntervention(values.interventionId, toInterventionUpdatePayload(values));
 
-        await reload();
+        void reload();
     };
 
     // Il caricamento a tutta pagina solo senza dati: sui ricaricamenti (Aggiorna, dopo "Salva")

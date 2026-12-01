@@ -106,7 +106,7 @@ const TechnicianPage = () => {
     const handleEditReport = async (values: EditReportSubmitValues) => {
         await updateReport(values.reportId, toReportUpdatePayload(values));
 
-        await reloadReports();
+        void reloadReports();
     };
 
     // Come nella scheda del cliente: il nome e il riquadro si aggiornano con il tecnico che

@@ -38,7 +38,7 @@ export const useCustomerDeviceRowActions = ({ customerName, onChanged }: Custome
         }
 
         await updateCustomerDevice(deviceToEdit.id, values);
-        await onChanged();
+        void onChanged();
     };
 
     const getRowActions = (row: CustomerDeviceDto): RowAction[] => [

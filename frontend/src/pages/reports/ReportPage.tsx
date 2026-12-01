@@ -49,7 +49,7 @@ const ReportPage = () => {
     const handleEditReport = async (values: EditReportSubmitValues) => {
         await updateReport(values.reportId, toReportUpdatePayload(values));
 
-        await reload();
+        void reload();
     };
 
     // Il caricamento a tutta pagina solo quando non c'è ancora niente da mostrare. Prima valeva

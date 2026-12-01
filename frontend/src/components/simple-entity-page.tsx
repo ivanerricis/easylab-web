@@ -140,7 +140,7 @@ const SimpleEntityPage = <TRow extends { id: number }, TValues>({
 
     const handleCreate = async (values: TValues) => {
         await onCreate(values);
-        await reload();
+        void reload();
     };
 
     const handleOpenEditDialog = (id: number) => {
@@ -160,7 +160,7 @@ const SimpleEntityPage = <TRow extends { id: number }, TValues>({
         }
 
         await onEdit(rowToEdit, values);
-        await reload();
+        void reload();
     };
 
     return (

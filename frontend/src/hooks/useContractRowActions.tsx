@@ -46,7 +46,7 @@ export const useContractRowActions = ({ onChanged }: ContractRowActionsOptions) 
         }
 
         await updateContract(contractToEdit.id, toContractUpdatePayload(values));
-        await onChanged();
+        void onChanged();
     };
 
     const getRowActions = (row: ContractDto): RowAction[] => [

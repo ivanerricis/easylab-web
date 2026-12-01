@@ -101,7 +101,7 @@ const CustomersPage = () => {
     const handleCreateCustomer = async (values: CustomerSubmitValues) => {
         await createCustomer(toCustomerPayload(values));
 
-        await loadCustomers();
+        void loadCustomers();
     };
 
     const handleOpenEditDialog = (id: number) => {
@@ -122,7 +122,9 @@ const CustomersPage = () => {
 
         await updateCustomer(customerToEdit.id, toCustomerPayload(values));
 
-        await loadCustomers();
+        // Senza `await`: il dialogo si chiude appena il server conferma, la lista si ricarica
+        // dietro (`reload` gestisce da sé i propri errori). Stesso schema negli altri dialoghi.
+        void loadCustomers();
     };
 
     const handleOpenCustomer = (id: number) => {

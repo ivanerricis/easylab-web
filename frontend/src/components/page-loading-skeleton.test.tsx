@@ -26,4 +26,12 @@ describe("PageLoadingSkeleton", () => {
         expect(screen.getByRole("table", { hidden: true })).toBeInTheDocument();
         expect(document.querySelectorAll("tbody tr")).toHaveLength(8);
     });
+
+    it("sul telefono mostra le schede-scheletro e nasconde la tabella, come la lista vera", () => {
+        renderWithProviders(<PageLoadingSkeleton pathname="/reports" />);
+
+        const table = screen.getByRole("table", { hidden: true });
+        expect(table.closest(".max-sm\\:hidden")).not.toBeNull();
+        expect(document.querySelector(".sm\\:hidden[aria-busy='true']")).not.toBeNull();
+    });
 });

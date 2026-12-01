@@ -1,3 +1,4 @@
+import { EntityCardListSkeleton } from "@/components/entity-card-list";
 import DetailPageSkeleton, { detailSkeletonVariantForPath } from "@/components/detail-page-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -40,6 +41,8 @@ const ListPageSkeleton = ({ kind = "filtered" }: { kind?: ListSkeletonKind }) =>
                 </>
             ) : null}
             {kind === "filtered" ? <Skeleton className="h-9 w-40 max-sm:hidden" /> : null}
+            {/* Sul telefono report e interventi hanno il pulsante «Filtri» accanto alla ricerca. */}
+            {kind === "full" ? <Skeleton className="h-9 w-20 sm:hidden" /> : null}
         </div>
         {kind === "full" ? (
             <div aria-hidden="true" className="flex justify-between gap-2 max-sm:hidden">
@@ -53,7 +56,10 @@ const ListPageSkeleton = ({ kind = "filtered" }: { kind?: ListSkeletonKind }) =>
         {/* La tabella è quella vera (intestazione grigia, linee sottili) con le stesse celle-scheletro
             di `EntityTable` durante il primo caricamento: quando arriva il codice della pagina e
             mostra le proprie, a schermo non cambia niente. */}
-        <div aria-hidden="true">
+        {/* Sotto 640 px gli elenchi sono schede (`EntityCardList`), e lo scheletro le imita: prima
+            sul telefono compariva una tabella, che poi lasciava il posto alle schede. */}
+        <EntityCardListSkeleton className="sm:hidden" />
+        <div aria-hidden="true" className="max-sm:hidden">
             <Table containerClassName="h-auto overflow-hidden">
                 <TableHeader>
                     <TableRow>

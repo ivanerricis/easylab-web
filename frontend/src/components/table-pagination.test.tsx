@@ -124,6 +124,39 @@ describe("TablePagination", () => {
         expect(screen.getByRole("status")).toHaveTextContent(/^31-40 di 100$/);
     });
 
+    it("sul telefono, con 'loadMoreOnPhone', mostra «Carica altri» al posto delle pagine", async () => {
+        setViewportWidth(375);
+        const onPageChange = vi.fn();
+        const { rerender } = renderPagination({ currentPage: 3, loadMoreOnPhone: true, onPageChange });
+
+        expect(screen.getByRole("status")).toHaveTextContent(/^30 di 100$/);
+        expect(screen.queryByText("3/10")).not.toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole("button", { name: "Carica altri" }));
+        expect(onPageChange).toHaveBeenCalledWith(4);
+
+        // Caricate tutte: il pulsante sparisce.
+        rerender(
+            <TablePagination
+                currentPage={10}
+                totalPages={10}
+                totalItems={100}
+                pageSize={10}
+                onPageChange={onPageChange}
+                loadMoreOnPhone
+            />
+        );
+        expect(screen.queryByRole("button", { name: "Carica altri" })).not.toBeInTheDocument();
+    });
+
+    it("da 640 px in su ignora 'loadMoreOnPhone' e mostra le pagine", () => {
+        setViewportWidth(700);
+        renderPagination({ currentPage: 3, loadMoreOnPhone: true });
+
+        expect(screen.queryByRole("button", { name: "Carica altri" })).not.toBeInTheDocument();
+        expect(screen.getByRole("status")).toHaveTextContent("21-30 di 100");
+    });
+
     it("mostra il selettore delle righe solo se il chiamante lo gestisce", async () => {
         const onPageSizeChange = vi.fn();
         const { rerender } = renderPagination();

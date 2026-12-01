@@ -1,3 +1,4 @@
+import { usePhoneLoadMore } from "@/hooks/usePhoneLoadMore";
 import CreateEntityButton from "@/components/create-entity-button";
 import PageHeader from "@/components/page-header";
 import ColumnVisibilityMenu from "@/components/column-visibility-menu";
@@ -65,6 +66,8 @@ const ReportsPage = () => {
         updateParams({ [listUrlParams.search]: value })
     );
     const [pageSize, setStoredPageSize] = useTableRowsPerPage("reports");
+    // Sul telefono «Carica altri» al posto delle pagine: vedi `usePhoneLoadMore`.
+    const { fetchPage, fetchPageSize } = usePhoneLoadMore(currentPage, pageSize);
     const { hiddenColumnKeys, setColumnVisible, showAllColumns } = useHiddenColumns("reports", reportColumns);
     // L'ordine delle colonne vale per tabella e menu insieme: entrambi ricevono `orderedColumns`.
     const { orderedColumns, moveColumn, moveColumnBy, resetColumnOrder, isCustomOrder } = useColumnOrder(
@@ -78,8 +81,8 @@ const ReportsPage = () => {
             sortOption,
             dateFrom,
             dateTo,
-            currentPage,
-            pageSize,
+            currentPage: fetchPage,
+            pageSize: fetchPageSize,
             onPageOutOfRange: setCurrentPage,
         });
     // Modifica, stampa ed eliminazione sono le stesse della scheda del cliente.
@@ -197,6 +200,7 @@ const ReportsPage = () => {
                         totalItems={totalItems}
                         pageSize={pageSize}
                         onPageChange={setCurrentPage}
+                        loadMoreOnPhone
                         onPageSizeChange={setPageSize}
                         legend={reportLegend}
                     />

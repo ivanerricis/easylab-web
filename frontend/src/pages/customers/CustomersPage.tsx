@@ -1,3 +1,4 @@
+import { usePhoneLoadMore } from "@/hooks/usePhoneLoadMore";
 import CreateEntityButton from "@/components/create-entity-button";
 import CreateCustomerDialog, { type CustomerSubmitValues } from "@/components/dialogs/create/createCustomerDialog";
 import ConfirmDeleteDialog from "@/components/dialogs/delete/confirmDeleteDialog";
@@ -56,6 +57,8 @@ const CustomersPage = () => {
     const [printCustomerId, setPrintCustomerId] = useState<number | null>(null);
     const [printKind, setPrintKind] = useState<CustomerPrintKind>("reports");
     const [pageSize, setStoredPageSize] = useTableRowsPerPage("customers");
+    // Sul telefono «Carica altri» al posto delle pagine: vedi `usePhoneLoadMore`.
+    const { fetchPage, fetchPageSize } = usePhoneLoadMore(currentPage, pageSize);
     const { hiddenColumnKeys, setColumnVisible, showAllColumns } = useHiddenColumns("customers", customerColumns);
     // L'ordine delle colonne vale per tabella e menu insieme: entrambi ricevono `orderedColumns`.
     const { orderedColumns, moveColumn, moveColumnBy, resetColumnOrder, isCustomOrder } = useColumnOrder(
@@ -74,8 +77,8 @@ const CustomersPage = () => {
     } = useCustomersRows({
         searchText: committedSearchText,
         sortOption,
-        currentPage,
-        pageSize,
+        currentPage: fetchPage,
+        pageSize: fetchPageSize,
         onPageOutOfRange: setCurrentPage,
     });
     const deleteAction = usePendingAction({
@@ -274,6 +277,7 @@ const CustomersPage = () => {
                     totalItems={totalItems}
                     pageSize={pageSize}
                     onPageChange={setCurrentPage}
+                    loadMoreOnPhone
                     onPageSizeChange={setPageSize}
                 />
             </div>

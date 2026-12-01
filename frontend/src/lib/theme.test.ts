@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+    allTableRowsPageSize,
     applyPreference,
     getStoredColumnOrder,
     getStoredKeyboardShortcutsEnabled,
@@ -70,6 +71,14 @@ describe("preferenze di tema salvate", () => {
 
         setStoredTableRowsPerPage("interventions", 10);
         expect(getStoredTableRowsPerPage("interventions")).toBe(10);
+    });
+
+    it("righe per pagina: il default della tabella vale finché non se ne sceglie un altro", () => {
+        localStorage.setItem("easylab-web-table-rows-per-page", "20");
+        expect(getStoredTableRowsPerPage("purchases", allTableRowsPageSize)).toBe(allTableRowsPageSize);
+
+        setStoredTableRowsPerPage("purchases", 50);
+        expect(getStoredTableRowsPerPage("purchases", allTableRowsPageSize)).toBe(50);
     });
 
     it("righe per pagina: ogni tabella ha il suo valore", () => {

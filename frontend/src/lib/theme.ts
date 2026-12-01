@@ -437,11 +437,22 @@ const parseTableRowsPerPage = (rawValue: string | null): TableRowsPerPageKey | n
  * cancellare la chiave (come faceva la versione globale) significherebbe tornare al valore
  * legacy invece che al default.
  */
-export const getStoredTableRowsPerPage = (tableKey: string): TableRowsPerPageKey => {
+/**
+ * `defaultPageSize`: il valore di partenza di una tabella che ne vuole uno suo (es. «Da acquistare»
+ * parte da Tutte). Vince sul vecchio valore globale, ma non su quello scelto per quella tabella.
+ */
+export const getStoredTableRowsPerPage = (
+    tableKey: string,
+    defaultPageSize?: TableRowsPerPageKey
+): TableRowsPerPageKey => {
     const perTableValue = parseTableRowsPerPage(safeStorage.get(`${tableRowsPerPageStorageKey}:${tableKey}`));
 
     if (perTableValue) {
         return perTableValue;
+    }
+
+    if (defaultPageSize) {
+        return defaultPageSize;
     }
 
     return parseTableRowsPerPage(safeStorage.get(tableRowsPerPageStorageKey)) ?? 10;

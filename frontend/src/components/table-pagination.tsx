@@ -11,6 +11,8 @@ import RowsPerPageSelect from "@/components/rows-per-page-select";
 import StatusLegend from "@/components/status-legend";
 import type { StatusLegendItem } from "@/lib/statusLegends";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { PHONE_LIST_BREAKPOINT } from "@/hooks/usePhoneLoadMore";
+import { Button } from "@/components/ui/button";
 import { scrollListToTop } from "@/lib/listScroll";
 import { useCallback, useRef, useState } from "react";
 import type { TableRowsPerPageKey } from "@/lib/theme";
@@ -50,6 +52,12 @@ type TablePaginationProps = {
      * i controlli di pagina. È qui perché il componente sta già sotto ogni tabella colorata.
      */
     legend?: StatusLegendItem[];
+    /**
+     * Sul telefono, al posto delle pagine, il pulsante «Carica altri»: le schede si accumulano. Solo
+     * per le liste che chiedono al server con `usePhoneLoadMore`, perché lì `currentPage` vuol dire
+     * «le prime N pagine»; senza, la pagina successiva sostituirebbe le schede invece di aggiungerle.
+     */
+    loadMoreOnPhone?: boolean;
 };
 
 const getVisiblePages = (currentPage: number, totalPages: number) => {
@@ -76,6 +84,7 @@ const TablePagination = ({
     onPageChange,
     onPageSizeChange,
     legend,
+    loadMoreOnPhone = false,
 }: TablePaginationProps) => {
     // Sotto `sm` la lista numerata di pagine (fino a 7 pulsanti con "..." per le liste con
     // centinaia di pagine) non ci sta accanto a conteggio e selettore sulla stessa riga: qui
@@ -86,6 +95,7 @@ const TablePagination = ({
     // Conta la larghezza del controllo, non della finestra: vedi `PAGINATION_COMPACT_CONTAINER_WIDTH`.
     // Finché non è misurata (primo render, o jsdom che non impagina) vale la soglia di finestra.
     const isViewportCompact = useIsMobile(PAGINATION_COMPACT_BREAKPOINT);
+    const isPhone = useIsMobile(PHONE_LIST_BREAKPOINT);
     const [containerWidth, setContainerWidth] = useState(0);
     const isCompact = containerWidth > 0 ? containerWidth < PAGINATION_COMPACT_CONTAINER_WIDTH : isViewportCompact;
     const rootRef = useRef<HTMLDivElement | null>(null);
@@ -124,6 +134,25 @@ const TablePagination = ({
 
     if (totalItems <= 0) {
         return null;
+    }
+
+    if (loadMoreOnPhone && isPhone) {
+        const shownItems = Math.min(currentPage * pageSize, totalItems);
+
+        // Niente legenda qui: sul telefono il badge delle schede dice già cosa vuol dire il colore.
+        // Niente scorrimento in cima: le schede nuove arrivano sotto quelle già lette.
+        return (
+            <div className="flex items-center justify-between gap-3">
+                <p role="status" className="min-w-0 truncate text-sm text-muted-foreground">
+                    {shownItems} di {totalItems}
+                </p>
+                {shownItems < totalItems ? (
+                    <Button type="button" variant="outline" onClick={() => onPageChange(currentPage + 1)}>
+                        Carica altri
+                    </Button>
+                ) : null}
+            </div>
+        );
     }
 
     const startItem = (currentPage - 1) * pageSize + 1;

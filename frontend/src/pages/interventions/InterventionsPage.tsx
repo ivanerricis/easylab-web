@@ -1,3 +1,4 @@
+import { usePhoneLoadMore } from "@/hooks/usePhoneLoadMore";
 import CreateEntityButton from "@/components/create-entity-button";
 import PageHeader from "@/components/page-header";
 import ColumnVisibilityMenu from "@/components/column-visibility-menu";
@@ -79,6 +80,8 @@ const InterventionsPage = () => {
         updateParams({ [listUrlParams.search]: value })
     );
     const [pageSize, setStoredPageSize] = useTableRowsPerPage("interventions");
+    // Sul telefono «Carica altri» al posto delle pagine: vedi `usePhoneLoadMore`.
+    const { fetchPage, fetchPageSize } = usePhoneLoadMore(currentPage, pageSize);
     const { hiddenColumnKeys, setColumnVisible, showAllColumns } = useHiddenColumns(
         "interventions",
         interventionColumns
@@ -105,8 +108,8 @@ const InterventionsPage = () => {
         billing: billingFilter === "to_invoice" ? "to_invoice" : undefined,
         dateFrom,
         dateTo,
-        currentPage,
-        pageSize,
+        currentPage: fetchPage,
+        pageSize: fetchPageSize,
         onPageOutOfRange: setCurrentPage,
     });
 
@@ -241,6 +244,7 @@ const InterventionsPage = () => {
                         totalItems={totalItems}
                         pageSize={pageSize}
                         onPageChange={setCurrentPage}
+                        loadMoreOnPhone
                         onPageSizeChange={setPageSize}
                         legend={interventionLegend}
                     />

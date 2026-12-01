@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-01 — «Carica altri» al posto delle pagine sul telefono](changelog/2026-12.md#2026-12-01-carica-altri-al-posto-delle-pagine-sul-telefono)
 - [2026-12-01 — Sul telefono lo scheletro di caricamento delle liste ha le schede](changelog/2026-12.md#2026-12-01-sul-telefono-lo-scheletro-di-caricamento-delle-liste-ha-le-schede)
 - [2026-12-01 — Schede su telefono più compatte, con il significato del colore nel badge](changelog/2026-12.md#2026-12-01-schede-su-telefono-piu-compatte-con-il-significato-del-colore-nel-badge)
 - [2026-12-01 — I dialoghi si chiudono appena il salvataggio è confermato](changelog/2026-12.md#2026-12-01-i-dialoghi-si-chiudono-appena-il-salvataggio-e-confermato)

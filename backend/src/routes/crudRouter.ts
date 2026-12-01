@@ -1,4 +1,4 @@
-import { Router, type Response } from "express";
+import { Router, type Request, type Response } from "express";
 import { z, type ZodType } from "zod";
 import { validate } from "./validation";
 import { maxPageSize } from "../db/queries/pagination";
@@ -63,7 +63,8 @@ export const sendListResponse = <TRow>(res: Response, result: ListResult<TRow>, 
 type CrudQueries<TRow, TCreate, TUpdate, TList extends ListParams> = {
     list: (params: TList) => PromiseLike<ListResult<TRow>>;
     getById: (id: number) => PromiseLike<TRow[]>;
-    create: (data: TCreate) => PromiseLike<TRow[]>;
+    /** `req` serve a chi deve sapere chi sta creando (es. `req.user!.id` per «aggiunto da»). */
+    create: (data: TCreate, req: Request) => PromiseLike<TRow[]>;
     update: (id: number, data: TUpdate) => PromiseLike<TRow[]>;
     remove: (id: number) => PromiseLike<TRow[]>;
 };
@@ -125,7 +126,7 @@ export const createCrudRouter = <TRow, TCreate, TUpdate, TList extends ListParam
     });
 
     router.post("/", auditAs(`creato ${audit.noun}`), validate({ body: createBodySchema }), async (req, res) => {
-        const created = await queries.create(req.body as TCreate);
+        const created = await queries.create(req.body as TCreate, req);
 
         setAuditSubject(res, audit.describe(created[0]));
         res.status(201).json(created[0]);

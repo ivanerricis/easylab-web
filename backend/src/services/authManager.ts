@@ -737,8 +737,9 @@ export const setUserActive = async (userId: number, active: boolean): Promise<Pu
 export const deleteUser = async (userId: number): Promise<void> => {
     await requireUserById(userId);
 
-    // Le due FK verso questa tabella (sessioni, codici di recupero 2FA) sono in cascata:
-    // se ne vanno con l'utente, senza bisogno di un messaggio dedicato in errorHandler.ts.
+    // Le FK verso questa tabella non bloccano mai l'eliminazione, senza bisogno di un messaggio
+    // dedicato in errorHandler.ts: sessioni e codici di recupero 2FA se ne vanno con l'utente
+    // (cascata), mentre «Da acquistare» (aggiunto da / tolto da) resta e perde solo il nome (SET NULL).
     await db.delete(userTable).where(eq(userTable.id, userId));
 };
 

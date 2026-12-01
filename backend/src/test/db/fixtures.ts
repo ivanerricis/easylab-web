@@ -10,6 +10,7 @@ import {
     interventionTable,
     IssueTable,
     providerTable,
+    purchaseItemTable,
     reportTable,
     reportTechnicianTable,
     sessionTable,
@@ -24,6 +25,7 @@ import type {
     NewCustomerDevice,
     NewIntervention,
     NewProvider,
+    NewPurchaseItem,
     NewReport,
     NewSession,
     NewTechnician,
@@ -164,6 +166,15 @@ export const insertCustomerDevice = async (values: Partial<NewCustomerDevice> = 
             customerId: values.customerId ?? (await insertCustomer()).id,
             ...values,
         })
+        .returning();
+    return row;
+};
+
+/** Una voce di «Da acquistare», in lista (non tolta) se il test non passa `removedAt`. */
+export const insertPurchase = async (values: Partial<NewPurchaseItem> = {}) => {
+    const [row] = await db
+        .insert(purchaseItemTable)
+        .values({ material: `Materiale ${next()}`, ...values })
         .returning();
     return row;
 };

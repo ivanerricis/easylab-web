@@ -9,6 +9,7 @@ import {
     interventionTable,
     IssueTable,
     providerTable,
+    purchaseItemTable,
     reportTable,
     sessionTable,
     technicianTable,
@@ -44,6 +45,8 @@ export type UpdateProvider = Partial<Omit<NewProvider, "id">>;
 
 export type NewContract = InferInsertModel<typeof contractTable>;
 export type UpdateContract = Partial<Omit<NewContract, "id">>;
+
+export type NewPurchaseItem = InferInsertModel<typeof purchaseItemTable>;
 
 export type NewAssistance = InferInsertModel<typeof assistanceTable>;
 

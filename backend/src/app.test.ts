@@ -109,6 +109,7 @@ describe("tutto il resto di /api chiede una sessione", () => {
         "/api/technicians",
         "/api/devices",
         "/api/customer-devices",
+        "/api/purchases",
         "/api/issues",
         "/api/interventions",
         "/api/notifications",

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import express from "express";
 import request from "supertest";
+import { PHONE_INVALID_MESSAGE } from "./phone";
 
 // Il query layer, i servizi PDF e la config del laboratorio sono mockati: questo test
 // copre routing, validazione e composizione dei dati senza Postgres né pdfmake.
@@ -213,6 +214,43 @@ describe("customers router", () => {
 
         expect(response.status).toBe(200);
         expect(updateCustomerById).toHaveBeenCalledWith(5, { phoneNumberSecondary: null });
+    });
+
+    it.each(["00000", "333/1234567", "(081) 1234567", "abc123456", "1234567890123456"])(
+        "rifiuta un telefono non valido (%s) su create e update, con il messaggio in italiano",
+        async (phoneNumber) => {
+            const created = await request(buildApp()).post("/api/customers").send({ firstName: "Mario", phoneNumber });
+            const updated = await request(buildApp()).put("/api/customers/5").send({ phoneNumber });
+            const secondary = await request(buildApp())
+                .put("/api/customers/5")
+                .send({ phoneNumberSecondary: phoneNumber });
+
+            for (const response of [created, updated, secondary]) {
+                expect(response.status).toBe(400);
+                expect(response.body.message).toBe(PHONE_INVALID_MESSAGE);
+            }
+
+            expect(createCustomer).not.toHaveBeenCalled();
+            expect(updateCustomerById).not.toHaveBeenCalled();
+        }
+    );
+
+    it("accetta un telefono valido con + iniziale, spazi, trattini e punti, e lo ripulisce", async () => {
+        vi.mocked(updateCustomerById).mockResolvedValue([customer] as never);
+
+        const response = await request(buildApp()).put("/api/customers/5").send({ phoneNumber: " +39 081-123.4567 " });
+
+        expect(response.status).toBe(200);
+        expect(updateCustomerById).toHaveBeenCalledWith(5, { phoneNumber: "+39 081-123.4567" });
+    });
+
+    it("una PUT che non include il telefono non dipende dal valore salvato (anche un segnaposto)", async () => {
+        vi.mocked(updateCustomerById).mockResolvedValue([{ ...customer, phoneNumber: "00000" }] as never);
+
+        const response = await request(buildApp()).put("/api/customers/5").send({ city: "Roma" });
+
+        expect(response.status).toBe(200);
+        expect(updateCustomerById).toHaveBeenCalledWith(5, { city: "Roma" });
     });
 
     it("risponde 404 sull'update di un id inesistente", async () => {

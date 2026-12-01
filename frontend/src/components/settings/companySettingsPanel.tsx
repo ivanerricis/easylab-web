@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import CustomDialog from "@/components/dialogs/customDialog";
 import { FieldError, RequiredMark } from "@/components/form-field";
 import { fieldErrorId, fieldProps } from "@/lib/formField";
+import { phoneNumberError } from "@/lib/phone";
 import {
     SettingsActions,
     SettingsCard,
@@ -39,8 +40,8 @@ const maxLogoSizeBytes = 5 * 1024 * 1024;
  * I campi validati al salvataggio, per id del controllo e nell'ordine della pagina: l'errore va
  * sotto il proprio campo (vedi `FormField`) e il primo sbagliato riceve il focus.
  */
-type CompanyField = "companyName" | "companyTimeZone";
-const companyFieldOrder: CompanyField[] = ["companyName", "companyTimeZone"];
+type CompanyField = "companyName" | "companyPhone" | "companyTimeZone";
+const companyFieldOrder: CompanyField[] = ["companyName", "companyPhone", "companyTimeZone"];
 
 const defaultForm: CompanySettingsInput = {
     name: "",
@@ -68,6 +69,13 @@ const validateCompanyForm = (values: CompanySettingsInput): Partial<Record<Compa
 
     if (!values.name.trim()) {
         nextErrors.companyName = "Il nome dell'azienda è obbligatorio";
+    }
+
+    // Facoltativo: vuoto va bene, ma se è compilato deve essere un numero valido.
+    const phoneError = phoneNumberError(values.phone);
+
+    if (phoneError) {
+        nextErrors.companyPhone = phoneError;
     }
 
     if (!selectedTimeZoneOf(values)) {
@@ -257,14 +265,20 @@ const CompanySettingsPanel = ({ onDirtyChange }: Props) => {
 
                                 <SettingsField>
                                     <Label htmlFor="companyPhone">Telefono</Label>
-                                    <Input
-                                        id="companyPhone"
-                                        placeholder="es: +39 000 000 0000"
-                                        value={formValues.phone}
-                                        onChange={(event) =>
-                                            setFormValues((prev) => ({ ...prev, phone: event.target.value }))
-                                        }
-                                    />
+                                    <div className="relative">
+                                        <Input
+                                            {...fieldProps("companyPhone", { error: errors.companyPhone })}
+                                            type="tel"
+                                            inputMode="tel"
+                                            placeholder="es: +39 000 000 0000"
+                                            value={formValues.phone}
+                                            onChange={(event) => {
+                                                setFormValues((prev) => ({ ...prev, phone: event.target.value }));
+                                                setErrors((prev) => ({ ...prev, companyPhone: undefined }));
+                                            }}
+                                        />
+                                        <FieldError id="companyPhone" error={errors.companyPhone} />
+                                    </div>
                                 </SettingsField>
                             </SettingsFieldRow>
 

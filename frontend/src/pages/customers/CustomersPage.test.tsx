@@ -47,7 +47,7 @@ const customer = {
     id: 3,
     firstName: "Mario",
     lastName: "Rossi",
-    phoneNumber: "333",
+    phoneNumber: "333 1234567",
     phoneNumberSecondary: null,
     email: null,
     city: "Roma",
@@ -110,14 +110,14 @@ describe("CustomersPage", () => {
         await userEvent.click(screen.getByRole("button", { name: "Crea nuovo cliente" }));
         const dialog = screen.getByRole("dialog", { name: "Nuovo cliente" });
         await userEvent.type(within(dialog).getByLabelText(/^Nome/), "  Anna ");
-        await userEvent.type(within(dialog).getByLabelText(/Telefono 1/), " 347 ");
+        await userEvent.type(within(dialog).getByLabelText(/Telefono 1/), " 347 123456 ");
         await userEvent.click(within(dialog).getByRole("button", { name: "Salva" }));
 
         await waitFor(() => {
             expect(api.createCustomer).toHaveBeenCalledWith({
                 firstName: "Anna",
                 lastName: null,
-                phoneNumber: "347",
+                phoneNumber: "347 123456",
                 phoneNumberSecondary: null,
                 email: null,
                 city: null,

@@ -11,13 +11,14 @@ import { personDisplayName } from "../db/queries/personName";
 import { getLabConfig } from "../config/lab";
 import { formatPhoneLabel } from "./formatting";
 import { createCrudRouter } from "./crudRouter";
+import { phoneNumberSchema } from "./phone";
 import { registerSummaryPrintRoutes } from "./summaryPrint";
 
 const collaboratorCreateBodySchema = z
     .object({
         firstName: z.string().trim().min(1).max(255),
         lastName: z.string().trim().min(1).max(255).nullable().optional(),
-        phoneNumber: z.string().trim().min(1).max(20).nullable().optional(),
+        phoneNumber: phoneNumberSchema.nullable().optional(),
     })
     .strict();
 

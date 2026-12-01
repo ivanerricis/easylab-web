@@ -11,7 +11,7 @@ L'app distingue due tipi di persone che lavorano ai tuoi report e interventi.
 
 ![L'elenco dei collaboratori](img/collaborators-list.png)
 
-Le colonne sono **Nome**, **Cognome**, **Telefono** e data di creazione. Per creare un collaboratore usa il pulsante di creazione in alto a destra (o ++n++) e scrivi almeno il nome. Con la **matita** correggi i dati, con il **cestino** elimini.
+Le colonne sono **Nome**, **Cognome**, **Telefono** e data di creazione. Per creare un collaboratore usa il pulsante di creazione in alto a destra (o ++n++) e scrivi almeno il nome. Il **Telefono** è facoltativo, ma se lo scrivi deve rispettare la [regola dei numeri di telefono](clienti.md#come-si-scrive-un-numero-di-telefono). Con la **matita** correggi i dati, con il **cestino** elimini.
 
 Cliccando un collaboratore si apre la sua **scheda**, con i report e gli interventi che ha seguito. Il pulsante **Stampa** crea il suo **resoconto** su un periodo a scelta, con la stessa finestra dei [clienti](clienti.md#stampare-il-resoconto): utile, per esempio, a fine mese.
 
@@ -22,7 +22,7 @@ Cliccando un collaboratore si apre la sua **scheda**, con i report e gli interve
 
 ![L'elenco dei tecnici esterni](img/technicians-list.png)
 
-Per ogni tecnico si registrano **Nome**, **Cognome**, **Telefono** e **Partita IVA**. La scheda del tecnico elenca i **report** che gli sono stati affidati, filtrabili per stato.
+Per ogni tecnico si registrano **Nome**, **Cognome**, **Telefono** (facoltativo; se compilato segue la [regola dei numeri di telefono](clienti.md#come-si-scrive-un-numero-di-telefono)) e **Partita IVA**. La scheda del tecnico elenca i **report** che gli sono stati affidati, filtrabili per stato.
 
 Per affidare un lavoro a un tecnico:
 

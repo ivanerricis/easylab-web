@@ -48,7 +48,7 @@ Per tutti: attivare o disattivare la **verifica in due passaggi**, **rigenerare 
 
 ## Azienda
 
-*(Amministratore)* I dati che compaiono nell'intestazione dei **PDF** e nelle email: **Nome**, **Email**, **Indirizzo**, **Telefono** e **Fuso orario**. Il fuso orario decide dove cominciano i giorni e i mesi (filtri per data, incassi mensili, date sui PDF, orario dei backup automatici), quindi controllalo.
+*(Amministratore)* I dati che compaiono nell'intestazione dei **PDF** e nelle email: **Nome**, **Email**, **Indirizzo**, **Telefono** e **Fuso orario**. Il telefono si può lasciare vuoto, ma se lo scrivi segue la [regola dei numeri di telefono](clienti.md#come-si-scrive-un-numero-di-telefono). Il fuso orario decide dove cominciano i giorni e i mesi (filtri per data, incassi mensili, date sui PDF, orario dei backup automatici), quindi controllalo.
 
 Più sotto c'è il **Logo**: premi **Scegli file…** e carica un'immagine (JPG, PNG, WEBP, GIF o SVG, fino a 5 MB). Si applica subito all'app e ai PDF. **Ripristina logo predefinito** torna a quello di partenza.
 

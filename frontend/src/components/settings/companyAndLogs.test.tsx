@@ -31,6 +31,7 @@ vi.mock("sonner", () => ({ toast }));
 
 import CompanySettingsPanel from "./companySettingsPanel";
 import LogsSettingsPanel from "./logsSettingsPanel";
+import { PHONE_INVALID_MESSAGE } from "@/lib/phone";
 import { renderWithProviders } from "@/test/render";
 
 /**
@@ -83,6 +84,26 @@ describe("CompanySettingsPanel", () => {
 
         await userEvent.type(name, "E");
         expect(name).not.toHaveAccessibleDescription();
+    });
+
+    it("il telefono è facoltativo ma, se compilato, deve essere valido", async () => {
+        await renderPanel();
+        const phone = screen.getByLabelText(/^Telefono/);
+
+        await userEvent.clear(phone);
+        await userEvent.type(phone, "06/123456");
+        await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+
+        expect(phone).toHaveAccessibleDescription(PHONE_INVALID_MESSAGE);
+        expect(phone).toHaveFocus();
+        expect(api.updateCompanySettings).not.toHaveBeenCalled();
+
+        await userEvent.clear(phone);
+        await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+
+        await waitFor(() => {
+            expect(api.updateCompanySettings).toHaveBeenCalledWith(expect.objectContaining({ phone: "" }));
+        });
     });
 
     it("salva i dati ripuliti e torna pulito", async () => {

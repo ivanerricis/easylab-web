@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import express from "express";
 import request from "supertest";
+import { PHONE_INVALID_MESSAGE } from "./phone";
 
 vi.mock("../db/queries/provider", () => ({
     listProviders: vi.fn(),
@@ -120,6 +121,23 @@ describe("providers router", () => {
         expect(response.status).toBe(400);
         expect(updateProviderById).not.toHaveBeenCalled();
     });
+
+    it.each(["00000", "081/1234567", "081 abc 1234"])(
+        "rifiuta un telefono non valido (%s) con il messaggio",
+        async (phoneNumber) => {
+            const created = await request(buildApp())
+                .post("/api/providers")
+                .send({ ...validBody, phoneNumber });
+            const updated = await request(buildApp()).put("/api/providers/1").send({ phoneNumber });
+
+            for (const response of [created, updated]) {
+                expect(response.status).toBe(400);
+                expect(response.body.message).toBe(PHONE_INVALID_MESSAGE);
+            }
+            expect(createProvider).not.toHaveBeenCalled();
+            expect(updateProviderById).not.toHaveBeenCalled();
+        }
+    );
 
     it("aggiorna solo i campi inviati", async () => {
         vi.mocked(updateProviderById).mockResolvedValue([provider] as never);

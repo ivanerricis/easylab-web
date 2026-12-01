@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getApiErrorMessage } from "@/lib/api";
 import { logoFileToDataUrl } from "@/lib/logoImage";
+import { phoneNumberError } from "@/lib/phone";
 import { isValidEmail } from "@/lib/utils";
 import type { ProviderDto } from "@/types/dtos";
 import { startTransition, useEffect, useMemo, useRef, useState } from "react";
@@ -112,6 +113,8 @@ const CreateProviderDialog = ({ open, onOpenChange, onSubmit, mode = "create", i
 
         if (formValues.phoneNumber.trim() === "") {
             nextErrors.phoneNumber = "Il telefono non può essere vuoto";
+        } else {
+            nextErrors.phoneNumber = phoneNumberError(formValues.phoneNumber);
         }
 
         if (formValues.logoDataUrl === "") {
@@ -201,6 +204,7 @@ const CreateProviderDialog = ({ open, onOpenChange, onSubmit, mode = "create", i
                         <Input
                             {...fieldProps("phoneNumber", { error: errors.phoneNumber, required: true })}
                             type="tel"
+                            inputMode="tel"
                             autoComplete="off"
                             placeholder="Es. 081 1234567"
                             value={formValues.phoneNumber}

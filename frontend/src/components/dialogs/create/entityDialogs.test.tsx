@@ -16,6 +16,7 @@ import CreateCollaboratorDialog from "./createCollaboratorDialog";
 import CreateCustomerDialog from "./createCustomerDialog";
 import CreateIssueDialog from "./createIssueDialog";
 import CreateTechnicianDialog from "./createTechnicianDialog";
+import { PHONE_INVALID_MESSAGE } from "@/lib/phone";
 import { renderWithProviders } from "@/test/render";
 
 const save = () => userEvent.click(screen.getByRole("button", { name: "Salva" }));
@@ -36,7 +37,7 @@ describe("CreateCustomerDialog", () => {
 
         await userEvent.type(screen.getByLabelText(/^Nome/), "Mario");
         await userEvent.type(screen.getByLabelText("Cognome"), "Rossi");
-        await userEvent.type(screen.getByLabelText(/Telefono 1/), "333");
+        await userEvent.type(screen.getByLabelText(/Telefono 1/), "333 1234567");
         await userEvent.type(screen.getByLabelText("Telefono 2"), "06 123456");
         await userEvent.type(screen.getByLabelText("Email"), "mario@example.com");
         await userEvent.type(screen.getByLabelText("Località"), "Roma");
@@ -46,7 +47,7 @@ describe("CreateCustomerDialog", () => {
             expect(onSubmit).toHaveBeenCalledWith({
                 firstName: "Mario",
                 lastName: "Rossi",
-                phoneNumber: "333",
+                phoneNumber: "333 1234567",
                 phoneNumberSecondary: "06 123456",
                 email: "mario@example.com",
                 city: "Roma",
@@ -106,7 +107,7 @@ describe("CreateCustomerDialog", () => {
         renderWithProviders(<CreateCustomerDialog open onOpenChange={() => {}} onSubmit={onSubmit} />);
 
         await userEvent.type(screen.getByLabelText(/^Nome/), "Mario");
-        await userEvent.type(screen.getByLabelText(/Telefono 1/), "333");
+        await userEvent.type(screen.getByLabelText(/Telefono 1/), "333 1234567");
         await userEvent.type(screen.getByLabelText("Email"), "mario@");
         await save();
 
@@ -119,6 +120,47 @@ describe("CreateCustomerDialog", () => {
 
         await waitFor(() => {
             expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ email: "" }));
+        });
+    });
+
+    /**
+     * La regola dei telefoni (6-15 cifre, niente lettere, "/" o parentesi) vale in creazione e
+     * in modifica: un cliente con il segnaposto «00000» non si salva finché non ha un numero vero.
+     * Il secondo telefono resta facoltativo, ma se è compilato deve essere valido.
+     */
+    it("rifiuta un telefono non valido sotto il campo, anche il segnaposto «00000» in modifica", async () => {
+        const onSubmit = vi.fn();
+        renderWithProviders(
+            <CreateCustomerDialog
+                open
+                mode="edit"
+                onOpenChange={() => {}}
+                onSubmit={onSubmit}
+                initialValues={{ id: 1, firstName: "Mario", phoneNumber: "00000" } as never}
+            />
+        );
+
+        await save();
+
+        expect(screen.getByRole("alert")).toHaveTextContent(PHONE_INVALID_MESSAGE);
+        expect(screen.getByLabelText(/Telefono 1/)).toHaveFocus();
+        expect(screen.getByLabelText(/Telefono 1/)).toBeInvalid();
+        expect(onSubmit).not.toHaveBeenCalled();
+
+        await userEvent.clear(screen.getByLabelText(/Telefono 1/));
+        await userEvent.type(screen.getByLabelText(/Telefono 1/), "333 1234567");
+        await userEvent.type(screen.getByLabelText("Telefono 2"), "081/123456");
+        await save();
+
+        expect(screen.getByRole("alert")).toHaveTextContent(PHONE_INVALID_MESSAGE);
+        expect(screen.getByLabelText("Telefono 2")).toHaveFocus();
+        expect(onSubmit).not.toHaveBeenCalled();
+
+        await userEvent.clear(screen.getByLabelText("Telefono 2"));
+        await save();
+
+        await waitFor(() => {
+            expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ phoneNumber: "333 1234567" }));
         });
     });
 
@@ -157,7 +199,7 @@ describe("CreateCustomerDialog", () => {
         renderWithProviders(<CreateCustomerDialog open onOpenChange={onOpenChange} onSubmit={onSubmit} />);
 
         await userEvent.type(screen.getByLabelText(/^Nome/), "Mario");
-        await userEvent.type(screen.getByLabelText(/Telefono 1/), "333");
+        await userEvent.type(screen.getByLabelText(/Telefono 1/), "333 1234567");
         await save();
 
         await waitFor(() => {
@@ -178,6 +220,19 @@ describe("CreateTechnicianDialog", () => {
 
         expect(screen.getByRole("alert")).toHaveTextContent("Il cognome non può essere vuoto");
         expect(screen.getByLabelText(/^Cognome/)).toHaveFocus();
+        expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it("il telefono è facoltativo ma, se compilato, deve essere valido", async () => {
+        const onSubmit = vi.fn();
+        renderWithProviders(<CreateTechnicianDialog open onOpenChange={() => {}} onSubmit={onSubmit} />);
+
+        await userEvent.type(screen.getByLabelText(/^Nome/), "Anna");
+        await userEvent.type(screen.getByLabelText(/^Cognome/), "Verdi");
+        await userEvent.type(screen.getByLabelText("Telefono"), "12345");
+        await save();
+
+        expect(screen.getByRole("alert")).toHaveTextContent(PHONE_INVALID_MESSAGE);
         expect(onSubmit).not.toHaveBeenCalled();
     });
 
@@ -203,6 +258,19 @@ describe("CreateTechnicianDialog", () => {
 });
 
 describe("CreateCollaboratorDialog", () => {
+    it("il telefono è facoltativo ma, se compilato, deve essere valido", async () => {
+        const onSubmit = vi.fn();
+        renderWithProviders(<CreateCollaboratorDialog open onOpenChange={() => {}} onSubmit={onSubmit} />);
+
+        await userEvent.type(screen.getByLabelText(/^Nome/), "Luca");
+        await userEvent.type(screen.getByLabelText("Telefono"), "333 abc");
+        await save();
+
+        expect(screen.getByRole("alert")).toHaveTextContent(PHONE_INVALID_MESSAGE);
+        expect(screen.getByLabelText("Telefono")).toHaveFocus();
+        expect(onSubmit).not.toHaveBeenCalled();
+    });
+
     it("pretende solo il nome", async () => {
         const onSubmit = vi.fn();
         renderWithProviders(<CreateCollaboratorDialog open onOpenChange={() => {}} onSubmit={onSubmit} />);

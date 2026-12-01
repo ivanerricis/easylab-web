@@ -3,6 +3,7 @@ import FormField from "@/components/form-field";
 import { fieldProps, hasFormChanged, reportFieldErrors } from "@/lib/formField";
 import { Input } from "@/components/ui/input";
 import { getApiErrorMessage } from "@/lib/api";
+import { phoneNumberError } from "@/lib/phone";
 import { isValidEmail } from "@/lib/utils";
 import type { CustomerDto } from "@/types/dtos";
 import { startTransition, useEffect, useMemo, useState } from "react";
@@ -29,10 +30,10 @@ type Props = {
     initialValues?: CustomerDto | null;
 };
 
-type FieldErrors = Partial<Record<"firstName" | "phoneNumber" | "email", string>>;
+type FieldErrors = Partial<Record<"firstName" | "phoneNumber" | "phoneNumberSecondary" | "email", string>>;
 
 /** L'ordine in cui i campi stanno nel dialogo: decide su quale si posa il focus. */
-const fieldOrder = ["firstName", "phoneNumber", "email"] as const;
+const fieldOrder = ["firstName", "phoneNumber", "phoneNumberSecondary", "email"] as const;
 
 const CreateCustomerDialog = ({ open, onOpenChange, onSubmit, mode = "create", initialValues = null }: Props) => {
     const [formValues, setFormValues] = useState({
@@ -80,6 +81,16 @@ const CreateCustomerDialog = ({ open, onOpenChange, onSubmit, mode = "create", i
             // l'asterisco: prima il controllo qui era "almeno uno dei due", disallineato da
             // quell'etichetta e dalla regola vera del server (vedi CHANGELOG 2026-09-23).
             nextErrors.phoneNumber = "Il numero di telefono è obbligatorio";
+        } else {
+            // Anche in modifica: un cliente con un segnaposto come «00000» non si salva finché
+            // non ha un numero vero (vedi CHANGELOG 2026-12-01, validazione dei telefoni).
+            nextErrors.phoneNumber = phoneNumberError(formValues.phoneNumber);
+        }
+
+        const secondaryError = phoneNumberError(formValues.phoneNumberSecondary);
+
+        if (secondaryError) {
+            nextErrors.phoneNumberSecondary = secondaryError;
         }
 
         const email = formValues.email.trim();
@@ -153,6 +164,7 @@ const CreateCustomerDialog = ({ open, onOpenChange, onSubmit, mode = "create", i
                         <Input
                             {...fieldProps("phoneNumber", { error: errors.phoneNumber, required: true })}
                             type="tel"
+                            inputMode="tel"
                             autoComplete="off"
                             placeholder="Es. 333 1234567"
                             value={formValues.phoneNumber}
@@ -162,16 +174,18 @@ const CreateCustomerDialog = ({ open, onOpenChange, onSubmit, mode = "create", i
                             }}
                         />
                     </FormField>
-                    <FormField id="phoneNumberSecondary" label="Telefono 2">
+                    <FormField id="phoneNumberSecondary" label="Telefono 2" error={errors.phoneNumberSecondary}>
                         <Input
-                            {...fieldProps("phoneNumberSecondary")}
+                            {...fieldProps("phoneNumberSecondary", { error: errors.phoneNumberSecondary })}
                             type="tel"
+                            inputMode="tel"
                             autoComplete="off"
                             placeholder="Es. 333 9876543"
                             value={formValues.phoneNumberSecondary}
-                            onChange={(event) =>
-                                setFormValues((prev) => ({ ...prev, phoneNumberSecondary: event.target.value }))
-                            }
+                            onChange={(event) => {
+                                setFormValues((prev) => ({ ...prev, phoneNumberSecondary: event.target.value }));
+                                setErrors((prev) => ({ ...prev, phoneNumberSecondary: undefined }));
+                            }}
                         />
                     </FormField>
                     <FormField id="email" label="Email" error={errors.email}>

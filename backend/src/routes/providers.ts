@@ -15,6 +15,7 @@ import { getAppTimeZone, getLabConfig } from "../config/lab";
 import { createCustomerContractsPdfBuffer } from "../services/contractPdf";
 import { createCrudRouter, idParamsSchema } from "./crudRouter";
 import { formatDayLabel } from "./formatting";
+import { phoneNumberSchema } from "./phone";
 import { validate } from "./validation";
 
 // Il logo arriva già ridotto dal browser (PNG o JPEG come data URL): il tetto (90.000 caratteri) sta sotto i 100 kB del corpo JSON di express.
@@ -34,7 +35,7 @@ const providerCreateBodySchema = z
         firstName: z.string().trim().min(1).max(255).nullable().optional(),
         lastName: z.string().trim().min(1).max(255).nullable().optional(),
         email: z.string().trim().email().max(255),
-        phoneNumber: z.string().trim().min(1).max(20),
+        phoneNumber: phoneNumberSchema,
         // Obbligatorio alla creazione; chi è nato senza logo lo aggiunge modificando (mai `null`: il logo non si toglie).
         logoDataUrl: logoDataUrlSchema,
     })

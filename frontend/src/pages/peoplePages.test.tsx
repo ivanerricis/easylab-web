@@ -115,7 +115,7 @@ beforeEach(() => {
         id: 50,
         firstName: "Paolo",
         lastName: "Neri",
-        phoneNumber: "320",
+        phoneNumber: "320 1234567",
         vatNumber: "IT123",
         ...timestamps,
     });

@@ -438,14 +438,14 @@ describe("CreateReportDialog", () => {
         await userEvent.click(screen.getByRole("button", { name: "Crea nuovo cliente" }));
         const dialog = await screen.findByRole("dialog", { name: "Nuovo cliente" });
         await userEvent.type(within(dialog).getByLabelText(/^Nome o azienda/), " Luigi ");
-        await userEvent.type(within(dialog).getByLabelText(/^Telefono 1/), "555");
+        await userEvent.type(within(dialog).getByLabelText(/^Telefono 1/), "555 123456");
         await userEvent.click(within(dialog).getByRole("button", { name: "Salva" }));
 
         await waitFor(() => {
             expect(screen.getByLabelText(/^Cliente/)).toHaveValue("Luigi - 555");
         });
         expect(createCustomer).toHaveBeenCalledWith(
-            expect.objectContaining({ firstName: "Luigi", phoneNumber: "555", lastName: null })
+            expect.objectContaining({ firstName: "Luigi", phoneNumber: "555 123456", lastName: null })
         );
     });
 

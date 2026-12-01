@@ -16,10 +16,17 @@ Il modo più comodo è dentro un [report](riparazioni.md) o un [intervento](inte
 |---|---|
 | **Nome o azienda** \* | Per un'azienda scrivi la ragione sociale qui e lascia vuoto il cognome. |
 | **Cognome** | Facoltativo. |
-| **Telefono 1** \* | Obbligatorio. |
-| **Telefono 2** | Un secondo numero, se c'è. |
+| **Telefono 1** \* | Obbligatorio. Vale la regola dei numeri di telefono qui sotto. |
+| **Telefono 2** | Un secondo numero, se c'è: puoi lasciarlo vuoto, ma se lo scrivi deve essere valido. |
 | **Email** | Serve per [inviargli gli interventi per email](stampe-email.md#inviare-un-intervento-per-email). |
 | **Località** | La città. |
+
+### Come si scrive un numero di telefono
+
+In tutta l'applicazione un numero di telefono contiene solo cifre, spazi, un **+** iniziale e i separatori **-** e **.** (niente lettere, **/** o parentesi), da **6 a 15 cifre**. Per esempio sono validi «333 1234567», «+39 081-123.4567» e «0212345678»; non lo sono «333/1234567», «(081) 1234567» o «00000». Se il numero non è valido, il messaggio compare sotto il campo e il cliente non si salva finché non lo correggi.
+
+!!! note "Clienti con il telefono «00000»"
+    Molti clienti inseriti prima di questa regola hanno un segnaposto come «00000» o «0000». Restano nell'elenco e si leggono come prima, ma **alla prossima modifica** di quel cliente il Telefono 1 va corretto con il numero vero: finché è un segnaposto, **Salva** mostra l'errore sotto il campo.
 
 ## La scheda del cliente
 

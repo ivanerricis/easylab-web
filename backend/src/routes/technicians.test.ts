@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import express from "express";
 import request from "supertest";
+import { PHONE_INVALID_MESSAGE } from "./phone";
 
 vi.mock("../db/queries/technician", () => ({
     listTechnicians: vi.fn(),
@@ -57,6 +58,24 @@ describe("technicians router", () => {
 
         expect(response.status).toBe(400);
         expect(createTechnician).not.toHaveBeenCalled();
+    });
+
+    it("rifiuta un telefono non valido su create e update, accetta null", async () => {
+        const created = await request(buildApp())
+            .post("/api/technicians")
+            .send({ firstName: "Luca", phoneNumber: "12345" });
+        const updated = await request(buildApp()).put("/api/technicians/1").send({ phoneNumber: "333/1234567" });
+
+        for (const response of [created, updated]) {
+            expect(response.status).toBe(400);
+            expect(response.body.message).toBe(PHONE_INVALID_MESSAGE);
+        }
+        expect(createTechnician).not.toHaveBeenCalled();
+        expect(updateTechnicianById).not.toHaveBeenCalled();
+
+        vi.mocked(updateTechnicianById).mockResolvedValue([technician] as never);
+        const cleared = await request(buildApp()).put("/api/technicians/1").send({ phoneNumber: null });
+        expect(cleared.status).toBe(200);
     });
 
     it("rifiuta un update senza campi", async () => {

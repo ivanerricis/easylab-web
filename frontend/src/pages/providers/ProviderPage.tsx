@@ -7,6 +7,7 @@ import EntityDetailGate from "@/components/entity-detail-gate";
 import EntityTable from "@/components/entity-table";
 import RefreshButton from "@/components/refresh-button";
 import TablePagination from "@/components/table-pagination";
+import { contractLegend } from "@/lib/statusLegends";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useContractRowActions } from "@/hooks/useContractRowActions";
 import { useEntityDetail } from "@/hooks/useEntityDetail";
@@ -213,6 +214,7 @@ const ProviderPage = () => {
                     pageSize={pageSize}
                     onPageChange={setCurrentPage}
                     onPageSizeChange={setPageSize}
+                    legend={contractLegend}
                 />
             </div>
         </div>

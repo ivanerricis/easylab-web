@@ -10,7 +10,6 @@ const toPayload = (values: IssueSubmitValues) => ({ description: values.descript
 const IssuesPage = () => (
     <SimpleEntityPage<IssueDto, IssueSubmitValues>
         title="Difetti"
-        description="Gestisci i difetti del laboratorio."
         createLabel="Crea nuovo difetto"
         searchPlaceholder="Cerca difetto..."
         entityLabel="difetto"

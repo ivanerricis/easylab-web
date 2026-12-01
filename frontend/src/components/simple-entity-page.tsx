@@ -31,7 +31,6 @@ export type EntityDialogProps<TRow, TValues> = {
 
 type SimpleEntityPageProps<TRow extends { id: number }, TValues> = {
     title: string;
-    description: string;
     /** Etichetta del pulsante di creazione, es. "Crea nuovo tecnico". */
     createLabel: string;
     searchPlaceholder: string;
@@ -82,7 +81,6 @@ type SimpleEntityPageProps<TRow extends { id: number }, TValues> = {
  */
 const SimpleEntityPage = <TRow extends { id: number }, TValues>({
     title,
-    description,
     createLabel,
     searchPlaceholder,
     entityLabel,
@@ -169,7 +167,6 @@ const SimpleEntityPage = <TRow extends { id: number }, TValues>({
         <div className="relative flex h-full min-h-0 w-full flex-col gap-4">
             <PageHeader
                 title={title}
-                description={description}
                 action={
                     <CreateEntityButton label={createLabel} shortcut="n" onClick={() => setIsCreateDialogOpen(true)} />
                 }

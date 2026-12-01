@@ -26,6 +26,8 @@ export type InterventionFormState = {
     price: string;
     paid: boolean;
     toInvoice: boolean;
+    /** Fattura già emessa: si può segnare solo con `toInvoice`. */
+    invoiced: boolean;
     collaboratorId: string;
     /** Il contratto di assistenza scelto (id come testo, come `collaboratorId`); vuoto = nessuno. */
     contractId: string;
@@ -36,7 +38,9 @@ export type InterventionFormState = {
     endTime: string;
 };
 
-export type InterventionFieldErrors = Partial<Record<"collaboratorId" | "price" | InterventionField, string>>;
+export type InterventionFieldErrors = Partial<
+    Record<"collaboratorId" | "price" | "invoiced" | InterventionField, string>
+>;
 
 export const emptyInterventionFormState = (interventionDate: string): InterventionFormState => ({
     type: "material_delivery",
@@ -47,6 +51,7 @@ export const emptyInterventionFormState = (interventionDate: string): Interventi
     price: "",
     paid: false,
     toInvoice: false,
+    invoiced: false,
     collaboratorId: "",
     contractId: "",
     customerDeviceId: "",
@@ -64,7 +69,12 @@ export const interventionFieldOrder = [
     "problem",
     "description",
     "price",
+    "invoiced",
 ] as const;
+
+/** Il messaggio del campo "Fatturato" quando è segnato ma l'intervento non è da fatturare. */
+export const invoicedWithoutToInvoiceMessage =
+    "Togli prima «Fatturato»: un intervento fatturato deve restare da fatturare.";
 
 /** Il prezzo è facoltativo: vuoto vale "nessun prezzo" (`null`), un testo illeggibile `NaN`. */
 const parsePrice = parseEuroAmount;
@@ -89,6 +99,12 @@ export const validateInterventionForm = (values: InterventionFormState): Interve
         errors.price = invalidEuroAmountMessage;
     } else if (price != null && price < 0) {
         errors.price = "Il prezzo deve essere maggiore o uguale a zero";
+    }
+
+    // Come il 400 del server: fatturato presuppone da fatturare. Niente correzione in silenzio:
+    // va tolto "Fatturato" prima di togliere "Da fatturare".
+    if (values.invoiced && !values.toInvoice) {
+        errors.invoiced = invoicedWithoutToInvoiceMessage;
     }
 
     const validationError = getInterventionValidationError(values);
@@ -116,6 +132,7 @@ export const toInterventionSubmitFields = (values: InterventionFormState) => {
         price: parsePrice(values.price),
         paid: values.paid,
         toInvoice: values.toInvoice,
+        invoiced: values.invoiced,
         collaboratorId: Number(values.collaboratorId),
         // La consegna di materiale non consuma mai ore: il contratto non le si applica.
         contractId: isAssistance && values.contractId !== "" ? Number(values.contractId) : null,
@@ -151,6 +168,7 @@ export const toInterventionCreatePayload = (
     price: values.price,
     paid: values.paid,
     toInvoice: values.toInvoice,
+    invoiced: values.invoiced,
     customerId,
     collaboratorId: values.collaboratorId,
     contractId: values.contractId,
@@ -187,6 +205,7 @@ export const toInterventionUpdatePayload = (
     price: values.price,
     paid: values.paid,
     toInvoice: values.toInvoice,
+    invoiced: values.invoiced,
     collaboratorId: values.collaboratorId,
     // Assente = invariato: un vecchio intervento il cui contratto è nel frattempo scaduto non deve
     // essere ricontrollato dal server a ogni modifica di altro.

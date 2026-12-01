@@ -3,6 +3,7 @@ import EuroInput from "@/components/euro-input";
 import FormField from "@/components/form-field";
 import FormSection, { tintedSectionClassName } from "@/components/dialogs/form-section";
 import PaidStatusSelector from "@/components/paid-status-selector";
+import InvoicedSelector from "@/components/invoiced-selector";
 import ToInvoiceSelector from "@/components/to-invoice-selector";
 import TimeField from "@/components/time-field";
 import { Label } from "@/components/ui/label";
@@ -276,6 +277,34 @@ const InterventionInvoiceField = ({ values, onChange }: Pick<FieldsProps, "value
 );
 
 /**
+ * Spento finché l'intervento non è da fatturare, ma solo se non è già segnato: se "Fatturato" è
+ * vero deve restare attivo, altrimenti non si potrebbe toglierlo (togliere "Da fatturare" non lo
+ * azzera: il modulo lo segnala e il server lo rifiuta).
+ */
+const InterventionInvoicedField = ({ values, errors, onChange }: FieldsProps) => {
+    const error = values.invoiced && !values.toInvoice ? errors.invoiced : undefined;
+
+    return (
+        <InterventionChoiceField label="Fattura emessa">
+            <InvoicedSelector
+                id="invoiced"
+                value={values.invoiced}
+                onValueChange={(invoiced) => onChange({ invoiced })}
+                disabled={!values.toInvoice && !values.invoiced}
+                invalid={error != null}
+                describedBy={error ? "invoiced-error" : undefined}
+                orientation="stacked"
+            />
+            {error ? (
+                <p id="invoiced-error" role="alert" className="text-sm text-destructive">
+                    {error}
+                </p>
+            ) : null}
+        </InterventionChoiceField>
+    );
+};
+
+/**
  * Il riquadro tinto con l'avanzamento della pratica, a destra da `lg` in su: stato, prezzo,
  * pagamento e fatturazione, le parti che si toccano a ogni chiusura e che a 1280×720 restavano
  * sotto la piega. Lo stato decide gli obblighi di orari e assistenza effettuata, che stanno
@@ -288,6 +317,7 @@ export const InterventionProgressSection = (props: FieldsProps) => (
             <InterventionPriceField {...props} />
             <InterventionPaidField {...props} />
             <InterventionInvoiceField {...props} />
+            <InterventionInvoicedField {...props} />
         </div>
     </FormSection>
 );
@@ -408,6 +438,7 @@ export const InterventionDetailsSection = ({
                         <InterventionPriceField {...common} />
                         <InterventionPaidField {...common} />
                         <InterventionInvoiceField {...common} />
+                        <InterventionInvoicedField {...common} />
                     </>
                 ) : null}
 

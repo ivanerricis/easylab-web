@@ -45,6 +45,7 @@ export type CreateInterventionSubmitValues = {
     paid: boolean;
     /** Indipendente dal pagamento: dice se va emessa fattura. Di default no. */
     toInvoice: boolean;
+    invoiced: boolean;
     customer: string;
     customerId: number | null;
     collaboratorId: number;
@@ -88,7 +89,7 @@ const interventionSteps: { title: string; fields: readonly FieldKey[] }[] = [
     { title: "Anagrafica", fields: ["customer", "collaboratorId"] },
     {
         title: "Intervento",
-        fields: ["interventionDate", "startTime", "endTime", "problem", "description", "price"],
+        fields: ["interventionDate", "startTime", "endTime", "problem", "description", "price", "invoiced"],
     },
 ];
 const lastStep = interventionSteps.length - 1;

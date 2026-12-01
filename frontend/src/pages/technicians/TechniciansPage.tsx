@@ -12,7 +12,6 @@ const TechniciansPage = () => {
     return (
         <SimpleEntityPage<TechnicianDto, TechnicianSubmitValues>
             title="Tecnici esterni"
-            description="Gestisci i tecnici esterni a cui il laboratorio affida i lavori."
             createLabel="Crea nuovo tecnico"
             searchPlaceholder="Cerca tecnico..."
             entityLabel="tecnico"

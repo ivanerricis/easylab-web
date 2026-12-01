@@ -22,6 +22,10 @@ periodo. Un periodo nuovo vuol dire un file nuovo, una sezione nuova qui e una v
 `mkdocs.yml`. I rimandi "vedi CHANGELOG del AAAA-MM-GG" nelle altre pagine restano validi: la
 data porta alla voce da qui.
 
+## Dicembre 2026
+
+- [2026-12-01 — Interventi: spunta «Fatturato», quattro colori, niente più «In lavorazione», legenda dei colori](changelog/2026-12.md#2026-12-01-interventi-spunta-fatturato-quattro-colori-niente-piu-in-lavorazione-legenda-dei-colori)
+
 ## Novembre 2026
 
 - [2026-11-24 — Schede su telefono: niente più link o pulsanti dentro il pulsante del titolo](changelog/2026-11.md#2026-11-24-schede-su-telefono-niente-più-link-o-pulsanti-dentro-il-pulsante-del-titolo)

@@ -38,6 +38,7 @@ export type EditInterventionSubmitValues = {
     paid: boolean;
     /** Indipendente dal pagamento: dice se va emessa fattura. Di default no. */
     toInvoice: boolean;
+    invoiced: boolean;
     collaboratorId: number;
     /**
      * Il contratto di assistenza. Assente se non è stato toccato: il PUT è parziale, e un vecchio
@@ -173,6 +174,7 @@ const EditInterventionDialog = ({
                     price: intervention.price != null ? String(intervention.price) : "",
                     paid: intervention.paid,
                     toInvoice: intervention.toInvoice,
+                    invoiced: intervention.invoiced,
                     collaboratorId: String(intervention.collaboratorId),
                     contractId: intervention.contractId != null ? String(intervention.contractId) : "",
                     customerDeviceId:

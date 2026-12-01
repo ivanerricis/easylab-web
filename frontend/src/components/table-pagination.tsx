@@ -8,6 +8,8 @@ import {
     PaginationPrevious,
 } from "@/components/ui/pagination";
 import RowsPerPageSelect from "@/components/rows-per-page-select";
+import StatusLegend from "@/components/status-legend";
+import type { StatusLegendItem } from "@/lib/statusLegends";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { scrollListToTop } from "@/lib/listScroll";
 import { useCallback, useRef, useState } from "react";
@@ -43,6 +45,11 @@ type TablePaginationProps = {
      * barra dei filtri esiste solo su tre pagine su dodici.
      */
     onPageSizeChange?: (pageSize: TableRowsPerPageKey) => void;
+    /**
+     * La legenda dei colori delle righe (card 87): sempre visibile, in una riga sopra il conteggio e
+     * i controlli di pagina. È qui perché il componente sta già sotto ogni tabella colorata.
+     */
+    legend?: StatusLegendItem[];
 };
 
 const getVisiblePages = (currentPage: number, totalPages: number) => {
@@ -68,6 +75,7 @@ const TablePagination = ({
     pageSize,
     onPageChange,
     onPageSizeChange,
+    legend,
 }: TablePaginationProps) => {
     // Sotto `sm` la lista numerata di pagine (fino a 7 pulsanti con "..." per le liste con
     // centinaia di pagine) non ci sta accanto a conteggio e selettore sulla stessa riga: qui
@@ -81,6 +89,8 @@ const TablePagination = ({
     const [containerWidth, setContainerWidth] = useState(0);
     const isCompact = containerWidth > 0 ? containerWidth < PAGINATION_COMPACT_CONTAINER_WIDTH : isViewportCompact;
     const rootRef = useRef<HTMLDivElement | null>(null);
+    // Con la legenda il controllo è dentro un contenitore: è quello che sta subito dopo la lista.
+    const wrapperRef = useRef<HTMLDivElement | null>(null);
     const resizeObserverRef = useRef<ResizeObserver | null>(null);
 
     // Un ref a callback e non un effetto: il controllo non esiste finché la lista è vuota
@@ -106,7 +116,7 @@ const TablePagination = ({
     const changePage = (page: number) => {
         onPageChange(page);
 
-        const list = rootRef.current?.previousElementSibling;
+        const list = (wrapperRef.current ?? rootRef.current)?.previousElementSibling;
         if (list) {
             scrollListToTop(list);
         }
@@ -120,7 +130,7 @@ const TablePagination = ({
     const endItem = Math.min(currentPage * pageSize, totalItems);
     const visiblePages = getVisiblePages(currentPage, totalPages);
 
-    return (
+    const controls = (
         // Tre zone: conteggio a sinistra, controlli di pagina al centro, selettore a destra.
         // In forma estesa è una griglia e non `justify-between`, perché con le colonne laterali
         // a `1fr` la paginazione resta centrata sulla tabella anche quando i due lati hanno
@@ -229,6 +239,17 @@ const TablePagination = ({
                     />
                 ) : null}
             </div>
+        </div>
+    );
+
+    if (!legend) {
+        return controls;
+    }
+
+    return (
+        <div ref={wrapperRef} className="grid gap-2">
+            <StatusLegend items={legend} />
+            {controls}
         </div>
     );
 };

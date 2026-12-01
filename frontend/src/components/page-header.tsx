@@ -3,11 +3,10 @@ import type { ReactNode } from "react";
 
 type PageHeaderProps = {
     title: string;
-    description: string;
     action?: ReactNode;
 };
 
-const PageHeader = ({ title, description, action }: PageHeaderProps) => {
+const PageHeader = ({ title, action }: PageHeaderProps) => {
     // Il titolo della pagina è già qui: da qui finisce anche nella barra delle schede,
     // senza che ogni pagina debba ripeterlo.
     useDocumentTitle(title);
@@ -20,14 +19,10 @@ const PageHeader = ({ title, description, action }: PageHeaderProps) => {
     return (
         <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                {/* `min-w-0 flex-1`: il titolo prende lo spazio che avanza e, se serve, va a capo
-                    la sua descrizione, invece di spingere il pulsante su una seconda riga (Tecnici
-                    esterni a 768px, dove titolo e descrizione non lasciavano posto al "+"). */}
+                {/* `min-w-0 flex-1`: il titolo prende lo spazio che avanza e, se serve, va a capo,
+                    invece di spingere il pulsante su una seconda riga. */}
                 <div className="flex min-w-0 flex-1 flex-col">
                     <h1 className="text-title">{title}</h1>
-                    {/* Solo da desktop (`lg`): su tablet e telefono la frase ripete quello che dice
-                        già il titolo e toglie una riga alla lista sotto. */}
-                    <p className="hidden text-muted-foreground lg:block">{description}</p>
                 </div>
                 {action}
             </div>

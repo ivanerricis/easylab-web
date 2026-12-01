@@ -188,7 +188,7 @@ WHERE id % 5 < 2;
 -- ------------------------------------------------------------------------- interventi
 
 INSERT INTO intervention (
-    id, type, description, problem, status,
+    id, type, description, problem, status, paid, to_invoice, invoiced,
     intervention_date, start_time, end_time,
     created_at, updated_at, customer_id, collaborator_id
 )
@@ -208,6 +208,9 @@ SELECT
                'Il backup notturno segnala errore da tre giorni'])[1 + (g % 5)]
     END,
     stato,
+    pagato,
+    da_fatturare,
+    da_fatturare AND g % 3 = 0,
     data_intervento,
     CASE WHEN tipo <> 'material_delivery' THEN (time '08:00' + ((g % 9) * interval '1 hour')) END,
     CASE WHEN tipo <> 'material_delivery' THEN (time '08:00' + ((g % 9) * interval '1 hour') + interval '90 minutes') END,
@@ -230,11 +233,17 @@ CROSS JOIN LATERAL (
 CROSS JOIN LATERAL (
     SELECT CASE
         WHEN data_intervento > current_date THEN 'scheduled'
-        WHEN g % 9 = 0 THEN 'in_progress'
-        WHEN g % 11 = 0 THEN 'scheduled'
+        WHEN g % 9 = 0 OR g % 11 = 0 THEN 'scheduled'
         ELSE 'completed'
     END AS stato
-) AS avanzamento;
+) AS avanzamento
+-- I quattro colori della riga: non pagati (rosso), pagati senza fattura (blu), da fatturare
+-- (giallo) e gia' fatturati (verde, un terzo dei da fatturare, via `invoiced` qui sopra).
+CROSS JOIN LATERAL (
+    SELECT
+        (stato = 'completed' AND g % 4 <> 0) AS pagato,
+        (stato = 'completed' AND g % 4 <> 0 AND g % 5 = 0) AS da_fatturare
+) AS fatturazione;
 
 -- --------------------------------------------------------------------------- notifiche
 

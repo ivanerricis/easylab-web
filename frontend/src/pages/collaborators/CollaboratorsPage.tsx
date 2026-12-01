@@ -12,7 +12,6 @@ const CollaboratorsPage = () => {
     return (
         <SimpleEntityPage<CollaboratorDto, CollaboratorSubmitValues>
             title="Collaboratori"
-            description="Gestisci i collaboratori del laboratorio."
             createLabel="Crea nuovo collaboratore"
             searchPlaceholder="Cerca collaboratore..."
             entityLabel="collaboratore"

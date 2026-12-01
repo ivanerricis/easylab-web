@@ -12,7 +12,6 @@ describe("etichette degli interventi", () => {
 
     it("mappa ogni stato nella sua etichetta italiana", () => {
         expect(formatInterventionStatus("scheduled")).toBe("Programmato");
-        expect(formatInterventionStatus("in_progress")).toBe("In lavorazione");
         expect(formatInterventionStatus("completed")).toBe("Completato");
     });
 });

@@ -4,6 +4,7 @@ import {
     fromLegacyInterventionValue,
     formatInterventionTime,
     formatInterventionType,
+    getInterventionRowColor,
     getInterventionValidationError,
     getTodayDateString,
     interventionDateLabel,
@@ -44,7 +45,9 @@ describe("valori italiani dei vecchi link", () => {
         ["intervento_sede", "customer_site"],
         ["intervento_remoto", "remote"],
         ["programmato", "scheduled"],
-        ["in_lavorazione", "in_progress"],
+        // Lo stato in lavorazione non esiste più: i vecchi link portano ai programmati.
+        ["in_lavorazione", "scheduled"],
+        ["in_progress", "scheduled"],
         ["completato", "completed"],
     ])("legge %s come %s", (legacy, current) => {
         expect(fromLegacyInterventionValue(legacy)).toBe(current);
@@ -60,7 +63,8 @@ describe("valori italiani dei vecchi link", () => {
 describe("etichette degli interventi", () => {
     it("traduce tipo e stato, lasciando passare un valore sconosciuto", () => {
         expect(formatInterventionType("remote")).toBe("Intervento da remoto");
-        expect(formatInterventionStatus("in_progress")).toBe("In lavorazione");
+        expect(formatInterventionStatus("scheduled")).toBe("Programmato");
+        expect(formatInterventionStatus("completed")).toBe("Completato");
         expect(formatInterventionType("sconosciuto" as never)).toBe("sconosciuto");
     });
 
@@ -122,21 +126,6 @@ describe("getInterventionValidationError", () => {
         ).toBeNull();
     });
 
-    // Il lavoro è ancora in corso: cosa è stato fatto, e fino a quando, si scrive alla fine.
-    it("non chiede descrizione né orari a un intervento in lavorazione", () => {
-        expect(getInterventionValidationError({ ...validOnSite, status: "in_progress", description: "" })).toBeNull();
-        expect(getInterventionValidationError({ ...validDelivery, status: "in_progress", description: "" })).toBeNull();
-        expect(
-            getInterventionValidationError({
-                ...validOnSite,
-                status: "in_progress",
-                description: "",
-                startTime: "",
-                endTime: "",
-            })
-        ).toBeNull();
-    });
-
     it("chiede comunque il problema anche a un intervento programmato", () => {
         expect(getInterventionValidationError({ ...validOnSite, status: "scheduled", problem: "" })).toEqual({
             field: "problem",
@@ -184,5 +173,33 @@ describe("getInterventionValidationError", () => {
             getInterventionValidationError({ ...validOnSite, description: "", interventionDate: "", problem: "" })
                 ?.field
         ).toBe("description");
+    });
+});
+
+describe("getInterventionRowColor", () => {
+    const base = { status: "completed", paid: true, toInvoice: false, invoiced: false } as const;
+
+    it("rosso: programmato, qualunque sia il pagamento", () => {
+        expect(getInterventionRowColor({ ...base, status: "scheduled", paid: false })).toBe("red");
+        // Lo stato viene prima: pagato ma ancora programmato resta rosso.
+        expect(getInterventionRowColor({ ...base, status: "scheduled", paid: true })).toBe("red");
+        expect(getInterventionRowColor({ ...base, status: "scheduled", toInvoice: true, invoiced: true })).toBe("red");
+    });
+
+    it("rosso: completato e non pagato", () => {
+        expect(getInterventionRowColor({ ...base, paid: false })).toBe("red");
+        expect(getInterventionRowColor({ ...base, paid: false, toInvoice: true })).toBe("red");
+    });
+
+    it("blu: pagato e non da fatturare", () => {
+        expect(getInterventionRowColor(base)).toBe("blue");
+    });
+
+    it("giallo: pagato, da fatturare e non fatturato", () => {
+        expect(getInterventionRowColor({ ...base, toInvoice: true })).toBe("yellow");
+    });
+
+    it("verde: pagato e fatturato", () => {
+        expect(getInterventionRowColor({ ...base, toInvoice: true, invoiced: true })).toBe("green");
     });
 });

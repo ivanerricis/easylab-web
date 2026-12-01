@@ -12,6 +12,7 @@ import CreateTechnicianDialog, {
 import { formatPersonName, toTechnicianPayload } from "@/lib/people";
 import { toReportUpdatePayload } from "@/lib/reportForm";
 import TablePagination from "@/components/table-pagination";
+import { reportLegend } from "@/lib/statusLegends";
 import { deleteTechnician, getTechnician, listReports, updateReport, updateTechnician } from "@/lib/api";
 import { useCallback, useState } from "react";
 import { ListFilter, Pencil } from "lucide-react";
@@ -243,6 +244,7 @@ const TechnicianPage = () => {
                     pageSize={pageSize}
                     onPageChange={setCurrentPage}
                     onPageSizeChange={setPageSize}
+                    legend={reportLegend}
                 />
             </div>
 

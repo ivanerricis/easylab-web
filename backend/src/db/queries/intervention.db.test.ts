@@ -230,12 +230,15 @@ describe("listInterventions: ordinamento e paginazione", () => {
         });
         const carla = await insertIntervention({
             customerId: (await insertCustomer({ firstName: "Carla" })).id,
-            status: "in_progress",
+            status: "completed",
         });
 
         expect(await orderedIds({ sortBy: "customer", sortOrder: "asc" })).toEqual([anna.id, bruno.id, carla.id]);
-        // Alfabetico sul valore salvato: completed, in_progress, scheduled.
-        expect(await orderedIds({ sortBy: "status", sortOrder: "asc" })).toEqual([bruno.id, carla.id, anna.id]);
+        // Alfabetico sul valore salvato: completed prima di scheduled.
+        const byStatus = await orderedIds({ sortBy: "status", sortOrder: "asc" });
+
+        expect(byStatus.slice(0, 2).sort((a, b) => a - b)).toEqual([bruno.id, carla.id]);
+        expect(byStatus[2]).toBe(anna.id);
     });
 
     it("pagina i risultati e conta tutte le righe", async () => {
@@ -299,6 +302,7 @@ describe("listInterventions: righe e join", () => {
                     price: 40,
                     paid: true,
                     toInvoice: true,
+                    invoiced: false,
                     interventionDate: "2026-06-10",
                     startTime: "09:00:00",
                     endTime: "10:30:00",
@@ -339,17 +343,65 @@ describe("getInterventionStats", () => {
     it("conta gli interventi per stato, zero per gli stati senza righe", async () => {
         await insertIntervention({ status: "scheduled" });
         await insertIntervention({ status: "scheduled" });
-        await insertIntervention({ status: "in_progress" });
+        await insertIntervention({ status: "completed" });
 
         expect(await getInterventionStats()).toEqual({
             scheduledCount: 2,
-            inProgressCount: 1,
-            completedCount: 0,
+            completedCount: 1,
+            toInvoiceCount: 0,
         });
+    });
+
+    it("toInvoiceCount conta solo i pagati, da fatturare e non ancora fatturati", async () => {
+        await insertIntervention({ status: "completed", paid: true, toInvoice: true });
+        await insertIntervention({ status: "completed", paid: true, toInvoice: true });
+        // Fatturato: non va più emessa la fattura.
+        await insertIntervention({ status: "completed", paid: true, toInvoice: true, invoiced: true });
+        // Da fatturare ma non ancora pagato.
+        await insertIntervention({ status: "completed", paid: false, toInvoice: true });
+        // Pagato, senza fattura.
+        await insertIntervention({ status: "completed", paid: true, toInvoice: false });
+
+        expect((await getInterventionStats()).toInvoiceCount).toBe(2);
+    });
+});
+
+describe("listInterventions: filtro billing=to_invoice", () => {
+    it("restituisce solo i pagati, da fatturare e non fatturati", async () => {
+        const target = await insertIntervention({ paid: true, toInvoice: true, invoiced: false });
+        await insertIntervention({ paid: true, toInvoice: true, invoiced: true });
+        await insertIntervention({ paid: false, toInvoice: true });
+        await insertIntervention({ paid: true, toInvoice: false });
+
+        expect(await findIds({ billing: "to_invoice" })).toEqual([target.id]);
+        expect(await findIds({})).toHaveLength(4);
+    });
+
+    it("restituisce anche il campo invoiced di ogni riga", async () => {
+        const invoiced = await insertIntervention({ paid: true, toInvoice: true, invoiced: true });
+
+        expect((await list({})).items).toMatchObject([{ id: invoiced.id, invoiced: true }]);
     });
 });
 
 describe("vincoli CHECK su tipo e stato", () => {
+    it("rifiuta lo stato in lavorazione, tolto dalla migrazione 0050", async () => {
+        await expect(insertIntervention({ status: "in_progress" as never })).rejects.toMatchObject({
+            cause: { code: "23514", constraint: "intervention_status_check" },
+        });
+    });
+
+    it("rifiuta un intervento fatturato ma non da fatturare", async () => {
+        await expect(insertIntervention({ toInvoice: false, invoiced: true })).rejects.toMatchObject({
+            cause: { code: "23514", constraint: "intervention_invoiced_check" },
+        });
+    });
+
+    it("accetta fatturato solo se da fatturare, e nasce non fatturato", async () => {
+        expect((await insertIntervention()).invoiced).toBe(false);
+        expect((await insertIntervention({ toInvoice: true, invoiced: true })).invoiced).toBe(true);
+    });
+
     // I vecchi valori italiani (prima della migrazione 0040) non devono più poter entrare.
     it("rifiuta un tipo nel vecchio valore italiano", async () => {
         await expect(insertIntervention({ type: "intervento_sede" as never })).rejects.toMatchObject({

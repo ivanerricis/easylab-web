@@ -14,7 +14,7 @@ Per portarti subito nella casella premi ++slash++. Per svuotarla premi ++esc++.
 
 Accanto alla ricerca trovi i filtri di quella pagina:
 
-- il **filtro di stato**: nei report «Tutti i report», «Report aperti» (quello iniziale) e «Report chiusi»; negli interventi gli stati «Programmato», «In lavorazione», «Completato»;
+- il **filtro di stato**: nei report «Tutti i report», «Report aperti» (quello iniziale) e «Report chiusi»; negli interventi gli stati «Programmato» e «Completato»;
 - l'**ordinamento**: per esempio «Più recenti», «Meno recenti», «Cliente (A-Z)»;
 - le due date **Dal** e **Al** per guardare solo un periodo.
 
@@ -35,7 +35,7 @@ Puoi anche cambiare l'**ordine delle colonne**: trascina l'intestazione di una c
 
 ## Colori e dettagli
 
-- Il **colore dell'ID** a sinistra di ogni riga dice lo stato: **rosso** = aperto o programmato, **giallo** = in lavorazione, **verde** = chiuso o completato.
+- Il **colore dell'ID** a sinistra di ogni riga dice lo stato, e sotto la tabella una **legenda** lo ricorda. Nei report: **rosso** = aperto, **verde** = chiuso. Nei contratti: **verde** = attivo, **giallo** = bozza, **rosso** = scaduto o annullato. Negli interventi il colore dipende anche da pagamento e fattura: **rosso** = programmato o da incassare, **blu** = pagato senza fattura, **giallo** = pagato da fatturare, **verde** = pagato e fatturato (vedi [Interventi](interventi.md)).
 - Il **nome del cliente** è un collegamento: cliccandolo si apre la sua scheda.
 - Nei report, passando il mouse sul **difetto** compare la descrizione del problema.
 

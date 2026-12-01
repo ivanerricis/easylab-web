@@ -9,7 +9,6 @@ const toPayload = (values: DeviceSubmitValues) => ({ name: values.name.trim() })
 const DevicesPage = () => (
     <SimpleEntityPage<DeviceDto, DeviceSubmitValues>
         title="Dispositivi"
-        description="Gestisci i dispositivi del laboratorio."
         createLabel="Crea nuovo dispositivo"
         searchPlaceholder="Cerca dispositivo..."
         entityLabel="dispositivo"

@@ -348,7 +348,10 @@ describe("InterventionPage", () => {
         description: null,
         problem: "VPN non si collega",
         note: "Chiamare dopo le 15",
-        status: "in_progress",
+        status: "scheduled",
+        paid: false,
+        toInvoice: true,
+        invoiced: false,
         interventionDate: "2026-09-10",
         startTime: "09:00:00",
         endTime: null,
@@ -384,8 +387,10 @@ describe("InterventionPage", () => {
         // Senza nome del collaboratore la pagina lo dice, invece di restare vuota.
         expect(detailValue("Collaboratore")).toBe("Collaboratore sconosciuto");
         expect(api.listCollaborators).not.toHaveBeenCalled();
-        expect(screen.getByText("In lavorazione")).toBeInTheDocument();
+        expect(screen.getByText("Programmato")).toBeInTheDocument();
         expect(screen.getByText("Intervento da remoto")).toBeInTheDocument();
+        expect(detailValue("Da fatturare")).toBe("Sì");
+        expect(detailValue("Fatturato")).toBe("No");
     });
 
     it("non mostra il problema per una consegna", async () => {

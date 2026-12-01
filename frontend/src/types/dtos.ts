@@ -101,7 +101,7 @@ export type IssueDto = {
 
 export type InterventionType = "material_delivery" | "customer_site" | "remote" | "lab";
 
-export type InterventionStatus = "scheduled" | "in_progress" | "completed";
+export type InterventionStatus = "scheduled" | "completed";
 
 export type InterventionDto = {
     id: number;
@@ -109,6 +109,11 @@ export type InterventionDto = {
     /** Assente finché l'intervento è solo scheduled: il lavoro non è ancora stato svolto. */
     description: string | null;
     status: InterventionStatus;
+    /** Insieme a `toInvoice` e `invoiced` decide il colore della riga: vedi `getInterventionRowColor`. */
+    paid: boolean;
+    toInvoice: boolean;
+    /** Fattura già emessa: vero solo se `toInvoice` lo è. */
+    invoiced: boolean;
     interventionDate: string;
     startTime: string | null;
     endTime: string | null;

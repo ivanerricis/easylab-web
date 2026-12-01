@@ -32,6 +32,8 @@ type Props<TValue> = {
     id?: string;
     invalid?: boolean;
     describedBy?: string;
+    /** Spegne tutte le voci: la scelta resta visibile ma non si cambia (es. "Fatturato" senza "Da fatturare"). */
+    disabled?: boolean;
 };
 
 /**
@@ -65,6 +67,7 @@ const OptionSelector = <TValue extends string | number | boolean>({
     id,
     invalid,
     describedBy,
+    disabled,
 }: Props<TValue>) => {
     const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
     // Una griglia vera, non `flex flex-wrap`: con il flex le classi `grid-cols-*` non facevano
@@ -94,6 +97,7 @@ const OptionSelector = <TValue extends string | number | boolean>({
             aria-label={ariaLabel}
             aria-invalid={invalid ? true : undefined}
             aria-describedby={describedBy}
+            aria-disabled={disabled ? true : undefined}
             tabIndex={id ? -1 : undefined}
             onFocus={id ? handleGroupFocus : undefined}
             className={cn("grid gap-2 outline-none", isSegmented && "isolate gap-0", columnsClassName, className)}
@@ -111,6 +115,7 @@ const OptionSelector = <TValue extends string | number | boolean>({
                         type="button"
                         role="radio"
                         aria-checked={isSelected}
+                        disabled={disabled}
                         data-state={isSelected ? "checked" : "unchecked"}
                         onClick={() => onValueChange(option.value)}
                         className={cn(
@@ -133,7 +138,8 @@ const OptionSelector = <TValue extends string | number | boolean>({
                             isSelected
                                 ? "border-primary bg-primary/10 shadow-sm"
                                 : "border-border bg-card hover:border-primary/40 hover:bg-muted/60",
-                            invalid && !isSelected && "border-destructive"
+                            invalid && !isSelected && "border-destructive",
+                            disabled && "cursor-not-allowed opacity-50 hover:border-border hover:bg-card"
                         )}
                     >
                         {Icon ? (

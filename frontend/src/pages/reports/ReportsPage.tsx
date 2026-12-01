@@ -5,6 +5,7 @@ import { useColumnOrder } from "@/hooks/useColumnOrder";
 import { useHiddenColumns } from "@/hooks/useHiddenColumns";
 import { formatSortOption, parseSortOption, type TableSort } from "@/lib/tableSort";
 import TablePagination from "@/components/table-pagination";
+import { reportLegend } from "@/lib/statusLegends";
 import { Suspense, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { reportColumns } from "./components/report-columns";
@@ -116,7 +117,6 @@ const ReportsPage = () => {
             <>
                 <PageHeader
                     title="Report"
-                    description="Gestisci i report del laboratorio."
                     // L'esportazione CSV sta in Impostazioni → Esportazione: è un'operazione
                     // sull'archivio, non una delle azioni quotidiane di questa pagina.
                     action={
@@ -198,6 +198,7 @@ const ReportsPage = () => {
                         pageSize={pageSize}
                         onPageChange={setCurrentPage}
                         onPageSizeChange={setPageSize}
+                        legend={reportLegend}
                     />
                 </div>
             </>

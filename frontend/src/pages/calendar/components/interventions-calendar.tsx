@@ -5,7 +5,10 @@ import { entityPaths } from "@/lib/entityPaths";
 import { getStoredCalendarView, setStoredCalendarView } from "@/lib/calendarView";
 import { lazyWithPrefetch, useHasBeenOpen, usePrefetchWhenIdle } from "@/lib/lazyDialog";
 import type { CreateInterventionSubmitValues } from "@/components/dialogs/create/createInterventionDialog";
-import type { InterventionStatus } from "@/types/dtos";
+import { getInterventionRowColor } from "@/lib/interventions";
+import type { StatusColor } from "@/lib/statusColors";
+import { interventionLegend } from "@/lib/statusLegends";
+import StatusLegend from "@/components/status-legend";
 import { addDays, endOfMonth, endOfWeek, format, getDay, parse, startOfMonth, startOfWeek } from "date-fns";
 import { it } from "date-fns/locale";
 import {
@@ -65,13 +68,14 @@ const localizer = dateFnsLocalizer({
 
 /**
  * Più urgente = numero più basso. Nella cella di un giorno affollato il "+N altri" nasconde le
- * ultime righe: con questo ordine sono i completati, e i programmati e quelli in lavorazione
- * restano sempre in vista.
+ * ultime righe: con questo ordine restano in vista i rossi (programmati o da incassare) e i gialli
+ * (da fatturare), e vanno dietro i blu e i verdi, che non chiedono più nulla.
  */
-const statusPriority: Record<InterventionStatus, number> = {
-    scheduled: 0,
-    in_progress: 1,
-    completed: 2,
+const colorPriority: Record<StatusColor, number> = {
+    red: 0,
+    yellow: 1,
+    blue: 2,
+    green: 3,
 };
 
 /**
@@ -83,7 +87,7 @@ const priorityByStart = new WeakMap<Date, number>();
 
 const registerStatusPriorities = (events: InterventionCalendarEvent[]) => {
     for (const event of events) {
-        priorityByStart.set(event.start, statusPriority[event.resource.status]);
+        priorityByStart.set(event.start, colorPriority[getInterventionRowColor(event.resource)]);
     }
 };
 
@@ -104,8 +108,8 @@ const sortEventsByStatus = ({ evtA, evtB }: { evtA: SortableEvent; evtB: Sortabl
     return (
         startOfDayTime(evtA.start) - startOfDayTime(evtB.start) ||
         daysB - daysA ||
-        (priorityByStart.get(evtA.start) ?? statusPriority.completed) -
-            (priorityByStart.get(evtB.start) ?? statusPriority.completed) ||
+        (priorityByStart.get(evtA.start) ?? colorPriority.green) -
+            (priorityByStart.get(evtB.start) ?? colorPriority.green) ||
         Number(!!evtB.allDay) - Number(!!evtA.allDay) ||
         evtA.start.getTime() - evtB.start.getTime() ||
         evtA.end.getTime() - evtB.end.getTime()
@@ -134,38 +138,38 @@ const formats: Formats = {
     agendaHeaderFormat: formatDayRange,
 };
 
-const statusOrder: InterventionStatus[] = ["scheduled", "in_progress", "completed"];
+const colorOrder: StatusColor[] = ["red", "yellow", "blue", "green"];
 
-const statusCountLabel: Record<InterventionStatus, (count: number) => string> = {
-    scheduled: (count) => `${count} ${count === 1 ? "programmato" : "programmati"}`,
-    in_progress: (count) => `${count} in lavorazione`,
-    completed: (count) => `${count} ${count === 1 ? "completato" : "completati"}`,
+const colorCountLabel: Record<StatusColor, (count: number) => string> = {
+    red: (count) => `${count} ${count === 1 ? "programmato o da incassare" : "programmati o da incassare"}`,
+    yellow: (count) => `${count} da fatturare`,
+    blue: (count) => `${count} ${count === 1 ? "pagato" : "pagati"} senza fattura`,
+    green: (count) => `${count} ${count === 1 ? "pagato e fatturato" : "pagati e fatturati"}`,
 };
 
 /**
- * Il "+N altri" con il conto per stato, ognuno col colore che ha l'intervento nella griglia:
- * prima nascondeva tutto dietro un numero, e un programmato o in lavorazione non si distingueva
- * da un completato. Il testo per gli screen reader dice gli stessi numeri a parole.
+ * Il "+N altri" con il conto per colore, ognuno col colore che ha l'intervento nella griglia:
+ * prima nascondeva tutto dietro un numero, e un programmato non si distingueva da un completato. Il testo per gli screen reader dice gli stessi numeri a parole.
  */
 const ShowMoreLabel = ({ total, remainingEvents }: { total: number; remainingEvents: InterventionCalendarEvent[] }) => {
-    const counts = statusOrder
-        .map((status) => ({
-            status,
-            count: remainingEvents.filter((event) => event.resource.status === status).length,
+    const counts = colorOrder
+        .map((color) => ({
+            color,
+            count: remainingEvents.filter((event) => getInterventionRowColor(event.resource) === color).length,
         }))
         .filter(({ count }) => count > 0);
 
     return (
         <>
             <span className="sr-only">
-                {`+${total} altri: ${counts.map(({ status, count }) => statusCountLabel[status](count)).join(", ")}`}
+                {`+${total} altri: ${counts.map(({ color, count }) => colorCountLabel[color](count)).join(", ")}`}
             </span>
             <span aria-hidden="true" className="inline-flex flex-wrap items-center gap-x-2 font-semibold">
-                {counts.map(({ status, count }) => (
-                    <span key={status} className="inline-flex items-center gap-1">
+                {counts.map(({ color, count }) => (
+                    <span key={color} className="inline-flex items-center gap-1">
                         <span
                             className="inline-block size-2.5 rounded-full"
-                            style={{ backgroundColor: statusEventStyle[status].backgroundColor }}
+                            style={{ backgroundColor: statusEventStyle[color].backgroundColor }}
                         />
                         {count}
                     </span>
@@ -196,10 +200,13 @@ const messages: Messages<InterventionCalendarEvent> = {
 
 // Stili inline: il CSS di react-big-calendar definisce già .rbc-event con la stessa
 // specificità delle classi Tailwind e viene caricato dopo, quindi vincerebbe sempre lui.
-const statusEventStyle: Record<InterventionStatus, { backgroundColor: string; color: string }> = {
-    completed: { backgroundColor: "var(--color-green-500)", color: "#fff" },
-    in_progress: { backgroundColor: "var(--color-yellow-400)", color: "#fff" },
-    scheduled: { backgroundColor: "var(--color-red-500)", color: "#fff" },
+// Sui token `--status-*`, gli stessi delle righe delle tabelle: il colore dell'evento è quello che
+// avrebbe la riga dello stesso intervento (`getInterventionRowColor`).
+const statusEventStyle: Record<StatusColor, { backgroundColor: string; color: string }> = {
+    green: { backgroundColor: "var(--status-green)", color: "#fff" },
+    yellow: { backgroundColor: "var(--status-yellow)", color: "#fff" },
+    red: { backgroundColor: "var(--status-red)", color: "#fff" },
+    blue: { backgroundColor: "var(--status-blue)", color: "#fff" },
 };
 
 /**
@@ -368,7 +375,7 @@ const InterventionsCalendar = ({
 
     const eventPropGetter = useMemo<EventPropGetter<InterventionCalendarEvent>>(
         () => (event) => ({
-            style: statusEventStyle[event.resource.status],
+            style: statusEventStyle[getInterventionRowColor(event.resource)],
         }),
         []
     );
@@ -478,6 +485,8 @@ const InterventionsCalendar = ({
                     style={{ height: "100%" }}
                 />
             </CardContent>
+
+            <StatusLegend items={interventionLegend} className="px-6 pb-1 max-sm:px-3" />
 
             {hasOpenedCreateDialog ? (
                 <Suspense fallback={null}>

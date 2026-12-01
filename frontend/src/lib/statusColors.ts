@@ -1,5 +1,5 @@
-/** I tre colori di stato: gli stessi nomi di `data-status-color` sulle righe della tabella. */
-export type StatusColor = "red" | "yellow" | "green";
+/** I quattro colori di stato: gli stessi nomi di `data-status-color` sulle righe della tabella. */
+export type StatusColor = "red" | "yellow" | "green" | "blue";
 
 type StatusStyle = { stripe: string; badge: string; dot: string };
 
@@ -25,7 +25,12 @@ export const statusStyles: Record<StatusColor, StatusStyle> = {
         badge: "bg-status-green/12 text-status-green-foreground ring-status-green/25",
         dot: "bg-status-green",
     },
+    blue: {
+        stripe: "bg-status-blue",
+        badge: "bg-status-blue/12 text-status-blue-foreground ring-status-blue/25",
+        dot: "bg-status-blue",
+    },
 };
 
 export const isStatusColor = (value: string | undefined): value is StatusColor =>
-    value === "red" || value === "yellow" || value === "green";
+    value === "red" || value === "yellow" || value === "green" || value === "blue";

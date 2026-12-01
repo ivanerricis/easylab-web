@@ -40,7 +40,9 @@ import {
 } from "@/lib/contracts";
 import { formatDeviceLine } from "@/lib/customerDevices";
 import { entityPaths } from "@/lib/entityPaths";
-import { interventionStatusColor } from "@/lib/interventions";
+import { getInterventionRowColor } from "@/lib/interventions";
+import { interventionLegend } from "@/lib/statusLegends";
+import StatusLegend from "@/components/status-legend";
 import { getMonthLabel } from "@/lib/monthKey";
 import { cn, formatDate, formatDateTime, openPrintWindow } from "@/lib/utils";
 import type { ContractDto, InterventionDto } from "@/types/dtos";
@@ -411,11 +413,13 @@ const ContractPage = () => {
                                 emptyMessage="Nessun intervento collegato a questo contratto."
                                 loadError={interventions.error}
                                 onRetry={() => void reloadInterventions()}
-                                getRowStatusColor={(row) => interventionStatusColor[row.status]}
+                                getRowStatusColor={(row) => getInterventionRowColor(row)}
                                 onRowOpen={(row) => void navigate(entityPaths.intervention(row.id))}
                                 isInitialLoading={interventions.isInitialLoading}
                                 isRefetching={interventions.isRefetching}
                             />
+                            {/* Senza paginazione: la legenda sta sotto la tabella. */}
+                            <StatusLegend items={interventionLegend} className="mt-3" />
                         </DetailSection>
                     </>
                 ) : null}

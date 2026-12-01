@@ -64,6 +64,9 @@ const interventionListQuerySchema = listQuerySchema.extend({
     customerId: z.coerce.number().int().positive().optional(),
     // E per contratto, per l'elenco degli interventi collegati nella pagina del contratto.
     contractId: z.coerce.number().int().positive().optional(),
+    // Filtro dei soli interventi pagati, da fatturare e non ancora fatturati: è quello che apre
+    // la card "Da fatturare" della dashboard (stessa regola di `getInterventionStats`).
+    billing: z.enum(["to_invoice"]).optional(),
     sortBy: z.enum(interventionSortFields).optional(),
 });
 
@@ -83,6 +86,9 @@ const interventionBodySchema = z
         paid: z.boolean().optional(),
         // Indipendente dal pagamento: dice se va emessa fattura, non se è stato incassato.
         toInvoice: z.boolean().optional(),
+        // Fattura già emessa: si può segnare solo se l'intervento è da fatturare (la regola è
+        // in `validateInterventionRow`, il database la ripete con `intervention_invoiced_check`).
+        invoiced: z.boolean().optional(),
         status: z.enum(interventionStatuses).optional(),
         customerId: z.coerce.number().int().positive(),
         collaboratorId: z.coerce.number().int().positive(),
@@ -101,7 +107,7 @@ const interventionBodySchema = z
 /**
  * Orari e assistenza effettuata sono i dati del lavoro svolto: nascono mentre lo si fa e si
  * completano alla fine, quindi sono obbligatori solo a intervento "completed" — né da
- * "scheduled" né da "in lavorazione". A "completed" restano obbligatori, altrimenti un
+ * "scheduled". A "completed" restano obbligatori, altrimenti un
  * intervento potrebbe risultare chiuso senza che risulti cosa è stato fatto e quando.
  *
  * Il problema riscontrato non segue questa regola: si conosce già al momento della chiamata
@@ -113,6 +119,8 @@ const isCompletedStatus = (status?: InterventionStatus) => status === "completed
 type InterventionValidationRow = {
     type: InterventionType;
     status?: InterventionStatus;
+    toInvoice?: boolean;
+    invoiced?: boolean;
     interventionDate?: string | null;
     description?: string | null;
     problem?: string | null;
@@ -121,7 +129,15 @@ type InterventionValidationRow = {
 };
 
 type InterventionValidationFailure = {
-    field: "interventionDate" | "description" | "problem" | "startTime" | "endTime" | "contractId" | "customerDeviceId";
+    field:
+        | "interventionDate"
+        | "invoiced"
+        | "description"
+        | "problem"
+        | "startTime"
+        | "endTime"
+        | "contractId"
+        | "customerDeviceId";
     message: string;
 };
 
@@ -139,6 +155,12 @@ type InterventionValidationFailure = {
 const validateInterventionRow = (row: InterventionValidationRow): InterventionValidationFailure | null => {
     if (!row.interventionDate) {
         return { field: "interventionDate", message: "La data dell'intervento è obbligatoria" };
+    }
+
+    // Si controlla sulla riga risultante: anche togliere "da fatturare" a un intervento già
+    // fatturato è un errore, va tolto prima "fatturato" (non si corregge da soli, in silenzio).
+    if (row.invoiced && !row.toInvoice) {
+        return { field: "invoiced", message: "Un intervento si può segnare come fatturato solo se è da fatturare" };
     }
 
     const completed = isCompletedStatus(row.status);
@@ -321,6 +343,7 @@ interventionsRouter.get("/export.csv", validate({ query: interventionExportQuery
             { header: "Prezzo", value: (intervention) => intervention.price },
             { header: "Pagato", value: (intervention) => intervention.paid },
             { header: "Da fatturare", value: (intervention) => intervention.toInvoice },
+            { header: "Fatturato", value: (intervention) => intervention.invoiced },
             { header: "Creato il", value: (intervention) => intervention.createdAt },
         ],
         { timeZone }
@@ -379,6 +402,7 @@ const loadInterventionPrintContext = async (id: number) => {
             note: intervention.note,
             price: intervention.price,
             toInvoice: intervention.toInvoice,
+            invoiced: intervention.invoiced,
             deviceLine: customerDevice ? formatDeviceLine(customerDevice) : null,
             interventionDateLabel: formatDayLabel(intervention.interventionDate),
             startTime: intervention.startTime,
@@ -521,6 +545,7 @@ interventionsRouter.post(
             price: req.body.price ?? null,
             paid: req.body.paid ?? false,
             toInvoice: req.body.toInvoice ?? false,
+            invoiced: req.body.invoiced ?? false,
             status: req.body.status ?? "scheduled",
             customerId: req.body.customerId,
             collaboratorId: req.body.collaboratorId,
@@ -591,6 +616,8 @@ interventionsRouter.put(
         const nextEndTime = "endTime" in req.body ? (req.body.endTime ?? null) : existing.endTime;
         const nextProblem = "problem" in req.body ? (req.body.problem ?? null) : existing.problem;
         const nextStatus: InterventionStatus = req.body.status ?? existing.status;
+        const nextToInvoice = req.body.toInvoice ?? existing.toInvoice;
+        const nextInvoiced = req.body.invoiced ?? existing.invoiced;
         const nextDescription = "description" in req.body ? req.body.description || null : existing.description;
         const nextNote = "note" in req.body ? req.body.note || null : existing.note;
         const nextContractId = "contractId" in req.body ? (req.body.contractId ?? null) : existing.contractId;
@@ -604,6 +631,8 @@ interventionsRouter.put(
         const validationFailure = validateInterventionRow({
             type: nextType,
             status: nextStatus,
+            toInvoice: nextToInvoice,
+            invoiced: nextInvoiced,
             interventionDate: nextInterventionDate,
             description: nextDescription,
             problem: nextProblem,

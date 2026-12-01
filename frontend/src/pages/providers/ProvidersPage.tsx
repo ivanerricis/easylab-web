@@ -10,7 +10,6 @@ const ProvidersPage = () => {
     return (
         <SimpleEntityPage<ProviderDto, ProviderSubmitValues>
             title="Fornitori"
-            description="Gestisci i fornitori con cui il laboratorio stipula i contratti."
             createLabel="Crea nuovo fornitore"
             searchPlaceholder="Cerca fornitore..."
             entityLabel="fornitore"

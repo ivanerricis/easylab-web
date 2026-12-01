@@ -8,11 +8,20 @@ Un **intervento** è un lavoro che si programma o si registra, di solito fuori d
 | **Intervento da remoto** | Fai assistenza a distanza. |
 | **Consegna materiale** | Porti o consegni del materiale (cavi, alimentatori, un nuovo router…). |
 
-Ogni intervento passa per tre **stati**: **Programmato** (da fare), **In lavorazione** (iniziato) e **Completato** (finito).
+Ogni intervento ha uno di due **stati**: **Programmato** (da fare) e **Completato** (finito).
 
 ![L'elenco degli interventi](img/interventions-list.png)
 
-Il colore dell'ID dice lo stato: rosso = programmato, giallo = in lavorazione, verde = completato. Gli interventi di oggi compaiono anche nelle [notifiche](muoversi.md#le-notifiche) e nel [calendario](dashboard.md#il-calendario-degli-interventi).
+Il colore dell'ID dice a che punto è l'intervento, anche per pagamento e fattura, e sotto l'elenco una **legenda** lo ricorda:
+
+| Colore | Significato |
+|---|---|
+| **Rosso** | Programmato, oppure completato ma **non ancora pagato**. |
+| **Blu** | Pagato, senza fattura da emettere. |
+| **Giallo** | Pagato e **da fatturare**: la fattura non è ancora stata emessa. |
+| **Verde** | Pagato e **fatturato**. |
+
+Se un intervento è ancora **Programmato** resta rosso anche se è già segnato come pagato: lo stato viene prima. Gli interventi di oggi compaiono anche nelle [notifiche](muoversi.md#le-notifiche) e nel [calendario](dashboard.md#il-calendario-degli-interventi).
 
 ## Creare un intervento
 
@@ -37,13 +46,14 @@ Premi **Crea nuovo intervento** nell'elenco o **Nuovo intervento** nella dashboa
 
 **Stato e pagamento**
 
-- **Stato**: Programmato, In lavorazione o Completato.
+- **Stato**: Programmato o Completato.
 - **Prezzo**: facoltativo.
 - **Pagamento**: **Non pagato** o **Pagato**.
 - **Fatturazione**: **Non da fatturare** (la scelta normale) o **Da fatturare**, se per quel lavoro va emessa fattura. Sono due cose diverse: «Da fatturare» non vuol dire che sia stato pagato.
+- **Fattura emessa**: **Non fatturato** (la scelta normale) o **Fatturato**, quando la fattura è stata emessa. Si può segnare solo se l'intervento è **Da fatturare**: finché la fatturazione è «Non da fatturare» il controllo è spento, e togliendo «Da fatturare» torna da solo a «Non fatturato».
 
 !!! tip "Quando completare"
-    Puoi salvare un intervento **Programmato** o **In lavorazione** anche senza orari e senza la descrizione del lavoro fatto: li scrivi alla fine. Quando lo passi a **Completato**, invece, serve la descrizione di cosa è stato fatto (**Assistenza effettuata**, o i materiali consegnati) e, per gli interventi in sede e da remoto, anche gli orari: un intervento chiuso deve dire cosa è stato fatto e quando.
+    Puoi salvare un intervento **Programmato** anche senza orari e senza la descrizione del lavoro fatto: li scrivi alla fine. Quando lo passi a **Completato**, invece, serve la descrizione di cosa è stato fatto (**Assistenza effettuata**, o i materiali consegnati) e, per gli interventi in sede e da remoto, anche gli orari: un intervento chiuso deve dire cosa è stato fatto e quando.
 
 ## La scheda dell'intervento
 
@@ -51,7 +61,7 @@ Cliccando un intervento si apre la sua scheda.
 
 ![La scheda di un intervento](img/intervention-detail.png)
 
-In alto: **Stato**, **Tipo intervento**, **Data**, **Ora inizio** e **Ora fine**. Sotto, **Anagrafica** (cliente, telefono, collaboratore) e **Dettagli** (problema, assistenza effettuata, note, prezzo, pagamento, da fatturare, date).
+In alto: **Stato**, **Tipo intervento**, **Data**, **Ora inizio** e **Ora fine**. Sotto, **Anagrafica** (cliente, telefono, collaboratore) e **Dettagli** (problema, assistenza effettuata, note, prezzo, pagamento, da fatturare, fatturato, date).
 
 I pulsanti in alto: **ricarica**, **Modifica**, **Stampa**, **Email** ed **Elimina**.
 

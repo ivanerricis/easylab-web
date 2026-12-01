@@ -16,6 +16,8 @@ export type InterventionEntityDto = {
     paid: boolean;
     /** Indipendente da `paid`: dice se va emessa fattura, non se è stato incassato. */
     toInvoice: boolean;
+    /** Fattura già emessa: si può segnare solo se `toInvoice`. */
+    invoiced: boolean;
     status: InterventionStatus;
     interventionDate: string;
     startTime: string | null;
@@ -38,6 +40,7 @@ export type InterventionCreateInput = {
     price?: number | null;
     paid?: boolean;
     toInvoice?: boolean;
+    invoiced?: boolean;
     status?: InterventionStatus;
     customerId: number;
     collaboratorId: number;
@@ -70,6 +73,8 @@ export type ListInterventionsParams = {
     customerId?: number;
     /** Solo gli interventi imputati a quel contratto: lo usa la scheda del contratto. */
     contractId?: number;
+    /** `to_invoice`: solo i pagati, da fatturare e non ancora fatturati (la card della dashboard). */
+    billing?: "to_invoice";
     sortBy?: InterventionSortBy;
     sortOrder?: "asc" | "desc";
     /**
@@ -103,6 +108,7 @@ export async function listInterventions(params?: ListInterventionsParams) {
             collaboratorId: params.collaboratorId,
             customerId: params.customerId,
             contractId: params.contractId,
+            billing: params.billing,
             sortBy: params.sortBy,
             sortOrder: params.sortOrder,
         },
@@ -138,7 +144,7 @@ export const getInterventionPrintUrl = (id: number) => api.getUri({ url: `/inter
 /** Gli stessi filtri della lista, meno pagina e dimensione pagina: esporta tutto ciò che li passa. */
 export type InterventionExportParams = Pick<
     ListInterventionsParams,
-    "status" | "type" | "dateFrom" | "dateTo" | "collaboratorId" | "customerId"
+    "status" | "type" | "dateFrom" | "dateTo" | "collaboratorId" | "customerId" | "billing"
 >;
 
 export const getInterventionsExportUrl = (params?: InterventionExportParams) =>
@@ -151,6 +157,7 @@ export const getInterventionsExportUrl = (params?: InterventionExportParams) =>
             dateTo: params?.dateTo,
             collaboratorId: params?.collaboratorId,
             customerId: params?.customerId,
+            billing: params?.billing,
         },
     });
 
@@ -159,8 +166,9 @@ export const sendInterventionEmail = async (id: number) =>
 
 export type InterventionStatsDto = {
     scheduledCount: number;
-    inProgressCount: number;
     completedCount: number;
+    /** Pagati, da fatturare e non ancora fatturati: la card "Da fatturare" della dashboard. */
+    toInvoiceCount: number;
 };
 
 export const getInterventionStats = async () => (await api.get<InterventionStatsDto>("/interventions/stats")).data;

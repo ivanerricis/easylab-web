@@ -134,7 +134,7 @@ describe("ThemeSettingsSection", () => {
         expect(localStorage.getItem("easylab-web-corner-radius")).toBeNull();
     });
 
-    it("l'intensità delle righe marca la radice e l'anteprima mostra i tre stati", async () => {
+    it("l'intensità delle righe marca la radice e l'anteprima mostra i quattro colori", async () => {
         renderSection();
 
         await userEvent.click(option("Righe delle tabelle", "Intensa"));
@@ -142,7 +142,14 @@ describe("ThemeSettingsSection", () => {
         expect(root.getAttribute("data-table-row-intensity")).toBe("strong");
         expect(localStorage.getItem("easylab-web-table-row-intensity")).toBe("strong");
         const previewRows = card("Righe delle tabelle").getAllByRole("row");
-        expect(previewRows.map((row) => row.getAttribute("data-status-color"))).toEqual(["red", "yellow", "green"]);
+        expect(previewRows.map((row) => row.getAttribute("data-status-color"))).toEqual([
+            "red",
+            "blue",
+            "yellow",
+            "green",
+        ]);
+        // La prima cella porta `data-status-cell`: con "Celle ID" (di serie) è lei a colorarsi.
+        expect(previewRows.every((row) => row.firstElementChild?.hasAttribute("data-status-cell"))).toBe(true);
     });
 
     it("densità e dimensione del testo passano da attributi sulla radice", async () => {

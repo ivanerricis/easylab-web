@@ -150,7 +150,6 @@ const CustomersPage = () => {
         <div className="relative flex h-full min-h-0 w-full flex-col gap-4">
             <PageHeader
                 title="Clienti"
-                description="Gestisci i clienti del laboratorio."
                 // L'esportazione CSV sta in Impostazioni → Esportazione: è un'operazione
                 // sull'archivio, non una delle azioni quotidiane di questa pagina.
                 action={

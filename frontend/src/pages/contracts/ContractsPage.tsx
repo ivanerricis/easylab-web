@@ -90,7 +90,7 @@ const ContractsPage = () => {
 
     const handleCreateContract = async (values: ContractSubmitValues) => {
         await createContract(toContractCreatePayload(values));
-        await loadContracts();
+        void loadContracts();
     };
 
     return (

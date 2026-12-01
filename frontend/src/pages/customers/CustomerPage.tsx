@@ -186,13 +186,13 @@ const CustomerPage = () => {
 
     const handleCreateContract = async (values: ContractSubmitValues) => {
         await createContract(toContractCreatePayload(values));
-        await reloadContracts();
+        void reloadContracts();
     };
 
     // Il cliente è quello della scheda: il dialogo non lo chiede.
     const handleCreateDevice = async (values: CustomerDeviceSubmitValues) => {
         await createCustomerDevice({ ...values, customerId });
-        await reloadDevices();
+        void reloadDevices();
     };
 
     const handleRefresh = useCallback(async () => {

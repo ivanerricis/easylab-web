@@ -58,7 +58,7 @@ export const useReportRowActions = ({ onChanged }: ReportRowActionsOptions) => {
         // Niente ritocco della riga in pagina prima di ricaricare: la lista si ricarica subito
         // comunque (la riga può anche uscire dal filtro), e il ritocco copiava sul client regole
         // del server (il totale come prezzo interno più compenso del tecnico), mostrando per un istante una riga a metà.
-        await onChanged();
+        void onChanged();
     };
 
     const getRowActions = (row: ReportDto): RowAction[] => [

@@ -75,15 +75,122 @@ describe("MainSidebar", () => {
     it("le voci sono link alle sezioni, impostazioni comprese", async () => {
         renderSidebar("/dashboard");
 
-        expect(screen.getByRole("link", { name: "Tecnici esterni" })).toHaveAttribute("href", "/technicians");
-        expect(screen.getByRole("link", { name: "Contratti" })).toHaveAttribute("href", "/contracts");
-        expect(screen.getByRole("link", { name: "Fornitori" })).toHaveAttribute("href", "/providers");
+        expect(screen.getByRole("link", { name: "Clienti" })).toHaveAttribute("href", "/clients");
+        expect(screen.getByRole("link", { name: "Da acquistare" })).toHaveAttribute("href", "/purchases");
         expect(screen.getByRole("link", { name: "Impostazioni" })).toHaveAttribute("href", "/settings");
 
         await userEvent.click(screen.getByRole("link", { name: "Impostazioni" }));
 
         await waitFor(() => {
             expect(screen.getByRole("link", { name: "Impostazioni" })).toHaveAttribute("aria-current", "page");
+        });
+    });
+
+    it("«Da acquistare» sta subito sopra «Documentazione», in fondo alla barra", () => {
+        renderSidebar("/dashboard");
+
+        const footerLinks = screen
+            .getAllByRole("link")
+            .map((link) => link.textContent)
+            .slice(-3);
+
+        expect(footerLinks).toEqual(["Da acquistare", "Documentazione", "Impostazioni"]);
+    });
+
+    it("evidenzia «Da acquistare» quando è la pagina aperta", () => {
+        renderSidebar("/purchases");
+
+        expect(currentLinks().map((link) => link.textContent)).toEqual(["Da acquistare"]);
+    });
+
+    describe("gruppi", () => {
+        beforeEach(() => {
+            window.localStorage.clear();
+        });
+
+        it("le voci dirette restano fuori dai gruppi, i gruppi sono chiusi", () => {
+            renderSidebar("/dashboard");
+
+            for (const name of ["Dashboard", "Report", "Interventi", "Clienti"]) {
+                expect(screen.getByRole("link", { name })).toBeInTheDocument();
+            }
+
+            for (const name of ["Contratti", "Anagrafiche"]) {
+                expect(screen.getByRole("button", { name })).toHaveAttribute("aria-expanded", "false");
+            }
+
+            expect(screen.queryByRole("link", { name: "Tecnici esterni" })).not.toBeInTheDocument();
+            expect(screen.queryByRole("link", { name: "Fornitori" })).not.toBeInTheDocument();
+        });
+
+        it("si apre da solo il gruppo che contiene la pagina aperta, anche in una sottopagina", () => {
+            renderSidebar("/technicians/4");
+
+            expect(screen.getByRole("button", { name: "Anagrafiche" })).toHaveAttribute("aria-expanded", "true");
+            expect(screen.getByRole("button", { name: "Contratti" })).toHaveAttribute("aria-expanded", "false");
+            expect(currentLinks().map((link) => link.textContent)).toEqual(["Tecnici esterni"]);
+            expect(screen.getByRole("link", { name: "Collaboratori" })).toHaveAttribute("href", "/collaborators");
+            expect(screen.getByRole("link", { name: "Dispositivi" })).toHaveAttribute("href", "/devices");
+            expect(screen.getByRole("link", { name: "Difetti" })).toHaveAttribute("href", "/issues");
+        });
+
+        it("il gruppo dei contratti ha Contratti e Fornitori", async () => {
+            renderSidebar("/dashboard");
+
+            await userEvent.click(screen.getByRole("button", { name: "Contratti" }));
+
+            expect(screen.getByRole("link", { name: "Contratti" })).toHaveAttribute("href", "/contracts");
+            expect(screen.getByRole("link", { name: "Fornitori" })).toHaveAttribute("href", "/providers");
+        });
+
+        it("ricorda in localStorage se il gruppo è aperto, e lo rilegge al montaggio", async () => {
+            const { unmount } = renderSidebar("/dashboard");
+
+            await userEvent.click(screen.getByRole("button", { name: "Anagrafiche" }));
+            expect(window.localStorage.getItem("sidebar-group-directories")).toBe("open");
+
+            unmount();
+            renderSidebar("/dashboard");
+            expect(screen.getByRole("button", { name: "Anagrafiche" })).toHaveAttribute("aria-expanded", "true");
+
+            await userEvent.click(screen.getByRole("button", { name: "Anagrafiche" }));
+            expect(window.localStorage.getItem("sidebar-group-directories")).toBe("closed");
+        });
+
+        it("funziona anche se localStorage non è accessibile", async () => {
+            const getItem = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+                throw new Error("negato");
+            });
+            const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+                throw new Error("negato");
+            });
+
+            try {
+                renderSidebar("/dashboard");
+                await userEvent.click(screen.getByRole("button", { name: "Contratti" }));
+
+                expect(screen.getByRole("link", { name: "Fornitori" })).toBeInTheDocument();
+            } finally {
+                getItem.mockRestore();
+                setItem.mockRestore();
+            }
+        });
+
+        it("a barra ridotta a icone il gruppo apre un menu a lato con le sue voci", async () => {
+            renderWithProviders(
+                <SidebarProvider defaultOpen={false}>
+                    <MainSidebar />
+                </SidebarProvider>,
+                { route: "/dashboard" }
+            );
+
+            await userEvent.click(screen.getByRole("button", { name: "Anagrafiche" }));
+
+            expect(await screen.findByRole("menuitem", { name: "Tecnici esterni" })).toHaveAttribute(
+                "href",
+                "/technicians"
+            );
+            expect(screen.getByRole("menuitem", { name: "Difetti" })).toBeInTheDocument();
         });
     });
 

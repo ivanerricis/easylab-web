@@ -95,7 +95,7 @@ describe("providers router", () => {
         const response = await request(buildApp()).post("/api/providers").send(validBody);
 
         expect(response.status).toBe(201);
-        expect(createProvider).toHaveBeenCalledWith(validBody);
+        expect(createProvider).toHaveBeenCalledWith(validBody, expect.anything());
     });
 
     it.each([

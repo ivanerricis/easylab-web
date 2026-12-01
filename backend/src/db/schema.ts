@@ -463,6 +463,34 @@ export const customerDeviceTable = pgTable(
     ]
 );
 
+/**
+ * La lista condivisa «Da acquistare»: i materiali da comprare. Togliere una voce dalla lista non la
+ * cancella: valorizza `removed_at` (e `removed_by_user_id`), così resta nello storico e si può
+ * rimettere in lista; un job orario cancella davvero le voci tolte da più di N giorni
+ * (`services/purchaseRetention.ts`). Le FK verso `user` sono SET NULL: eliminare un utente non
+ * deve essere bloccato da una voce che ha aggiunto o tolto.
+ */
+export const purchaseItemTable = pgTable(
+    "purchase_item",
+    {
+        id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+        material: varchar("material", { length: 255 }).notNull(),
+        quantity: integer("quantity").notNull().default(1),
+        note: text("note"),
+        customerId: integer("customer_id").references(() => customerTable.id),
+        createdByUserId: integer("created_by_user_id").references(() => userTable.id, { onDelete: "set null" }),
+        removedAt: timestamp("removed_at", { withTimezone: true }),
+        removedByUserId: integer("removed_by_user_id").references(() => userTable.id, { onDelete: "set null" }),
+        ...timestamps,
+    },
+    (table) => [
+        index("purchase_item_customer_id_idx").on(table.customerId),
+        index("purchase_item_removed_at_idx").on(table.removedAt),
+        check("purchase_item_quantity_check", sql`${table.quantity} > 0`),
+        check("purchase_item_material_check", sql`length(trim(${table.material})) > 0`),
+    ]
+);
+
 export const contractTable = pgTable(
     "contract",
     {

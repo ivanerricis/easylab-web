@@ -28,6 +28,7 @@ const ProvidersPage = lazy(() => import("@/pages/providers/ProvidersPage"));
 const ProviderPage = lazy(() => import("./pages/providers/ProviderPage"));
 const DevicesPage = lazy(() => import("@/pages/devices/DevicesPage"));
 const IssuesPage = lazy(() => import("@/pages/issues/IssuesPage"));
+const PurchasesPage = lazy(() => import("@/pages/purchases/PurchasesPage"));
 const SettingsPage = lazy(() => import("./pages/settings/SettingsPage"));
 const NotFoundPage = lazy(() => import("@/pages/NotFoundPage"));
 
@@ -69,6 +70,7 @@ export function App() {
                                             <Route path="providers/:id" element={<ProviderPage />} />
                                             <Route path="devices" element={<DevicesPage />} />
                                             <Route path="issues" element={<IssuesPage />} />
+                                            <Route path="purchases" element={<PurchasesPage />} />
                                             <Route path="settings" element={<SettingsPage />} />
                                             <Route path="error" element={<UnhandledErrorPage />} />
                                             <Route path="*" element={<NotFoundPage />} />

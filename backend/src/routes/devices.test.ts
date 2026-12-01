@@ -87,7 +87,7 @@ describe("devices router", () => {
         const response = await request(buildApp()).post("/api/devices").send({ name: "Stampante" });
 
         expect(response.status).toBe(201);
-        expect(createDevice).toHaveBeenCalledWith({ name: "Stampante" });
+        expect(createDevice).toHaveBeenCalledWith({ name: "Stampante" }, expect.anything());
     });
 
     it("rifiuta la creazione con nome vuoto", async () => {

@@ -163,7 +163,7 @@ cls("issue", "Issue", C0, 200, [
     "+ created_at: datetime [1]",
     "+ updated_at: datetime",
 ])
-enum("paymethod", "PaymentMethod", C0, 370, ["non_paid", "cash", "card"])
+enum("paymethod", "PaymentMethod", C0, 340, ["non_paid", "cash", "card"])
 cls("report", "Report", C1, 40, [
     "+ id: int PK",
     "+ note: text",
@@ -293,6 +293,21 @@ cls("custdev", "CustomerDevice", CL, 490, [
     "+ updated_at: datetime",
     "+ customer_id: int FK [1]  {UQ con id}",
 ], color=NEW)
+# Lista condivisa «Da acquistare», sopra CustomerDevice (stessa colonna): la voce tolta resta nello
+# storico (removed_at) finché un job orario non la cancella. Le FK verso User (SET NULL) non hanno
+# una linea, perché User sta all'altro capo del diagramma: stanno nelle righe.
+cls("purchase", "PurchaseItem", CL, 240, [
+    "+ id: int PK",
+    "+ material: text [1]  {non vuoto}",
+    "+ quantity: int [1]  {> 0, di serie 1}",
+    "+ note: text",
+    "+ customer_id: int FK",
+    "+ created_by_user_id: int FK  {→ User, SET NULL}",
+    "+ removed_at: datetime  {NULL = in lista}",
+    "+ removed_by_user_id: int FK  {→ User, SET NULL}",
+    "+ created_at: datetime [1]",
+    "+ updated_at: datetime",
+])
 enum("custdevtype", "CustomerDeviceType", CL, 1120, ["pc_desktop", "server", "copier", "firewall", "cash_register"])
 cls("contdev", "ContractDevice", CL, 980, [
     "+ contract_id: int PK FK [1]",
@@ -428,6 +443,8 @@ edge("customer", "bottom", "contract", "top", mid("customer"), "1", "0..*")
 edge("provider", "right", "contract", "left", 900, "1", "0..*")
 edge("customer", "left", "custdev", "right", 600, "1", "0..*")
 edge("custdev", "bottom", "contdev", "top", mid("custdev"), "1", "0..*")
+# Dal lato alto di Customer, nel corridoio fra Report e Customer (y 470), fino a PurchaseItem.
+edge("customer", "top", "purchase", "right", C1 + 30, "0..1", "0..*", tgt_at=470, pts=[(C1 + 30, 470)])
 edge("contract", "left", "contdev", "right", 1044, "1", "0..*", style=COMPOSITION)
 edge("contract", "left", "signed", "right", 1085, "1", "0..1", style=COMPOSITION)
 edge("assistance", "top", "intervention", "bottom", C2 + 225, "0..1", "0..*", style=GREEN)

@@ -14,8 +14,11 @@ Il menu laterale ti porta a tutte le pagine:
 | **Tecnici esterni** | I tecnici esterni a cui si affida un lavoro. |
 | **Dispositivi** | L'elenco dei tipi di dispositivo (notebook, smartphone…). |
 | **Difetti** | L'elenco dei difetti più comuni. |
+| **Da acquistare** | La lista condivisa dei materiali da comprare, in fondo al menu. |
 | **Documentazione** | Apre questa guida. |
 | **Impostazioni** | Tema, sicurezza, e per l'amministratore la gestione del laboratorio. |
+
+Alcune voci stanno in due gruppi che si aprono e si chiudono con un clic sul nome: **Contratti** (Contratti e Fornitori) e **Anagrafiche** (Collaboratori, Tecnici esterni, Dispositivi e Difetti). Un gruppo si apre da solo quando sei in una delle sue pagine, e il menu ricorda come l'hai lasciato. Con il menu chiuso a icone, un clic sul gruppo apre un piccolo elenco a lato.
 
 Il pulsante con il quadrato in alto a sinistra **chiude o riapre** il menu per lasciare più spazio alla pagina. Sul telefono il menu compare sopra la pagina.
 

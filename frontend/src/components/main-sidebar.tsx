@@ -1,6 +1,13 @@
 import { brandName, brandSubtitle } from "@/lib/brand";
 import BrandLogo from "@/components/brand-logo";
 import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
     Sidebar,
     SidebarContent,
     SidebarFooter,
@@ -8,23 +15,33 @@ import {
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
+    SidebarMenuSub,
+    SidebarMenuSubButton,
+    SidebarMenuSubItem,
     useSidebar,
 } from "@/components/ui/sidebar";
+import { safeStorage } from "@/lib/safeStorage";
+import { cn } from "@/lib/utils";
 import {
     BookOpen,
     BookUser,
     Bug,
     Building2,
+    ChevronRight,
     ClipboardList,
+    Database,
     FileSignature,
     HardHat,
     Laptop,
     LayoutDashboard,
     Settings,
+    ShoppingCart,
     Users,
     Wrench,
     type LucideIcon,
 } from "lucide-react";
+import { Collapsible } from "radix-ui";
+import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
 // La guida per chi usa l'app, non la home del sito: la parte tecnica (server, backup) è per gli amministratori.
@@ -36,18 +53,46 @@ type SidebarItem = {
     icon: LucideIcon;
 };
 
-const sidebarItems: SidebarItem[] = [
+/** Un gruppo richiudibile: le sue voci stanno sotto un'unica voce, come «Contratti» o «Anagrafiche». */
+type SidebarGroupDef = {
+    /** Identifica il gruppo nella memoria dello stato aperto/chiuso. */
+    key: string;
+    label: string;
+    icon: LucideIcon;
+    items: SidebarItem[];
+};
+
+const isSidebarGroupDef = (entry: SidebarItem | SidebarGroupDef): entry is SidebarGroupDef => "items" in entry;
+
+// Voci dirette per ciò che si usa ogni giorno, due gruppi per il resto (variante «misto»).
+const sidebarEntries: (SidebarItem | SidebarGroupDef)[] = [
     { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
     { label: "Report", path: "/reports", icon: ClipboardList },
     { label: "Interventi", path: "/interventions", icon: HardHat },
     { label: "Clienti", path: "/clients", icon: Users },
-    { label: "Collaboratori", path: "/collaborators", icon: BookUser },
-    { label: "Tecnici esterni", path: "/technicians", icon: Wrench },
-    { label: "Contratti", path: "/contracts", icon: FileSignature },
-    { label: "Fornitori", path: "/providers", icon: Building2 },
-    { label: "Dispositivi", path: "/devices", icon: Laptop },
-    { label: "Difetti", path: "/issues", icon: Bug },
+    {
+        key: "contracts",
+        label: "Contratti",
+        icon: FileSignature,
+        items: [
+            { label: "Contratti", path: "/contracts", icon: FileSignature },
+            { label: "Fornitori", path: "/providers", icon: Building2 },
+        ],
+    },
+    {
+        key: "directories",
+        label: "Anagrafiche",
+        icon: Database,
+        items: [
+            { label: "Collaboratori", path: "/collaborators", icon: BookUser },
+            { label: "Tecnici esterni", path: "/technicians", icon: Wrench },
+            { label: "Dispositivi", path: "/devices", icon: Laptop },
+            { label: "Difetti", path: "/issues", icon: Bug },
+        ],
+    },
 ];
+
+const purchasesItem: SidebarItem = { label: "Da acquistare", path: "/purchases", icon: ShoppingCart };
 
 const isPathActive = (pathname: string, itemPath: string) => {
     if (pathname === itemPath) {
@@ -65,6 +110,125 @@ const isPathActive = (pathname: string, itemPath: string) => {
 const menuButtonClassName =
     "h-10 pointer-coarse:h-11 text-[0.9375rem] [&_svg]:size-5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:[&_svg]:size-4.5";
 
+const groupStorageKey = (key: string) => `sidebar-group-${key}`;
+
+/** Lo stato aperto/chiuso ricordato per il gruppo; senza memoria (o con l'accesso negato) è chiuso. */
+const readStoredOpen = (key: string) => safeStorage.get(groupStorageKey(key)) === "open";
+
+/**
+ * Un gruppo richiudibile. Si apre da solo quando contiene la pagina attiva (a ogni cambio di pagina
+ * dentro il gruppo, non solo al primo render) e ricorda in localStorage l'ultima scelta fatta a mano.
+ * Con la barra ridotta a icone non c'è spazio per le voci: il gruppo apre un menu a lato.
+ */
+const SidebarGroupMenu = ({
+    group,
+    pathname,
+    onNavigate,
+}: {
+    group: SidebarGroupDef;
+    pathname: string;
+    onNavigate: () => void;
+}) => {
+    const { state, isMobile } = useSidebar();
+    const containsActive = group.items.some((item) => isPathActive(pathname, item.path));
+    const [isOpen, setIsOpen] = useState(() => containsActive || readStoredOpen(group.key));
+    // Aggiustamento dello stato durante il render (non in un effetto): arrivando su una pagina del
+    // gruppo, anche da un link esterno o dalla ricerca, il gruppo si apre.
+    const [wasActive, setWasActive] = useState(containsActive);
+
+    if (containsActive !== wasActive) {
+        setWasActive(containsActive);
+
+        if (containsActive) {
+            setIsOpen(true);
+        }
+    }
+
+    const Icon = group.icon;
+    const isIconOnly = state === "collapsed" && !isMobile;
+
+    if (isIconOnly) {
+        return (
+            <SidebarMenuItem>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <SidebarMenuButton
+                            tooltip={group.label}
+                            isActive={containsActive}
+                            className={menuButtonClassName}
+                        >
+                            <Icon />
+                            <span className="sr-only">{group.label}</span>
+                        </SidebarMenuButton>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent side="right" align="start" className="w-auto min-w-44">
+                        <DropdownMenuLabel className="text-muted-foreground">{group.label}</DropdownMenuLabel>
+                        {group.items.map((item) => {
+                            const ItemIcon = item.icon;
+                            const active = isPathActive(pathname, item.path);
+
+                            return (
+                                <DropdownMenuItem key={item.path} asChild>
+                                    <Link to={item.path} aria-current={active ? "page" : undefined}>
+                                        <ItemIcon />
+                                        {item.label}
+                                    </Link>
+                                </DropdownMenuItem>
+                            );
+                        })}
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </SidebarMenuItem>
+        );
+    }
+
+    const handleOpenChange = (open: boolean) => {
+        setIsOpen(open);
+        safeStorage.set(groupStorageKey(group.key), open ? "open" : "closed");
+    };
+
+    return (
+        <Collapsible.Root asChild open={isOpen} onOpenChange={handleOpenChange}>
+            <SidebarMenuItem>
+                <Collapsible.Trigger asChild>
+                    {/* Chiuso, il gruppo con la pagina attiva dentro si evidenzia come una voce. */}
+                    <SidebarMenuButton isActive={containsActive && !isOpen} className={menuButtonClassName}>
+                        <Icon />
+                        <span>{group.label}</span>
+                        <ChevronRight
+                            aria-hidden="true"
+                            className={cn("ml-auto size-4! transition-transform", isOpen && "rotate-90")}
+                        />
+                    </SidebarMenuButton>
+                </Collapsible.Trigger>
+                <Collapsible.Content>
+                    <SidebarMenuSub>
+                        {group.items.map((item) => {
+                            const ItemIcon = item.icon;
+                            const active = isPathActive(pathname, item.path);
+
+                            return (
+                                <SidebarMenuSubItem key={item.path}>
+                                    <SidebarMenuSubButton asChild isActive={active}>
+                                        <Link
+                                            to={item.path}
+                                            onClick={onNavigate}
+                                            aria-current={active ? "page" : undefined}
+                                        >
+                                            <ItemIcon />
+                                            <span>{item.label}</span>
+                                        </Link>
+                                    </SidebarMenuSubButton>
+                                </SidebarMenuSubItem>
+                            );
+                        })}
+                    </SidebarMenuSub>
+                </Collapsible.Content>
+            </SidebarMenuItem>
+        </Collapsible.Root>
+    );
+};
+
 /**
  * Le voci sono link (`<a>` tramite `Link`), non pulsanti che chiamano `navigate`: così si
  * possono aprire in un'altra scheda con Ctrl+clic o con la rotella, e copiarne l'indirizzo.
@@ -75,6 +239,7 @@ const MainSidebar = () => {
     const { pathname } = useLocation();
     const { setOpenMobile } = useSidebar();
     const isSettingsActive = pathname.startsWith("/settings");
+    const isPurchasesActive = isPathActive(pathname, purchasesItem.path);
 
     // Su mobile la barra è un pannello sopra la pagina: scelta una voce, si chiude.
     const closeMobile = () => setOpenMobile(false);
@@ -98,25 +263,36 @@ const MainSidebar = () => {
 
             <SidebarContent className="p-2">
                 <SidebarMenu className="gap-0.5">
-                    {sidebarItems.map((item) => {
-                        const Icon = item.icon;
-                        const active = isPathActive(pathname, item.path);
+                    {sidebarEntries.map((entry) => {
+                        if (isSidebarGroupDef(entry)) {
+                            return (
+                                <SidebarGroupMenu
+                                    key={entry.key}
+                                    group={entry}
+                                    pathname={pathname}
+                                    onNavigate={closeMobile}
+                                />
+                            );
+                        }
+
+                        const Icon = entry.icon;
+                        const active = isPathActive(pathname, entry.path);
 
                         return (
-                            <SidebarMenuItem key={item.path}>
+                            <SidebarMenuItem key={entry.path}>
                                 <SidebarMenuButton
                                     asChild
-                                    tooltip={item.label}
+                                    tooltip={entry.label}
                                     isActive={active}
                                     className={menuButtonClassName}
                                 >
                                     <Link
-                                        to={item.path}
+                                        to={entry.path}
                                         onClick={closeMobile}
                                         aria-current={active ? "page" : undefined}
                                     >
                                         <Icon />
-                                        <span className="group-data-[collapsible=icon]:hidden">{item.label}</span>
+                                        <span className="group-data-[collapsible=icon]:hidden">{entry.label}</span>
                                     </Link>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
@@ -127,6 +303,24 @@ const MainSidebar = () => {
 
             <SidebarFooter className="border-t border-sidebar-border p-2">
                 <SidebarMenu className="gap-0.5">
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            tooltip={purchasesItem.label}
+                            isActive={isPurchasesActive}
+                            className={menuButtonClassName}
+                        >
+                            <Link
+                                to={purchasesItem.path}
+                                onClick={closeMobile}
+                                aria-current={isPurchasesActive ? "page" : undefined}
+                            >
+                                <purchasesItem.icon />
+                                <span className="group-data-[collapsible=icon]:hidden">{purchasesItem.label}</span>
+                            </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+
                     <SidebarMenuItem>
                         <SidebarMenuButton asChild tooltip="Documentazione" className={menuButtonClassName}>
                             <a href={DOCS_URL} target="_blank" rel="noopener noreferrer">

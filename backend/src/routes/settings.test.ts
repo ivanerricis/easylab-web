@@ -45,6 +45,10 @@ vi.mock("../services/logManager", () => ({
     readLogEntries: vi.fn().mockResolvedValue([]),
     setLogRetentionDays: vi.fn(),
 }));
+vi.mock("../services/purchaseRetention", () => ({
+    getPurchaseHistoryDays: vi.fn().mockResolvedValue(90),
+    setPurchaseHistoryDays: vi.fn(),
+}));
 vi.mock("../services/systemStatus", () => ({
     getSystemStatus: vi.fn().mockResolvedValue({
         disks: [
@@ -103,6 +107,7 @@ import {
     readLogEntries,
     setLogRetentionDays,
 } from "../services/logManager";
+import { getPurchaseHistoryDays, setPurchaseHistoryDays } from "../services/purchaseRetention";
 import { requestUpdateCheck } from "../services/updateManager";
 import { cancelScheduledUpdate, runUpdateNow, scheduleUpdate } from "../services/updateSchedule";
 
@@ -153,6 +158,7 @@ describe("settings router: permessi", () => {
         ["get", "/api/settings/logs"],
         ["get", "/api/settings/logs/retention"],
         ["put", "/api/settings/logs/retention"],
+        ["put", "/api/settings/purchases/retention"],
         ["get", "/api/settings/logs/failed-logins"],
         ["get", "/api/settings/email"],
         ["get", "/api/settings/update"],
@@ -171,14 +177,16 @@ describe("settings router: permessi", () => {
         expect(response.status).toBe(403);
     });
 
-    it.each(["/api/settings/company", "/api/settings/logo", "/api/settings/update-state"])(
-        "lascia leggere %s a chiunque sia autenticato",
-        async (path) => {
-            const response = await request(buildApp(false)).get(path);
+    it.each([
+        "/api/settings/company",
+        "/api/settings/logo",
+        "/api/settings/update-state",
+        "/api/settings/purchases/retention",
+    ])("lascia leggere %s a chiunque sia autenticato", async (path) => {
+        const response = await request(buildApp(false)).get(path);
 
-            expect(response.status).toBe(200);
-        }
-    );
+        expect(response.status).toBe(200);
+    });
 
     // La rotta esiste perché ogni scheda aperta sappia se un aggiornamento è in corso: deve
     // dire quello e basta, non diventare la versione libera di /update.
@@ -412,6 +420,39 @@ describe("settings router: conservazione dei log", () => {
 
         expect(response.status).toBe(400);
         expect(setLogRetentionDays).not.toHaveBeenCalled();
+    });
+});
+
+describe("settings router: storico di «Da acquistare»", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        vi.mocked(getPurchaseHistoryDays).mockResolvedValue(90);
+    });
+
+    it("la lettura è aperta a chiunque sia autenticato e restituisce i giorni", async () => {
+        const response = await request(buildApp(false)).get("/api/settings/purchases/retention");
+
+        expect(response.status).toBe(200);
+        expect(response.body).toEqual({ historyDays: 90 });
+    });
+
+    it("l'amministratore salva i giorni", async () => {
+        vi.mocked(setPurchaseHistoryDays).mockResolvedValue({ historyDays: 30 });
+
+        const response = await request(buildApp(true))
+            .put("/api/settings/purchases/retention")
+            .send({ historyDays: 30 });
+
+        expect(response.status).toBe(200);
+        expect(setPurchaseHistoryDays).toHaveBeenCalledWith(30);
+        expect(response.body).toEqual({ historyDays: 30 });
+    });
+
+    it.each([0, 366, 1.5, "tanti"])("rifiuta %s prima di chiamare il servizio", async (historyDays) => {
+        const response = await request(buildApp(true)).put("/api/settings/purchases/retention").send({ historyDays });
+
+        expect(response.status).toBe(400);
+        expect(setPurchaseHistoryDays).not.toHaveBeenCalled();
     });
 });
 

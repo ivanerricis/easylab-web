@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
     getSystemStatus: vi.fn(),
+    getPurchaseRetention: vi.fn(),
+    updatePurchaseRetention: vi.fn(),
 }));
 
 vi.mock("@/lib/api", async () => {
@@ -39,6 +41,8 @@ const status = {
 beforeEach(() => {
     vi.clearAllMocks();
     api.getSystemStatus.mockResolvedValue(status);
+    api.getPurchaseRetention.mockResolvedValue({ historyDays: 90 });
+    api.updatePurchaseRetention.mockImplementation(async (historyDays: number) => ({ historyDays }));
 });
 
 describe("SystemSettingsPanel", () => {
@@ -103,5 +107,31 @@ describe("SystemSettingsPanel", () => {
         await userEvent.click(screen.getByRole("button", { name: "Aggiorna stato del sistema" }));
 
         await waitFor(() => expect(api.getSystemStatus).toHaveBeenCalledTimes(2));
+    });
+
+    it("mostra i giorni di storico di «Da acquistare» e li salva", async () => {
+        renderWithProviders(<SystemSettingsPanel />);
+
+        const field = await screen.findByLabelText("Storico Da acquistare: giorni");
+        await waitFor(() => expect(field).toHaveValue(90));
+
+        await userEvent.clear(field);
+        await userEvent.type(field, "30");
+        await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+
+        await waitFor(() => expect(api.updatePurchaseRetention).toHaveBeenCalledWith(30));
+        expect(toast.success).toHaveBeenCalledWith("Conservazione dello storico aggiornata");
+    });
+
+    it.each(["0", "366"])("non salva un valore fuori da 1-365 (%s)", async (value) => {
+        renderWithProviders(<SystemSettingsPanel />);
+
+        const field = await screen.findByLabelText("Storico Da acquistare: giorni");
+        await waitFor(() => expect(field).toHaveValue(90));
+
+        await userEvent.clear(field);
+        await userEvent.type(field, value);
+
+        expect(screen.getByRole("button", { name: "Salva" })).toBeDisabled();
     });
 });

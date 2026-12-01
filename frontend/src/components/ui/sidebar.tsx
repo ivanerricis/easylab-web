@@ -462,6 +462,52 @@ function SidebarMenuButton({
     );
 }
 
+/**
+ * Le voci di un gruppo richiudibile: rientrate, con una linea a sinistra. Con la barra ridotta a
+ * icone spariscono (il gruppo apre un menu a lato, vedi `main-sidebar.tsx`).
+ */
+function SidebarMenuSub({ className, ...props }: React.ComponentProps<"ul">) {
+    return (
+        <ul
+            data-slot="sidebar-menu-sub"
+            data-sidebar="menu-sub"
+            className={cn(
+                "mt-0.5 ml-5 flex min-w-0 flex-col gap-0.5 border-l border-sidebar-border pl-2 group-data-[collapsible=icon]:hidden",
+                className
+            )}
+            {...props}
+        />
+    );
+}
+
+function SidebarMenuSubItem({ className, ...props }: React.ComponentProps<"li">) {
+    return (
+        <li data-slot="sidebar-menu-sub-item" className={cn("group/menu-sub-item relative", className)} {...props} />
+    );
+}
+
+function SidebarMenuSubButton({
+    asChild = false,
+    isActive = false,
+    className,
+    ...props
+}: React.ComponentProps<"a"> & { asChild?: boolean; isActive?: boolean }) {
+    const Comp = asChild ? Slot.Root : "a";
+
+    return (
+        <Comp
+            data-slot="sidebar-menu-sub-button"
+            data-sidebar="menu-sub-button"
+            data-active={isActive}
+            className={cn(
+                "flex h-9 min-w-0 cursor-pointer items-center gap-2 overflow-hidden rounded-md px-2 text-[0.9375rem] text-sidebar-foreground outline-hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:focus-outline pointer-coarse:h-11 data-active:bg-foreground/10 data-active:font-medium data-active:text-foreground [&>span:last-child]:truncate [&>svg]:size-4.5 [&>svg]:shrink-0",
+                className
+            )}
+            {...props}
+        />
+    );
+}
+
 export {
     Sidebar,
     SidebarContent,
@@ -474,6 +520,9 @@ export {
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
+    SidebarMenuSub,
+    SidebarMenuSubButton,
+    SidebarMenuSubItem,
     SidebarProvider,
     SidebarTrigger,
     useSidebar,

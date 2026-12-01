@@ -158,7 +158,7 @@ if [ -n "$SETTINGS_DIR" ]; then
     # (`backedUpDataEntries` in backend/src/services/backupFiles.ts): vanno tenute allineate.
     # Fino al 2026-09-14 qui mancava company-settings.json, e un ripristino da terminale
     # riportava i dati azienda ai valori iniziali.
-    for entry in email-settings.json backup-settings.json company-settings.json logo signed-contracts; do
+    for entry in email-settings.json backup-settings.json company-settings.json purchase-settings.json logo signed-contracts; do
         [ -e "$SETTINGS_DIR/$entry" ] || continue
         # Rimuove la voce esistente: senza, `docker compose cp` di una cartella
         # unirebbe il contenuto invece di sostituirlo.

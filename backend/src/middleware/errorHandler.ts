@@ -99,6 +99,11 @@ const FK_MESSAGES: Record<string, { onDeleteParent: string; onInvalidReference: 
         onDeleteParent: "Impossibile eliminare il cliente: ha ancora dei dispositivi collegati.",
         onInvalidReference: "Il cliente selezionato non esiste.",
     },
+    // Le FK verso `user` di purchase_item sono SET NULL: non possono mai respingere un'eliminazione.
+    purchase_item_customer_id_customer_id_fk: {
+        onDeleteParent: "Impossibile eliminare il cliente: è ancora indicato in «Da acquistare».",
+        onInvalidReference: "Il cliente selezionato non esiste.",
+    },
     // Chiave composta (customer_id, customer_device_id): oltre a un dispositivo inesistente, scatta
     // quando il dispositivo è di un altro cliente rispetto a quello del contratto.
     contract_device_customer_device_fk: {
@@ -161,6 +166,8 @@ const CHECK_MESSAGES: Record<string, string> = {
     assistance_package_check: "Pacchetto di ore non valido per questo tipo di assistenza",
     assistance_hours_alert_kind_check: "Tipo di avviso ore non valido",
     customer_device_type_check: "Tipo di dispositivo non valido",
+    purchase_item_quantity_check: "La quantità deve essere almeno 1",
+    purchase_item_material_check: "Il materiale non può essere vuoto",
     intervention_device_contract_check: "Il dispositivo si può indicare solo per un intervento con contratto",
 };
 

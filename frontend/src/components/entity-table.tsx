@@ -7,6 +7,7 @@ import {
     ContextMenuSeparator,
     ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useListScrollRestoration } from "@/hooks/useListScrollRestoration";
@@ -18,6 +19,8 @@ import { cn } from "@/lib/utils";
 import { ArrowDown, ArrowUp, ArrowUpDown, ExternalLink } from "lucide-react";
 import {
     memo,
+    useCallback,
+    useEffect,
     useId,
     useMemo,
     useRef,
@@ -138,6 +141,16 @@ type EntityTableProps<TRow> = {
      * coincide con quello del menu "Colonne". Facoltativa: senza, le intestazioni restano ferme.
      */
     onColumnMove?: (key: string, toIndex: number) => void;
+    /**
+     * Selezione multipla: con entrambe le prop compare una colonna di caselle davanti a tutte, con
+     * la casella «tutte» nell'intestazione (le righe caricate, non solo quelle già disegnate).
+     * La colonna sta fuori da `columns` di proposito: ridimensionamento, riordino e colonne
+     * nascoste non la toccano. Su mobile la casella sta nell'intestazione di ogni scheda.
+     */
+    selectedKeys?: ReadonlySet<React.Key>;
+    onSelectedKeysChange?: (keys: Set<React.Key>) => void;
+    /** Il nome della riga per l'etichetta della sua casella ("Seleziona Toner nero"). */
+    getRowSelectionLabel?: (row: TRow) => string;
 };
 
 /** Dove cade il rilascio rispetto alla colonna sotto il puntatore. */
@@ -162,6 +175,12 @@ const columnDropLineCss = (tableId: string, columnIndex: number, side: ColumnDro
 
 /** La colonna dei pulsanti: niente larghezza propria, si prende lo spazio che avanza. */
 const actionsColumnKey = "actions";
+
+/**
+ * La colonna delle caselle di selezione: ha una chiave sua solo per la misura delle larghezze
+ * (`useResizableColumns` si aspetta una cella d'intestazione per chiave), non è mai in `columns`.
+ */
+const selectColumnKey = "__select";
 
 /** La colonna dell'identificativo, che non deve mai finire troncata: vedi `idColumnClassName`. */
 const idColumnKey = "id";
@@ -197,6 +216,10 @@ type EntityTableRowProps<TRow> = {
     getRowStatusColor?: (row: TRow) => string;
     onRowOpen?: (row: TRow) => void;
     getRowActions?: (row: TRow) => RowAction[];
+    /** `undefined` = tabella senza selezione. Entra nel confronto del `memo`: cambia la casella. */
+    isSelected?: boolean;
+    onToggleSelected?: (rowKey: React.Key) => void;
+    selectionLabel?: string;
 };
 
 /**
@@ -218,7 +241,8 @@ const areRowPropsEqual = (prev: EntityTableRowProps<unknown>, next: EntityTableR
     prev.row === next.row &&
     prev.rowKey === next.rowKey &&
     prev.columns === next.columns &&
-    prev.isResizable === next.isResizable;
+    prev.isResizable === next.isResizable &&
+    prev.isSelected === next.isSelected;
 
 /**
  * Una riga della tabella, isolata in un componente a parte e avvolta in `memo`.
@@ -237,6 +261,9 @@ const EntityTableRowImpl = <TRow,>({
     getRowStatusColor,
     onRowOpen,
     getRowActions,
+    isSelected,
+    onToggleSelected,
+    selectionLabel,
 }: EntityTableRowProps<TRow>) => {
     // Il troncamento vale solo dove il contenuto è testo: nella cella delle azioni
     // `overflow: hidden` taglierebbe i contorni di focus dei pulsanti.
@@ -306,6 +333,15 @@ const EntityTableRowImpl = <TRow,>({
             onDoubleClick={handleRowDoubleClick}
             onKeyDown={handleRowKeyDown}
         >
+            {isSelected !== undefined ? (
+                <TableCell className="w-10 pr-0">
+                    <Checkbox
+                        checked={isSelected}
+                        onCheckedChange={() => onToggleSelected?.(rowKey)}
+                        aria-label={selectionLabel ?? "Seleziona riga"}
+                    />
+                </TableCell>
+            ) : null}
             {columns.map((column) => (
                 <TableCell
                     key={`${rowKey}-${column.key}`}
@@ -372,6 +408,9 @@ const EntityTable = <TRow,>({
     onSortChange,
     hiddenColumnKeys,
     onColumnMove,
+    selectedKeys,
+    onSelectedKeysChange,
+    getRowSelectionLabel,
 }: EntityTableProps<TRow>) => {
     const [draggedColumnKey, setDraggedColumnKey] = useState<string | null>(null);
     const [dropTarget, setDropTarget] = useState<ColumnDropTarget | null>(null);
@@ -396,7 +435,13 @@ const EntityTable = <TRow,>({
             ? allColumns.filter((column) => !effectiveHiddenKeys.includes(column.key))
             : allColumns;
     }, [allColumns, hiddenColumnKeys]);
-    const columnKeys = useMemo(() => columns.map((column) => column.key), [columns]);
+    const hasSelection = selectedKeys != null && onSelectedKeysChange != null;
+    // La colonna delle caselle ha una chiave sua solo per la misura delle larghezze: vedi `selectColumnKey`.
+    const columnKeys = useMemo(() => {
+        const keys = columns.map((column) => column.key);
+
+        return hasSelection ? [selectColumnKey, ...keys] : keys;
+    }, [columns, hasSelection]);
     // Le schede su mobile mostrano tutte le colonne tranne le azioni, senza il filtro del menu
     // "Colonne" (vedi il commento sulla prop `hiddenColumnKeys`): un `useMemo` a parte, e non
     // un `.filter` dentro il JSX, perché altrimenti ogni render di `EntityTable` produceva un
@@ -424,6 +469,48 @@ const EntityTable = <TRow,>({
         dataVersion: rows,
     });
     useListScrollRestoration({ anchorRef: tableRef, tableKey, isReady: !isInitialLoading && rows.length > 0 });
+
+    // Il gestore delle caselle è uno solo e stabile (le righe sono in `memo` e non lo confrontano):
+    // legge l'ultima selezione da un ref, aggiornato a ogni render.
+    const selectionRef = useRef({ selectedKeys, onSelectedKeysChange });
+    useEffect(() => {
+        selectionRef.current = { selectedKeys, onSelectedKeysChange };
+    });
+    const toggleRowSelected = useCallback((rowKey: React.Key) => {
+        const { selectedKeys: current, onSelectedKeysChange: notify } = selectionRef.current;
+
+        if (!current || !notify) {
+            return;
+        }
+
+        const next = new Set(current);
+
+        if (!next.delete(rowKey)) {
+            next.add(rowKey);
+        }
+
+        notify(next);
+    }, []);
+    const allRowKeys = useMemo(() => allRows.map((row) => getRowKey(row)), [allRows, getRowKey]);
+    const selectedCount = selectedKeys ? allRowKeys.filter((key) => selectedKeys.has(key)).length : 0;
+    const allSelected = allRowKeys.length > 0 && selectedCount === allRowKeys.length;
+    const toggleAllSelected = () => {
+        if (!onSelectedKeysChange || !selectedKeys) {
+            return;
+        }
+
+        const next = new Set(selectedKeys);
+
+        for (const key of allRowKeys) {
+            if (allSelected) {
+                next.delete(key);
+            } else {
+                next.add(key);
+            }
+        }
+
+        onSelectedKeysChange(next);
+    };
 
     // Un solo menu per tutta la tabella e non uno per riga (con "Tutte" sono migliaia): si ricorda
     // su quale riga si è cliccato, e le voci si calcolano all'apertura da `getRowActions`.
@@ -499,7 +586,7 @@ const EntityTable = <TRow,>({
                 <style>
                     {columnDropLineCss(
                         dragTableId,
-                        columns.findIndex((column) => column.key === dropTarget.key),
+                        columns.findIndex((column) => column.key === dropTarget.key) + (hasSelection ? 1 : 0),
                         dropTarget.side
                     )}
                 </style>
@@ -522,6 +609,7 @@ const EntityTable = <TRow,>({
             >
                 {isResizable ? (
                     <colgroup>
+                        {hasSelection ? <col style={{ width: getColumnWidth(selectColumnKey) }} /> : null}
                         {columns.map((column) => (
                             <col key={column.key} style={{ width: getColumnWidth(column.key) }} />
                         ))}
@@ -529,6 +617,16 @@ const EntityTable = <TRow,>({
                 ) : null}
                 <TableHeader className="w-full">
                     <TableRow>
+                        {hasSelection ? (
+                            <TableHead className="w-10 pr-0">
+                                <Checkbox
+                                    checked={allSelected ? true : selectedCount > 0 ? "indeterminate" : false}
+                                    onCheckedChange={toggleAllSelected}
+                                    disabled={allRowKeys.length === 0}
+                                    aria-label="Seleziona tutte le righe"
+                                />
+                            </TableHead>
+                        ) : null}
                         {columns.map((column) => {
                             const resizeHandleProps = getResizeHandleProps(column.key, column.header);
                             const sortKey = onSortChange ? column.sortKey : undefined;
@@ -695,6 +793,7 @@ const EntityTable = <TRow,>({
                             {isInitialLoading ? (
                                 Array.from({ length: visibleSkeletonRows }, (_, rowIndex) => (
                                     <TableRow key={`skeleton-${rowIndex}`}>
+                                        {hasSelection ? <TableCell /> : null}
                                         {columns.map((column) => (
                                             <TableCell key={`skeleton-${rowIndex}-${column.key}`}>
                                                 {column.key === actionsColumnKey ? (
@@ -708,7 +807,10 @@ const EntityTable = <TRow,>({
                                 ))
                             ) : rows.length === 0 ? (
                                 <TableRow>
-                                    <TableCell colSpan={columns.length} className="py-6 text-muted-foreground">
+                                    <TableCell
+                                        colSpan={columns.length + (hasSelection ? 1 : 0)}
+                                        className="py-6 text-muted-foreground"
+                                    >
                                         {/* Centrato nella parte visibile, non su tutta la tabella: con le
                                             colonne già misurate la tabella resta più larga del contenitore
                                             e `text-center` metteva il messaggio fuori dallo schermo.
@@ -737,6 +839,9 @@ const EntityTable = <TRow,>({
                                             getRowStatusColor={getRowStatusColor}
                                             onRowOpen={onRowOpen}
                                             getRowActions={getRowActions}
+                                            isSelected={hasSelection ? selectedKeys.has(rowKey) : undefined}
+                                            onToggleSelected={toggleRowSelected}
+                                            selectionLabel={getRowSelectionLabel?.(row)}
                                         />
                                     );
                                 })
@@ -783,6 +888,9 @@ const EntityTable = <TRow,>({
                 getStatusColor={getRowStatusColor}
                 renderActions={getRowActions ? (row) => <RowActionButtons actions={getRowActions(row)} /> : undefined}
                 onRowOpen={onRowOpen}
+                selectedKeys={hasSelection ? selectedKeys : undefined}
+                onToggleSelected={hasSelection ? toggleRowSelected : undefined}
+                getSelectionLabel={getRowSelectionLabel}
                 emptyMessage={emptyMessage}
                 loadError={loadError}
                 onRetry={onRetry}

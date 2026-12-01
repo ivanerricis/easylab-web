@@ -32,6 +32,7 @@ import {
     readLogEntries,
     setLogRetentionDays,
 } from "../services/logManager";
+import { getPurchaseHistoryDays, setPurchaseHistoryDays } from "../services/purchaseRetention";
 import { getSystemStatus } from "../services/systemStatus";
 import { getUpdateStatus, requestUpdateCheck } from "../services/updateManager";
 import {
@@ -197,6 +198,8 @@ const logEntriesQuerySchema = z
 
 const logRetentionSchema = z.object({ maxDays: z.coerce.number().int().min(1).max(90) }).strict();
 
+const purchaseRetentionSchema = z.object({ historyDays: z.coerce.number().int().min(1).max(365) }).strict();
+
 const failedLoginsQuerySchema = z.object({ limit: z.coerce.number().int().min(1).max(100).optional() }).strict();
 
 // Le uniche letture lasciate a chiunque sia autenticato: sono i dati che l'app mostra
@@ -208,6 +211,12 @@ settingsRouter.get("/company", async (_req, res) => {
 
 settingsRouter.get("/logo", async (_req, res) => {
     res.json(await getLogoStatus());
+});
+
+// Dopo quanti giorni le voci tolte da «Da acquistare» si cancellano da sole: la pagina lo scrive
+// sotto lo storico, per chiunque la usi. Solo la lettura; cambiarlo è dell'amministratore (PUT sotto).
+settingsRouter.get("/purchases/retention", async (_req, res) => {
+    res.json({ historyDays: await getPurchaseHistoryDays() });
 });
 
 // L'aggiornamento lo avvia un amministratore da un solo browser, ma ricostruisce i container
@@ -273,6 +282,18 @@ settingsRouter.put("/logs/retention", validate({ body: logRetentionSchema }), as
 
     res.json(await setLogRetentionDays(maxDays));
 });
+
+// La lettura sta più su, fra quelle aperte a tutti (serve alla nota della pagina «Da acquistare»).
+settingsRouter.put(
+    "/purchases/retention",
+    auditAs("modificata conservazione storico Da acquistare"),
+    validate({ body: purchaseRetentionSchema }),
+    async (req, res) => {
+        const { historyDays } = req.body as { historyDays: number };
+
+        res.json(await setPurchaseHistoryDays(historyDays));
+    }
+);
 
 // Anche questa prima di "/logs/:dayKey", per lo stesso motivo di "retention" qui sopra.
 settingsRouter.get("/logs/failed-logins", validate({ query: failedLoginsQuerySchema }), async (req, res) => {

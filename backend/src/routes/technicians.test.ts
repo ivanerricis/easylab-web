@@ -49,7 +49,7 @@ describe("technicians router", () => {
         const response = await request(buildApp()).post("/api/technicians").send({ firstName: "Luca" });
 
         expect(response.status).toBe(201);
-        expect(createTechnician).toHaveBeenCalledWith({ firstName: "Luca" });
+        expect(createTechnician).toHaveBeenCalledWith({ firstName: "Luca" }, expect.anything());
     });
 
     it("rifiuta la creazione con nome vuoto", async () => {

@@ -12,6 +12,7 @@ Ogni backup produce un archivio `db-backup-YYYYMMDD-HHMMSS.tar.gz`, **cifrato** 
 | `data/email-settings.json` | server SMTP, porta, utente, mittente, email per gli avvisi tecnici |
 | `data/backup-settings.json` | pianificazione, destinazione NAS, retention |
 | `data/company-settings.json` | dati azienda (nome, email, indirizzo, telefono) nell'intestazione dei PDF |
+| `data/purchase-settings.json` | giorni di conservazione dello storico di «Da acquistare» |
 | `data/logo/` | logo del laboratorio usato nei PDF |
 | `data/signed-contracts/` | i PDF dei contratti firmati caricati, uno per contratto (`<id>.pdf`); nel database ce n'è solo nome e dimensione |
 

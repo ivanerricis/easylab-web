@@ -1,6 +1,6 @@
 import { act, createEvent, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -836,4 +836,128 @@ describe("EntityTable: righe a blocchi", () => {
 
         expect(tableRowCount()).toBe(200);
     }, 30_000);
+});
+
+describe("EntityTable: selezione multipla", () => {
+    /** Una tabella con lo stato della selezione tenuto qui, come lo tiene la pagina. */
+    const SelectableTable = ({
+        initial = [],
+        onChange,
+        tableRows = rows,
+    }: {
+        initial?: number[];
+        onChange?: (keys: Set<React.Key>) => void;
+        tableRows?: Row[];
+    }) => {
+        const [selected, setSelected] = useState<ReadonlySet<React.Key>>(new Set(initial));
+
+        return (
+            <EntityTable<Row>
+                tableKey="test-selection"
+                columns={columns}
+                rows={tableRows}
+                getRowKey={(row) => row.id}
+                emptyMessage="Nessun elemento."
+                selectedKeys={selected}
+                onSelectedKeysChange={(keys) => {
+                    setSelected(keys);
+                    onChange?.(keys);
+                }}
+                getRowSelectionLabel={(row) => `Seleziona ${row.firstName}`}
+            />
+        );
+    };
+
+    const renderSelectable = (props: Parameters<typeof SelectableTable>[0] = {}) =>
+        render(<SelectableTable {...props} />, { wrapper: TestProviders });
+
+    it("senza le prop di selezione non compaiono caselle", () => {
+        renderTable();
+
+        expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    });
+
+    it("la casella davanti alla riga la seleziona e la deseleziona, e comunica la scelta", async () => {
+        const onChange = vi.fn();
+        renderSelectable({ onChange });
+        const table = screen.getByRole("table");
+
+        await userEvent.click(within(table).getByRole("checkbox", { name: "Seleziona Mario" }));
+        expect(onChange).toHaveBeenLastCalledWith(new Set([1]));
+        expect(within(table).getByRole("checkbox", { name: "Seleziona Mario" })).toBeChecked();
+        expect(within(table).getByRole("checkbox", { name: "Seleziona Anna" })).not.toBeChecked();
+
+        await userEvent.click(within(table).getByRole("checkbox", { name: "Seleziona Mario" }));
+        expect(onChange).toHaveBeenLastCalledWith(new Set());
+    });
+
+    it("la casella nell'intestazione seleziona e deseleziona tutte le righe", async () => {
+        const onChange = vi.fn();
+        renderSelectable({ onChange });
+        const table = screen.getByRole("table");
+
+        await userEvent.click(within(table).getByRole("checkbox", { name: "Seleziona tutte le righe" }));
+        expect(onChange).toHaveBeenLastCalledWith(new Set([1, 2]));
+
+        await userEvent.click(within(table).getByRole("checkbox", { name: "Seleziona tutte le righe" }));
+        expect(onChange).toHaveBeenLastCalledWith(new Set());
+    });
+
+    it("con una selezione parziale la casella «tutte» è indeterminata e un clic le seleziona tutte", async () => {
+        const onChange = vi.fn();
+        renderSelectable({ initial: [1], onChange });
+        const table = screen.getByRole("table");
+
+        expect(within(table).getByRole("checkbox", { name: "Seleziona tutte le righe" })).toHaveAttribute(
+            "aria-checked",
+            "mixed"
+        );
+
+        await userEvent.click(within(table).getByRole("checkbox", { name: "Seleziona tutte le righe" }));
+        expect(onChange).toHaveBeenLastCalledWith(new Set([1, 2]));
+    });
+
+    it("la colonna delle caselle sta fuori da `columns`: le altre intestazioni restano quelle di sempre", () => {
+        renderSelectable();
+        const table = screen.getByRole("table");
+
+        expect(
+            within(table)
+                .getAllByRole("columnheader")
+                .map((header) => header.textContent)
+        ).toEqual(["", "ID", "Nome", "Cognome", "Stato", "Email", "Azioni"]);
+    });
+
+    it("la riga ridisegna la sua casella quando cambia la selezione (confronto del memo)", async () => {
+        renderSelectable({ initial: [2] });
+        const table = screen.getByRole("table");
+
+        expect(within(table).getByRole("checkbox", { name: "Seleziona Anna" })).toBeChecked();
+        expect(within(table).getByRole("checkbox", { name: "Seleziona Mario" })).not.toBeChecked();
+
+        await userEvent.click(within(table).getByRole("checkbox", { name: "Seleziona Mario" }));
+
+        expect(within(table).getByRole("checkbox", { name: "Seleziona Mario" })).toBeChecked();
+        expect(within(table).getByRole("checkbox", { name: "Seleziona Anna" })).toBeChecked();
+    });
+
+    it("su mobile ogni scheda ha la sua casella, nell'intestazione", async () => {
+        const onChange = vi.fn();
+        renderSelectable({ onChange });
+        const cards = screen.getAllByRole("article");
+
+        expect(within(cards[0]).getByRole("checkbox", { name: "Seleziona Mario" })).toBeInTheDocument();
+
+        await userEvent.click(within(cards[1]).getByRole("checkbox", { name: "Seleziona Anna" }));
+        expect(onChange).toHaveBeenLastCalledWith(new Set([2]));
+        expect(within(screen.getAllByRole("article")[1]).getByRole("checkbox")).toBeChecked();
+    });
+
+    it("senza righe la casella «tutte» è spenta e il messaggio copre anche la colonna delle caselle", () => {
+        renderSelectable({ tableRows: [] });
+        const table = screen.getByRole("table");
+
+        expect(within(table).getByRole("checkbox", { name: "Seleziona tutte le righe" })).toBeDisabled();
+        expect(within(table).getByText("Nessun elemento.").closest("td")).toHaveAttribute("colspan", "7");
+    });
 });

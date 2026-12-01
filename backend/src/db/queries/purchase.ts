@@ -40,8 +40,8 @@ const selectPurchases = () =>
             removedAt: purchaseItemTable.removedAt,
             removedByUserId: purchaseItemTable.removedByUserId,
             removedBy: removedByUser.username,
-            createdAt: purchaseItemTable.created_at,
-            updatedAt: purchaseItemTable.updated_at,
+            created_at: purchaseItemTable.created_at,
+            updated_at: purchaseItemTable.updated_at,
         })
         .from(purchaseItemTable)
         .leftJoin(customerTable, eq(customerTable.id, purchaseItemTable.customerId))

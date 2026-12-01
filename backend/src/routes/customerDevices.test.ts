@@ -83,14 +83,18 @@ describe("customer devices router", () => {
             .send({ ...body, model: "", note: "" });
 
         expect(response.status).toBe(201);
-        expect(createCustomerDevice).toHaveBeenCalledWith({
-            type: "server",
-            name: "NAS ufficio",
-            serialNumber: "SN-1",
-            model: null,
-            note: null,
-            customerId: 3,
-        });
+        expect(createCustomerDevice).toHaveBeenCalledWith(
+            {
+                type: "server",
+                name: "NAS ufficio",
+                serialNumber: "SN-1",
+                model: null,
+                note: null,
+                customerId: 3,
+            },
+            // Il router passa anche la richiesta (serve a chi salva «aggiunto da»).
+            expect.anything()
+        );
     });
 
     it.each([

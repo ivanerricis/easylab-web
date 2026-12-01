@@ -197,6 +197,15 @@ export const getLogRetention = async () => (await api.get<LogRetentionDto>("/set
 export const updateLogRetention = async (maxDays: number) =>
     (await api.put<LogRetentionDto>("/settings/logs/retention", { maxDays })).data;
 
+export type PurchaseRetentionDto = { historyDays: number };
+
+/** Dopo quanti giorni le voci tolte da «Da acquistare» si cancellano da sole dallo storico. */
+export const getPurchaseRetention = async () =>
+    (await api.get<PurchaseRetentionDto>("/settings/purchases/retention")).data;
+
+export const updatePurchaseRetention = async (historyDays: number) =>
+    (await api.put<PurchaseRetentionDto>("/settings/purchases/retention", { historyDays })).data;
+
 export const listRecentFailedLogins = async (limit?: number) =>
     (await api.get<LogEntryDto[]>("/settings/logs/failed-logins", { params: { limit } })).data;
 

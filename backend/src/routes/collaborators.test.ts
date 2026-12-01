@@ -77,7 +77,7 @@ describe("collaborators router", () => {
         const response = await request(buildApp()).post("/api/collaborators").send({ firstName: "Mario" });
 
         expect(response.status).toBe(201);
-        expect(createCollaborator).toHaveBeenCalledWith({ firstName: "Mario" });
+        expect(createCollaborator).toHaveBeenCalledWith({ firstName: "Mario" }, expect.anything());
     });
 
     it("rifiuta la creazione con nome vuoto", async () => {

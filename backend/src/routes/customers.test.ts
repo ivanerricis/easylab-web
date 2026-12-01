@@ -145,7 +145,10 @@ describe("customers router", () => {
             .send({ firstName: "Mario", phoneNumber: "0212345678" });
 
         expect(response.status).toBe(201);
-        expect(createCustomer).toHaveBeenCalledWith({ firstName: "Mario", phoneNumber: "0212345678" });
+        expect(createCustomer).toHaveBeenCalledWith(
+            { firstName: "Mario", phoneNumber: "0212345678" },
+            expect.anything()
+        );
     });
 
     it("rifiuta la creazione con firstName vuoto", async () => {

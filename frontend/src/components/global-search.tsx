@@ -42,6 +42,7 @@ import {
     Laptop,
     Search,
     Settings,
+    ShoppingCart,
     User,
     Users,
     Wrench,
@@ -81,6 +82,7 @@ const pages: { label: string; path: string; icon: LucideIcon }[] = [
     { label: "Fornitori", path: "/providers", icon: Building2 },
     { label: "Dispositivi", path: "/devices", icon: Laptop },
     { label: "Difetti", path: "/issues", icon: Bug },
+    { label: "Da acquistare", path: "/purchases", icon: ShoppingCart },
     { label: "Impostazioni", path: "/settings", icon: Settings },
 ];
 

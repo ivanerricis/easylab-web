@@ -15,7 +15,7 @@ const listSkeletonKindForPath = (pathname: string): ListSkeletonKind => {
         return "full";
     }
 
-    if (/^\/(devices|issues)$/.test(pathname)) {
+    if (/^\/(devices|issues|purchases)$/.test(pathname)) {
         return "simple";
     }
 

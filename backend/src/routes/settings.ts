@@ -213,6 +213,12 @@ settingsRouter.get("/logo", async (_req, res) => {
     res.json(await getLogoStatus());
 });
 
+// Dopo quanti giorni le voci tolte da «Da acquistare» si cancellano da sole: la pagina lo scrive
+// sotto lo storico, per chiunque la usi. Solo la lettura; cambiarlo è dell'amministratore (PUT sotto).
+settingsRouter.get("/purchases/retention", async (_req, res) => {
+    res.json({ historyDays: await getPurchaseHistoryDays() });
+});
+
 // L'aggiornamento lo avvia un amministratore da un solo browser, ma ricostruisce i container
 // per tutti: chi sta lavorando altrove deve fermarsi e ricaricare, quindi ogni sessione
 // autenticata deve poter sapere se è in corso. Esce solo lo stato, la fase corrente e a che punto è la ricostruzione: commit installato, log e
@@ -277,11 +283,7 @@ settingsRouter.put("/logs/retention", validate({ body: logRetentionSchema }), as
     res.json(await setLogRetentionDays(maxDays));
 });
 
-// Quanti giorni restano nello storico di «Da acquistare» prima della cancellazione automatica.
-settingsRouter.get("/purchases/retention", async (_req, res) => {
-    res.json({ historyDays: await getPurchaseHistoryDays() });
-});
-
+// La lettura sta più su, fra quelle aperte a tutti (serve alla nota della pagina «Da acquistare»).
 settingsRouter.put(
     "/purchases/retention",
     auditAs("modificata conservazione storico Da acquistare"),

@@ -224,3 +224,25 @@ export type SignedContractDto = {
     sizeBytes: number;
     uploadedAt: string;
 };
+
+/**
+ * Una voce della lista condivisa «Da acquistare». Quando `removedAt` è valorizzato la voce è stata
+ * tolta dalla lista e sta nello storico, finché la pulizia automatica non la cancella.
+ */
+export type PurchaseItemDto = {
+    id: number;
+    material: string;
+    quantity: number;
+    note: string | null;
+    customerId: number | null;
+    /** Nome e cognome del cliente, se la voce ne ha uno. */
+    customer: string | null;
+    createdByUserId: number | null;
+    /** Lo username di chi l'ha aggiunta; `null` se l'utente è stato eliminato. */
+    createdBy: string | null;
+    removedAt: string | null;
+    removedByUserId: number | null;
+    removedBy: string | null;
+    createdAt: string;
+    updatedAt: string | null;
+};

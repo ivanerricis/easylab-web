@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { memo, useId, useMemo, useState, type ReactNode } from "react";
@@ -66,6 +67,13 @@ type EntityCardListProps<T> = {
     renderActions?: (row: T) => ReactNode;
     /** Apre la scheda della riga con un tap sulla card (su mobile non c'è il doppio click). */
     onRowOpen?: (row: T) => void;
+    /**
+     * Selezione multipla (la stessa di `EntityTable`): con `selectedKeys` e `onToggleSelected` ogni
+     * scheda ha la sua casella nell'intestazione, sopra al pulsante che apre la scheda.
+     */
+    selectedKeys?: ReadonlySet<React.Key>;
+    onToggleSelected?: (rowKey: React.Key) => void;
+    getSelectionLabel?: (row: T) => string;
     emptyMessage: string;
     /**
      * Il messaggio dell'ultimo caricamento fallito (`error` di `usePaginatedRows`): senza righe,
@@ -99,6 +107,10 @@ type EntityCardProps<T> = {
     statusColor?: string;
     renderActions?: (row: T) => ReactNode;
     onRowOpen?: (row: T) => void;
+    /** `undefined` = lista senza selezione. Entra nel confronto del `memo`: cambia la casella. */
+    isSelected?: boolean;
+    onToggleSelected?: (rowKey: React.Key) => void;
+    selectionLabel?: string;
 };
 
 /**
@@ -118,7 +130,8 @@ const areCardPropsEqual = (prev: EntityCardProps<unknown>, next: EntityCardProps
     prev.badgeColumn === next.badgeColumn &&
     prev.detailColumns === next.detailColumns &&
     prev.showIdAboveTitle === next.showIdAboveTitle &&
-    prev.statusColor === next.statusColor;
+    prev.statusColor === next.statusColor &&
+    prev.isSelected === next.isSelected;
 
 /**
  * Una scheda, isolata in un componente a parte e avvolta in `memo`: stessa ragione di
@@ -137,6 +150,10 @@ const EntityCardImpl = <T,>({
     statusColor,
     renderActions,
     onRowOpen,
+    rowKey,
+    isSelected,
+    onToggleSelected,
+    selectionLabel,
 }: EntityCardProps<T>) => {
     const status = isStatusColor(statusColor) ? statusStyles[statusColor] : null;
     // Ricalcolate solo quando `row` cambia, come `actionsNode` in `EntityTableRowImpl`: vedi il
@@ -176,18 +193,28 @@ const EntityCardImpl = <T,>({
             ) : null}
 
             <div className="flex items-start justify-between gap-3 px-4 pt-3.5">
-                <div className="flex min-w-0 flex-col items-start">
-                    {/* Il numero sopra il nome, in una pillola nel colore del testo: piccolo e
+                <div className="flex min-w-0 items-start gap-3">
+                    {isSelected !== undefined ? (
+                        // `relative z-10`: il pulsante steso su tutta la scheda non deve coprirla.
+                        <Checkbox
+                            checked={isSelected}
+                            onCheckedChange={() => onToggleSelected?.(rowKey)}
+                            aria-label={selectionLabel ?? "Seleziona riga"}
+                            className="relative z-10 mt-1"
+                        />
+                    ) : null}
+                    <div className="flex min-w-0 flex-col items-start">
+                        {/* Il numero sopra il nome, in una pillola nel colore del testo: piccolo e
                         grigio sotto il nome si perdeva, ed è ciò che si cerca per primo quando
                         il cliente al telefono dice "il report 3174". */}
-                    {showIdAboveTitle ? (
-                        <p className="mb-1 rounded-md bg-muted px-1.5 py-0.5 text-sm font-semibold text-foreground tabular-nums">
-                            #{idColumn?.render(row)}
-                        </p>
-                    ) : null}
-                    {/* `h2` e non `h3`: nelle liste il titolo sopra è l'`h1` della pagina, e un
+                        {showIdAboveTitle ? (
+                            <p className="mb-1 rounded-md bg-muted px-1.5 py-0.5 text-sm font-semibold text-foreground tabular-nums">
+                                #{idColumn?.render(row)}
+                            </p>
+                        ) : null}
+                        {/* `h2` e non `h3`: nelle liste il titolo sopra è l'`h1` della pagina, e un
                         salto di livello fa credere a chi naviga per titoli che manchi un pezzo. */}
-                    {/* Con `onRowOpen` la scheda si apre da un vero pulsante, steso su tutta la
+                        {/* Con `onRowOpen` la scheda si apre da un vero pulsante, steso su tutta la
                         scheda (la scheda è `relative`): l'`onClick` sull'`article` non si
                         raggiungeva da tastiera né con i comandi a scansione, e un tap qualunque
                         sulla scheda continua ad aprirla. Il pulsante è un fratello del titolo e
@@ -200,20 +227,21 @@ const EntityCardImpl = <T,>({
                         sopra con `relative z-10`, così il pulsante steso non li copre. Il focus è
                         disegnato con l'offset negativo: la scheda ha `overflow-hidden` e un
                         contorno esterno verrebbe tagliato. */}
-                    <h2
-                        id={titleId}
-                        className="text-base leading-snug font-semibold [overflow-wrap:anywhere] [&_a]:relative [&_a]:z-10 [&_button]:relative [&_button]:z-10"
-                    >
-                        {renderTitle()}
-                    </h2>
-                    {onRowOpen ? (
-                        <button
-                            type="button"
-                            aria-labelledby={titleId}
-                            onClick={() => onRowOpen(row)}
-                            className="absolute inset-0 cursor-pointer outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring)"
-                        />
-                    ) : null}
+                        <h2
+                            id={titleId}
+                            className="text-base leading-snug font-semibold [overflow-wrap:anywhere] [&_a]:relative [&_a]:z-10 [&_button]:relative [&_button]:z-10"
+                        >
+                            {renderTitle()}
+                        </h2>
+                        {onRowOpen ? (
+                            <button
+                                type="button"
+                                aria-labelledby={titleId}
+                                onClick={() => onRowOpen(row)}
+                                className="absolute inset-0 cursor-pointer outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring)"
+                            />
+                        ) : null}
+                    </div>
                 </div>
                 {badgeColumn ? (
                     <StatusBadge color={isStatusColor(statusColor) ? statusColor : undefined}>
@@ -320,6 +348,9 @@ const EntityCardList = <T,>({
     getStatusColor,
     renderActions,
     onRowOpen,
+    selectedKeys,
+    onToggleSelected,
+    getSelectionLabel,
     emptyMessage,
     loadError,
     onRetry,
@@ -391,6 +422,9 @@ const EntityCardList = <T,>({
                         statusColor={getStatusColor?.(row)}
                         renderActions={renderActions}
                         onRowOpen={onRowOpen}
+                        isSelected={selectedKeys ? selectedKeys.has(rowKey) : undefined}
+                        onToggleSelected={onToggleSelected}
+                        selectionLabel={getSelectionLabel?.(row)}
                     />
                 );
             })}

@@ -1,7 +1,7 @@
 import CustomerLink from "@/components/customer-link";
 import type { EntityColumn } from "@/components/entity-table";
 import HoverDetailCell from "@/components/hover-detail-cell";
-import { formatDateTime, formatEuro } from "@/lib/utils";
+import { DateTimeValue, MoneyValue, moneyColumnClassName } from "@/components/table-cells";
 import type { ReportDto } from "@/types/dtos";
 import { formatReportStatus } from "@/lib/reports";
 
@@ -43,7 +43,8 @@ export const technicianReportColumns: EntityColumn<ReportDto>[] = [
     {
         key: "technicianPrice",
         header: "Prezzo tecnico",
-        render: (row) => formatEuro(row.technicianPrice),
+        className: moneyColumnClassName,
+        render: (row) => <MoneyValue value={row.technicianPrice} />,
     },
     {
         key: "closed",
@@ -55,7 +56,7 @@ export const technicianReportColumns: EntityColumn<ReportDto>[] = [
     {
         key: "createdAt",
         header: "Creato il",
-        render: (row) => formatDateTime(row.createdAt),
+        render: (row) => <DateTimeValue value={row.createdAt} />,
     },
     {
         key: "actions",

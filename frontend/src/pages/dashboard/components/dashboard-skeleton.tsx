@@ -24,7 +24,6 @@ const DashboardSkeleton = () => (
         <div aria-hidden="true" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <div className="flex min-w-0 flex-1 flex-col">
                 <Skeleton className="h-8 w-40" />
-                <Skeleton className="hidden h-6 w-80 max-w-full lg:block" />
             </div>
             <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-start">
                 <Skeleton className="size-10" />

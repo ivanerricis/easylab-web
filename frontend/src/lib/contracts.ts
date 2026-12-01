@@ -8,7 +8,7 @@ import type {
     ContractType,
     InterventionType,
 } from "@/types/dtos";
-import type { StatusColor } from "@/lib/statusColors";
+import type { StatusKey } from "@/lib/statusColors";
 
 export const contractTypeOptions: { value: ContractType; label: string }[] = [
     { value: "assistance", label: "Assistenza" },
@@ -114,15 +114,15 @@ export const formatContractPackage = (contract: Pick<ContractDto, "assistance">)
  * nelle altre liste è sempre colorata. Annullato e scaduto sono rossi tutti e due: in entrambi i
  * casi il contratto non conta più.
  */
-export const contractStatusColor = (value: ContractEffectiveStatus): StatusColor => {
+export const contractStatusColor = (value: ContractEffectiveStatus): StatusKey => {
     switch (value) {
         case "active":
-            return "green";
+            return "contract.active";
         case "draft":
-            return "yellow";
+            return "contract.draft";
         case "expired":
         case "cancelled":
-            return "red";
+            return "contract.ended";
     }
 };
 

@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
-import { statusStyles, type StatusColor } from "@/lib/statusColors";
+import { useResolveStatusColor } from "@/components/status-colors-context";
+import { statusStyles, type StatusColor, type StatusKey } from "@/lib/statusColors";
 import { cn } from "@/lib/utils";
 
 type StatusBadgeProps = {
-    /** Senza colore il badge resta neutro. */
-    color?: StatusColor;
+    /** Un colore, o il significato dello stato (`intervention.unpaid`) che ne sceglie uno. Senza, il badge resta neutro. */
+    color?: StatusColor | StatusKey;
     /** `lg` è la card di stato in cima alle schede di report e intervento. */
     size?: "sm" | "lg";
     className?: string;
@@ -17,7 +18,9 @@ type StatusBadgeProps = {
  * invece di tre mappe di colori diverse.
  */
 const StatusBadge = ({ color, size = "sm", className, children }: StatusBadgeProps) => {
-    const style = color ? statusStyles[color] : null;
+    const resolveStatusColor = useResolveStatusColor();
+    const resolved = resolveStatusColor(color);
+    const style = resolved ? statusStyles[resolved] : null;
 
     return (
         <span

@@ -49,6 +49,11 @@ vi.mock("../services/purchaseRetention", () => ({
     getPurchaseHistoryDays: vi.fn().mockResolvedValue(90),
     setPurchaseHistoryDays: vi.fn(),
 }));
+vi.mock("../services/statusColors", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("../services/statusColors")>()),
+    getStatusColors: vi.fn(),
+    setStatusColors: vi.fn(),
+}));
 vi.mock("../services/systemStatus", () => ({
     getSystemStatus: vi.fn().mockResolvedValue({
         disks: [
@@ -108,6 +113,7 @@ import {
     setLogRetentionDays,
 } from "../services/logManager";
 import { getPurchaseHistoryDays, setPurchaseHistoryDays } from "../services/purchaseRetention";
+import { defaultStatusColors, getStatusColors, setStatusColors } from "../services/statusColors";
 import { requestUpdateCheck } from "../services/updateManager";
 import { cancelScheduledUpdate, runUpdateNow, scheduleUpdate } from "../services/updateSchedule";
 
@@ -159,6 +165,7 @@ describe("settings router: permessi", () => {
         ["get", "/api/settings/logs/retention"],
         ["put", "/api/settings/logs/retention"],
         ["put", "/api/settings/purchases/retention"],
+        ["put", "/api/settings/status-colors"],
         ["get", "/api/settings/logs/failed-logins"],
         ["get", "/api/settings/email"],
         ["get", "/api/settings/update"],
@@ -182,6 +189,7 @@ describe("settings router: permessi", () => {
         "/api/settings/logo",
         "/api/settings/update-state",
         "/api/settings/purchases/retention",
+        "/api/settings/status-colors",
     ])("lascia leggere %s a chiunque sia autenticato", async (path) => {
         const response = await request(buildApp(false)).get(path);
 
@@ -453,6 +461,44 @@ describe("settings router: storico di «Da acquistare»", () => {
 
         expect(response.status).toBe(400);
         expect(setPurchaseHistoryDays).not.toHaveBeenCalled();
+    });
+});
+
+describe("settings router: colori di stato", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        vi.mocked(getStatusColors).mockResolvedValue(defaultStatusColors);
+    });
+
+    it("la lettura è aperta a chiunque sia autenticato", async () => {
+        const response = await request(buildApp(false)).get("/api/settings/status-colors");
+
+        expect(response.status).toBe(200);
+        expect(response.body).toEqual(defaultStatusColors);
+    });
+
+    it("l'amministratore salva una scelta", async () => {
+        vi.mocked(setStatusColors).mockResolvedValue({ ...defaultStatusColors, "report.open": "violet" });
+
+        const response = await request(buildApp(true))
+            .put("/api/settings/status-colors")
+            .send({ "report.open": "violet" });
+
+        expect(response.status).toBe(200);
+        expect(setStatusColors).toHaveBeenCalledWith({ "report.open": "violet" });
+        expect(response.body["report.open"]).toBe("violet");
+    });
+
+    it.each([
+        { "report.open": "fucsia" },
+        { "report.sconosciuto": "red" },
+        { "report.open": 3 },
+        { "report.open": null },
+    ])("rifiuta %j prima di chiamare il servizio", async (body) => {
+        const response = await request(buildApp(true)).put("/api/settings/status-colors").send(body);
+
+        expect(response.status).toBe(400);
+        expect(setStatusColors).not.toHaveBeenCalled();
     });
 });
 

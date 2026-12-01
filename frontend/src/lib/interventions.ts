@@ -1,6 +1,6 @@
 import type { InterventionDto, InterventionStatus, InterventionType } from "@/types/dtos";
 import { formatDateISO, formatYesNo } from "@/lib/utils";
-import type { StatusColor } from "@/lib/statusColors";
+import type { StatusKey } from "@/lib/statusColors";
 
 export const interventionTypeOptions: { value: InterventionType; label: string }[] = [
     { value: "material_delivery", label: "Consegna materiale" },
@@ -51,16 +51,16 @@ export const fromLegacyInterventionValue = (value: string | null) =>
  */
 export const getInterventionRowColor = (
     row: Pick<InterventionDto, "status" | "paid" | "toInvoice" | "invoiced">
-): StatusColor => {
+): StatusKey => {
     if (row.status === "scheduled" || !row.paid) {
-        return "red";
+        return "intervention.unpaid";
     }
 
     if (!row.toInvoice) {
-        return "blue";
+        return "intervention.paidNoInvoice";
     }
 
-    return row.invoiced ? "green" : "yellow";
+    return row.invoiced ? "intervention.invoiced" : "intervention.toInvoice";
 };
 export const formatInterventionType = (value: InterventionType) =>
     interventionTypeOptions.find((option) => option.value === value)?.label ?? value;

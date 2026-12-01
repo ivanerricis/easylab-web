@@ -12,7 +12,7 @@ Ogni intervento ha uno di due **stati**: **Programmato** (da fare) e **Completat
 
 ![L'elenco degli interventi](img/interventions-list.png)
 
-Il colore dell'ID dice a che punto è l'intervento, anche per pagamento e fattura, e sotto l'elenco una **legenda** lo ricorda:
+Il colore dell'ID dice a che punto è l'intervento, anche per pagamento e fattura, e sotto l'elenco una **legenda** lo ricorda. Questi sono i colori di serie; l'amministratore può cambiarli in [Impostazioni → Colori di stato](impostazioni.md#colori-di-stato).
 
 | Colore | Significato |
 |---|---|

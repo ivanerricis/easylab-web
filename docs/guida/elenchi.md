@@ -31,17 +31,22 @@ Il pulsante **Colonne** apre un menu con la spunta su ogni colonna: togli quelle
 
 Puoi anche cambiare l'**ordine delle colonne**: trascina l'intestazione di una colonna dove la vuoi, oppure usa le frecce **su** e **giù** accanto a ogni voce del menu **Colonne**. **Ripristina ordine** riporta l'ordine di partenza. L'ordine resta salvato in quel browser.
 
+Per **allargare o stringere** una colonna passa il mouse sull'intestazione: a destra di ogni colonna compare un trattino. Trascinalo; diventa blu quando ci sei sopra.
+
 ![Il menu delle colonne](img/reports-columns.png)
 
 ## Colori e dettagli
 
-- Il **colore dell'ID** a sinistra di ogni riga dice lo stato, e sotto la tabella una **legenda** lo ricorda. Nei report: **rosso** = aperto, **verde** = chiuso. Nei contratti: **verde** = attivo, **giallo** = bozza, **rosso** = scaduto o annullato. Negli interventi il colore dipende anche da pagamento e fattura: **rosso** = programmato o da incassare, **blu** = pagato senza fattura, **giallo** = pagato da fatturare, **verde** = pagato e fatturato (vedi [Interventi](interventi.md)).
+- Le tabelle sono leggere: intestazione bianca con un bordo colorato intorno, solo linee orizzontali sottili e la riga sotto il mouse che si evidenzia. I **prezzi** sono allineati a destra, un valore **vuoto** si vede come «—» in grigio, **Sì** e **No** restano parole, il **metodo di pagamento** è una piccola etichetta e nelle date l'**ora** è in grigio dopo il giorno.
+- Il **colore dell'ID** a sinistra di ogni riga dice lo stato, e sotto la tabella una **legenda** lo ricorda. I colori qui sotto sono quelli di serie: l'amministratore può cambiarli in [Impostazioni → Tema](impostazioni.md#colori-di-stato). Nei report: **rosso** = aperto, **verde** = chiuso. Nei contratti: **verde** = attivo, **giallo** = bozza, **rosso** = scaduto o annullato. Negli interventi il colore dipende anche da pagamento e fattura: **rosso** = programmato o da incassare, **blu** = pagato senza fattura, **giallo** = pagato da fatturare, **verde** = pagato e fatturato (vedi [Interventi](interventi.md)).
 - Il **nome del cliente** è un collegamento: cliccandolo si apre la sua scheda.
 - Nei report, passando il mouse sul **difetto** compare la descrizione del problema.
 
 ## Le azioni di riga
 
-A destra di ogni riga ci sono i pulsanti per **modificare** (matita), **stampare** (stampante) ed **eliminare** (cestino). Negli interventi c'è anche la **busta** per inviare l'email. Cliccando la riga (o l'ID) si apre la **scheda** con tutti i dettagli.
+A destra di ogni riga c'è la colonna **Azioni**. Di serie mostra un solo pulsante **⋯** (**Azioni riga**): premilo e si apre un menu con **Apri** e le azioni della riga (modificare, stampare, inviare l'email, e in fondo, separato, eliminare). Sono le stesse voci che compaiono con il **tasto destro** sulla riga.
+
+Se preferisci avere tutti i pulsanti a portata di clic (matita per **modificare**, stampante per **stampare**, cestino per **eliminare**, e negli interventi la **busta** per l'email), spunta **Azioni** nel menu **Colonne**. La colonna non sparisce mai: togliendo la spunta torna il solo **⋯**. Cliccando la riga (o l'ID) si apre la **scheda** con tutti i dettagli.
 
 ![Le azioni di riga](img/reports-actions.png)
 

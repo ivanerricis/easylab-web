@@ -1,0 +1,146 @@
+import { useState } from "react";
+import { Check, RotateCcw } from "lucide-react";
+import { toast } from "sonner";
+import { SettingsCard, SettingsGroup } from "@/components/settings/settingsUi";
+import StatusLegend from "@/components/status-legend";
+import { useStatusColors } from "@/components/status-colors-context";
+import { useAuth } from "@/components/use-auth";
+import { Button } from "@/components/ui/button";
+import { updateStatusColorSettings } from "@/lib/api/settings";
+import { getApiErrorMessage } from "@/lib/api/errors";
+import {
+    defaultStatusColors,
+    statusColorLabels,
+    statusColorNames,
+    statusStyles,
+    toStatusColorMap,
+    type StatusColor,
+    type StatusColorMap,
+    type StatusKey,
+} from "@/lib/statusColors";
+import { contractLegend, interventionLegend, reportLegend, type StatusLegendItem } from "@/lib/statusLegends";
+import { cn } from "@/lib/utils";
+
+const groups: { title: string; legend: StatusLegendItem[] }[] = [
+    { title: "Interventi", legend: interventionLegend },
+    { title: "Report", legend: reportLegend },
+    { title: "Contratti", legend: contractLegend },
+];
+
+/** La scelta del colore di un significato: otto pallini, uno solo attivo. */
+const SwatchPicker = ({
+    label,
+    value,
+    disabled,
+    onChange,
+}: {
+    label: string;
+    value: StatusColor;
+    disabled: boolean;
+    onChange: (color: StatusColor) => void;
+}) => (
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5">
+        {statusColorNames.map((color) => (
+            <button
+                key={color}
+                type="button"
+                role="radio"
+                aria-checked={value === color}
+                aria-label={statusColorLabels[color]}
+                title={statusColorLabels[color]}
+                disabled={disabled}
+                onClick={() => onChange(color)}
+                className={cn(
+                    "flex size-7 items-center justify-center rounded-full ring-offset-2 ring-offset-card transition-shadow outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
+                    statusStyles[color].dot,
+                    value === color ? "ring-2 ring-foreground" : !disabled && "hover:ring-2 hover:ring-foreground/40"
+                )}
+            >
+                {value === color ? <Check aria-hidden="true" className="size-4 text-white" strokeWidth={3} /> : null}
+            </button>
+        ))}
+    </div>
+);
+
+/**
+ * I colori di stato di interventi, report e contratti. Li sceglie l'amministratore e valgono per
+ * tutti; gli altri utenti vedono la scelta ma non la cambiano. Ogni modifica si salva subito: la
+ * legenda sotto ogni gruppo è la stessa che compare sopra le tabelle, quindi è anche l'anteprima.
+ */
+const StatusColorsCard = () => {
+    const { user } = useAuth();
+    const { colors, setColors } = useStatusColors();
+    const [isSaving, setIsSaving] = useState(false);
+    const canEdit = user?.isAdmin === true;
+
+    const save = async (next: StatusColorMap, payload: Record<string, string>) => {
+        const previous = colors;
+        setColors(next);
+        setIsSaving(true);
+
+        try {
+            setColors(toStatusColorMap(await updateStatusColorSettings(payload)));
+        } catch (error) {
+            setColors(previous);
+            toast.error(getApiErrorMessage(error, "Impossibile salvare i colori di stato"));
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    const handleChange = (key: StatusKey, color: StatusColor) => {
+        if (colors[key] !== color) {
+            void save({ ...colors, [key]: color }, { [key]: color });
+        }
+    };
+
+    return (
+        <SettingsCard
+            title="Colori di stato"
+            description={
+                canEdit
+                    ? "Il colore di ogni stato di interventi, report e contratti, per tutti gli utenti."
+                    : "I colori degli stati, scelti dall'amministratore. Qui si possono solo vedere."
+            }
+            action={
+                canEdit ? (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        disabled={isSaving}
+                        onClick={() => void save({ ...defaultStatusColors }, { ...defaultStatusColors })}
+                    >
+                        <RotateCcw className="size-4" />
+                        Ripristina predefiniti
+                    </Button>
+                ) : undefined
+            }
+        >
+            <div className="grid gap-4">
+                {groups.map((group) => (
+                    <SettingsGroup key={group.title} title={group.title}>
+                        <div className="grid gap-3">
+                            {group.legend.map((item) => (
+                                <div
+                                    key={item.key}
+                                    className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
+                                >
+                                    <span className="text-sm">{item.label}</span>
+                                    <SwatchPicker
+                                        label={item.label}
+                                        value={colors[item.key]}
+                                        disabled={!canEdit || isSaving}
+                                        onChange={(color) => handleChange(item.key, color)}
+                                    />
+                                </div>
+                            ))}
+                        </div>
+                        <StatusLegend items={group.legend} className="mt-3 border-t pt-3" />
+                    </SettingsGroup>
+                ))}
+            </div>
+        </SettingsCard>
+    );
+};
+
+export default StatusColorsCard;

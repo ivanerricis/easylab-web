@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import AppErrorBoundary from "@/components/app-error-boundary";
 import { ThemeProvider } from "./components/theme-provider";
 import { AuthProvider } from "./components/auth-provider";
+import { StatusColorsProvider } from "./components/status-colors-provider";
 import { BusyGuardProvider } from "@/components/busy-guard-provider";
 import RequireAuth from "@/components/require-auth";
 import { Toaster } from "./components/ui/sonner";
@@ -42,42 +43,44 @@ export function App() {
                 <BrowserRouter>
                     <AppErrorBoundary>
                         <AuthProvider>
-                            <Suspense fallback={<LoadingPage />}>
-                                <Routes>
-                                    <Route path="/login" element={<LoginPage />} />
-                                    <Route element={<RequireAuth />}>
-                                        <Route path="/" element={<MainLayout />}>
-                                            <Route index element={<Navigate to="/dashboard" replace />} />
-                                            <Route path="dashboard" element={<DashboardPage />} />
-                                            <Route path="reports" element={<ReportsPage />} />
-                                            <Route path="reports/:id" element={<ReportPage />} />
-                                            <Route path="interventions" element={<InterventionsPage />} />
-                                            <Route path="interventions/:id" element={<InterventionPage />} />
-                                            <Route path="clients" element={<CustomersPage />} />
-                                            <Route path="clients/:id" element={<CustomerPage />} />
-                                            {/* Stessa pagina, tab degli interventi: vedi `CustomerPage`. */}
-                                            <Route path="clients/:id/interventions" element={<CustomerPage />} />
-                                            {/* E tab dei contratti. */}
-                                            <Route path="clients/:id/contracts" element={<CustomerPage />} />
-                                            <Route path="clients/:id/devices" element={<CustomerPage />} />
-                                            <Route path="collaborators" element={<CollaboratorsPage />} />
-                                            <Route path="collaborators/:id" element={<CollaboratorPage />} />
-                                            <Route path="technicians" element={<TechnicianPage />} />
-                                            <Route path="technicians/:id" element={<SingleTechnicianPage />} />
-                                            <Route path="contracts" element={<ContractsPage />} />
-                                            <Route path="contracts/:id" element={<ContractPage />} />
-                                            <Route path="providers" element={<ProvidersPage />} />
-                                            <Route path="providers/:id" element={<ProviderPage />} />
-                                            <Route path="devices" element={<DevicesPage />} />
-                                            <Route path="issues" element={<IssuesPage />} />
-                                            <Route path="purchases" element={<PurchasesPage />} />
-                                            <Route path="settings" element={<SettingsPage />} />
-                                            <Route path="error" element={<UnhandledErrorPage />} />
-                                            <Route path="*" element={<NotFoundPage />} />
+                            <StatusColorsProvider>
+                                <Suspense fallback={<LoadingPage />}>
+                                    <Routes>
+                                        <Route path="/login" element={<LoginPage />} />
+                                        <Route element={<RequireAuth />}>
+                                            <Route path="/" element={<MainLayout />}>
+                                                <Route index element={<Navigate to="/dashboard" replace />} />
+                                                <Route path="dashboard" element={<DashboardPage />} />
+                                                <Route path="reports" element={<ReportsPage />} />
+                                                <Route path="reports/:id" element={<ReportPage />} />
+                                                <Route path="interventions" element={<InterventionsPage />} />
+                                                <Route path="interventions/:id" element={<InterventionPage />} />
+                                                <Route path="clients" element={<CustomersPage />} />
+                                                <Route path="clients/:id" element={<CustomerPage />} />
+                                                {/* Stessa pagina, tab degli interventi: vedi `CustomerPage`. */}
+                                                <Route path="clients/:id/interventions" element={<CustomerPage />} />
+                                                {/* E tab dei contratti. */}
+                                                <Route path="clients/:id/contracts" element={<CustomerPage />} />
+                                                <Route path="clients/:id/devices" element={<CustomerPage />} />
+                                                <Route path="collaborators" element={<CollaboratorsPage />} />
+                                                <Route path="collaborators/:id" element={<CollaboratorPage />} />
+                                                <Route path="technicians" element={<TechnicianPage />} />
+                                                <Route path="technicians/:id" element={<SingleTechnicianPage />} />
+                                                <Route path="contracts" element={<ContractsPage />} />
+                                                <Route path="contracts/:id" element={<ContractPage />} />
+                                                <Route path="providers" element={<ProvidersPage />} />
+                                                <Route path="providers/:id" element={<ProviderPage />} />
+                                                <Route path="devices" element={<DevicesPage />} />
+                                                <Route path="issues" element={<IssuesPage />} />
+                                                <Route path="purchases" element={<PurchasesPage />} />
+                                                <Route path="settings" element={<SettingsPage />} />
+                                                <Route path="error" element={<UnhandledErrorPage />} />
+                                                <Route path="*" element={<NotFoundPage />} />
+                                            </Route>
                                         </Route>
-                                    </Route>
-                                </Routes>
-                            </Suspense>
+                                    </Routes>
+                                </Suspense>
+                            </StatusColorsProvider>
                         </AuthProvider>
                     </AppErrorBoundary>
                 </BrowserRouter>

@@ -44,7 +44,7 @@ Se il mese precedente ha un totale, la finestra mostra anche la **variazione in 
 
 ## Il calendario degli interventi
 
-Sotto i numeri c'è il calendario con tutti gli interventi. I colori sono quelli dell'[elenco degli interventi](interventi.md), e sotto il calendario c'è la stessa legenda: **rosso** = programmato o da incassare, **blu** = pagato senza fattura, **giallo** = pagato da fatturare, **verde** = pagato e fatturato.
+Sotto i numeri c'è il calendario con tutti gli interventi. I colori sono quelli dell'[elenco degli interventi](interventi.md), e sotto il calendario c'è la stessa legenda: **rosso** = programmato o da incassare, **blu** = pagato senza fattura, **giallo** = pagato da fatturare, **verde** = pagato e fatturato (i colori di serie, cambiabili dall'amministratore in [Impostazioni → Colori di stato](impostazioni.md#colori-di-stato)).
 
 - **Oggi**, **‹** e **›** cambiano il periodo visualizzato.
 - **Mese**, **Settimana**, **Giorno** e **Agenda** cambiano la vista. L'app ricorda l'ultima che hai scelto.

@@ -33,6 +33,7 @@ import {
     setLogRetentionDays,
 } from "../services/logManager";
 import { getPurchaseHistoryDays, setPurchaseHistoryDays } from "../services/purchaseRetention";
+import { getStatusColors, setStatusColors, statusColorKeys, statusColorNames } from "../services/statusColors";
 import { getSystemStatus } from "../services/systemStatus";
 import { getUpdateStatus, requestUpdateCheck } from "../services/updateManager";
 import {
@@ -200,6 +201,11 @@ const logRetentionSchema = z.object({ maxDays: z.coerce.number().int().min(1).ma
 
 const purchaseRetentionSchema = z.object({ historyDays: z.coerce.number().int().min(1).max(365) }).strict();
 
+// Solo chiavi e colori noti: `.strict()` rifiuta una chiave sconosciuta, l'enum un colore fuori tavolozza.
+const statusColorsSchema = z
+    .object(Object.fromEntries(statusColorKeys.map((key) => [key, z.enum(statusColorNames).optional()])))
+    .strict();
+
 const failedLoginsQuerySchema = z.object({ limit: z.coerce.number().int().min(1).max(100).optional() }).strict();
 
 // Le uniche letture lasciate a chiunque sia autenticato: sono i dati che l'app mostra
@@ -211,6 +217,12 @@ settingsRouter.get("/company", async (_req, res) => {
 
 settingsRouter.get("/logo", async (_req, res) => {
     res.json(await getLogoStatus());
+});
+
+// I colori delle righe di stato li vede chiunque (colorano le tabelle di tutti); cambiarli è
+// dell'amministratore (PUT sotto).
+settingsRouter.get("/status-colors", async (_req, res) => {
+    res.json(await getStatusColors());
 });
 
 // Dopo quanti giorni le voci tolte da «Da acquistare» si cancellano da sole: la pagina lo scrive
@@ -292,6 +304,15 @@ settingsRouter.put(
         const { historyDays } = req.body as { historyDays: number };
 
         res.json(await setPurchaseHistoryDays(historyDays));
+    }
+);
+
+settingsRouter.put(
+    "/status-colors",
+    auditAs("modificati colori di stato"),
+    validate({ body: statusColorsSchema }),
+    async (req, res) => {
+        res.json(await setStatusColors(req.body as Record<string, string>));
     }
 );
 

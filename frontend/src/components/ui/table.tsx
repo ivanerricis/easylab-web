@@ -24,19 +24,19 @@ function Table({
 }
 
 /**
- * Fondo e testo dell'intestazione vengono da `--table-header` e `--table-header-foreground`
- * (index.css): il primario pieno con il testo quasi bianco si fermava a 4.18:1. La riga
- * dell'intestazione non prende la tinta di hover di `TableRow` (`in-[thead]:hover:bg-transparent`):
- * schiariva il fondo proprio sotto il testo bianco.
+ * L'intestazione è bianca come le righe (`--table-header`), con il testo pieno in semigrassetto e
+ * un bordo di 2 px del colore principale tutto intorno: prima era una barra del colore principale che
+ * pesava più delle righe, e un grigio provato dopo si confondeva con lo sfondo della pagina. La
+ * bordo è un'ombra interna sulle celle (`TableHead`: sopra e sotto su tutte, il lato sinistro sulla
+ * prima e il destro sull'ultima), non il bordo della riga: con l'intestazione `sticky` il bordo di
+ * `tr` resta indietro mentre si scorre. Le righe sotto hanno solo la linea orizzontale
+ * sottile; l'intestazione non prende la tinta di hover di `TableRow` (`in-[thead]:hover:bg-transparent`).
  */
 function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
     return (
         <thead
             data-slot="table-header"
-            className={cn(
-                "sticky top-0 z-10 bg-table-header *:*:text-table-header-foreground [&_tr]:border-b",
-                className
-            )}
+            className={cn("sticky top-0 z-10 bg-table-header [&_tr]:border-b-0", className)}
             {...props}
         />
     );
@@ -61,7 +61,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
         <tr
             data-slot="table-row"
             className={cn(
-                "border-b-2 border-foreground/45 transition-colors duration-50 *:border-r *:border-foreground/45 hover:bg-muted/50 in-[thead]:border-primary-foreground/25 in-[thead]:*:border-primary-foreground/25 in-[thead]:hover:bg-transparent has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted dark:border-foreground/30 dark:*:border-foreground/30",
+                "border-b border-border transition-colors duration-50 hover:bg-muted/50 in-[thead]:hover:bg-transparent has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted",
                 className
             )}
             {...props}
@@ -74,7 +74,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
         <th
             data-slot="table-head"
             className={cn(
-                "h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0",
+                "h-10 px-2 text-left align-middle font-semibold whitespace-nowrap text-table-header-foreground shadow-[inset_0_-2px_0_var(--primary),inset_0_2px_0_var(--primary)] first:shadow-[inset_0_-2px_0_var(--primary),inset_0_2px_0_var(--primary),inset_2px_0_0_var(--primary)] last:shadow-[inset_0_-2px_0_var(--primary),inset_0_2px_0_var(--primary),inset_-2px_0_0_var(--primary)] [&:has([role=checkbox])]:pr-0",
                 className
             )}
             {...props}

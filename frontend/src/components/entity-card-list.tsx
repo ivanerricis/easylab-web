@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils";
 import { memo, useId, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, RefreshCw } from "lucide-react";
 import StatusBadge from "@/components/status-badge";
+import { useResolveStatusColor } from "@/components/status-colors-context";
+import { emptyValuePlaceholder } from "@/components/table-cells";
 import DetailItem, { DetailGrid } from "@/components/detail-item";
 import { isStatusColor, statusStyles } from "@/lib/statusColors";
 
@@ -54,15 +56,12 @@ export type EntityCardColumn<T> = {
  */
 const idColumnKey = "id";
 
-/** Il segnaposto che le colonne usano per un valore assente: in un titolo non va mostrato. */
-const emptyValuePlaceholder = "-";
-
 type EntityCardListProps<T> = {
     className?: string;
     columns: EntityCardColumn<T>[];
     rows: T[];
     getRowKey: (row: T) => React.Key;
-    /** Colore di stato della scheda: "red" | "yellow" | "green", come `getRowStatusColor`. */
+    /** Significato o colore di stato della scheda ("intervention.unpaid", "red"), come `getRowStatusColor`. */
     getStatusColor?: (row: T) => string | undefined;
     renderActions?: (row: T) => ReactNode;
     /** Apre la scheda della riga con un tap sulla card (su mobile non c'è il doppio click). */
@@ -358,6 +357,7 @@ const EntityCardList = <T,>({
     skeletonCardCount = 3,
     hiddenFromClassName = "sm:hidden",
 }: EntityCardListProps<T>) => {
+    const resolveStatusColor = useResolveStatusColor();
     const idColumn = useMemo(() => columns.find((column) => column.key === idColumnKey), [columns]);
     const titleColumns = useMemo(() => columns.filter((column) => column.cardSlot === "title"), [columns]);
     const badgeColumn = useMemo(() => columns.find((column) => column.cardSlot === "badge"), [columns]);
@@ -419,7 +419,7 @@ const EntityCardList = <T,>({
                         badgeColumn={badgeColumn}
                         detailColumns={detailColumns}
                         showIdAboveTitle={showIdAboveTitle}
-                        statusColor={getStatusColor?.(row)}
+                        statusColor={resolveStatusColor(getStatusColor?.(row))}
                         renderActions={renderActions}
                         onRowOpen={onRowOpen}
                         isSelected={selectedKeys ? selectedKeys.has(rowKey) : undefined}

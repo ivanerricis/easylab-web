@@ -1,5 +1,6 @@
 import CustomerLink from "@/components/customer-link";
 import type { EntityColumn } from "@/components/entity-table";
+import { DateTimeValue } from "@/components/table-cells";
 import { formatDateTime } from "@/lib/utils";
 import type { PurchaseItemDto } from "@/types/dtos";
 import type { PurchaseView } from "@/lib/api";
@@ -65,7 +66,7 @@ export const getPurchaseColumns = (view: PurchaseView): EntityColumn<PurchaseIte
             header: "Aggiunto il",
             sortKey: "createdAt",
             defaultSortDirection: "desc",
-            render: (row) => formatDateTime(row.createdAt),
+            render: (row) => <DateTimeValue value={row.createdAt} />,
         },
         ...(isHistory
             ? [

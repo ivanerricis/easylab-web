@@ -1,0 +1,101 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
+const updateStatusColorSettings = vi.hoisted(() => vi.fn());
+
+vi.mock("sonner", () => ({ toast }));
+vi.mock("@/lib/api/settings", () => ({ updateStatusColorSettings }));
+
+import { AuthProviderContext, initialAuthProviderState } from "@/components/auth-provider-context";
+import { StatusColorsContext } from "@/components/status-colors-context";
+import { defaultStatusColors, type StatusColorMap } from "@/lib/statusColors";
+import type { UserDto } from "@/lib/api";
+import StatusColorsCard from "./statusColorsCard";
+
+const admin: UserDto = {
+    id: 1,
+    username: "admin",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    mustChangePassword: false,
+    active: true,
+    isAdmin: true,
+    twoFactorEnabled: true,
+    twoFactorSetupRequired: false,
+};
+
+/** Un contesto vero (con stato), come quello dell'app: la legenda e i pallini lo leggono insieme. */
+const Harness = ({ user }: { user: UserDto }) => {
+    const [colors, setColors] = useState<StatusColorMap>(defaultStatusColors);
+
+    return (
+        <AuthProviderContext.Provider value={{ ...initialAuthProviderState, isLoading: false, user }}>
+            <StatusColorsContext.Provider value={{ colors, setColors }}>
+                <StatusColorsCard />
+            </StatusColorsContext.Provider>
+        </AuthProviderContext.Provider>
+    );
+};
+
+const group = (label: string) => screen.getByRole("radiogroup", { name: label });
+
+beforeEach(() => {
+    vi.clearAllMocks();
+});
+
+describe("StatusColorsCard", () => {
+    it("per ogni significato offre gli otto colori, con quello di oggi scelto", () => {
+        render(<Harness user={admin} />);
+
+        const daFatturare = group("Da fatturare");
+
+        expect(within(daFatturare).getAllByRole("radio")).toHaveLength(8);
+        expect(within(daFatturare).getByRole("radio", { name: "Giallo" })).toBeChecked();
+        expect(within(group("Pagato, senza fattura")).getByRole("radio", { name: "Blu" })).toBeChecked();
+        expect(screen.getByText("Interventi")).toBeInTheDocument();
+        expect(screen.getByText("Report")).toBeInTheDocument();
+        expect(screen.getByText("Contratti")).toBeInTheDocument();
+    });
+
+    it("scegliere un colore lo salva e aggiorna subito la legenda", async () => {
+        updateStatusColorSettings.mockResolvedValue({ ...defaultStatusColors, "intervention.toInvoice": "violet" });
+        render(<Harness user={admin} />);
+
+        await userEvent.click(within(group("Da fatturare")).getByRole("radio", { name: "Viola" }));
+
+        expect(updateStatusColorSettings).toHaveBeenCalledWith({ "intervention.toInvoice": "violet" });
+        await waitFor(() => expect(within(group("Da fatturare")).getByRole("radio", { name: "Viola" })).toBeChecked());
+        // La legenda sotto il gruppo Interventi prende il colore dalla stessa scelta.
+        const legend = screen.getAllByRole("list", { name: "Legenda dei colori" })[0];
+        expect(within(legend).getByText("Da fatturare").querySelector("span")?.className).toContain("bg-status-violet");
+    });
+
+    it("se il salvataggio fallisce torna al colore di prima e lo dice", async () => {
+        updateStatusColorSettings.mockRejectedValue(new Error("rete"));
+        render(<Harness user={admin} />);
+
+        await userEvent.click(within(group("Aperto")).getByRole("radio", { name: "Verde" }));
+
+        await waitFor(() => expect(toast.error).toHaveBeenCalled());
+        expect(within(group("Aperto")).getByRole("radio", { name: "Rosso" })).toBeChecked();
+    });
+
+    it("«Ripristina predefiniti» rimanda tutti i colori di serie", async () => {
+        updateStatusColorSettings.mockResolvedValue(defaultStatusColors);
+        render(<Harness user={admin} />);
+
+        await userEvent.click(screen.getByRole("button", { name: "Ripristina predefiniti" }));
+
+        expect(updateStatusColorSettings).toHaveBeenCalledWith(defaultStatusColors);
+    });
+
+    it("chi non è amministratore vede la scelta ma non può cambiarla", () => {
+        render(<Harness user={{ ...admin, id: 2, isAdmin: false }} />);
+
+        expect(within(group("Da fatturare")).getByRole("radio", { name: "Giallo" })).toBeChecked();
+        expect(within(group("Da fatturare")).getByRole("radio", { name: "Viola" })).toBeDisabled();
+        expect(screen.queryByRole("button", { name: "Ripristina predefiniti" })).not.toBeInTheDocument();
+    });
+});

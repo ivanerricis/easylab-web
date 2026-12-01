@@ -48,6 +48,7 @@ export const backedUpDataEntries = [
     "backup-settings.json",
     "company-settings.json",
     "purchase-settings.json",
+    "status-colors-settings.json",
     "logo",
     "signed-contracts",
 ];

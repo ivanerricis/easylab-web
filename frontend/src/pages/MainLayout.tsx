@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useRef } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import AppErrorBoundary from "@/components/app-error-boundary";
+import DelayedFallback from "@/components/delayed-fallback";
 import PageLoadingSkeleton from "@/components/page-loading-skeleton";
 // import { ModeToggle } from "@/components/mode-toggle"
 import GlobalSearch from "@/components/global-search";
@@ -180,7 +181,13 @@ export const MainLayout = () => {
                             sull'errore della pagina di prima. Quello in App.tsx resta per i crash del
                             layout stesso. */}
                         <AppErrorBoundary key={pathname}>
-                            <Suspense fallback={<PageLoadingSkeleton pathname={pathname} />}>
+                            <Suspense
+                                fallback={
+                                    <DelayedFallback>
+                                        <PageLoadingSkeleton pathname={pathname} />
+                                    </DelayedFallback>
+                                }
+                            >
                                 <Outlet />
                             </Suspense>
                         </AppErrorBoundary>

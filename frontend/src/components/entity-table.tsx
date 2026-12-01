@@ -1,12 +1,11 @@
 import EntityCardList, { LoadErrorState, type EntityCardSlot } from "@/components/entity-card-list";
 import { RowActionButtons, type RowAction } from "@/components/row-actions";
-import {
-    ContextMenu,
-    ContextMenuContent,
-    ContextMenuItem,
-    ContextMenuSeparator,
-    ContextMenuTrigger,
-} from "@/components/ui/context-menu";
+import RowMenuItems from "@/components/row-menu-items";
+import { useResolveStatusColor } from "@/components/status-colors-context";
+import { renderCellValue } from "@/components/table-cells";
+import { Button } from "@/components/ui/button";
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -16,7 +15,7 @@ import { useProgressiveRows } from "@/hooks/useProgressiveRows";
 import { useResizableColumns } from "@/hooks/useResizableColumns";
 import type { SortDirection, TableSort } from "@/lib/tableSort";
 import { cn } from "@/lib/utils";
-import { ArrowDown, ArrowUp, ArrowUpDown, ExternalLink } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, MoreHorizontal } from "lucide-react";
 import {
     memo,
     useCallback,
@@ -176,6 +175,9 @@ const columnDropLineCss = (tableId: string, columnIndex: number, side: ColumnDro
 /** La colonna dei pulsanti: niente larghezza propria, si prende lo spazio che avanza. */
 const actionsColumnKey = "actions";
 
+/** La colonna Azioni nella versione col solo ⋯: larga quanto basta al pulsante e al titolo. */
+const compactActionsClassName = "w-24";
+
 /**
  * La colonna delle caselle di selezione: ha una chiave sua solo per la misura delle larghezze
  * (`useResizableColumns` si aspetta una cella d'intestazione per chiave), non è mai in `columns`.
@@ -216,6 +218,8 @@ type EntityTableRowProps<TRow> = {
     getRowStatusColor?: (row: TRow) => string;
     onRowOpen?: (row: TRow) => void;
     getRowActions?: (row: TRow) => RowAction[];
+    /** La colonna Azioni è nascosta: al posto dei pulsanti c'è il solo ⋯ col menu di riga. */
+    compactActions?: boolean;
     /** `undefined` = tabella senza selezione. Entra nel confronto del `memo`: cambia la casella. */
     isSelected?: boolean;
     onToggleSelected?: (rowKey: React.Key) => void;
@@ -242,7 +246,41 @@ const areRowPropsEqual = (prev: EntityTableRowProps<unknown>, next: EntityTableR
     prev.rowKey === next.rowKey &&
     prev.columns === next.columns &&
     prev.isResizable === next.isResizable &&
+    prev.compactActions === next.compactActions &&
     prev.isSelected === next.isSelected;
+
+/**
+ * Il pulsante ⋯ della colonna Azioni quando è nascosta: apre le stesse voci del tasto destro
+ * (`RowMenuItems`). Il contenuto del menu si costruisce solo all'apertura: con "Tutte" le righe
+ * sono migliaia e non si calcolano le azioni di ognuna in anticipo.
+ */
+const RowMenuButton = <TRow,>({
+    row,
+    onRowOpen,
+    getRowActions,
+}: {
+    row: TRow;
+    onRowOpen?: (row: TRow) => void;
+    getRowActions?: (row: TRow) => RowAction[];
+}) => (
+    <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label="Azioni riga">
+                <MoreHorizontal className="size-5 text-muted-foreground" />
+            </Button>
+        </DropdownMenuTrigger>
+        {/* `w-auto`: di serie il menu è largo quanto il suo pulsante, troppo poco per le voci. Il
+            doppio click su una voce non deve aprire la riga: il menu sta in un portale, ma gli
+            eventi React risalgono comunque fino alla `<tr>`. */}
+        <DropdownMenuContent align="end" className="w-auto" onDoubleClick={(event) => event.stopPropagation()}>
+            <RowMenuItems
+                kind="dropdown"
+                onOpen={onRowOpen ? () => onRowOpen(row) : undefined}
+                actions={getRowActions ? getRowActions(row) : []}
+            />
+        </DropdownMenuContent>
+    </DropdownMenu>
+);
 
 /**
  * Una riga della tabella, isolata in un componente a parte e avvolta in `memo`.
@@ -261,10 +299,12 @@ const EntityTableRowImpl = <TRow,>({
     getRowStatusColor,
     onRowOpen,
     getRowActions,
+    compactActions,
     isSelected,
     onToggleSelected,
     selectionLabel,
 }: EntityTableRowProps<TRow>) => {
+    const resolveStatusColor = useResolveStatusColor();
     // Il troncamento vale solo dove il contenuto è testo: nella cella delle azioni
     // `overflow: hidden` taglierebbe i contorni di focus dei pulsanti.
     const truncateClassName = (columnKey: string) =>
@@ -277,12 +317,20 @@ const EntityTableRowImpl = <TRow,>({
     // mai una vecchia letta da un ref (che arriverebbe in ritardo di un render, sbagliando
     // proprio al primo montaggio della riga: coi dati appena caricati sarebbe ancora quella
     // dello scheletro, senza righe).
+    // La funzione di colore dà un significato ("intervention.unpaid"), non un colore: lo traduce
+    // `resolveStatusColor` con la scelta dell'amministratore (Impostazioni > Tema).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    const statusColor = useMemo(() => getRowStatusColor?.(row), [row]);
+    const statusKey = useMemo(() => getRowStatusColor?.(row), [row]);
+    const statusColor = statusKey === undefined ? undefined : resolveStatusColor(statusKey);
     const actionsNode = useMemo(
-        () => (getRowActions ? <RowActionButtons actions={getRowActions(row)} /> : undefined),
+        () =>
+            compactActions ? (
+                <RowMenuButton row={row} onRowOpen={onRowOpen} getRowActions={getRowActions} />
+            ) : getRowActions ? (
+                <RowActionButtons actions={getRowActions(row)} />
+            ) : undefined,
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [row]
+        [row, compactActions]
     );
 
     // I punti interattivi della riga (link, pulsanti, la cella delle azioni) gestiscono già da
@@ -359,7 +407,7 @@ const EntityTableRowImpl = <TRow,>({
                         // (la voce fissa "Altro" in Difetti) era alta 38px contro i 58 delle altre.
                         <div className="flex min-h-10 items-center justify-end gap-2">{actionsNode}</div>
                     ) : (
-                        column.render(row)
+                        renderCellValue(column.render(row))
                     )}
                 </TableCell>
             ))}
@@ -419,7 +467,10 @@ const EntityTable = <TRow,>({
     const pressStartedOnResizeHandleRef = useRef(false);
     const dragTableId = useId();
 
-    const columns = useMemo(() => {
+    // Con un menu di riga (tasto destro) la colonna Azioni non sparisce mai: nascosta dal menu
+    // "Colonne" resta stretta, col solo pulsante ⋯ che apre lo stesso menu (`compactActions`).
+    const hasContextMenu = getRowActions != null || onRowOpen != null;
+    const { columns, compactActions } = useMemo(() => {
         // Una colonna non nascondibile si disegna anche se le preferenze salvate la dicono
         // nascosta (l'utente l'aveva tolta prima che diventasse bloccata): vedi
         // `withoutLockedColumns`.
@@ -430,11 +481,27 @@ const EntityTable = <TRow,>({
         const effectiveHiddenKeys = requestedHiddenKeys.length
             ? withoutLockedColumns(requestedHiddenKeys, allColumns)
             : [];
-
-        return effectiveHiddenKeys.length
-            ? allColumns.filter((column) => !effectiveHiddenKeys.includes(column.key))
+        const isCompact =
+            hasContextMenu &&
+            effectiveHiddenKeys.includes(actionsColumnKey) &&
+            allColumns.some((column) => column.key === actionsColumnKey);
+        const keptColumns = effectiveHiddenKeys.length
+            ? allColumns.filter(
+                  (column) =>
+                      !effectiveHiddenKeys.includes(column.key) || (isCompact && column.key === actionsColumnKey)
+              )
             : allColumns;
-    }, [allColumns, hiddenColumnKeys]);
+
+        return {
+            // La versione stretta: niente `className` della colonna piena, solo la larghezza del ⋯.
+            columns: isCompact
+                ? keptColumns.map((column) =>
+                      column.key === actionsColumnKey ? { ...column, className: compactActionsClassName } : column
+                  )
+                : keptColumns,
+            compactActions: isCompact,
+        };
+    }, [allColumns, hasContextMenu, hiddenColumnKeys]);
     const hasSelection = selectedKeys != null && onSelectedKeysChange != null;
     // La colonna delle caselle ha una chiave sua solo per la misura delle larghezze: vedi `selectColumnKey`.
     const columnKeys = useMemo(() => {
@@ -515,7 +582,6 @@ const EntityTable = <TRow,>({
     // Un solo menu per tutta la tabella e non uno per riga (con "Tutte" sono migliaia): si ricorda
     // su quale riga si è cliccato, e le voci si calcolano all'apertura da `getRowActions`.
     const [contextMenuRow, setContextMenuRow] = useState<TRow | null>(null);
-    const hasContextMenu = getRowActions != null || onRowOpen != null;
 
     // In fase di cattura, prima del gestore di Radix: sui punti interattivi (link, pulsanti, campi)
     // e fuori dalle righe il menu non si apre e resta quello del browser (copia link, ecc.).
@@ -537,8 +603,6 @@ const EntityTable = <TRow,>({
     };
 
     const contextMenuActions = contextMenuRow && getRowActions ? getRowActions(contextMenuRow) : [];
-    const regularContextMenuActions = contextMenuActions.filter((action) => action.variant !== "destructive");
-    const destructiveContextMenuActions = contextMenuActions.filter((action) => action.variant === "destructive");
 
     // Il troncamento vale solo dove il contenuto è testo: nella cella delle azioni
     // `overflow: hidden` taglierebbe i contorni di focus dei pulsanti. Questa versione serve
@@ -615,7 +679,7 @@ const EntityTable = <TRow,>({
                         ))}
                     </colgroup>
                 ) : null}
-                <TableHeader className="w-full">
+                <TableHeader className="group/table-header w-full">
                     <TableRow>
                         {hasSelection ? (
                             <TableHead className="w-10 pr-0">
@@ -720,18 +784,17 @@ const EntityTable = <TRow,>({
                                         "relative",
                                         isDraggable && "cursor-grab",
                                         draggedColumnKey === column.key && "opacity-50",
-                                        // Nell'intestazione il bordo usa il colore del suo testo, l'unico
-                                        // che si legge sul fondo in qualunque tema, e la colonna di
-                                        // destinazione si schiarisce; nel corpo prosegue la linea di
-                                        // `columnDropLineCss`.
-                                        dropSide && "bg-white/20",
-                                        dropSide === "before" &&
-                                            "shadow-[inset_4px_0_0_0_var(--color-table-header-foreground)]",
-                                        dropSide === "after" &&
-                                            "shadow-[inset_-4px_0_0_0_var(--color-table-header-foreground)]",
+                                        // Nell'intestazione il bordo ha il colore dell'anello di focus, lo
+                                        // stesso della linea nel corpo, e la colonna di destinazione si
+                                        // scurisce appena; nel corpo prosegue la linea di `columnDropLineCss`.
+                                        dropSide && "bg-foreground/10",
+                                        dropSide === "before" && "shadow-[inset_4px_0_0_0_var(--color-focus-ring)]",
+                                        dropSide === "after" && "shadow-[inset_-4px_0_0_0_var(--color-focus-ring)]",
                                         truncateClassName(column.key),
                                         column.key === idColumnKey && idColumnClassName,
-                                        column.className
+                                        column.className,
+                                        // «Azioni» a destra come i pulsanti (o il ⋯) sotto.
+                                        column.key === actionsColumnKey && "text-right"
                                     )}
                                 >
                                     {sortKey != null && onSortChange ? (
@@ -776,10 +839,14 @@ const EntityTable = <TRow,>({
                                         // (`-outline-offset-2`, con `!` per vincere lo stacco di
                                         // 2px della ricetta a pari specificità) per lo stesso
                                         // `overflow: hidden` che taglierebbe una linea esterna.
+                                        // Senza le linee verticali della tabella la maniglia non si
+                                        // vedeva: compare come trattino (`after:`) quando il mouse è
+                                        // sull'intestazione, e diventa blu e più spesso sopra la
+                                        // maniglia stessa.
                                         <span
                                             {...resizeHandleProps}
                                             data-column-resize-handle=""
-                                            className="absolute inset-y-0 right-0 w-2 cursor-col-resize touch-none focus-outline transition-colors outline-none select-none hover:bg-background/40 focus-visible:bg-background/60 focus-visible:-outline-offset-2!"
+                                            className="absolute inset-y-0 right-0 w-2 cursor-col-resize touch-none focus-outline outline-none select-none after:absolute after:inset-y-2 after:right-0 after:w-px after:bg-foreground/30 after:opacity-0 after:transition-opacity group-hover/table-header:after:opacity-100 hover:after:w-0.5 hover:after:bg-primary focus-visible:bg-foreground/15 focus-visible:-outline-offset-2!"
                                         />
                                     ) : null}
                                 </TableHead>
@@ -797,7 +864,9 @@ const EntityTable = <TRow,>({
                                         {columns.map((column) => (
                                             <TableCell key={`skeleton-${rowIndex}-${column.key}`}>
                                                 {column.key === actionsColumnKey ? (
-                                                    <Skeleton className="ml-auto h-8 w-24" />
+                                                    <Skeleton
+                                                        className={cn("ml-auto h-8", compactActions ? "w-8" : "w-24")}
+                                                    />
                                                 ) : (
                                                     <Skeleton className="h-4 w-full" />
                                                 )}
@@ -839,6 +908,7 @@ const EntityTable = <TRow,>({
                                             getRowStatusColor={getRowStatusColor}
                                             onRowOpen={onRowOpen}
                                             getRowActions={getRowActions}
+                                            compactActions={compactActions}
                                             isSelected={hasSelection ? selectedKeys.has(rowKey) : undefined}
                                             onToggleSelected={toggleRowSelected}
                                             selectionLabel={getRowSelectionLabel?.(row)}
@@ -849,33 +919,11 @@ const EntityTable = <TRow,>({
                         </TableBody>
                     </ContextMenuTrigger>
                     <ContextMenuContent>
-                        {onRowOpen && contextMenuRow ? (
-                            <ContextMenuItem onSelect={() => onRowOpen(contextMenuRow)}>
-                                <ExternalLink />
-                                Apri
-                            </ContextMenuItem>
-                        ) : null}
-                        {regularContextMenuActions.map((action) => (
-                            <ContextMenuItem key={action.key} disabled={action.disabled} onSelect={action.onSelect}>
-                                <action.icon />
-                                {action.label}
-                            </ContextMenuItem>
-                        ))}
-                        {destructiveContextMenuActions.length > 0 &&
-                        (onRowOpen || regularContextMenuActions.length > 0) ? (
-                            <ContextMenuSeparator />
-                        ) : null}
-                        {destructiveContextMenuActions.map((action) => (
-                            <ContextMenuItem
-                                key={action.key}
-                                variant="destructive"
-                                disabled={action.disabled}
-                                onSelect={action.onSelect}
-                            >
-                                <action.icon />
-                                {action.label}
-                            </ContextMenuItem>
-                        ))}
+                        <RowMenuItems
+                            kind="context"
+                            onOpen={onRowOpen && contextMenuRow ? () => onRowOpen(contextMenuRow) : undefined}
+                            actions={contextMenuActions}
+                        />
                     </ContextMenuContent>
                 </ContextMenu>
             </Table>

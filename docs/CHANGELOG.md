@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-01 — «Riprova» nella pagina d'errore ricarica se l'errore torna subito](changelog/2026-12.md#2026-12-01-riprova-nella-pagina-derrore-ricarica-se-lerrore-torna-subito)
 - [2026-12-01 — Interventi: spunta «Fatturato», quattro colori, niente più «In lavorazione», legenda dei colori](changelog/2026-12.md#2026-12-01-interventi-spunta-fatturato-quattro-colori-niente-piu-in-lavorazione-legenda-dei-colori)
 
 ## Novembre 2026

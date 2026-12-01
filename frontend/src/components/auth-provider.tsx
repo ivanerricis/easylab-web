@@ -33,7 +33,13 @@ const SessionCheckErrorScreen = ({
             </div>
             <h1 className="text-xl font-semibold">Impossibile contattare il server</h1>
             <p className="text-sm text-muted-foreground">{message}</p>
-            <Button type="button" onClick={onRetry} disabled={isRetrying}>
+            <Button
+                type="button"
+                size="lg"
+                className="h-11 min-w-44 px-6 text-base [&_svg]:size-5"
+                onClick={onRetry}
+                disabled={isRetrying}
+            >
                 <RefreshCw className={isRetrying ? "animate-spin" : undefined} />
                 Riprova
             </Button>

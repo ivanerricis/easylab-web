@@ -8,8 +8,7 @@ export const PHONE_MAX_LENGTH = 20;
 export const PHONE_MIN_DIGITS = 6;
 export const PHONE_MAX_DIGITS = 15;
 
-export const PHONE_INVALID_MESSAGE =
-    "Numero di telefono non valido: usa solo cifre, spazi, + iniziale, - o . (da 6 a 15 cifre)";
+export const PHONE_INVALID_MESSAGE = "Telefono non valido: da 6 a 15 cifre, senza lettere";
 
 const phoneCharactersPattern = /^\+?[\d\s.-]*$/;
 

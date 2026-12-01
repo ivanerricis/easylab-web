@@ -97,7 +97,6 @@ const ContractsPage = () => {
         <div className="relative flex h-full min-h-0 w-full flex-col gap-4">
             <PageHeader
                 title="Contratti"
-                description="Gestisci i contratti di assistenza e noleggio dei clienti."
                 action={
                     <CreateEntityButton
                         label="Crea nuovo contratto"

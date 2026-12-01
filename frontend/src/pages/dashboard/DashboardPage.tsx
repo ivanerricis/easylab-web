@@ -169,7 +169,6 @@ const DashboardPage = () => {
         <div className="relative flex min-h-full w-full flex-col gap-4">
             <PageHeader
                 title="Dashboard"
-                description="Panoramica del laboratorio e stato delle riparazioni."
                 action={
                     <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-start">
                         {/* Refresh a sinistra, creazioni (report poi intervento) a destra: sotto

@@ -146,7 +146,6 @@ const InterventionsPage = () => {
             <>
                 <PageHeader
                     title="Interventi"
-                    description="Gestisci consegne materiale e interventi in sede o da remoto."
                     action={
                         <CreateEntityButton
                             label="Crea nuovo intervento"

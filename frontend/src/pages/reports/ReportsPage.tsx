@@ -117,7 +117,6 @@ const ReportsPage = () => {
             <>
                 <PageHeader
                     title="Report"
-                    description="Gestisci i report del laboratorio."
                     // L'esportazione CSV sta in Impostazioni → Esportazione: è un'operazione
                     // sull'archivio, non una delle azioni quotidiane di questa pagina.
                     action={

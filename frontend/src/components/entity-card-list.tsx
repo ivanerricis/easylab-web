@@ -357,6 +357,35 @@ export const LoadErrorState = ({ message, onRetry }: { message: string; onRetry?
     </div>
 );
 
+/**
+ * Le schede-scheletro del primo caricamento. Esportate perché le usa anche lo scheletro della
+ * pagina (`PageLoadingSkeleton`) sul telefono: così, quando arriva il codice della pagina e mostra
+ * le sue, a schermo non cambia niente, come per la tabella su desktop.
+ */
+export const EntityCardListSkeleton = ({ count = 3, className }: { count?: number; className?: string }) => (
+    <div className={cn("flex flex-col gap-3", className)} aria-busy="true">
+        {Array.from({ length: count }, (_, index) => (
+            <div key={`skeleton-${index}`} className={cn(cardClassName, "p-4")}>
+                <div className="flex items-start justify-between gap-3">
+                    <div className="flex flex-1 flex-col gap-1.5">
+                        <Skeleton className="h-6 w-14" />
+                        <Skeleton className="h-5 w-2/3" />
+                    </div>
+                    <Skeleton className="h-5 w-20 rounded-full" />
+                </div>
+                <div className="mt-2 divide-y">
+                    {Array.from({ length: 4 }, (_, cellIndex) => (
+                        <div key={cellIndex} className="flex items-center justify-between gap-4 py-3">
+                            <Skeleton className="h-3.5 w-1/4" />
+                            <Skeleton className="h-4 w-2/5" />
+                        </div>
+                    ))}
+                </div>
+            </div>
+        ))}
+    </div>
+);
+
 const EntityCardList = <T,>({
     className,
     columns,
@@ -389,29 +418,7 @@ const EntityCardList = <T,>({
     const showIdAboveTitle = idColumn != null && titleColumns.length > 0;
 
     if (isInitialLoading) {
-        return (
-            <div className={cn("flex flex-col gap-3", hiddenFromClassName, className)} aria-busy="true">
-                {Array.from({ length: skeletonCardCount }, (_, index) => (
-                    <div key={`skeleton-${index}`} className={cn(cardClassName, "p-4")}>
-                        <div className="flex items-start justify-between gap-3">
-                            <div className="flex flex-1 flex-col gap-1.5">
-                                <Skeleton className="h-6 w-14" />
-                                <Skeleton className="h-5 w-2/3" />
-                            </div>
-                            <Skeleton className="h-5 w-20 rounded-full" />
-                        </div>
-                        <div className="mt-2 divide-y">
-                            {Array.from({ length: 4 }, (_, cellIndex) => (
-                                <div key={cellIndex} className="flex items-center justify-between gap-4 py-3">
-                                    <Skeleton className="h-3.5 w-1/4" />
-                                    <Skeleton className="h-4 w-2/5" />
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                ))}
-            </div>
-        );
+        return <EntityCardListSkeleton count={skeletonCardCount} className={cn(hiddenFromClassName, className)} />;
     }
 
     if (rows.length === 0) {

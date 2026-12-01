@@ -35,7 +35,7 @@ Puoi anche cambiare l'**ordine delle colonne**: trascina l'intestazione di una c
 
 ## Colori e dettagli
 
-- Le tabelle sono leggere: intestazione grigio chiaro, solo linee orizzontali sottili e la riga sotto il mouse che si evidenzia. I **prezzi** sono allineati a destra (gli importi a zero sono attenuati), un valore **vuoto** si vede come «—» in grigio, **Sì** e **No** restano parole (il «No» è più tenue), il **metodo di pagamento** è una piccola etichetta e nelle date l'**ora** è in grigio dopo il giorno.
+- Le tabelle sono leggere: intestazione bianca con una linea colorata sotto, solo linee orizzontali sottili e la riga sotto il mouse che si evidenzia. I **prezzi** sono allineati a destra (gli importi a zero sono attenuati), un valore **vuoto** si vede come «—» in grigio, **Sì** e **No** restano parole (il «No» è più tenue), il **metodo di pagamento** è una piccola etichetta e nelle date l'**ora** è in grigio dopo il giorno.
 - Il **colore dell'ID** a sinistra di ogni riga dice lo stato, e sotto la tabella una **legenda** lo ricorda. I colori qui sotto sono quelli di serie: l'amministratore può cambiarli in [Impostazioni → Tema](impostazioni.md#colori-di-stato). Nei report: **rosso** = aperto, **verde** = chiuso. Nei contratti: **verde** = attivo, **giallo** = bozza, **rosso** = scaduto o annullato. Negli interventi il colore dipende anche da pagamento e fattura: **rosso** = programmato o da incassare, **blu** = pagato senza fattura, **giallo** = pagato da fatturare, **verde** = pagato e fatturato (vedi [Interventi](interventi.md)).
 - Il **nome del cliente** è un collegamento: cliccandolo si apre la sua scheda.
 - Nei report, passando il mouse sul **difetto** compare la descrizione del problema.

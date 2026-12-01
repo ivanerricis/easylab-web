@@ -24,15 +24,18 @@ function Table({
 }
 
 /**
- * L'intestazione è un grigio chiaro (`--table-header`, un gradino più scuro di `--muted` in chiaro e più chiaro in scuro) con il testo attenuato: prima era una barra del
- * colore principale che pesava più delle righe. Le righe sotto hanno solo la linea orizzontale
+ * L'intestazione è bianca come le righe (`--table-header`), con il testo pieno in semigrassetto e
+ * una linea di 2 px del colore principale sotto: prima era una barra del colore principale che
+ * pesava più delle righe, e un grigio provato dopo si confondeva con lo sfondo della pagina. La
+ * linea è un'ombra interna sulle celle (`TableHead`), non il bordo della riga: con l'intestazione
+ * `sticky` il bordo di `tr` resta indietro mentre si scorre. Le righe sotto hanno solo la linea orizzontale
  * sottile; l'intestazione non prende la tinta di hover di `TableRow` (`in-[thead]:hover:bg-transparent`).
  */
 function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
     return (
         <thead
             data-slot="table-header"
-            className={cn("sticky top-0 z-10 bg-table-header [&_tr]:border-b-2 [&_tr]:border-foreground/25", className)}
+            className={cn("sticky top-0 z-10 bg-table-header [&_tr]:border-b-0", className)}
             {...props}
         />
     );
@@ -70,7 +73,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
         <th
             data-slot="table-head"
             className={cn(
-                "h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-table-header-foreground [&:has([role=checkbox])]:pr-0",
+                "h-10 px-2 text-left align-middle font-semibold whitespace-nowrap text-table-header-foreground shadow-[inset_0_-2px_0_var(--primary)] [&:has([role=checkbox])]:pr-0",
                 className
             )}
             {...props}

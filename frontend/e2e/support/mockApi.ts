@@ -45,6 +45,8 @@ const defaultHandlers = (loggedIn: boolean): Record<string, ApiHandler> => ({
     "GET /api/notifications": () => [],
     "GET /api/settings/company": () => ({ name: "Laboratorio Prova", email: "", address: "", phone: "" }),
     "GET /api/settings/logo": () => ({ hasCustomLogo: false, updatedAt: null }),
+    // Nessun colore scelto: valgono i predefiniti.
+    "GET /api/settings/status-colors": () => ({}),
     "GET /api/reports/stats": () => ({
         openCount: 0,
         closedCount: 0,

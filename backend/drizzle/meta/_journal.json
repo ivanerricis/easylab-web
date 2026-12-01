@@ -351,6 +351,13 @@
       "when": 1776629222000,
       "tag": "0049_customer_devices",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1776715622000,
+      "tag": "0050_intervention_invoiced",
+      "breakpoints": true
     }
   ]
 }

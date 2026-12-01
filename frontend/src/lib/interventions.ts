@@ -1,4 +1,4 @@
-import type { InterventionStatus, InterventionType } from "@/types/dtos";
+import type { InterventionDto, InterventionStatus, InterventionType } from "@/types/dtos";
 import { formatDateISO, formatYesNo } from "@/lib/utils";
 import type { StatusColor } from "@/lib/statusColors";
 
@@ -11,7 +11,6 @@ export const interventionTypeOptions: { value: InterventionType; label: string }
 
 export const interventionStatusOptions: { value: InterventionStatus; label: string }[] = [
     { value: "scheduled", label: "Programmato" },
-    { value: "in_progress", label: "In lavorazione" },
     { value: "completed", label: "Completato" },
 ];
 
@@ -20,13 +19,17 @@ export const interventionStatusOptions: { value: InterventionStatus; label: stri
  * finivano anche nell'indirizzo della lista (`?status=programmato`). I link salvati o mandati
  * ai colleghi prima del cambio devono continuare a funzionare: questi valori vecchi vengono
  * letti come i corrispondenti nuovi. Qualsiasi altro valore passa invariato.
+ *
+ * Lo stato "in lavorazione" non esiste più (migration 0050): chi aveva un link con
+ * `in_lavorazione` o `in_progress` vede i programmati, dove sono finiti quegli interventi.
  */
 const legacyInterventionValues: Record<string, string> = {
     consegna_materiale: "material_delivery",
     intervento_sede: "customer_site",
     intervento_remoto: "remote",
     programmato: "scheduled",
-    in_lavorazione: "in_progress",
+    in_lavorazione: "scheduled",
+    in_progress: "scheduled",
     completato: "completed",
 };
 
@@ -34,19 +37,31 @@ export const fromLegacyInterventionValue = (value: string | null) =>
     value != null && Object.hasOwn(legacyInterventionValues, value) ? legacyInterventionValues[value] : value;
 
 /**
- * Colore di stato della riga: lo legge `index.css` da `data-status-color`, insieme
- * all'intensità scelta in Impostazioni > Tema.
+ * Colore della riga di un intervento: lo legge `index.css` da `data-status-color`, insieme
+ * all'intensità scelta in Impostazioni > Tema. Si calcola dall'intervento intero e non dal solo
+ * stato, perché dipende anche da pagamento e fatturazione:
+ * - rosso: programmato (lo stato viene prima di tutto), oppure completato e non pagato;
+ * - blu: pagato e senza fattura da emettere;
+ * - giallo: pagato, da fatturare e non ancora fatturato;
+ * - verde: pagato e fatturato.
  *
- * Sta qui e non accanto alla tabella perché le liste che mostrano interventi sono ormai tre
- * (elenco interventi, interventi del cliente, scheda del collaboratore) e la mappa era
- * ricopiata in ognuna: tre occasioni perché un colore cambi in un posto solo.
+ * Sta qui e non accanto alla tabella perché le liste che mostrano interventi sono più di una
+ * (elenco, cliente, contratto, collaboratore, calendario) e la regola era ricopiata in ognuna.
+ * La legenda (`statusLegends.ts`) deve elencare tutti i colori che restituisce.
  */
-export const interventionStatusColor: Record<InterventionStatus, StatusColor> = {
-    scheduled: "red",
-    in_progress: "yellow",
-    completed: "green",
-};
+export const getInterventionRowColor = (
+    row: Pick<InterventionDto, "status" | "paid" | "toInvoice" | "invoiced">
+): StatusColor => {
+    if (row.status === "scheduled" || !row.paid) {
+        return "red";
+    }
 
+    if (!row.toInvoice) {
+        return "blue";
+    }
+
+    return row.invoiced ? "green" : "yellow";
+};
 export const formatInterventionType = (value: InterventionType) =>
     interventionTypeOptions.find((option) => option.value === value)?.label ?? value;
 
@@ -160,5 +175,7 @@ export const formatInterventionTime = (value: string | null) => (value ? value.s
 export const formatPaidStatus = (value: boolean) => (value ? "Pagato" : "Non pagato");
 
 export const formatToInvoiceStatus = formatYesNo;
+
+export const formatInvoicedStatus = formatYesNo;
 
 export const getTodayDateString = () => formatDateISO(new Date());

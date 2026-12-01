@@ -28,8 +28,9 @@ import {
     formatInterventionTime,
     formatInterventionType,
     formatPaidStatus,
+    formatInvoicedStatus,
     formatToInvoiceStatus,
-    interventionStatusColor,
+    getInterventionRowColor,
     interventionDescriptionLabel,
     isAssistanceInterventionType,
 } from "@/lib/interventions";
@@ -165,15 +166,14 @@ const InterventionPage = () => {
                 aria-busy={isReloading}
                 className={cn("flex flex-col gap-4", isReloading && "opacity-60 transition-opacity")}
             >
-                {/* Sotto `xl` una riga per voce, con il valore a destra: "In lavorazione" o
-                "Intervento da remoto" non escono più dal bordo di una mezza card. */}
+                {/* Sotto `xl` una riga per voce, con il valore a destra: "Intervento da remoto" non escono più dal bordo di una mezza card. */}
                 <DetailStats
                     mobileTitle={pageTitle}
                     items={[
                         {
                             label: "Stato",
                             value: (
-                                <DetailStatBadge color={interventionStatusColor[intervention.status]}>
+                                <DetailStatBadge color={getInterventionRowColor(intervention)}>
                                     {formatInterventionStatus(intervention.status)}
                                 </DetailStatBadge>
                             ),
@@ -228,6 +228,7 @@ const InterventionPage = () => {
                             />
                             <DetailItem label="Pagamento" value={formatPaidStatus(intervention.paid)} />
                             <DetailItem label="Da fatturare" value={formatToInvoiceStatus(intervention.toInvoice)} />
+                            <DetailItem label="Fatturato" value={formatInvoicedStatus(intervention.invoiced)} />
                             <DetailItem label="Creato il" value={formatDateTime(intervention.created_at)} />
                             <DetailItem
                                 label="Ultimo aggiornamento"

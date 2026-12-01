@@ -5,7 +5,7 @@ import {
     CircleCheck,
     CircleDashed,
     Euro,
-    Loader,
+    ReceiptText,
     TrendingDown,
     TrendingUp,
 } from "lucide-react";
@@ -156,8 +156,13 @@ const DashboardPage = () => {
         navigate(`/reports?visibility=${visibilityFilter}`);
     };
 
-    const goToInterventionsPage = (statusFilter: "scheduled" | "in_progress" | "completed") => {
+    const goToInterventionsPage = (statusFilter: "scheduled" | "completed") => {
         navigate(`/interventions?status=${statusFilter}`);
+    };
+
+    // Pagati, da fatturare e non ancora fatturati: gli stessi che conta la card (vedi `billing` in `listInterventions`).
+    const goToInterventionsToInvoice = () => {
+        navigate("/interventions?billing=to_invoice");
     };
 
     return (
@@ -252,13 +257,13 @@ const DashboardPage = () => {
                         onClick={() => goToInterventionsPage("scheduled")}
                     />
                     <CardDashboard
-                        text="Interventi in lavorazione"
-                        mobileText="In lavorazione"
-                        icon={Loader}
-                        number={formatCount(interventionStats?.inProgressCount)}
-                        iconColor="text-action-print"
+                        text="Interventi da fatturare"
+                        mobileText="Da fatturare"
+                        icon={ReceiptText}
+                        number={formatCount(interventionStats?.toInvoiceCount)}
+                        iconColor="text-status-yellow-foreground"
                         isLoading={isFirstLoad}
-                        onClick={() => goToInterventionsPage("in_progress")}
+                        onClick={goToInterventionsToInvoice}
                     />
                     <CardDashboard
                         text="Interventi completati"

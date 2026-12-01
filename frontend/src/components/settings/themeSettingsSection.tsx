@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { SettingsCard, SettingsGroup, SettingsSection } from "@/components/settings/settingsUi";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { useTheme } from "@/components/use-theme";
-import { interventionStatusColor, interventionStatusOptions } from "@/lib/interventions";
+import { interventionLegend } from "@/lib/statusLegends";
 import {
     applyPreference,
     cornerRadiusPresets,
@@ -34,13 +34,12 @@ type ModeOption = {
 };
 
 /**
- * Le tre righe d'anteprima riusano gli stati e i colori degli interventi (`lib/interventions.ts`)
- * invece di riscriverli: erano una copia identica, e una modifica a colori o etichette lì non
- * si sarebbe vista qui.
+ * Le righe d'anteprima riusano la legenda dei colori degli interventi (`lib/statusLegends.ts`), quattro
+ * colori, invece di riscriverli: una modifica a colori o etichette lì si vede anche qui.
  */
-const rowIntensityPreviewRows = interventionStatusOptions.map((option) => ({
-    statusColor: interventionStatusColor[option.value],
-    label: option.label,
+const rowIntensityPreviewRows = interventionLegend.map((item) => ({
+    statusColor: item.color,
+    label: item.label,
 }));
 
 const modeOptions: ModeOption[] = [
@@ -74,7 +73,7 @@ const IntensityPreview = ({ intensityKey }: { intensityKey: TableRowIntensityKey
         data-table-row-intensity={intensityKey}
         className="mt-0.5 flex shrink-0 flex-col gap-px overflow-hidden rounded-sm border border-border"
     >
-        {(["red", "yellow", "green"] as const).map((color) => (
+        {(["red", "blue", "yellow", "green"] as const).map((color) => (
             <span
                 key={color}
                 className="h-1.5 w-4"

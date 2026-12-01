@@ -21,7 +21,7 @@ Le schede in alto contano:
 |---|---|
 | **Report aperti** / **chiusi** | I dispositivi ancora in laboratorio e quelli già consegnati. |
 | **Interventi programmati** | I lavori da fare. |
-| **Interventi in lavorazione** | I lavori iniziati e non ancora finiti. |
+| **Interventi da fatturare** | Gli interventi **pagati**, segnati «Da fatturare» e con la fattura **non ancora emessa**. Cliccandola si apre l'elenco già filtrato (con l'avviso «Mostra tutti» per toglierlo). |
 | **Interventi completati** | I lavori finiti. |
 | **Incassi mese** | Il totale dei report chiusi del mese (vedi sotto). |
 
@@ -44,7 +44,7 @@ Se il mese precedente ha un totale, la finestra mostra anche la **variazione in 
 
 ## Il calendario degli interventi
 
-Sotto i numeri c'è il calendario con tutti gli interventi. I colori sono quelli degli stati: **rosso** = programmato, **giallo** = in lavorazione, **verde** = completato.
+Sotto i numeri c'è il calendario con tutti gli interventi. I colori sono quelli dell'[elenco degli interventi](interventi.md), e sotto il calendario c'è la stessa legenda: **rosso** = programmato o da incassare, **blu** = pagato senza fattura, **giallo** = pagato da fatturare, **verde** = pagato e fatturato.
 
 - **Oggi**, **‹** e **›** cambiano il periodo visualizzato.
 - **Mese**, **Settimana**, **Giorno** e **Agenda** cambiano la vista. L'app ricorda l'ultima che hai scelto.

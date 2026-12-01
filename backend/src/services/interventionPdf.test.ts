@@ -58,6 +58,7 @@ const buildIntervention = (overrides: Partial<InterventionPrintData> = {}): Inte
     note: null,
     price: null,
     toInvoice: false,
+    invoiced: false,
     interventionDateLabel: "10/09/2026",
     startTime: "09:00",
     endTime: "11:30",
@@ -86,7 +87,7 @@ const buildInterventionSummary = (
     id: 9,
     createdAtLabel: "01/01/2026",
     type: "material_delivery",
-    status: "in_progress",
+    status: "scheduled",
     description: "Consegnati due monitor",
     scheduleLabel: null,
     price: null,
@@ -202,11 +203,13 @@ describe("createInterventionPdfBuffer", () => {
         const conPrezzo = await activityRows({ toInvoice: true, price: 45 });
 
         expect(labelRow(nonSegnato, "Da fatturare")).toBeUndefined();
+        // "Fatturato" compare solo insieme a "Da fatturare" e prende il posto accanto.
+        expect(labelRow(nonSegnato, "Fatturato")).toBeUndefined();
         expect(labelRow(soloFattura, "Da fatturare")?.map((cell) => cell.text)).toEqual([
             "Da fatturare",
             "Sì",
-            undefined,
-            undefined,
+            "Fatturato",
+            "No",
         ]);
         expect(labelRow(conPrezzo, "Da fatturare")?.map((cell) => cell.text)).toEqual([
             "Prezzo",
@@ -214,6 +217,20 @@ describe("createInterventionPdfBuffer", () => {
             "Da fatturare",
             "Sì",
         ]);
+        expect(labelRow(conPrezzo, "Fatturato")?.map((cell) => cell.text)).toEqual([
+            "Fatturato",
+            "No",
+            undefined,
+            undefined,
+        ]);
+    });
+
+    it("segna Fatturato: Sì quando la fattura è stata emessa", async () => {
+        const doc = await captureInterventionDoc(buildIntervention({ toInvoice: true, invoiced: true, price: null }));
+        const section = (doc.content as { table: { body: { text?: string }[][] } }[])[2];
+        const row = section.table.body.find((cells) => cells.some((cell) => cell.text === "Fatturato"));
+
+        expect(row?.map((cell) => cell.text)).toEqual(["Da fatturare", "Sì", "Fatturato", "Sì"]);
     });
 
     it('non mostra "Stato" nella ricevuta: chi firma sta chiudendo l\'intervento in quel momento, lo stato è implicito', async () => {
@@ -281,7 +298,7 @@ describe("createCustomerInterventionsPdfBuffer", () => {
                     interventions: [
                         buildInterventionSummary({
                             type: "material_delivery",
-                            status: "in_progress",
+                            status: "scheduled",
                             description: "Consegnati due monitor",
                         }),
                     ],
@@ -290,7 +307,7 @@ describe("createCustomerInterventionsPdfBuffer", () => {
         );
 
         expect(serialized).toContain("Consegna materiale");
-        expect(serialized).toContain("In lavorazione");
+        expect(serialized).toContain("Programmato");
         expect(serialized).toContain("Consegnati due monitor");
         expect(serialized).not.toContain("Nessun intervento disponibile");
     });

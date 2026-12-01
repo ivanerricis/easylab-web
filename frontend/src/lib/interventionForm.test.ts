@@ -29,6 +29,7 @@ const shared = {
     price: 80,
     paid: true,
     toInvoice: false,
+    invoiced: false,
     collaboratorId: 40,
     contractId: null,
     customerDeviceId: null,
@@ -50,6 +51,24 @@ describe("interventionForm", () => {
 
     it("in modifica passa tutti i campi del dialogo, nota compresa", () => {
         expect(toInterventionUpdatePayload({ ...shared, interventionId: 9 })).toEqual(shared);
+    });
+
+    it("passa invoiced a creazione e modifica, e non lo manda mai senza toInvoice", () => {
+        const invoiced = { ...shared, toInvoice: true, invoiced: true };
+
+        expect(toInterventionCreatePayload({ ...invoiced, customer: "Mario", customerId: null }, 30).invoiced).toBe(
+            true
+        );
+        expect(toInterventionUpdatePayload({ ...invoiced, interventionId: 9 }).invoiced).toBe(true);
+
+        const form = {
+            ...emptyInterventionFormState("2026-09-10"),
+            collaboratorId: "40",
+            toInvoice: false,
+            invoiced: true,
+        };
+        expect(toInterventionSubmitFields(form).invoiced).toBe(false);
+        expect(toInterventionSubmitFields({ ...form, toInvoice: true }).invoiced).toBe(true);
     });
 
     it("una nota tolta arriva come null, così il server la cancella", () => {

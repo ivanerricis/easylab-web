@@ -28,6 +28,9 @@ const event: InterventionCalendarEvent = {
         type: "customer_site",
         description: null,
         status: "scheduled",
+        paid: false,
+        toInvoice: false,
+        invoiced: false,
         interventionDate: "2026-09-11",
         startTime: "09:00:00",
         endTime: "10:30:00",
@@ -115,6 +118,27 @@ describe("InterventionsCalendar", () => {
         await userEvent.click(screen.getByText("Mario Rossi · Intervento in sede"));
 
         expect(navigate).toHaveBeenCalledWith("/interventions/9");
+    });
+
+    it("colora l'evento come la riga dello stesso intervento, sui token di stato", () => {
+        const paidWithoutInvoice = {
+            ...event,
+            resource: { ...event.resource, status: "completed" as const, paid: true },
+        };
+        renderCalendar(vi.fn(), { events: [paidWithoutInvoice] });
+
+        const rbcEvent = screen.getByText("Mario Rossi · Intervento in sede").closest(".rbc-event");
+
+        expect(rbcEvent).toHaveStyle({ backgroundColor: "var(--status-blue)" });
+    });
+
+    it("mostra sempre la legenda dei quattro colori", () => {
+        renderCalendar();
+
+        const legend = screen.getByRole("list", { name: "Legenda dei colori" });
+
+        expect(legend.querySelectorAll("li")).toHaveLength(4);
+        expect(legend).toHaveTextContent("Pagato, senza fattura");
     });
 
     it("ricorda la vista scelta e annuncia il nuovo intervallo", async () => {
@@ -262,27 +286,33 @@ describe('InterventionsCalendar: popup "+N altri"', () => {
         vi.restoreAllMocks();
     });
 
-    it("il pulsante dice quanti interventi nascosti ci sono per stato", () => {
-        const withStatus = (id: number, status: "scheduled" | "in_progress" | "completed") => ({
+    it("il pulsante dice quanti interventi nascosti ci sono per colore", () => {
+        const withBilling = (
+            id: number,
+            billing: { status: "scheduled" | "completed"; paid: boolean; toInvoice: boolean; invoiced: boolean }
+        ) => ({
             ...event,
             id,
             title: `Cliente ${id}`,
             // Un `Date` per evento: la priorità di ordinamento viaggia sull'istanza.
             start: new Date(event.start),
             end: new Date(event.end),
-            resource: { ...event.resource, id, status },
+            resource: { ...event.resource, id, ...billing },
         });
+        const done = { status: "completed", paid: true, toInvoice: true, invoiced: true } as const;
         renderCalendar(vi.fn(), {
             events: [
-                withStatus(31, "completed"),
-                withStatus(32, "completed"),
-                withStatus(33, "in_progress"),
-                withStatus(34, "scheduled"),
+                withBilling(31, done),
+                withBilling(32, done),
+                withBilling(33, { ...done, invoiced: false }),
+                withBilling(34, { ...done, status: "scheduled", paid: false, toInvoice: false, invoiced: false }),
             ],
         });
 
-        // Il primo posto va al programmato; nascosti restano gli altri tre.
-        expect(screen.getByRole("button", { name: "+3 altri: 1 in lavorazione, 2 completati" })).toBeInTheDocument();
+        // Il primo posto va al rosso (programmato); nascosti restano gli altri tre.
+        expect(
+            screen.getByRole("button", { name: "+3 altri: 1 da fatturare, 2 pagati e fatturati" })
+        ).toBeInTheDocument();
         expect(screen.getByText("Cliente 34")).toBeInTheDocument();
     });
 

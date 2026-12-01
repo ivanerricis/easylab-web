@@ -39,6 +39,8 @@ export type InterventionPrintData = {
     price: number | null;
     /** Segnato "da fatturare": in stampa compare solo quando è vero. */
     toInvoice: boolean;
+    /** Fattura già emessa: in stampa compare solo insieme a "Da fatturare". */
+    invoiced: boolean;
     /** Il dispositivo su cui si è intervenuto ("Nome – Tipo – S/N xxx"): la riga compare solo se c'è. */
     deviceLine?: string | null;
     /** Obbligatoria dalla migration 0037_intervention_date_not_null: mai più null. */
@@ -141,10 +143,12 @@ const buildCustomerSection = (intervention: InterventionPrintData) => ({
 });
 
 /**
- * Prezzo e "Da fatturare" condividono una riga. Il prezzo è facoltativo per ogni tipo di
+ * Prezzo, "Da fatturare" e "Fatturato" si dispongono a coppie, una riga ogni due campi. Il
+ * prezzo è facoltativo per ogni tipo di
  * intervento e compare solo quando è stato indicato, invece di mostrare uno 0 € che nessuno ha
  * mai chiesto. "Da fatturare" compare solo quando è segnato: un "No" su ogni foglio sarebbe
- * rumore. Se c'è uno solo dei due, prende tutta la riga.
+ * rumore. "Fatturato" (Sì/No) compare solo insieme a "Da fatturare", l'unico caso in cui si può
+ * segnare. Un campo rimasto solo prende tutta la riga.
  */
 const buildPriceRows = (intervention: InterventionPrintData) => {
     const fields: [string, string][] = [];
@@ -157,16 +161,23 @@ const buildPriceRows = (intervention: InterventionPrintData) => {
         fields.push(["Da fatturare", "Sì"]);
     }
 
-    if (fields.length === 2) {
-        return [dualFieldRow(fields[0][0], fields[0][1], fields[1][0], fields[1][1])];
+    if (intervention.toInvoice) {
+        fields.push(["Fatturato", intervention.invoiced ? "Sì" : "No"]);
     }
 
-    return fields.map(([label, value]) => [
-        { text: label, style: "label" },
-        { text: value, style: "value", colSpan: 3 },
-        {},
-        {},
-    ]);
+    const rows = [];
+
+    for (let index = 0; index < fields.length; index += 2) {
+        const [first, second] = [fields[index], fields[index + 1]];
+
+        rows.push(
+            second
+                ? dualFieldRow(first[0], first[1], second[0], second[1])
+                : [{ text: first[0], style: "label" }, { text: first[1], style: "value", colSpan: 3 }, {}, {}]
+        );
+    }
+
+    return rows;
 };
 
 const buildActivitySection = (intervention: InterventionPrintData) => ({

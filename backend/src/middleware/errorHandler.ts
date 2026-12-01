@@ -153,6 +153,7 @@ const CHECK_MESSAGES: Record<string, string> = {
     report_closed_collaborator_check: "Per chiudere un report è necessario indicare un collaboratore",
     intervention_type_check: "Tipo di intervento non valido",
     intervention_status_check: "Stato dell'intervento non valido",
+    intervention_invoiced_check: "Un intervento si può segnare come fatturato solo se è da fatturare",
     contract_type_check: "Tipo di contratto non valido",
     contract_status_check: "Stato del contratto non valido",
     contract_term_check: "Durata del contratto non valida",

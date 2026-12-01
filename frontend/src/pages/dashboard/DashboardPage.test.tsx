@@ -144,7 +144,7 @@ beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 8, 11, 10, 0));
     api.getReportStats.mockResolvedValue(reportStats);
-    api.getInterventionStats.mockResolvedValue({ scheduledCount: 4, inProgressCount: 2, completedCount: 7 });
+    api.getInterventionStats.mockResolvedValue({ scheduledCount: 4, completedCount: 7, toInvoiceCount: 2 });
     api.listInterventions.mockResolvedValue({ items: [], totalItems: 0, page: 1, pageSize: 1000, totalPages: 0 });
 });
 
@@ -161,7 +161,7 @@ describe("DashboardPage", () => {
             ["Report aperti", "12"],
             ["Report chiusi", "30"],
             ["Interventi programmati", "4"],
-            ["Interventi in lavorazione", "2"],
+            ["Interventi da fatturare", "2"],
             ["Interventi completati", "7"],
         ]) {
             expect(screen.getByRole("button", { name: new RegExp(`${label}.*${value}`) })).toBeInTheDocument();
@@ -182,10 +182,10 @@ describe("DashboardPage", () => {
         await renderPage();
 
         await userEvent.click(screen.getByRole("button", { name: /Report chiusi/ }));
-        await userEvent.click(screen.getByRole("button", { name: /Interventi in lavorazione/ }));
+        await userEvent.click(screen.getByRole("button", { name: /Interventi da fatturare/ }));
 
         expect(navigate).toHaveBeenCalledWith("/reports?visibility=closed");
-        expect(navigate).toHaveBeenCalledWith("/interventions?status=in_progress");
+        expect(navigate).toHaveBeenCalledWith("/interventions?billing=to_invoice");
     });
 
     it("i contatori si attivano anche da tastiera", async () => {

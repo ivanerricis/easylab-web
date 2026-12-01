@@ -135,7 +135,6 @@ describe("getUsedHours", () => {
         const contract = await createContract();
 
         await addIntervention(contract, { status: "scheduled" });
-        await addIntervention(contract, { status: "in_progress" });
         await addIntervention(contract);
 
         expect(await getUsedHours(contract.id, "2026-10")).toBe(1);
@@ -359,10 +358,10 @@ describe("checkAssistanceThresholds", () => {
         await checkAssistanceThresholds(contract.id, "2026-10");
         expect(await alertRows(contract.id)).toHaveLength(1);
 
-        // L'intervento torna "in lavorazione": le ore non contano più.
+        // L'intervento torna "programmato": le ore non contano più.
         await db
             .update(interventionTable)
-            .set({ status: "in_progress" })
+            .set({ status: "scheduled" })
             .where(eq(interventionTable.id, intervention.id));
         await checkAssistanceThresholds(contract.id, "2026-10");
         expect(await alertRows(contract.id)).toHaveLength(0);

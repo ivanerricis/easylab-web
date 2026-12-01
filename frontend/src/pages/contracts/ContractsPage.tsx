@@ -5,6 +5,7 @@ import CreateContractDialog, { type ContractSubmitValues } from "@/components/di
 import EntityTable from "@/components/entity-table";
 import PageHeader from "@/components/page-header";
 import TablePagination from "@/components/table-pagination";
+import { contractLegend } from "@/lib/statusLegends";
 import { useColumnOrder } from "@/hooks/useColumnOrder";
 import { useHiddenColumns } from "@/hooks/useHiddenColumns";
 import { listUrlParams, readEnumParam, useListUrlState, useUrlSearchText } from "@/hooks/useListUrlState";
@@ -174,6 +175,7 @@ const ContractsPage = () => {
                     pageSize={pageSize}
                     onPageChange={setCurrentPage}
                     onPageSizeChange={setPageSize}
+                    legend={contractLegend}
                 />
             </div>
         </div>

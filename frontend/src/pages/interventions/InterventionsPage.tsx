@@ -18,6 +18,8 @@ import {
     type InterventionTypeFilter,
 } from "./components/types";
 import { fromLegacyInterventionValue } from "@/lib/interventions";
+import { interventionLegend } from "@/lib/statusLegends";
+import { Button } from "@/components/ui/button";
 import { useInterventionsRows } from "./hooks/useInterventionsRows";
 import {
     listUrlParams,
@@ -33,7 +35,7 @@ import { lazyWithPrefetch, useHasBeenOpen, usePrefetchWhenIdle } from "@/lib/laz
 import { entityPaths } from "@/lib/entityPaths";
 import { useCreateInterventionFlow } from "@/hooks/useCreateEntityFlow";
 
-const statusFilters: InterventionStatusFilter[] = ["all", "scheduled", "in_progress", "completed"];
+const statusFilters: InterventionStatusFilter[] = ["all", "scheduled", "completed"];
 /**
  * I dialoghi di creazione e modifica si scaricano solo quando servono, non con la pagina (vedi
  * `lazyWithPrefetch`): quello di creazione già al passaggio del mouse o al focus su "Crea
@@ -48,6 +50,7 @@ const prefetchInterventionDialogs = () => {
 };
 
 const typeFilters: InterventionTypeFilter[] = ["all", "material_delivery", "customer_site", "remote", "lab"];
+const billingFilters = ["all", "to_invoice"] as const;
 const sortOptionValues = interventionSortOptions.map((option) => option.value);
 
 const InterventionsPage = () => {
@@ -60,6 +63,9 @@ const InterventionsPage = () => {
     // "status" è il nome che usa già la dashboard nei suoi collegamenti.
     const statusFilter = readEnumParam(searchParams, "status", statusFilters, "all", fromLegacyInterventionValue);
     const typeFilter = readEnumParam(searchParams, "type", typeFilters, "all", fromLegacyInterventionValue);
+    // `?billing=to_invoice` è il collegamento della card "Da fatturare" della dashboard: pagati, da
+    // fatturare e non ancora fatturati. Non ha un menu fra i filtri, ma un avviso con "Mostra tutti".
+    const billingFilter = readEnumParam(searchParams, "billing", billingFilters, "all");
     const sortOption = readEnumParam(
         searchParams,
         listUrlParams.sort,
@@ -96,6 +102,7 @@ const InterventionsPage = () => {
         statusFilter,
         typeFilter,
         sortOption,
+        billing: billingFilter === "to_invoice" ? "to_invoice" : undefined,
         dateFrom,
         dateTo,
         currentPage,
@@ -194,6 +201,15 @@ const InterventionsPage = () => {
                     isRefreshing={isLoading}
                 />
 
+                {billingFilter === "to_invoice" ? (
+                    <p role="status" className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+                        Solo gli interventi pagati da fatturare e non ancora fatturati.
+                        <Button variant="link" className="h-auto p-0" onClick={() => updateParams({ billing: null })}>
+                            Mostra tutti
+                        </Button>
+                    </p>
+                ) : null}
+
                 <div className="flex min-h-0 flex-1 flex-col gap-4">
                     <div className="min-h-0 flex-1 overflow-y-auto">
                         <InterventionsTable
@@ -210,7 +226,11 @@ const InterventionsPage = () => {
                             onRetry={() => void loadInterventions()}
                             searchText={committedSearchText}
                             hasActiveFilters={
-                                statusFilter !== "all" || typeFilter !== "all" || dateFrom != null || dateTo != null
+                                statusFilter !== "all" ||
+                                typeFilter !== "all" ||
+                                billingFilter !== "all" ||
+                                dateFrom != null ||
+                                dateTo != null
                             }
                             onOpenIntervention={handleOpenIntervention}
                             getRowActions={getRowActions}
@@ -223,6 +243,7 @@ const InterventionsPage = () => {
                         pageSize={pageSize}
                         onPageChange={setCurrentPage}
                         onPageSizeChange={setPageSize}
+                        legend={interventionLegend}
                     />
                 </div>
             </>

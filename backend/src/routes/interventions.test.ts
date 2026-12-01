@@ -101,6 +101,7 @@ const printRow = {
     problem: "Non si accende",
     note: "Cliente da richiamare",
     toInvoice: true,
+    invoiced: false,
     status: "completed",
     interventionDate: "2026-01-10",
     startTime: "09:00:00",
@@ -123,6 +124,7 @@ const storedIntervention = {
     note: null,
     paid: false,
     toInvoice: false,
+    invoiced: false,
     status: "scheduled",
     interventionDate: "2026-01-10",
     startTime: null,
@@ -274,14 +276,14 @@ describe("interventions router", () => {
         it("restituisce il conteggio per stato", async () => {
             vi.mocked(getInterventionStats).mockResolvedValue({
                 scheduledCount: 2,
-                inProgressCount: 1,
                 completedCount: 5,
+                toInvoiceCount: 1,
             } as never);
 
             const response = await request(buildApp()).get("/api/interventions/stats");
 
             expect(response.status).toBe(200);
-            expect(response.body).toEqual({ scheduledCount: 2, inProgressCount: 1, completedCount: 5 });
+            expect(response.body).toEqual({ scheduledCount: 2, completedCount: 5, toInvoiceCount: 1 });
         });
     });
 
@@ -556,6 +558,46 @@ describe("interventions router", () => {
             expect(createIntervention).toHaveBeenCalledWith(expect.objectContaining({ toInvoice: false }));
         });
 
+        it("crea un intervento non fatturato, se non indicato", async () => {
+            vi.mocked(createIntervention).mockResolvedValue([storedIntervention] as never);
+
+            await request(buildApp()).post("/api/interventions").send(minimalBody);
+
+            expect(createIntervention).toHaveBeenCalledWith(expect.objectContaining({ invoiced: false }));
+        });
+
+        it("crea un intervento fatturato se è da fatturare", async () => {
+            vi.mocked(createIntervention).mockResolvedValue([storedIntervention] as never);
+
+            const response = await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...minimalBody, toInvoice: true, invoiced: true });
+
+            expect(response.status).toBe(201);
+            expect(createIntervention).toHaveBeenCalledWith(
+                expect.objectContaining({ toInvoice: true, invoiced: true })
+            );
+        });
+
+        it("rifiuta un intervento fatturato ma non da fatturare", async () => {
+            const response = await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...minimalBody, invoiced: true });
+
+            expect(response.status).toBe(400);
+            expect(response.body.message).toMatch(/fatturato solo se è da fatturare/);
+            expect(createIntervention).not.toHaveBeenCalled();
+        });
+
+        it("rifiuta lo stato in lavorazione, che non esiste più", async () => {
+            const response = await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...minimalBody, status: "in_progress" });
+
+            expect(response.status).toBe(400);
+            expect(createIntervention).not.toHaveBeenCalled();
+        });
+
         it("crea un intervento da fatturare", async () => {
             vi.mocked(createIntervention).mockResolvedValue([storedIntervention] as never);
 
@@ -585,12 +627,12 @@ describe("interventions router", () => {
             expect(createIntervention).not.toHaveBeenCalled();
         });
 
-        it("non richiede la descrizione a un intervento in lavorazione", async () => {
+        it("non richiede la descrizione a un intervento programmato", async () => {
             vi.mocked(createIntervention).mockResolvedValue([storedIntervention] as never);
 
             const response = await request(buildApp())
                 .post("/api/interventions")
-                .send({ ...minimalBody, status: "in_progress" });
+                .send({ ...minimalBody, status: "scheduled" });
 
             expect(response.status).not.toBe(400);
             expect(createIntervention).toHaveBeenCalled();
@@ -614,7 +656,7 @@ describe("interventions router", () => {
             expect(createIntervention).not.toHaveBeenCalled();
         });
 
-        it("non richiede ora inizio e fine a un intervento in sede in lavorazione", async () => {
+        it("non richiede ora inizio e fine a un intervento in sede programmato", async () => {
             vi.mocked(createIntervention).mockResolvedValue([storedIntervention] as never);
 
             const response = await request(buildApp())
@@ -622,7 +664,7 @@ describe("interventions router", () => {
                 .send({
                     ...minimalBody,
                     type: "remote",
-                    status: "in_progress",
+                    status: "scheduled",
                     problem: "Non si accende",
                 });
 
@@ -651,7 +693,7 @@ describe("interventions router", () => {
                 .send({
                     ...minimalBody,
                     type: "remote",
-                    status: "in_progress",
+                    status: "scheduled",
                     problem: "Non si accende",
                     description: "In corso",
                     startTime: "10:00",
@@ -738,7 +780,7 @@ describe("interventions router", () => {
             expect(updateInterventionById).not.toHaveBeenCalled();
         });
 
-        it("mette in lavorazione un intervento in sede senza descrizione né orari", async () => {
+        it("riporta a programmato un intervento in sede senza descrizione né orari", async () => {
             vi.mocked(getInterventionById).mockResolvedValue([
                 {
                     ...storedIntervention,
@@ -751,10 +793,53 @@ describe("interventions router", () => {
             ] as never);
             vi.mocked(updateInterventionById).mockResolvedValue([storedIntervention] as never);
 
-            const response = await request(buildApp()).put("/api/interventions/1").send({ status: "in_progress" });
+            const response = await request(buildApp()).put("/api/interventions/1").send({ status: "scheduled" });
 
             expect(response.status).not.toBe(400);
             expect(updateInterventionById).toHaveBeenCalled();
+        });
+
+        it("segna come fatturato un intervento già da fatturare", async () => {
+            vi.mocked(getInterventionById).mockResolvedValue([{ ...storedIntervention, toInvoice: true }] as never);
+            vi.mocked(updateInterventionById).mockResolvedValue([storedIntervention] as never);
+
+            const response = await request(buildApp()).put("/api/interventions/1").send({ invoiced: true });
+
+            expect(response.status).toBe(200);
+            expect(updateInterventionById).toHaveBeenCalledWith(1, expect.objectContaining({ invoiced: true }));
+        });
+
+        it("rifiuta di segnare come fatturato un intervento non da fatturare", async () => {
+            vi.mocked(getInterventionById).mockResolvedValue([{ ...storedIntervention, toInvoice: false }] as never);
+
+            const response = await request(buildApp()).put("/api/interventions/1").send({ invoiced: true });
+
+            expect(response.status).toBe(400);
+            expect(updateInterventionById).not.toHaveBeenCalled();
+        });
+
+        it("rifiuta di togliere da fatturare a un intervento già fatturato, senza correggerlo da sola", async () => {
+            vi.mocked(getInterventionById).mockResolvedValue([
+                { ...storedIntervention, toInvoice: true, invoiced: true },
+            ] as never);
+
+            const response = await request(buildApp()).put("/api/interventions/1").send({ toInvoice: false });
+
+            expect(response.status).toBe(400);
+            expect(updateInterventionById).not.toHaveBeenCalled();
+        });
+
+        it("accetta di togliere insieme fatturato e da fatturare", async () => {
+            vi.mocked(getInterventionById).mockResolvedValue([
+                { ...storedIntervention, toInvoice: true, invoiced: true },
+            ] as never);
+            vi.mocked(updateInterventionById).mockResolvedValue([storedIntervention] as never);
+
+            const response = await request(buildApp())
+                .put("/api/interventions/1")
+                .send({ toInvoice: false, invoiced: false });
+
+            expect(response.status).toBe(200);
         });
 
         it("richiede il problema riscontrato quando il tipo passa a un intervento in sede", async () => {

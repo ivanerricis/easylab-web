@@ -5,7 +5,8 @@ import FilterSelect from "@/components/filters/filter-select";
 import TablePagination from "@/components/table-pagination";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ReportsAndInterventionsLists } from "@/hooks/useReportsAndInterventionsOf";
-import { interventionStatusColor, interventionStatusOptions } from "@/lib/interventions";
+import { interventionLegend, reportLegend } from "@/lib/statusLegends";
+import { getInterventionRowColor, interventionStatusOptions } from "@/lib/interventions";
 import { reportStatusColor, reportVisibilityOptions } from "@/lib/reports";
 import type { InterventionDto, ReportDto } from "@/types/dtos";
 import { ListFilter } from "lucide-react";
@@ -160,6 +161,7 @@ const ReportsInterventionsTabs = ({
                     pageSize={reports.pageSize}
                     onPageChange={reports.setPage}
                     onPageSizeChange={reports.setPageSize}
+                    legend={reportLegend}
                 />
             </TabsContent>
 
@@ -172,7 +174,7 @@ const ReportsInterventionsTabs = ({
                         getRowActions={getInterventionActions}
                         getRowKey={(row) => row.id}
                         emptyMessage={`Nessun intervento associato a questo ${ownerNoun}.`}
-                        getRowStatusColor={(row) => interventionStatusColor[row.status]}
+                        getRowStatusColor={(row) => getInterventionRowColor(row)}
                         onRowOpen={(row) => onOpenIntervention(row.id)}
                         isInitialLoading={interventions.isInitialLoading}
                         isRefetching={interventions.isRefetching}
@@ -189,6 +191,7 @@ const ReportsInterventionsTabs = ({
                     pageSize={interventions.pageSize}
                     onPageChange={interventions.setPage}
                     onPageSizeChange={interventions.setPageSize}
+                    legend={interventionLegend}
                 />
             </TabsContent>
 

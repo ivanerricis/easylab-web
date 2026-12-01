@@ -140,16 +140,35 @@ beforeEach(() => {
 
 describe("InterventionsPage", () => {
     it("mostra tutti gli stati di default e legge il filtro dall'indirizzo", async () => {
-        await renderPage("/interventions?status=in_progress");
+        await renderPage("/interventions?status=completed");
 
-        expect(listInterventions).toHaveBeenCalledWith(expect.objectContaining({ status: "in_progress" }));
+        expect(listInterventions).toHaveBeenCalledWith(expect.objectContaining({ status: "completed" }));
     });
 
-    it("un link salvato con i vecchi valori italiani filtra come prima", async () => {
+    it("?billing=to_invoice chiede solo i da fatturare e lo dice, con il modo di toglierlo", async () => {
+        await renderPage("/interventions?billing=to_invoice");
+
+        expect(listInterventions).toHaveBeenCalledWith(expect.objectContaining({ billing: "to_invoice" }));
+        expect(screen.getByText(/Solo gli interventi pagati da fatturare/)).toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole("button", { name: "Mostra tutti" }));
+
+        await waitFor(() => {
+            expect(listInterventions).toHaveBeenLastCalledWith(expect.objectContaining({ billing: undefined }));
+        });
+    });
+
+    it("mostra sempre la legenda dei colori sopra la paginazione", async () => {
+        await renderPage();
+
+        expect(screen.getByRole("list", { name: "Legenda dei colori" })).toHaveTextContent("Pagato e fatturato");
+    });
+
+    it("un link salvato con i vecchi valori italiani filtra come prima (in lavorazione: i programmati)", async () => {
         await renderPage("/interventions?status=in_lavorazione&type=intervento_sede");
 
         expect(listInterventions).toHaveBeenCalledWith(
-            expect.objectContaining({ status: "in_progress", type: "customer_site" })
+            expect.objectContaining({ status: "scheduled", type: "customer_site" })
         );
     });
 

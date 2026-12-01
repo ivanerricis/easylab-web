@@ -1,5 +1,5 @@
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
-import { formatInterventionStatus, formatInterventionType, interventionStatusColor } from "@/lib/interventions";
+import { formatInterventionStatus, formatInterventionType, getInterventionRowColor } from "@/lib/interventions";
 import { getEventAccessibleLabel } from "../eventAccessibleLabel";
 import type { InterventionDto } from "@/types/dtos";
 import { isValidElement, useState, type ComponentProps, type ReactNode } from "react";
@@ -48,7 +48,7 @@ const InterventionDetailsPopover = ({ intervention, children, ...anchorProps }: 
                             <p className="font-semibold">{intervention.customer}</p>
                             <p className="text-sm text-muted-foreground">{intervention.collaborator}</p>
                         </div>
-                        <StatusBadge color={interventionStatusColor[intervention.status]}>
+                        <StatusBadge color={getInterventionRowColor(intervention)}>
                             {formatInterventionStatus(intervention.status)}
                         </StatusBadge>
                     </div>

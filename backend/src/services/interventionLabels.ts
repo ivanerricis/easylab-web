@@ -31,7 +31,6 @@ export const formatInterventionType = (value: InterventionType) => {
 
 const interventionStatusLabels: Record<InterventionStatus, string> = {
     scheduled: "Programmato",
-    in_progress: "In lavorazione",
     completed: "Completato",
 };
 

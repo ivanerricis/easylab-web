@@ -74,10 +74,10 @@ describe("interventionsNotificationSource", () => {
      */
     it("include la data nell'id e segna come risolti i completati", async () => {
         listInterventions.mockResolvedValue({
-            items: [buildIntervention(5, "10:00:00", "completed"), buildIntervention(6, "11:00:00", "in_progress")],
+            items: [buildIntervention(5, "10:00:00", "completed"), buildIntervention(6, "11:00:00", "scheduled")],
         });
 
-        const [completed, inProgress] = await interventionsNotificationSource.load();
+        const [completed, scheduled] = await interventionsNotificationSource.load();
 
         expect(completed).toMatchObject({
             id: "intervention-2026-09-11-5",
@@ -85,8 +85,8 @@ describe("interventionsNotificationSource", () => {
             description: "Completato",
             resolved: true,
         });
-        expect(inProgress.resolved).toBe(false);
-        expect(inProgress.description).toBe("In lavorazione");
+        expect(scheduled.resolved).toBe(false);
+        expect(scheduled.description).toBe("Programmato");
     });
 });
 

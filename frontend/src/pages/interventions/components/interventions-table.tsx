@@ -1,7 +1,7 @@
 import EntityTable from "@/components/entity-table";
 import { resolveEmptyListMessage } from "@/lib/emptyListMessage";
 import type { TableSort } from "@/lib/tableSort";
-import { interventionStatusColor } from "@/lib/interventions";
+import { getInterventionRowColor } from "@/lib/interventions";
 import type { InterventionDto } from "@/types/dtos";
 import type { RowAction } from "@/components/row-actions";
 import type { InterventionColumn } from "./intervention-columns";
@@ -38,7 +38,7 @@ type InterventionsTableProps = {
 
 // Sfondo e testo li decide index.css in base a data-status-color e all'intensità scelta
 // in Impostazioni > Tema; la cella azioni torna a bg-card/text-foreground per non
-// colorare le icone dei pulsanti. La corrispondenza stato -> colore sta in lib/interventions,
+// colorare le icone dei pulsanti. La regola del colore sta in lib/interventions,
 // condivisa con le altre liste di interventi.
 
 const InterventionsTable = ({
@@ -71,7 +71,7 @@ const InterventionsTable = ({
                 filteredMessage: "Nessun intervento corrisponde ai filtri.",
             })}
             getRowActions={getRowActions}
-            getRowStatusColor={(row) => interventionStatusColor[row.status]}
+            getRowStatusColor={(row) => getInterventionRowColor(row)}
             onRowOpen={(row) => onOpenIntervention(row.id)}
             isInitialLoading={isInitialLoading}
             isRefetching={isRefetching}

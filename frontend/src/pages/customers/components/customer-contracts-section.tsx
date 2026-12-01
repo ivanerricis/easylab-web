@@ -1,6 +1,7 @@
 import EntityTable from "@/components/entity-table";
 import FilterSelect from "@/components/filters/filter-select";
 import TablePagination from "@/components/table-pagination";
+import { contractLegend } from "@/lib/statusLegends";
 import type { CustomerContractsList } from "@/hooks/useCustomerContracts";
 import { contractEffectiveStatusOptions, contractStatusColor } from "@/lib/contracts";
 import { entityPaths } from "@/lib/entityPaths";
@@ -68,6 +69,7 @@ export const CustomerContractsTable = ({ contracts, getRowActions }: CustomerCon
                 pageSize={contracts.pageSize}
                 onPageChange={contracts.setPage}
                 onPageSizeChange={contracts.setPageSize}
+                legend={contractLegend}
             />
         </>
     );

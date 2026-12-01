@@ -26,6 +26,8 @@ export type InterventionFormState = {
     price: string;
     paid: boolean;
     toInvoice: boolean;
+    /** Fattura già emessa: si può segnare solo con `toInvoice`. */
+    invoiced: boolean;
     collaboratorId: string;
     /** Il contratto di assistenza scelto (id come testo, come `collaboratorId`); vuoto = nessuno. */
     contractId: string;
@@ -47,6 +49,7 @@ export const emptyInterventionFormState = (interventionDate: string): Interventi
     price: "",
     paid: false,
     toInvoice: false,
+    invoiced: false,
     collaboratorId: "",
     contractId: "",
     customerDeviceId: "",
@@ -116,6 +119,8 @@ export const toInterventionSubmitFields = (values: InterventionFormState) => {
         price: parsePrice(values.price),
         paid: values.paid,
         toInvoice: values.toInvoice,
+        // Mai fatturato senza "da fatturare", anche se lo stato del modulo fosse rimasto indietro.
+        invoiced: values.toInvoice && values.invoiced,
         collaboratorId: Number(values.collaboratorId),
         // La consegna di materiale non consuma mai ore: il contratto non le si applica.
         contractId: isAssistance && values.contractId !== "" ? Number(values.contractId) : null,
@@ -151,6 +156,7 @@ export const toInterventionCreatePayload = (
     price: values.price,
     paid: values.paid,
     toInvoice: values.toInvoice,
+    invoiced: values.invoiced,
     customerId,
     collaboratorId: values.collaboratorId,
     contractId: values.contractId,
@@ -187,6 +193,7 @@ export const toInterventionUpdatePayload = (
     price: values.price,
     paid: values.paid,
     toInvoice: values.toInvoice,
+    invoiced: values.invoiced,
     collaboratorId: values.collaboratorId,
     // Assente = invariato: un vecchio intervento il cui contratto è nel frattempo scaduto non deve
     // essere ricontrollato dal server a ogni modifica di altro.

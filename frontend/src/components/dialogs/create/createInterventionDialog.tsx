@@ -45,6 +45,7 @@ export type CreateInterventionSubmitValues = {
     paid: boolean;
     /** Indipendente dal pagamento: dice se va emessa fattura. Di default no. */
     toInvoice: boolean;
+    invoiced: boolean;
     customer: string;
     customerId: number | null;
     collaboratorId: number;

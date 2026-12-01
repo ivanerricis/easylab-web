@@ -32,6 +32,8 @@ type ListInterventionsParams = {
     customerId?: number;
     collaboratorId?: number;
     contractId?: number;
+    /** Solo i pagati, da fatturare e non ancora fatturati: la card "Da fatturare" della dashboard. */
+    billing?: "to_invoice";
     sortBy?: InterventionSortBy;
     sortOrder?: "asc" | "desc";
     /** Il fuso in cui leggere i giorni delle date di creazione: vedi `timeZone.ts`. */
@@ -83,6 +85,17 @@ const matchingInterventionIds = (search: string) => {
     );
 };
 
+/**
+ * Da emettere fattura: pagato, segnato da fatturare e non ancora fatturato. È la riga gialla
+ * della tabella; la usano sia il filtro `billing=to_invoice` della lista sia il conteggio della
+ * dashboard, così la card e l'elenco su cui porta non possono dire due numeri diversi.
+ */
+const toInvoiceCondition = and(
+    eq(interventionTable.paid, true),
+    eq(interventionTable.toInvoice, true),
+    eq(interventionTable.invoiced, false)
+);
+
 export const listInterventions = async ({
     page,
     pageSize,
@@ -97,6 +110,7 @@ export const listInterventions = async ({
     customerId,
     collaboratorId,
     contractId,
+    billing,
     sortBy = "createdAt",
     sortOrder = "desc",
     unpaginatedLimit,
@@ -141,6 +155,7 @@ export const listInterventions = async ({
     const customerCondition = customerId ? eq(interventionTable.customerId, customerId) : undefined;
     const collaboratorCondition = collaboratorId ? eq(interventionTable.collaboratorId, collaboratorId) : undefined;
     const contractCondition = contractId ? eq(interventionTable.contractId, contractId) : undefined;
+    const billingCondition = billing === "to_invoice" ? toInvoiceCondition : undefined;
     const whereConditions = [
         statusCondition,
         typeCondition,
@@ -150,6 +165,7 @@ export const listInterventions = async ({
         customerCondition,
         collaboratorCondition,
         contractCondition,
+        billingCondition,
         searchCondition,
     ].filter((condition): condition is NonNullable<typeof condition> => condition != null);
     const whereClause = whereConditions.length > 0 ? and(...whereConditions) : undefined;
@@ -181,6 +197,7 @@ export const listInterventions = async ({
             price: interventionTable.price,
             paid: interventionTable.paid,
             toInvoice: interventionTable.toInvoice,
+            invoiced: interventionTable.invoiced,
             status: interventionTable.status,
             interventionDate: interventionTable.interventionDate,
             startTime: interventionTable.startTime,
@@ -231,17 +248,23 @@ export const listInterventions = async ({
 };
 
 export const getInterventionStats = async () => {
-    const statusCountRows = await db
-        .select({ status: interventionTable.status, count: sql<number>`count(*)::int` })
-        .from(interventionTable)
-        .groupBy(interventionTable.status);
+    const [statusCountRows, toInvoiceRows] = await Promise.all([
+        db
+            .select({ status: interventionTable.status, count: sql<number>`count(*)::int` })
+            .from(interventionTable)
+            .groupBy(interventionTable.status),
+        db
+            .select({ count: sql<number>`count(*)::int` })
+            .from(interventionTable)
+            .where(toInvoiceCondition),
+    ]);
 
     const countByStatus = new Map(statusCountRows.map((row) => [row.status, Number(row.count)]));
 
     return {
         scheduledCount: countByStatus.get("scheduled") ?? 0,
-        inProgressCount: countByStatus.get("in_progress") ?? 0,
         completedCount: countByStatus.get("completed") ?? 0,
+        toInvoiceCount: Number(toInvoiceRows[0]?.count ?? 0),
     };
 };
 

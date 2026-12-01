@@ -625,7 +625,7 @@ export const assistanceHoursAlertTable = pgTable(
  * `string` senza `$type`) doveva tornare a essere l'unione letterale.
  */
 export const interventionTypes = ["material_delivery", "customer_site", "remote", "lab"] as const;
-export const interventionStatuses = ["scheduled", "in_progress", "completed"] as const;
+export const interventionStatuses = ["scheduled", "completed"] as const;
 export type InterventionType = (typeof interventionTypes)[number];
 export type InterventionStatus = (typeof interventionStatuses)[number];
 
@@ -660,6 +660,12 @@ export const interventionTable = pgTable(
          * stato incassato. La gran parte del lavoro non si fattura, quindi il default è `false`.
          */
         toInvoice: boolean("to_invoice").notNull().default(false),
+        /**
+         * Se la fattura è già stata emessa. Si può segnare solo per gli interventi da fatturare
+         * (`intervention_invoiced_check`). Insieme a `paid` e `toInvoice` decide il colore della
+         * riga: pagato e da fatturare ma non fatturato è il caso "da emettere".
+         */
+        invoiced: boolean("invoiced").notNull().default(false),
         status: varchar("status", { length: 20 }).$type<InterventionStatus>().notNull().default("scheduled"),
         // Obbligatoria a ogni scrittura da `validateInterventionRow` (routes/interventions.ts),
         // per ogni tipo e stato, senza eccezioni: dichiararlo qui rende impossibile che una
@@ -719,6 +725,7 @@ export const interventionTable = pgTable(
         // poteva salvarne uno qualunque. Il CHECK li fa rispettare dal database
         // (0040_intervention_enum_english); `errorHandler.ts` traduce la violazione.
         check("intervention_type_check", sql`${table.type} IN ('material_delivery', 'customer_site', 'remote', 'lab')`),
-        check("intervention_status_check", sql`${table.status} IN ('scheduled', 'in_progress', 'completed')`),
+        check("intervention_invoiced_check", sql`NOT ${table.invoiced} OR ${table.toInvoice}`),
+        check("intervention_status_check", sql`${table.status} IN ('scheduled', 'completed')`),
     ]
 );

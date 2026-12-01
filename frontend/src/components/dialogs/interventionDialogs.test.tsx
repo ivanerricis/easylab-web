@@ -130,10 +130,38 @@ describe("CreateInterventionDialog", () => {
         expect(panel.getByLabelText(/^Prezzo/)).toBeInTheDocument();
         expect(panel.getByRole("radiogroup", { name: "Pagamento" })).toBeInTheDocument();
         expect(panel.getByRole("radiogroup", { name: "Fatturazione" })).toBeInTheDocument();
+        expect(panel.getByRole("radiogroup", { name: "Fatturato" })).toBeInTheDocument();
         // Il resto sta nell'altra colonna: il riquadro non ha né il tipo né il collaboratore.
         expect(panel.queryByRole("combobox", { name: "Tipo intervento" })).not.toBeInTheDocument();
         expect(panel.queryByRole("combobox", { name: /^Collaboratore/ })).not.toBeInTheDocument();
-        expect(screen.getAllByRole("radiogroup")).toHaveLength(2);
+        expect(screen.getAllByRole("radiogroup")).toHaveLength(3);
+    });
+
+    it('tiene "Fatturato" spento finché l\'intervento non è da fatturare', async () => {
+        const onSubmit = await renderDialog({ initialDate: "2026-10-05" });
+        const invoiced = within(screen.getByRole("radiogroup", { name: "Fatturato" }));
+
+        expect(invoiced.getByRole("radio", { name: "Fatturato" })).toBeDisabled();
+        expect(invoiced.getByRole("radio", { name: "Non fatturato" })).toBeChecked();
+
+        await userEvent.click(progressPanel().getByRole("radio", { name: "Da fatturare" }));
+        expect(invoiced.getByRole("radio", { name: "Fatturato" })).toBeEnabled();
+        await userEvent.click(invoiced.getByRole("radio", { name: "Fatturato" }));
+        expect(invoiced.getByRole("radio", { name: "Fatturato" })).toBeChecked();
+
+        // Togliendo "da fatturare" si azzera anche "fatturato": il server lo rifiuterebbe.
+        await userEvent.click(progressPanel().getByRole("radio", { name: "Non da fatturare" }));
+        expect(invoiced.getByRole("radio", { name: "Non fatturato" })).toBeChecked();
+        expect(invoiced.getByRole("radio", { name: "Fatturato" })).toBeDisabled();
+
+        await userEvent.click(progressPanel().getByRole("radio", { name: "Da fatturare" }));
+        await userEvent.click(invoiced.getByRole("radio", { name: "Fatturato" }));
+        await fillCustomerAndCollaborator();
+        await save();
+
+        await waitFor(() => {
+            expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ toInvoice: true, invoiced: true }));
+        });
     });
 
     it("usa la data dello slot cliccato nel calendario", async () => {
@@ -171,6 +199,7 @@ describe("CreateInterventionDialog", () => {
                 price: null,
                 paid: false,
                 toInvoice: false,
+                invoiced: false,
                 customer: "Mario Rossi - 333",
                 customerId: 30,
                 collaboratorId: 40,
@@ -289,7 +318,7 @@ describe("CreateInterventionDialog", () => {
         expect(screen.getByLabelText(/^Ora inizio/)).toHaveAccessibleName("Ora inizio");
         expect(screen.getByLabelText(/^Assistenza effettuata/)).toHaveAccessibleName("Assistenza effettuata");
 
-        await chooseOption("Stato", "In lavorazione");
+        await chooseOption("Stato", "Programmato");
 
         expect(screen.getByLabelText(/^Ora inizio/)).toHaveAccessibleName("Ora inizio");
         expect(screen.getByLabelText(/^Assistenza effettuata/)).toHaveAccessibleName("Assistenza effettuata");
@@ -500,6 +529,7 @@ describe("EditInterventionDialog", () => {
         price: null,
         paid: true,
         toInvoice: true,
+        invoiced: false,
         status: "completed",
         interventionDate: "2026-09-10",
         startTime: "09:00:00",
@@ -567,6 +597,7 @@ describe("EditInterventionDialog", () => {
                 price: null,
                 paid: true,
                 toInvoice: true,
+                invoiced: false,
                 collaboratorId: 40,
                 interventionDate: "2026-09-10",
                 startTime: "09:00",
@@ -585,14 +616,12 @@ describe("EditInterventionDialog", () => {
         expect(screen.getByRole("alert")).toHaveTextContent("Indica il tipo di assistenza effettuata");
         expect(onSubmit).not.toHaveBeenCalled();
 
-        // Riportato in lavorazione, l'assistenza torna facoltativa.
-        await chooseOption("Stato", "In lavorazione");
+        // Riportato a programmato, l'assistenza torna facoltativa.
+        await chooseOption("Stato", "Programmato");
         await save();
 
         await waitFor(() => {
-            expect(onSubmit).toHaveBeenCalledWith(
-                expect.objectContaining({ status: "in_progress", description: null })
-            );
+            expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ status: "scheduled", description: null }));
         });
     });
 
@@ -792,6 +821,7 @@ describe("contratto di assistenza negli interventi", () => {
             price: null,
             paid: false,
             toInvoice: false,
+            invoiced: false,
             status: "completed",
             interventionDate: "2026-10-05",
             startTime: "09:00:00",
@@ -837,6 +867,7 @@ describe("contratto di assistenza negli interventi", () => {
             price: null,
             paid: false,
             toInvoice: false,
+            invoiced: false,
             status: "completed",
             interventionDate: "2026-10-05",
             startTime: "09:00:00",

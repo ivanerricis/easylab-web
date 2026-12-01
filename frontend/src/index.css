@@ -45,6 +45,8 @@ body,
     --color-status-yellow-foreground: var(--status-yellow-foreground);
     --color-status-green: var(--status-green);
     --color-status-green-foreground: var(--status-green-foreground);
+    --color-status-blue: var(--status-blue);
+    --color-status-blue-foreground: var(--status-blue-foreground);
     --color-ring: var(--ring);
     --color-focus-ring: var(--focus-ring);
     --color-primary-text: var(--primary-text);
@@ -140,6 +142,8 @@ body,
     --status-yellow-foreground: oklch(0.48 0.1 80);
     --status-green: oklch(0.627 0.194 149.214);
     --status-green-foreground: oklch(0.48 0.14 150);
+    --status-blue: oklch(0.623 0.214 259.815);
+    --status-blue-foreground: oklch(0.488 0.243 264.376);
     --secondary: oklch(0.925 0.011 var(--neutral-hue));
     --secondary-foreground: oklch(0.22 0.02 var(--neutral-hue));
     --muted: oklch(0.925 0.011 var(--neutral-hue));
@@ -205,6 +209,8 @@ body,
     --status-yellow-foreground: oklch(0.9 0.15 92);
     --status-green: oklch(0.723 0.219 149.579);
     --status-green-foreground: oklch(0.871 0.15 154.449);
+    --status-blue: oklch(0.707 0.165 254.624);
+    --status-blue-foreground: oklch(0.809 0.105 251.813);
     --secondary: oklch(0.3 0.015 var(--neutral-hue));
     --secondary-foreground: oklch(0.975 0.004 var(--neutral-hue));
     --muted: oklch(0.3 0.015 var(--neutral-hue));
@@ -416,11 +422,14 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     --table-row-yellow: transparent;
     --table-row-yellow-hover: color-mix(in oklch, var(--foreground) 5%, transparent);
     --table-row-green: transparent;
+    --table-row-blue: transparent;
     --table-row-green-hover: color-mix(in oklch, var(--foreground) 5%, transparent);
+    --table-row-blue-hover: color-mix(in oklch, var(--foreground) 5%, transparent);
     --table-row-foreground: var(--foreground);
     --table-row-id-red: oklch(57.7% 0.245 27.325);
     --table-row-id-yellow: oklch(79.5% 0.184 86.047);
     --table-row-id-green: oklch(62.7% 0.194 149.214);
+    --table-row-id-blue: oklch(54.6% 0.245 262.881);
     --table-row-id-foreground: oklch(1 0 0);
 }
 
@@ -430,11 +439,14 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     --table-row-yellow: oklch(79.5% 0.184 86.047);
     --table-row-yellow-hover: oklch(72% 0.176 85);
     --table-row-green: oklch(62.7% 0.194 149.214);
+    --table-row-blue: oklch(54.6% 0.245 262.881);
     --table-row-green-hover: oklch(52.7% 0.154 150.069);
+    --table-row-blue-hover: oklch(48.8% 0.243 264.376);
     --table-row-foreground: oklch(1 0 0);
     --table-row-id-red: initial;
     --table-row-id-yellow: initial;
     --table-row-id-green: initial;
+    --table-row-id-blue: initial;
     --table-row-id-foreground: initial;
 }
 
@@ -444,11 +456,14 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     --table-row-yellow: oklch(85.2% 0.199 91.936 / 30%);
     --table-row-yellow-hover: oklch(85.2% 0.199 91.936 / 40%);
     --table-row-green: oklch(72.3% 0.219 149.579 / 30%);
+    --table-row-blue: oklch(62.3% 0.214 259.815 / 30%);
     --table-row-green-hover: oklch(72.3% 0.219 149.579 / 40%);
+    --table-row-blue-hover: oklch(62.3% 0.214 259.815 / 40%);
     --table-row-foreground: var(--foreground);
     --table-row-id-red: initial;
     --table-row-id-yellow: initial;
     --table-row-id-green: initial;
+    --table-row-id-blue: initial;
     --table-row-id-foreground: initial;
 }
 
@@ -458,11 +473,14 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     --table-row-yellow: oklch(72% 0.176 85);
     --table-row-yellow-hover: oklch(65% 0.163 84);
     --table-row-green: oklch(52.7% 0.154 150.069);
+    --table-row-blue: oklch(48.8% 0.243 264.376);
     --table-row-green-hover: oklch(44.8% 0.119 151.328);
+    --table-row-blue-hover: oklch(42.4% 0.199 265.638);
     --table-row-foreground: oklch(1 0 0);
     --table-row-id-red: initial;
     --table-row-id-yellow: initial;
     --table-row-id-green: initial;
+    --table-row-id-blue: initial;
     --table-row-id-foreground: initial;
 }
 
@@ -474,11 +492,14 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     --table-row-yellow: transparent;
     --table-row-yellow-hover: color-mix(in oklch, var(--foreground) 8%, transparent);
     --table-row-green: transparent;
+    --table-row-blue: transparent;
     --table-row-green-hover: color-mix(in oklch, var(--foreground) 8%, transparent);
+    --table-row-blue-hover: color-mix(in oklch, var(--foreground) 8%, transparent);
     --table-row-foreground: var(--foreground);
     --table-row-id-red: oklch(50.5% 0.213 27.518);
     --table-row-id-yellow: oklch(79.5% 0.184 86.047);
     --table-row-id-green: oklch(52.7% 0.154 150.069);
+    --table-row-id-blue: oklch(48.8% 0.243 264.376);
     --table-row-id-foreground: oklch(1 0 0);
 }
 
@@ -489,11 +510,14 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     --table-row-yellow: oklch(79.5% 0.184 86.047);
     --table-row-yellow-hover: oklch(85.2% 0.199 91.936);
     --table-row-green: oklch(52.7% 0.154 150.069);
+    --table-row-blue: oklch(48.8% 0.243 264.376);
     --table-row-green-hover: oklch(62.7% 0.194 149.214);
+    --table-row-blue-hover: oklch(54.6% 0.245 262.881);
     --table-row-foreground: oklch(1 0 0);
     --table-row-id-red: initial;
     --table-row-id-yellow: initial;
     --table-row-id-green: initial;
+    --table-row-id-blue: initial;
     --table-row-id-foreground: initial;
 }
 
@@ -504,11 +528,14 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     --table-row-yellow: oklch(85.2% 0.199 91.936 / 15%);
     --table-row-yellow-hover: oklch(85.2% 0.199 91.936 / 20%);
     --table-row-green: oklch(72.3% 0.219 149.579 / 15%);
+    --table-row-blue: oklch(62.3% 0.214 259.815 / 15%);
     --table-row-green-hover: oklch(72.3% 0.219 149.579 / 20%);
+    --table-row-blue-hover: oklch(62.3% 0.214 259.815 / 20%);
     --table-row-foreground: var(--foreground);
     --table-row-id-red: initial;
     --table-row-id-yellow: initial;
     --table-row-id-green: initial;
+    --table-row-id-blue: initial;
     --table-row-id-foreground: initial;
 }
 
@@ -519,11 +546,14 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     --table-row-yellow: oklch(72% 0.176 85);
     --table-row-yellow-hover: oklch(79.5% 0.184 86.047);
     --table-row-green: oklch(44.8% 0.119 151.328);
+    --table-row-blue: oklch(42.4% 0.199 265.638);
     --table-row-green-hover: oklch(52.7% 0.154 150.069);
+    --table-row-blue-hover: oklch(48.8% 0.243 264.376);
     --table-row-foreground: oklch(1 0 0);
     --table-row-id-red: initial;
     --table-row-id-yellow: initial;
     --table-row-id-green: initial;
+    --table-row-id-blue: initial;
     --table-row-id-foreground: initial;
 }
 
@@ -554,6 +584,12 @@ tr[data-status-color="green"] {
     --table-row-bg: var(--table-row-green);
     --table-row-bg-hover: var(--table-row-green-hover);
     --table-row-id-bg: var(--table-row-id-green);
+}
+
+tr[data-status-color="blue"] {
+    --table-row-bg: var(--table-row-blue);
+    --table-row-bg-hover: var(--table-row-blue-hover);
+    --table-row-id-bg: var(--table-row-id-blue);
 }
 
 /* Nello stile predefinito la riga resta neutra e a colorarsi è solo la cella ID: pieno e con

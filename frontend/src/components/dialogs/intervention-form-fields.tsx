@@ -3,6 +3,7 @@ import EuroInput from "@/components/euro-input";
 import FormField from "@/components/form-field";
 import FormSection, { tintedSectionClassName } from "@/components/dialogs/form-section";
 import PaidStatusSelector from "@/components/paid-status-selector";
+import InvoicedSelector from "@/components/invoiced-selector";
 import ToInvoiceSelector from "@/components/to-invoice-selector";
 import TimeField from "@/components/time-field";
 import { Label } from "@/components/ui/label";
@@ -269,7 +270,20 @@ const InterventionInvoiceField = ({ values, onChange }: Pick<FieldsProps, "value
     <InterventionChoiceField label="Fatturazione">
         <ToInvoiceSelector
             value={values.toInvoice}
-            onValueChange={(toInvoice) => onChange({ toInvoice })}
+            // Togliere "da fatturare" azzera anche "fatturato": il server rifiuta fatturato senza da
+            // fatturare, e il controllo qui sotto è spento finché non si rimette.
+            onValueChange={(toInvoice) => onChange(toInvoice ? { toInvoice } : { toInvoice, invoiced: false })}
+            orientation="stacked"
+        />
+    </InterventionChoiceField>
+);
+
+const InterventionInvoicedField = ({ values, onChange }: Pick<FieldsProps, "values" | "onChange">) => (
+    <InterventionChoiceField label="Fattura emessa">
+        <InvoicedSelector
+            value={values.invoiced}
+            onValueChange={(invoiced) => onChange({ invoiced })}
+            disabled={!values.toInvoice}
             orientation="stacked"
         />
     </InterventionChoiceField>
@@ -288,6 +302,7 @@ export const InterventionProgressSection = (props: FieldsProps) => (
             <InterventionPriceField {...props} />
             <InterventionPaidField {...props} />
             <InterventionInvoiceField {...props} />
+            <InterventionInvoicedField {...props} />
         </div>
     </FormSection>
 );
@@ -408,6 +423,7 @@ export const InterventionDetailsSection = ({
                         <InterventionPriceField {...common} />
                         <InterventionPaidField {...common} />
                         <InterventionInvoiceField {...common} />
+                        <InterventionInvoicedField {...common} />
                     </>
                 ) : null}
 

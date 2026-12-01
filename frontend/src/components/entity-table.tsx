@@ -792,7 +792,9 @@ const EntityTable = <TRow,>({
                                         dropSide === "after" && "shadow-[inset_-4px_0_0_0_var(--color-focus-ring)]",
                                         truncateClassName(column.key),
                                         column.key === idColumnKey && idColumnClassName,
-                                        column.className
+                                        column.className,
+                                        // «Azioni» a destra come i pulsanti (o il ⋯) sotto.
+                                        column.key === actionsColumnKey && "text-right"
                                     )}
                                 >
                                     {sortKey != null && onSortChange ? (

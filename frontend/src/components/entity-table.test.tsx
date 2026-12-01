@@ -799,6 +799,24 @@ describe("EntityCardList", () => {
         expect(toggle).toHaveAttribute("aria-expanded", "true");
     });
 
+    it("nella scheda usa 'cardRender' al posto di 'render' e mette «Creato il» fra gli altri dettagli", () => {
+        renderCards({
+            columns: [
+                ...columns.filter((column) => column.key !== "actions"),
+                { key: "phone", header: "Telefono", render: () => "081 123", cardRender: () => "chiama 081 123" },
+                { key: "createdAt", header: "Creato il", render: () => "01/12/2026" },
+            ],
+        });
+        const [mario] = screen.getAllByRole("article");
+
+        expect(within(mario).getByText("chiama 081 123")).toBeInTheDocument();
+        expect(within(mario).queryByText("01/12/2026")).not.toBeInTheDocument();
+
+        fireEvent.click(within(mario).getByRole("button", { name: "Altri dettagli (1)" }));
+
+        expect(within(mario).getByText("01/12/2026")).toBeInTheDocument();
+    });
+
     it("toglie una riga dalla sola scheda in cui 'cardHiddenWhen' è vero", () => {
         renderCards({
             columns: [

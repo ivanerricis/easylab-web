@@ -1,3 +1,4 @@
+import { PhoneLink } from "@/components/table-cells";
 import type { EntityCardSlot } from "@/components/entity-card-list";
 import { formatDate } from "@/lib/utils";
 import type { CollaboratorDto } from "@/types/dtos";
@@ -8,6 +9,7 @@ export type CollaboratorColumn = {
     header: string;
     className?: string;
     render: (row: CollaboratorDto) => ReactNode;
+    cardRender?: (row: CollaboratorDto) => ReactNode;
     cardSlot?: EntityCardSlot;
 };
 
@@ -33,6 +35,7 @@ export const collaboratorColumns: CollaboratorColumn[] = [
         key: "phoneNumber",
         header: "Telefono",
         render: (row) => row.phoneNumber ?? "-",
+        cardRender: (row) => <PhoneLink value={row.phoneNumber} />,
     },
     {
         key: "createdAt",

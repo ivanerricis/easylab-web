@@ -419,7 +419,7 @@ const ContractPage = () => {
                                 isRefetching={interventions.isRefetching}
                             />
                             {/* Senza paginazione: la legenda sta sotto la tabella. */}
-                            <StatusLegend items={interventionLegend} className="mt-3" />
+                            <StatusLegend items={interventionLegend} className="mt-3 max-sm:hidden" />
                         </DetailSection>
                     </>
                 ) : null}

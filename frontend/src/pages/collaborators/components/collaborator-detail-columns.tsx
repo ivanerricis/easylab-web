@@ -1,8 +1,8 @@
 import CustomerLink from "@/components/customer-link";
 import type { EntityCardSlot } from "@/components/entity-card-list";
 import HoverDetailCell from "@/components/hover-detail-cell";
-import { formatInterventionStatus, formatInterventionType } from "@/lib/interventions";
-import { DateTimeValue } from "@/components/table-cells";
+import { formatInterventionCardStatus, formatInterventionStatus, formatInterventionType } from "@/lib/interventions";
+import { DateTimeValue, PhoneLink } from "@/components/table-cells";
 import type { InterventionDto, ReportDto } from "@/types/dtos";
 import type { ReactNode } from "react";
 import { formatReportStatus } from "@/lib/reports";
@@ -21,6 +21,7 @@ export type CollaboratorReportColumn = {
     header: string;
     className?: string;
     render: (row: ReportDto) => ReactNode;
+    cardRender?: (row: ReportDto) => ReactNode;
     cardSlot?: EntityCardSlot;
     hiddenByDefault?: boolean;
 };
@@ -30,6 +31,7 @@ export type CollaboratorInterventionColumn = {
     header: string;
     className?: string;
     render: (row: InterventionDto) => ReactNode;
+    cardRender?: (row: InterventionDto) => ReactNode;
     cardSlot?: EntityCardSlot;
     hiddenByDefault?: boolean;
 };
@@ -50,6 +52,7 @@ export const collaboratorReportColumns: CollaboratorReportColumn[] = [
         key: "customerPhone",
         header: "Telefono",
         render: (row) => row.customerPhone ?? "-",
+        cardRender: (row) => <PhoneLink value={row.customerPhone} />,
     },
     {
         key: "device",
@@ -94,6 +97,7 @@ export const collaboratorInterventionColumns: CollaboratorInterventionColumn[] =
         key: "customerPhone",
         header: "Telefono",
         render: (row) => row.customerPhone ?? "-",
+        cardRender: (row) => <PhoneLink value={row.customerPhone} />,
     },
     {
         key: "type",
@@ -117,6 +121,7 @@ export const collaboratorInterventionColumns: CollaboratorInterventionColumn[] =
         hiddenByDefault: true,
         cardSlot: "badge",
         render: (row) => formatInterventionStatus(row.status),
+        cardRender: (row) => formatInterventionCardStatus(row),
     },
     {
         key: "createdAt",

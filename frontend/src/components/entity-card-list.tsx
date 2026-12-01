@@ -47,7 +47,23 @@ export type EntityCardColumn<T> = {
      * errore in pagina, prima tutte le schede riuscite mostravano "Errore" con il valore vuoto.
      */
     cardHiddenWhen?: (row: T) => boolean;
+    /**
+     * Il valore nella scheda, quando deve essere diverso da quello in tabella: il telefono
+     * diventa un link da toccare per chiamare, lo stato dell'intervento dice cosa significa il
+     * colore («Da incassare», «Da fatturare»…). Senza, la scheda usa `render`.
+     */
+    cardRender?: (row: T) => ReactNode;
 };
+
+/** Il valore di una colonna nella scheda: vedi `cardRender`. */
+const renderCardValue = <T,>(column: EntityCardColumn<T>, row: T) => (column.cardRender ?? column.render)(row);
+
+/**
+ * «Creato il» serve di rado su un telefono: in tutte le liste va fra gli «Altri dettagli», senza
+ * doverlo segnare colonna per colonna. Stessa idea della chiave `id` qui sotto.
+ */
+const isCollapsedInCard = <T,>(column: EntityCardColumn<T>) =>
+    column.cardCollapsed === true || column.key === "createdAt";
 
 /**
  * La colonna dell'ID non è un dettaglio come gli altri: è un riferimento ("il report 3174"),
@@ -162,14 +178,14 @@ const EntityCardImpl = <T,>({
     const [isExpanded, setIsExpanded] = useState(false);
     const detailsId = useId();
     const titleId = useId();
-    const hiddenCount = detailColumns.filter((column) => column.cardCollapsed).length;
+    const hiddenCount = detailColumns.filter(isCollapsedInCard).length;
     const visibleDetailColumns = (
-        isExpanded ? detailColumns : detailColumns.filter((column) => !column.cardCollapsed)
+        isExpanded ? detailColumns : detailColumns.filter((column) => !isCollapsedInCard(column))
     ).filter((column) => !column.cardHiddenWhen?.(row));
 
     const renderTitle = () => {
         const parts = titleColumns
-            .map((column) => ({ key: column.key, value: column.render(row) }))
+            .map((column) => ({ key: column.key, value: renderCardValue(column, row) }))
             .filter(({ value }) => value != null && value !== "" && value !== emptyValuePlaceholder);
 
         if (parts.length > 0) {
@@ -245,7 +261,7 @@ const EntityCardImpl = <T,>({
                 {badgeColumn ? (
                     <StatusBadge color={isStatusColor(statusColor) ? statusColor : undefined}>
                         <span className="sr-only">{badgeColumn.header}: </span>
-                        {badgeColumn.render(row)}
+                        {renderCardValue(badgeColumn, row)}
                     </StatusBadge>
                 ) : null}
             </div>
@@ -259,12 +275,14 @@ const EntityCardImpl = <T,>({
                     id={detailsId}
                     className={cn("px-4 pt-2 [&_a]:relative [&_a]:z-10", hiddenCount > 0 ? "pb-1" : "pb-2.5")}
                 >
-                    <DetailGrid layout="rows">
+                    {/* Righe più basse che nelle schede di dettaglio (`py-1.5` invece di `py-2.5`): in
+                    una lista si scorrono tante schede, e così ne stanno almeno due per schermata. */}
+                    <DetailGrid layout="rows" className="-my-1.5 [&>div]:py-1.5">
                         {visibleDetailColumns.map((column) => (
                             <DetailItem
                                 key={column.key}
                                 label={column.header}
-                                value={column.render(row)}
+                                value={renderCardValue(column, row)}
                                 longText={column.cardSlot === "wide"}
                             />
                         ))}

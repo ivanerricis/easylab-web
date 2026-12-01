@@ -1,8 +1,8 @@
 import CustomerLink from "@/components/customer-link";
 import type { EntityColumn } from "@/components/entity-table";
 import HoverDetailCell from "@/components/hover-detail-cell";
-import { DateTimeValue } from "@/components/table-cells";
-import { formatInterventionStatus, formatInterventionType } from "@/lib/interventions";
+import { DateTimeValue, PhoneLink } from "@/components/table-cells";
+import { formatInterventionCardStatus, formatInterventionStatus, formatInterventionType } from "@/lib/interventions";
 import type { InterventionDto } from "@/types/dtos";
 import InterventionSchedule from "@/components/intervention-schedule";
 
@@ -30,6 +30,7 @@ export const interventionColumns: InterventionColumn[] = [
         key: "customerPhone",
         header: "Telefono",
         render: (row) => row.customerPhone ?? "-",
+        cardRender: (row) => <PhoneLink value={row.customerPhone} />,
     },
     {
         key: "collaborator",
@@ -62,6 +63,7 @@ export const interventionColumns: InterventionColumn[] = [
         defaultSortDirection: "desc",
         cardSlot: "badge",
         render: (row) => formatInterventionStatus(row.status),
+        cardRender: (row) => formatInterventionCardStatus(row),
     },
     {
         key: "createdAt",

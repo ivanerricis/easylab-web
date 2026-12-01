@@ -1,6 +1,6 @@
 import type { EntityColumn } from "@/components/entity-table";
 import HoverDetailCell from "@/components/hover-detail-cell";
-import { formatInterventionStatus, formatInterventionType } from "@/lib/interventions";
+import { formatInterventionCardStatus, formatInterventionStatus, formatInterventionType } from "@/lib/interventions";
 import { DateTimeValue, MoneyValue, moneyColumnClassName } from "@/components/table-cells";
 import type { InterventionDto, ReportDto } from "@/types/dtos";
 import { formatReportStatus } from "@/lib/reports";
@@ -89,6 +89,7 @@ export const customerInterventionColumns: EntityColumn<InterventionDto>[] = [
         hiddenByDefault: true,
         cardSlot: "badge",
         render: (row) => formatInterventionStatus(row.status),
+        cardRender: (row) => formatInterventionCardStatus(row),
     },
     {
         key: "createdAt",

@@ -39,6 +39,8 @@ export type EntityColumn<TRow> = {
     cardSlot?: EntityCardSlot;
     /** Nella scheda su mobile si vede solo aprendola: vedi `EntityCardColumn`. */
     cardCollapsed?: boolean;
+    /** Il valore nella scheda su mobile, se diverso da `render`: vedi `EntityCardColumn`. */
+    cardRender?: (row: TRow) => ReactNode;
     /**
      * Il campo `sortBy` dell'API che ordina per questa colonna. Solo le colonne che il server
      * sa ordinare ce l'hanno: un'intestazione cliccabile che non fa niente sarebbe peggio di

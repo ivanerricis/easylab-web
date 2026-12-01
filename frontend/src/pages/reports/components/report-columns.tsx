@@ -5,6 +5,7 @@ import {
     DateTimeValue,
     MoneyValue,
     PaymentMethodLabel,
+    PhoneLink,
     YesNoValue,
     moneyColumnClassName,
 } from "@/components/table-cells";
@@ -36,6 +37,7 @@ export const reportColumns: ReportColumn[] = [
         key: "customerPhone",
         header: "Telefono",
         render: (row) => row.customerPhone ?? "-",
+        cardRender: (row) => <PhoneLink value={row.customerPhone} />,
     },
     {
         key: "device",

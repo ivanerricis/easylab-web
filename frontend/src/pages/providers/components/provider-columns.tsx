@@ -1,3 +1,4 @@
+import { PhoneLink } from "@/components/table-cells";
 import type { EntityColumn } from "@/components/entity-table";
 import { formatProviderContact } from "@/lib/providers";
 import { formatDate } from "@/lib/utils";
@@ -30,6 +31,7 @@ export const providerColumns: EntityColumn<ProviderDto>[] = [
         key: "phoneNumber",
         header: "Telefono",
         render: (row) => row.phoneNumber,
+        cardRender: (row) => <PhoneLink value={row.phoneNumber} />,
     },
     {
         key: "createdAt",

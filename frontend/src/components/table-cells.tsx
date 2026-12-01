@@ -25,6 +25,19 @@ export const renderCellValue = (value: ReactNode): ReactNode =>
     value === emptyValuePlaceholder ? <EmptyValue /> : value;
 
 /** Prezzi e importi: a destra, cifre di larghezza uguale. Lo zero non si attenua: è un dato. */
+/**
+ * Il telefono nelle schede su mobile: un link `tel:` che si tocca per chiamare. Solo nelle schede
+ * (`cardRender`): in tabella, su desktop, il numero si seleziona e si copia, e un link lo intralcia.
+ */
+export const PhoneLink = ({ value }: { value: string | null | undefined }) =>
+    value ? (
+        <a href={`tel:${value.replace(/[^\d+]/g, "")}`} className="underline underline-offset-4">
+            {value}
+        </a>
+    ) : (
+        emptyValuePlaceholder
+    );
+
 export const moneyColumnClassName = "text-right tabular-nums";
 
 export const MoneyValue = ({ value }: { value: number | null | undefined }) => (

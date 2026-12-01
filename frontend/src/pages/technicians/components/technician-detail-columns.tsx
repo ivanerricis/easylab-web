@@ -1,7 +1,7 @@
 import CustomerLink from "@/components/customer-link";
 import type { EntityColumn } from "@/components/entity-table";
 import HoverDetailCell from "@/components/hover-detail-cell";
-import { DateTimeValue, MoneyValue, moneyColumnClassName } from "@/components/table-cells";
+import { DateTimeValue, MoneyValue, moneyColumnClassName, PhoneLink } from "@/components/table-cells";
 import type { ReportDto } from "@/types/dtos";
 import { formatReportStatus } from "@/lib/reports";
 
@@ -28,6 +28,7 @@ export const technicianReportColumns: EntityColumn<ReportDto>[] = [
         key: "customerPhone",
         header: "Telefono",
         render: (row) => row.customerPhone ?? "-",
+        cardRender: (row) => <PhoneLink value={row.customerPhone} />,
     },
     {
         key: "device",

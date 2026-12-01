@@ -248,7 +248,9 @@ const TablePagination = ({
 
     return (
         <div ref={wrapperRef} className="grid gap-2">
-            <StatusLegend items={legend} />
+            {/* Solo dove c'è la tabella: le schede su telefono (`sm:hidden`) dicono il significato
+            nel badge, e la legenda lì occupava due righe del fondo fisso. */}
+            <StatusLegend items={legend} className="max-sm:hidden" />
             {controls}
         </div>
     );

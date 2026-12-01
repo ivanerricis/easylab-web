@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+    formatInterventionCardStatus,
     formatInterventionStatus,
     fromLegacyInterventionValue,
     formatInterventionTime,
@@ -203,5 +204,17 @@ describe("getInterventionRowColor", () => {
 
     it("verde: pagato e fatturato", () => {
         expect(getInterventionRowColor({ ...base, toInvoice: true, invoiced: true })).toBe("intervention.invoiced");
+    });
+});
+
+describe("formatInterventionCardStatus", () => {
+    const base = { status: "completed", paid: true, toInvoice: false, invoiced: false } as const;
+
+    it("dice cosa significa il colore della riga, distinguendo i due rossi", () => {
+        expect(formatInterventionCardStatus({ ...base, status: "scheduled", paid: true })).toBe("Programmato");
+        expect(formatInterventionCardStatus({ ...base, paid: false })).toBe("Da incassare");
+        expect(formatInterventionCardStatus(base)).toBe("Pagato");
+        expect(formatInterventionCardStatus({ ...base, toInvoice: true })).toBe("Da fatturare");
+        expect(formatInterventionCardStatus({ ...base, toInvoice: true, invoiced: true })).toBe("Fatturato");
     });
 });

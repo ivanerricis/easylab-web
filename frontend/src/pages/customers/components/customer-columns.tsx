@@ -1,3 +1,4 @@
+import { PhoneLink } from "@/components/table-cells";
 import type { EntityColumn } from "@/components/entity-table";
 import { formatDate } from "@/lib/utils";
 import type { CustomerDto } from "@/types/dtos";
@@ -32,11 +33,13 @@ export const customerColumns: CustomerColumn[] = [
         key: "phoneNumber",
         header: "Telefono 1",
         render: (row) => row.phoneNumber ?? "-",
+        cardRender: (row) => <PhoneLink value={row.phoneNumber} />,
     },
     {
         key: "phoneNumberSecondary",
         header: "Telefono 2",
         render: (row) => row.phoneNumberSecondary ?? "-",
+        cardRender: (row) => <PhoneLink value={row.phoneNumberSecondary} />,
     },
     {
         key: "email",

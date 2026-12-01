@@ -62,6 +62,29 @@ export const getInterventionRowColor = (
 
     return row.invoiced ? "intervention.invoiced" : "intervention.toInvoice";
 };
+/**
+ * Lo stato nel badge delle schede su mobile: dice cosa significa il colore della riga, che su
+ * telefono non ha la legenda accanto. Un rosso può voler dire «Programmato» o «Da incassare»:
+ * stesso colore (`intervention.unpaid`), due cose diverse da fare, quindi due testi.
+ */
+export const formatInterventionCardStatus = (
+    row: Pick<InterventionDto, "status" | "paid" | "toInvoice" | "invoiced">
+) => {
+    if (row.status === "scheduled") {
+        return "Programmato";
+    }
+
+    if (!row.paid) {
+        return "Da incassare";
+    }
+
+    if (!row.toInvoice) {
+        return "Pagato";
+    }
+
+    return row.invoiced ? "Fatturato" : "Da fatturare";
+};
+
 export const formatInterventionType = (value: InterventionType) =>
     interventionTypeOptions.find((option) => option.value === value)?.label ?? value;
 

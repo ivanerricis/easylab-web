@@ -1,3 +1,4 @@
+import { PhoneLink } from "@/components/table-cells";
 import type { EntityCardSlot } from "@/components/entity-card-list";
 import { formatDate } from "@/lib/utils";
 import type { TechnicianDto } from "@/types/dtos";
@@ -8,6 +9,7 @@ export type TechnicianColumn = {
     header: string;
     className?: string;
     render: (row: TechnicianDto) => ReactNode;
+    cardRender?: (row: TechnicianDto) => ReactNode;
     cardSlot?: EntityCardSlot;
 };
 
@@ -33,6 +35,7 @@ export const technicianColumns: TechnicianColumn[] = [
         key: "phoneNumber",
         header: "Telefono",
         render: (row) => row.phoneNumber ?? "-",
+        cardRender: (row) => <PhoneLink value={row.phoneNumber} />,
     },
     {
         key: "vatNumber",

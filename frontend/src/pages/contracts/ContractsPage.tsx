@@ -1,3 +1,4 @@
+import { usePhoneLoadMore } from "@/hooks/usePhoneLoadMore";
 import { contractStatusColor } from "@/lib/contracts";
 import ColumnVisibilityMenu from "@/components/column-visibility-menu";
 import CreateEntityButton from "@/components/create-entity-button";
@@ -48,6 +49,8 @@ const ContractsPage = () => {
         updateParams({ [listUrlParams.search]: value })
     );
     const [pageSize, setStoredPageSize] = useTableRowsPerPage("contracts");
+    // Sul telefono «Carica altri» al posto delle pagine: vedi `usePhoneLoadMore`.
+    const { fetchPage, fetchPageSize } = usePhoneLoadMore(currentPage, pageSize);
     const { hiddenColumnKeys, setColumnVisible, showAllColumns } = useHiddenColumns("contracts", contractColumns);
     // L'ordine delle colonne vale per tabella e menu insieme: entrambi ricevono `orderedColumns`.
     const { orderedColumns, moveColumn, moveColumnBy, resetColumnOrder, isCustomOrder } = useColumnOrder(
@@ -68,8 +71,8 @@ const ContractsPage = () => {
         typeFilter,
         statusFilter,
         sortOption,
-        currentPage,
-        pageSize,
+        currentPage: fetchPage,
+        pageSize: fetchPageSize,
         onPageOutOfRange: setCurrentPage,
     });
     // Modifica, stampa ed eliminazione sono le stesse delle schede di cliente e fornitore.
@@ -173,6 +176,7 @@ const ContractsPage = () => {
                     totalItems={totalItems}
                     pageSize={pageSize}
                     onPageChange={setCurrentPage}
+                    loadMoreOnPhone
                     onPageSizeChange={setPageSize}
                     legend={contractLegend}
                 />

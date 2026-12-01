@@ -270,24 +270,39 @@ const InterventionInvoiceField = ({ values, onChange }: Pick<FieldsProps, "value
     <InterventionChoiceField label="Fatturazione">
         <ToInvoiceSelector
             value={values.toInvoice}
-            // Togliere "da fatturare" azzera anche "fatturato": il server rifiuta fatturato senza da
-            // fatturare, e il controllo qui sotto è spento finché non si rimette.
-            onValueChange={(toInvoice) => onChange(toInvoice ? { toInvoice } : { toInvoice, invoiced: false })}
+            onValueChange={(toInvoice) => onChange({ toInvoice })}
             orientation="stacked"
         />
     </InterventionChoiceField>
 );
 
-const InterventionInvoicedField = ({ values, onChange }: Pick<FieldsProps, "values" | "onChange">) => (
-    <InterventionChoiceField label="Fattura emessa">
-        <InvoicedSelector
-            value={values.invoiced}
-            onValueChange={(invoiced) => onChange({ invoiced })}
-            disabled={!values.toInvoice}
-            orientation="stacked"
-        />
-    </InterventionChoiceField>
-);
+/**
+ * Spento finché l'intervento non è da fatturare, ma solo se non è già segnato: se "Fatturato" è
+ * vero deve restare attivo, altrimenti non si potrebbe toglierlo (togliere "Da fatturare" non lo
+ * azzera: il modulo lo segnala e il server lo rifiuta).
+ */
+const InterventionInvoicedField = ({ values, errors, onChange }: FieldsProps) => {
+    const error = values.invoiced && !values.toInvoice ? errors.invoiced : undefined;
+
+    return (
+        <InterventionChoiceField label="Fattura emessa">
+            <InvoicedSelector
+                id="invoiced"
+                value={values.invoiced}
+                onValueChange={(invoiced) => onChange({ invoiced })}
+                disabled={!values.toInvoice && !values.invoiced}
+                invalid={error != null}
+                describedBy={error ? "invoiced-error" : undefined}
+                orientation="stacked"
+            />
+            {error ? (
+                <p id="invoiced-error" role="alert" className="text-sm text-destructive">
+                    {error}
+                </p>
+            ) : null}
+        </InterventionChoiceField>
+    );
+};
 
 /**
  * Il riquadro tinto con l'avanzamento della pratica, a destra da `lg` in su: stato, prezzo,

@@ -7,6 +7,10 @@ type Props = {
     /** Spento finché l'intervento non è "Da fatturare": una fattura emessa presuppone che vada emessa. */
     disabled?: boolean;
     className?: string;
+    /** `id`, `invalid` e `describedBy` come in `OptionSelector`: servono al focus e all'errore del campo. */
+    id?: string;
+    invalid?: boolean;
+    describedBy?: string;
     orientation?: "horizontal" | "vertical" | "stacked";
 };
 
@@ -25,7 +29,16 @@ const invoicedOptions: SelectorOption<boolean>[] = [
 ];
 
 /** Dice se la fattura è già stata emessa; segue `ToInvoiceSelector`, che dice se va emessa. */
-const InvoicedSelector = ({ value, onValueChange, disabled, className, orientation = "horizontal" }: Props) => (
+const InvoicedSelector = ({
+    value,
+    onValueChange,
+    disabled,
+    className,
+    id,
+    invalid,
+    describedBy,
+    orientation = "horizontal",
+}: Props) => (
     <OptionSelector
         value={value}
         onValueChange={onValueChange}
@@ -34,6 +47,9 @@ const InvoicedSelector = ({ value, onValueChange, disabled, className, orientati
         className={className}
         orientation={orientation}
         disabled={disabled}
+        id={id}
+        invalid={invalid}
+        describedBy={describedBy}
     />
 );
 

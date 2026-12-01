@@ -148,6 +148,8 @@ describe("ThemeSettingsSection", () => {
             "yellow",
             "green",
         ]);
+        // La prima cella porta `data-status-cell`: con "Celle ID" (di serie) è lei a colorarsi.
+        expect(previewRows.every((row) => row.firstElementChild?.hasAttribute("data-status-cell"))).toBe(true);
     });
 
     it("densità e dimensione del testo passano da attributi sulla radice", async () => {

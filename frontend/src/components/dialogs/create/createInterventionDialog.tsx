@@ -89,7 +89,7 @@ const interventionSteps: { title: string; fields: readonly FieldKey[] }[] = [
     { title: "Anagrafica", fields: ["customer", "collaboratorId"] },
     {
         title: "Intervento",
-        fields: ["interventionDate", "startTime", "endTime", "problem", "description", "price"],
+        fields: ["interventionDate", "startTime", "endTime", "problem", "description", "price", "invoiced"],
     },
 ];
 const lastStep = interventionSteps.length - 1;

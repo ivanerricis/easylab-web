@@ -257,7 +257,9 @@ const ThemeSettingsSection = () => {
                                 <TableRow key={previewRow.statusColor} data-status-color={previewRow.statusColor}>
                                     {/* Due celle, come in una tabella vera: nello stile "Cella ID" si colora
                                         solo la prima, e con una cella sola si colorerebbe tutta la riga. */}
-                                    <TableCell className="w-16">{index + 1}</TableCell>
+                                    <TableCell className="w-16" data-status-cell="">
+                                        {index + 1}
+                                    </TableCell>
                                     <TableCell>{previewRow.label}</TableCell>
                                 </TableRow>
                             ))}

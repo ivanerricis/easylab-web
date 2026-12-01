@@ -144,7 +144,7 @@ export const getInterventionPrintUrl = (id: number) => api.getUri({ url: `/inter
 /** Gli stessi filtri della lista, meno pagina e dimensione pagina: esporta tutto ciò che li passa. */
 export type InterventionExportParams = Pick<
     ListInterventionsParams,
-    "status" | "type" | "dateFrom" | "dateTo" | "collaboratorId" | "customerId"
+    "status" | "type" | "dateFrom" | "dateTo" | "collaboratorId" | "customerId" | "billing"
 >;
 
 export const getInterventionsExportUrl = (params?: InterventionExportParams) =>
@@ -157,6 +157,7 @@ export const getInterventionsExportUrl = (params?: InterventionExportParams) =>
             dateTo: params?.dateTo,
             collaboratorId: params?.collaboratorId,
             customerId: params?.customerId,
+            billing: params?.billing,
         },
     });
 

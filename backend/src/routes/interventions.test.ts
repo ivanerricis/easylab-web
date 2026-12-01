@@ -244,6 +244,15 @@ describe("interventions router", () => {
             expect(response.text).toContain("Da fatturare");
         });
 
+        it('inoltra billing=to_invoice: dalla vista "Da fatturare" esporta solo quelle righe', async () => {
+            vi.mocked(listInterventions).mockResolvedValue([exportInterventionRow] as never);
+
+            const response = await request(buildApp()).get("/api/interventions/export.csv?billing=to_invoice");
+
+            expect(response.status).toBe(200);
+            expect(vi.mocked(listInterventions).mock.calls[0][0]).toMatchObject({ billing: "to_invoice" });
+        });
+
         /** Senza filtri l'export scarica tutto: `status` e `type` tornano a "all". */
         it("senza filtri scarica l'archivio intero", async () => {
             vi.mocked(listInterventions).mockResolvedValue({ items: [exportInterventionRow], totalItems: 1 } as never);

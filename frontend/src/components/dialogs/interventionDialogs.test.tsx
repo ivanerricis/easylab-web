@@ -149,18 +149,27 @@ describe("CreateInterventionDialog", () => {
         await userEvent.click(invoiced.getByRole("radio", { name: "Fatturato" }));
         expect(invoiced.getByRole("radio", { name: "Fatturato" })).toBeChecked();
 
-        // Togliendo "da fatturare" si azzera anche "fatturato": il server lo rifiuterebbe.
+        // Togliendo "da fatturare" "fatturato" NON si azzera: resta attivo, il modulo segnala l'errore
+        // e non salva, finché non si toglie prima "Fatturato".
         await userEvent.click(progressPanel().getByRole("radio", { name: "Non da fatturare" }));
-        expect(invoiced.getByRole("radio", { name: "Non fatturato" })).toBeChecked();
-        expect(invoiced.getByRole("radio", { name: "Fatturato" })).toBeDisabled();
+        expect(invoiced.getByRole("radio", { name: "Fatturato" })).toBeChecked();
+        expect(invoiced.getByRole("radio", { name: "Fatturato" })).toBeEnabled();
 
-        await userEvent.click(progressPanel().getByRole("radio", { name: "Da fatturare" }));
-        await userEvent.click(invoiced.getByRole("radio", { name: "Fatturato" }));
         await fillCustomerAndCollaborator();
         await save();
 
+        expect(screen.getByRole("alert")).toHaveTextContent(
+            "Togli prima «Fatturato»: un intervento fatturato deve restare da fatturare."
+        );
+        expect(onSubmit).not.toHaveBeenCalled();
+
+        // Toglie "Fatturato": l'errore sparisce, il controllo si spegne e si salva.
+        await userEvent.click(invoiced.getByRole("radio", { name: "Non fatturato" }));
+        expect(invoiced.getByRole("radio", { name: "Fatturato" })).toBeDisabled();
+        await save();
+
         await waitFor(() => {
-            expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ toInvoice: true, invoiced: true }));
+            expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ toInvoice: false, invoiced: false }));
         });
     });
 

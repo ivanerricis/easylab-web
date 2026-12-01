@@ -679,7 +679,7 @@ const EntityTable = <TRow,>({
                         ))}
                     </colgroup>
                 ) : null}
-                <TableHeader className="w-full">
+                <TableHeader className="group/table-header w-full">
                     <TableRow>
                         {hasSelection ? (
                             <TableHead className="w-10 pr-0">
@@ -837,10 +837,14 @@ const EntityTable = <TRow,>({
                                         // (`-outline-offset-2`, con `!` per vincere lo stacco di
                                         // 2px della ricetta a pari specificità) per lo stesso
                                         // `overflow: hidden` che taglierebbe una linea esterna.
+                                        // Senza le linee verticali della tabella la maniglia non si
+                                        // vedeva: compare come trattino (`after:`) quando il mouse è
+                                        // sull'intestazione, e diventa blu e più spesso sopra la
+                                        // maniglia stessa.
                                         <span
                                             {...resizeHandleProps}
                                             data-column-resize-handle=""
-                                            className="absolute inset-y-0 right-0 w-2 cursor-col-resize touch-none focus-outline transition-colors outline-none select-none hover:bg-foreground/10 focus-visible:bg-foreground/15 focus-visible:-outline-offset-2!"
+                                            className="absolute inset-y-0 right-0 w-2 cursor-col-resize touch-none focus-outline outline-none select-none after:absolute after:inset-y-2 after:right-0 after:w-px after:bg-foreground/30 after:opacity-0 after:transition-opacity group-hover/table-header:after:opacity-100 hover:after:w-0.5 hover:after:bg-primary focus-visible:bg-foreground/15 focus-visible:-outline-offset-2!"
                                         />
                                     ) : null}
                                 </TableHead>

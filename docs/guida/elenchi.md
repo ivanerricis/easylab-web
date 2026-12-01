@@ -31,6 +31,8 @@ Il pulsante **Colonne** apre un menu con la spunta su ogni colonna: togli quelle
 
 Puoi anche cambiare l'**ordine delle colonne**: trascina l'intestazione di una colonna dove la vuoi, oppure usa le frecce **su** e **giù** accanto a ogni voce del menu **Colonne**. **Ripristina ordine** riporta l'ordine di partenza. L'ordine resta salvato in quel browser.
 
+Per **allargare o stringere** una colonna passa il mouse sull'intestazione: a destra di ogni colonna compare un trattino. Trascinalo; diventa blu quando ci sei sopra.
+
 ![Il menu delle colonne](img/reports-columns.png)
 
 ## Colori e dettagli

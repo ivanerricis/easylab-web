@@ -6,7 +6,8 @@ import { getStoredCalendarView, setStoredCalendarView } from "@/lib/calendarView
 import { lazyWithPrefetch, useHasBeenOpen, usePrefetchWhenIdle } from "@/lib/lazyDialog";
 import type { CreateInterventionSubmitValues } from "@/components/dialogs/create/createInterventionDialog";
 import { getInterventionRowColor } from "@/lib/interventions";
-import type { StatusColor } from "@/lib/statusColors";
+import { useStatusColors } from "@/components/status-colors-context";
+import type { StatusColor, StatusKey } from "@/lib/statusColors";
 import { interventionLegend } from "@/lib/statusLegends";
 import StatusLegend from "@/components/status-legend";
 import { addDays, endOfMonth, endOfWeek, format, getDay, parse, startOfMonth, startOfWeek } from "date-fns";
@@ -71,11 +72,11 @@ const localizer = dateFnsLocalizer({
  * ultime righe: con questo ordine restano in vista i rossi (programmati o da incassare) e i gialli
  * (da fatturare), e vanno dietro i blu e i verdi, che non chiedono più nulla.
  */
-const colorPriority: Record<StatusColor, number> = {
-    red: 0,
-    yellow: 1,
-    blue: 2,
-    green: 3,
+const colorPriority: Record<string, number> = {
+    "intervention.unpaid": 0,
+    "intervention.toInvoice": 1,
+    "intervention.paidNoInvoice": 2,
+    "intervention.invoiced": 3,
 };
 
 /**
@@ -108,8 +109,8 @@ const sortEventsByStatus = ({ evtA, evtB }: { evtA: SortableEvent; evtB: Sortabl
     return (
         startOfDayTime(evtA.start) - startOfDayTime(evtB.start) ||
         daysB - daysA ||
-        (priorityByStart.get(evtA.start) ?? colorPriority.green) -
-            (priorityByStart.get(evtB.start) ?? colorPriority.green) ||
+        (priorityByStart.get(evtA.start) ?? colorPriority["intervention.invoiced"]) -
+            (priorityByStart.get(evtB.start) ?? colorPriority["intervention.invoiced"]) ||
         Number(!!evtB.allDay) - Number(!!evtA.allDay) ||
         evtA.start.getTime() - evtB.start.getTime() ||
         evtA.end.getTime() - evtB.end.getTime()
@@ -138,13 +139,19 @@ const formats: Formats = {
     agendaHeaderFormat: formatDayRange,
 };
 
-const colorOrder: StatusColor[] = ["red", "yellow", "blue", "green"];
+const colorOrder: StatusKey[] = [
+    "intervention.unpaid",
+    "intervention.toInvoice",
+    "intervention.paidNoInvoice",
+    "intervention.invoiced",
+];
 
-const colorCountLabel: Record<StatusColor, (count: number) => string> = {
-    red: (count) => `${count} ${count === 1 ? "programmato o da incassare" : "programmati o da incassare"}`,
-    yellow: (count) => `${count} da fatturare`,
-    blue: (count) => `${count} ${count === 1 ? "pagato" : "pagati"} senza fattura`,
-    green: (count) => `${count} ${count === 1 ? "pagato e fatturato" : "pagati e fatturati"}`,
+const colorCountLabel: Partial<Record<StatusKey, (count: number) => string>> = {
+    "intervention.unpaid": (count) =>
+        `${count} ${count === 1 ? "programmato o da incassare" : "programmati o da incassare"}`,
+    "intervention.toInvoice": (count) => `${count} da fatturare`,
+    "intervention.paidNoInvoice": (count) => `${count} ${count === 1 ? "pagato" : "pagati"} senza fattura`,
+    "intervention.invoiced": (count) => `${count} ${count === 1 ? "pagato e fatturato" : "pagati e fatturati"}`,
 };
 
 /**
@@ -152,24 +159,25 @@ const colorCountLabel: Record<StatusColor, (count: number) => string> = {
  * prima nascondeva tutto dietro un numero, e un programmato non si distingueva da un completato. Il testo per gli screen reader dice gli stessi numeri a parole.
  */
 const ShowMoreLabel = ({ total, remainingEvents }: { total: number; remainingEvents: InterventionCalendarEvent[] }) => {
+    const { colors } = useStatusColors();
     const counts = colorOrder
-        .map((color) => ({
-            color,
-            count: remainingEvents.filter((event) => getInterventionRowColor(event.resource) === color).length,
+        .map((key) => ({
+            key,
+            count: remainingEvents.filter((event) => getInterventionRowColor(event.resource) === key).length,
         }))
         .filter(({ count }) => count > 0);
 
     return (
         <>
             <span className="sr-only">
-                {`+${total} altri: ${counts.map(({ color, count }) => colorCountLabel[color](count)).join(", ")}`}
+                {`+${total} altri: ${counts.map(({ key, count }) => colorCountLabel[key]?.(count)).join(", ")}`}
             </span>
             <span aria-hidden="true" className="inline-flex flex-wrap items-center gap-x-2 font-semibold">
-                {counts.map(({ color, count }) => (
-                    <span key={color} className="inline-flex items-center gap-1">
+                {counts.map(({ key, count }) => (
+                    <span key={key} className="inline-flex items-center gap-1">
                         <span
                             className="inline-block size-2.5 rounded-full"
-                            style={{ backgroundColor: statusEventStyle[color].backgroundColor }}
+                            style={{ backgroundColor: statusEventStyle[colors[key]].backgroundColor }}
                         />
                         {count}
                     </span>
@@ -207,6 +215,10 @@ const statusEventStyle: Record<StatusColor, { backgroundColor: string; color: st
     yellow: { backgroundColor: "var(--status-yellow)", color: "#fff" },
     red: { backgroundColor: "var(--status-red)", color: "#fff" },
     blue: { backgroundColor: "var(--status-blue)", color: "#fff" },
+    orange: { backgroundColor: "var(--status-orange)", color: "#fff" },
+    sky: { backgroundColor: "var(--status-sky)", color: "#fff" },
+    violet: { backgroundColor: "var(--status-violet)", color: "#fff" },
+    grey: { backgroundColor: "var(--status-grey)", color: "#fff" },
 };
 
 /**
@@ -373,11 +385,12 @@ const InterventionsCalendar = ({
         return () => document.removeEventListener("keydown", handleKeyDown);
     }, []);
 
+    const { colors: statusColors } = useStatusColors();
     const eventPropGetter = useMemo<EventPropGetter<InterventionCalendarEvent>>(
         () => (event) => ({
-            style: statusEventStyle[getInterventionRowColor(event.resource)],
+            style: statusEventStyle[statusColors[getInterventionRowColor(event.resource)]],
         }),
-        []
+        [statusColors]
     );
 
     // Prima del disegno: la libreria ordina gli eventi mentre renderizza, e legge le priorità da qui.

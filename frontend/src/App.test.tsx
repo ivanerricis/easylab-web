@@ -14,6 +14,9 @@ vi.mock("@/lib/api", async (importOriginal) => ({
     getMe: () => getMe() as unknown,
 }));
 
+// I colori di stato si caricano dopo l'accesso: qui niente rete (un 401 vero farebbe uscire l'utente).
+vi.mock("@/lib/api/settings", () => ({ getStatusColorSettings: () => Promise.resolve({}) }));
+
 vi.mock("@/pages/MainLayout", async () => {
     const { createElement } = await import("react");
     const { Outlet } = await import("react-router-dom");

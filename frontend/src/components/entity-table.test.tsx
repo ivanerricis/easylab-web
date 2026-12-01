@@ -587,6 +587,117 @@ describe("EntityTable: menu col tasto destro", () => {
     });
 });
 
+describe("EntityTable: pulsante ⋯ con la colonna Azioni nascosta", () => {
+    const onEdit = vi.fn();
+    const onDelete = vi.fn();
+    const menuActions = (row: Row): RowAction[] => [
+        {
+            key: "delete",
+            label: "Elimina",
+            ariaLabel: `Elimina ${row.id}`,
+            icon: Trash2,
+            variant: "destructive",
+            onSelect: () => onDelete(row),
+        },
+        { key: "edit", label: "Modifica", ariaLabel: `Modifica ${row.id}`, icon: Pencil, onSelect: () => onEdit(row) },
+    ];
+
+    const rightClickRow = (element: Element) => fireEvent.contextMenu(element);
+
+    beforeEach(() => {
+        onEdit.mockClear();
+        onDelete.mockClear();
+    });
+
+    it("con Azioni nascosta la colonna resta, intitolata «Azioni», con il solo ⋯ per riga", () => {
+        renderTable({ getRowActions: menuActions, onRowOpen: vi.fn(), hiddenColumnKeys: ["actions"] });
+        const table = screen.getByRole("table");
+
+        expect(within(table).getByRole("columnheader", { name: "Azioni" })).toBeInTheDocument();
+        expect(within(table).getAllByRole("button", { name: "Azioni riga" })).toHaveLength(rows.length);
+        expect(within(table).queryByRole("button", { name: "Modifica 1" })).not.toBeInTheDocument();
+    });
+
+    it("il ⋯ apre le stesse voci del tasto destro: Apri, azioni normali, separatore, distruttive", async () => {
+        renderTable({ getRowActions: menuActions, onRowOpen: vi.fn(), hiddenColumnKeys: ["actions"] });
+        const table = screen.getByRole("table");
+
+        await userEvent.click(within(table).getAllByRole("button", { name: "Azioni riga" })[0]);
+        const dropdownItems = (await screen.findAllByRole("menuitem")).map((item) => item.textContent);
+        expect(screen.getByRole("separator")).toBeInTheDocument();
+        await userEvent.keyboard("{Escape}");
+
+        rightClickRow(within(table).getByText("Mario"));
+        const contextItems = (await screen.findAllByRole("menuitem")).map((item) => item.textContent);
+
+        expect(dropdownItems).toEqual(["Apri", "Modifica", "Elimina"]);
+        expect(contextItems).toEqual(dropdownItems);
+    });
+
+    it("una voce del ⋯ lavora sulla riga giusta e il clic sul ⋯ non apre la riga", async () => {
+        const onRowOpen = vi.fn();
+        renderTable({ getRowActions: menuActions, onRowOpen, hiddenColumnKeys: ["actions"] });
+
+        await userEvent.click(within(screen.getByRole("table")).getAllByRole("button", { name: "Azioni riga" })[1]);
+        expect(onRowOpen).not.toHaveBeenCalled();
+        await userEvent.click(await screen.findByRole("menuitem", { name: "Elimina" }));
+
+        expect(onDelete).toHaveBeenCalledWith(rows[1]);
+        expect(onRowOpen).not.toHaveBeenCalled();
+    });
+
+    it("«Apri» dal ⋯ apre la riga", async () => {
+        const onRowOpen = vi.fn();
+        renderTable({ getRowActions: menuActions, onRowOpen, hiddenColumnKeys: ["actions"] });
+
+        await userEvent.click(within(screen.getByRole("table")).getAllByRole("button", { name: "Azioni riga" })[0]);
+        await userEvent.click(await screen.findByRole("menuitem", { name: "Apri" }));
+
+        expect(onRowOpen).toHaveBeenCalledWith(rows[0]);
+    });
+
+    it("con Azioni visibile ci sono i pulsanti e non il ⋯", () => {
+        renderTable({ getRowActions: menuActions, onRowOpen: vi.fn(), hiddenColumnKeys: [] });
+        const table = screen.getByRole("table");
+
+        expect(within(table).getByRole("button", { name: "Modifica 1" })).toBeInTheDocument();
+        expect(within(table).queryByRole("button", { name: "Azioni riga" })).not.toBeInTheDocument();
+    });
+
+    it("senza menu di riga (né azioni né apertura) la colonna nascosta resta nascosta", () => {
+        renderTable({ getRowActions: undefined, hiddenColumnKeys: ["actions"] });
+        const table = screen.getByRole("table");
+
+        expect(within(table).queryByRole("columnheader", { name: "Azioni" })).not.toBeInTheDocument();
+        expect(within(table).queryByRole("button", { name: "Azioni riga" })).not.toBeInTheDocument();
+    });
+
+    it("la colonna stretta non è trascinabile", () => {
+        renderTable({
+            getRowActions: menuActions,
+            onRowOpen: vi.fn(),
+            hiddenColumnKeys: ["actions"],
+            onColumnMove: vi.fn(),
+        });
+
+        expect(within(screen.getByRole("table")).getByRole("columnheader", { name: "Azioni" })).not.toHaveAttribute(
+            "draggable"
+        );
+    });
+});
+
+describe("EntityTable: valori delle celle", () => {
+    it("il segnaposto «-» diventa «—» attenuato", () => {
+        renderTable();
+        const table = screen.getByRole("table");
+
+        // Anna non ha il cognome: la colonna scrive "-".
+        const dash = within(table).getByText("—");
+        expect(dash).toHaveClass("cell-quiet");
+        expect(within(table).queryByText("-")).not.toBeInTheDocument();
+    });
+});
+
 describe("EntityCardList", () => {
     const renderCards = (props: Partial<Parameters<typeof EntityCardList<Row>>[0]> = {}) =>
         render(

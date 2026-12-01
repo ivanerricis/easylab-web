@@ -1,5 +1,5 @@
 import type { PaymentMethod } from "@/types/dtos";
-import type { StatusColor } from "@/lib/statusColors";
+import type { StatusKey } from "@/lib/statusColors";
 
 /**
  * Lo stato di un report, come `lib/interventions.ts` lo fa per gli interventi. "Chiuso/Aperto" era
@@ -8,7 +8,7 @@ import type { StatusColor } from "@/lib/statusColors";
  */
 export const formatReportStatus = (closed: boolean) => (closed ? "Chiuso" : "Aperto");
 
-export const reportStatusColor = (closed: boolean): StatusColor => (closed ? "green" : "red");
+export const reportStatusColor = (closed: boolean): StatusKey => (closed ? "report.closed" : "report.open");
 
 /**
  * Le voci del filtro "aperti/chiusi" (più "Tutti i report", che `FilterSelect` aggiunge da sé).

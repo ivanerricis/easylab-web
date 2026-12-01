@@ -47,11 +47,19 @@ body,
     --color-status-green-foreground: var(--status-green-foreground);
     --color-status-blue: var(--status-blue);
     --color-status-blue-foreground: var(--status-blue-foreground);
+    --color-status-orange: var(--status-orange);
+    --color-status-orange-foreground: var(--status-orange-foreground);
+    --color-status-sky: var(--status-sky);
+    --color-status-sky-foreground: var(--status-sky-foreground);
+    --color-status-violet: var(--status-violet);
+    --color-status-violet-foreground: var(--status-violet-foreground);
+    --color-status-grey: var(--status-grey);
+    --color-status-grey-foreground: var(--status-grey-foreground);
     --color-ring: var(--ring);
-    --color-focus-ring: var(--focus-ring);
-    --color-primary-text: var(--primary-text);
     --color-table-header: var(--table-header);
     --color-table-header-foreground: var(--table-header-foreground);
+    --color-focus-ring: var(--focus-ring);
+    --color-primary-text: var(--primary-text);
     --color-input: var(--input);
     --color-border: var(--border);
     --color-destructive: var(--destructive);
@@ -113,11 +121,6 @@ body,
      scrivevano un proprio --ring chiaro; ora non lo scrivono più e --ring rimanda qui (sotto).
      Il blu del testo ha già il contrasto giusto in entrambi i temi. */
     --focus-ring: var(--primary-text);
-    /* Fondo dell'intestazione delle tabelle. Sul primario pieno il testo quasi bianco arrivava a
-     4.18:1, sotto il 4.5:1 del testo normale; scurito come il blu del testo, con il bianco
-     pieno sopra, supera 6:1. Uguale nei due temi, come prima era il primario. */
-    --table-header: color-mix(in oklab, var(--primary) 85%, black);
-    --table-header-foreground: oklch(1 0 0);
     /* Le icone delle azioni di riga (stampa, email) erano scritte a mano nei componenti come
      text-yellow-400 e text-sky-500. Oltre a essere colori grezzi fuori dal sistema di token,
      su fondo chiaro non si vedevano: misurati, 1.57:1 il giallo e 2.71:1 l'azzurro, contro il
@@ -144,9 +147,21 @@ body,
     --status-green-foreground: oklch(0.48 0.14 150);
     --status-blue: oklch(0.623 0.214 259.815);
     --status-blue-foreground: oklch(0.488 0.243 264.376);
+    --status-orange: oklch(70.5% 0.213 47.604);
+    --status-orange-foreground: oklch(55.3% 0.195 38.402);
+    --status-sky: oklch(68.5% 0.169 237.323);
+    --status-sky-foreground: oklch(50% 0.134 242.749);
+    --status-violet: oklch(60.6% 0.25 292.717);
+    --status-violet-foreground: oklch(49.1% 0.27 292.581);
+    --status-grey: oklch(55.1% 0.027 264.364);
+    --status-grey-foreground: oklch(37.3% 0.034 259.733);
     --secondary: oklch(0.925 0.011 var(--neutral-hue));
     --secondary-foreground: oklch(0.22 0.02 var(--neutral-hue));
     --muted: oklch(0.925 0.011 var(--neutral-hue));
+    /* Intestazione delle tabelle: un gradino sotto --muted, che sullo sfondo della pagina (0.95)
+       quasi non si distingueva. Resta chiara: non è la vecchia barra blu. */
+    --table-header: oklch(0.885 0.014 var(--neutral-hue));
+    --table-header-foreground: oklch(0.36 0.02 var(--neutral-hue));
     --muted-foreground: oklch(0.5 0.02 var(--neutral-hue));
     --accent: oklch(0.925 0.011 var(--neutral-hue));
     --accent-foreground: oklch(0.22 0.02 var(--neutral-hue));
@@ -196,7 +211,7 @@ body,
     --primary: #2a75b9;
     --primary-foreground: oklch(0.977 0.013 236.62);
     /* In scuro il blu del testo va schiarito, non scurito: vedi il commento in :root.
-     --focus-ring e --table-header non si ripetono qui: definiti su :root, cioè sullo stesso
+     --focus-ring non si ripete qui: definiti su :root, cioè sullo stesso
      <html> che porta .dark, si ricalcolano da soli con i valori di questo blocco. */
     --primary-text: color-mix(in oklab, var(--primary) 55%, white);
     /* Su fondo scuro i colori vividi originali (yellow-400 e sky-500) hanno già contrasto
@@ -211,9 +226,20 @@ body,
     --status-green-foreground: oklch(0.871 0.15 154.449);
     --status-blue: oklch(0.707 0.165 254.624);
     --status-blue-foreground: oklch(0.809 0.105 251.813);
+    --status-orange: oklch(70.5% 0.213 47.604);
+    --status-orange-foreground: oklch(83.7% 0.128 66.29);
+    --status-sky: oklch(74.6% 0.16 232.661);
+    --status-sky-foreground: oklch(82.8% 0.111 230.318);
+    --status-violet: oklch(70.2% 0.183 293.541);
+    --status-violet-foreground: oklch(81.1% 0.111 293.571);
+    --status-grey: oklch(70.7% 0.022 261.325);
+    --status-grey-foreground: oklch(87.2% 0.01 258.338);
     --secondary: oklch(0.3 0.015 var(--neutral-hue));
     --secondary-foreground: oklch(0.975 0.004 var(--neutral-hue));
     --muted: oklch(0.3 0.015 var(--neutral-hue));
+    /* In scuro un gradino sopra --muted (e sopra card 0.225 e sfondo 0.15). */
+    --table-header: oklch(0.37 0.017 var(--neutral-hue));
+    --table-header-foreground: oklch(0.88 0.015 var(--neutral-hue));
     --muted-foreground: oklch(0.72 0.02 var(--neutral-hue));
     --accent: oklch(0.3 0.015 var(--neutral-hue));
     --accent-foreground: oklch(0.975 0.004 var(--neutral-hue));
@@ -425,6 +451,18 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     --table-row-blue: transparent;
     --table-row-green-hover: color-mix(in oklch, var(--foreground) 5%, transparent);
     --table-row-blue-hover: color-mix(in oklch, var(--foreground) 5%, transparent);
+    --table-row-orange: transparent;
+    --table-row-orange-hover: color-mix(in oklch, var(--foreground) 5%, transparent);
+    --table-row-id-orange: oklch(64.6% 0.222 41.116);
+    --table-row-sky: transparent;
+    --table-row-sky-hover: color-mix(in oklch, var(--foreground) 5%, transparent);
+    --table-row-id-sky: oklch(58.8% 0.158 241.966);
+    --table-row-violet: transparent;
+    --table-row-violet-hover: color-mix(in oklch, var(--foreground) 5%, transparent);
+    --table-row-id-violet: oklch(54.1% 0.281 293.009);
+    --table-row-grey: transparent;
+    --table-row-grey-hover: color-mix(in oklch, var(--foreground) 5%, transparent);
+    --table-row-id-grey: oklch(44.6% 0.03 256.802);
     --table-row-foreground: var(--foreground);
     --table-row-id-red: oklch(57.7% 0.245 27.325);
     --table-row-id-yellow: oklch(79.5% 0.184 86.047);
@@ -442,6 +480,18 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     --table-row-blue: oklch(54.6% 0.245 262.881);
     --table-row-green-hover: oklch(52.7% 0.154 150.069);
     --table-row-blue-hover: oklch(48.8% 0.243 264.376);
+    --table-row-orange: oklch(64.6% 0.222 41.116);
+    --table-row-orange-hover: oklch(55.3% 0.195 38.402);
+    --table-row-id-orange: initial;
+    --table-row-sky: oklch(58.8% 0.158 241.966);
+    --table-row-sky-hover: oklch(50% 0.134 242.749);
+    --table-row-id-sky: initial;
+    --table-row-violet: oklch(54.1% 0.281 293.009);
+    --table-row-violet-hover: oklch(49.1% 0.27 292.581);
+    --table-row-id-violet: initial;
+    --table-row-grey: oklch(44.6% 0.03 256.802);
+    --table-row-grey-hover: oklch(37.3% 0.034 259.733);
+    --table-row-id-grey: initial;
     --table-row-foreground: oklch(1 0 0);
     --table-row-id-red: initial;
     --table-row-id-yellow: initial;
@@ -459,6 +509,18 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     --table-row-blue: oklch(62.3% 0.214 259.815 / 30%);
     --table-row-green-hover: oklch(72.3% 0.219 149.579 / 40%);
     --table-row-blue-hover: oklch(62.3% 0.214 259.815 / 40%);
+    --table-row-orange: oklch(70.5% 0.213 47.604 / 30%);
+    --table-row-orange-hover: oklch(70.5% 0.213 47.604 / 40%);
+    --table-row-id-orange: initial;
+    --table-row-sky: oklch(68.5% 0.169 237.323 / 30%);
+    --table-row-sky-hover: oklch(68.5% 0.169 237.323 / 40%);
+    --table-row-id-sky: initial;
+    --table-row-violet: oklch(60.6% 0.25 292.717 / 30%);
+    --table-row-violet-hover: oklch(60.6% 0.25 292.717 / 40%);
+    --table-row-id-violet: initial;
+    --table-row-grey: oklch(55.1% 0.027 264.364 / 30%);
+    --table-row-grey-hover: oklch(55.1% 0.027 264.364 / 40%);
+    --table-row-id-grey: initial;
     --table-row-foreground: var(--foreground);
     --table-row-id-red: initial;
     --table-row-id-yellow: initial;
@@ -476,6 +538,18 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     --table-row-blue: oklch(48.8% 0.243 264.376);
     --table-row-green-hover: oklch(44.8% 0.119 151.328);
     --table-row-blue-hover: oklch(42.4% 0.199 265.638);
+    --table-row-orange: oklch(55.3% 0.195 38.402);
+    --table-row-orange-hover: oklch(47% 0.157 37.304);
+    --table-row-id-orange: initial;
+    --table-row-sky: oklch(50% 0.134 242.749);
+    --table-row-sky-hover: oklch(44.3% 0.11 240.79);
+    --table-row-id-sky: initial;
+    --table-row-violet: oklch(49.1% 0.27 292.581);
+    --table-row-violet-hover: oklch(43.2% 0.232 292.759);
+    --table-row-id-violet: initial;
+    --table-row-grey: oklch(37.3% 0.034 259.733);
+    --table-row-grey-hover: oklch(27.8% 0.033 256.848);
+    --table-row-id-grey: initial;
     --table-row-foreground: oklch(1 0 0);
     --table-row-id-red: initial;
     --table-row-id-yellow: initial;
@@ -495,6 +569,18 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     --table-row-blue: transparent;
     --table-row-green-hover: color-mix(in oklch, var(--foreground) 8%, transparent);
     --table-row-blue-hover: color-mix(in oklch, var(--foreground) 8%, transparent);
+    --table-row-orange: transparent;
+    --table-row-orange-hover: color-mix(in oklch, var(--foreground) 8%, transparent);
+    --table-row-id-orange: oklch(55.3% 0.195 38.402);
+    --table-row-sky: transparent;
+    --table-row-sky-hover: color-mix(in oklch, var(--foreground) 8%, transparent);
+    --table-row-id-sky: oklch(50% 0.134 242.749);
+    --table-row-violet: transparent;
+    --table-row-violet-hover: color-mix(in oklch, var(--foreground) 8%, transparent);
+    --table-row-id-violet: oklch(49.1% 0.27 292.581);
+    --table-row-grey: transparent;
+    --table-row-grey-hover: color-mix(in oklch, var(--foreground) 8%, transparent);
+    --table-row-id-grey: oklch(37.3% 0.034 259.733);
     --table-row-foreground: var(--foreground);
     --table-row-id-red: oklch(50.5% 0.213 27.518);
     --table-row-id-yellow: oklch(79.5% 0.184 86.047);
@@ -513,6 +599,18 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     --table-row-blue: oklch(48.8% 0.243 264.376);
     --table-row-green-hover: oklch(62.7% 0.194 149.214);
     --table-row-blue-hover: oklch(54.6% 0.245 262.881);
+    --table-row-orange: oklch(55.3% 0.195 38.402);
+    --table-row-orange-hover: oklch(64.6% 0.222 41.116);
+    --table-row-id-orange: initial;
+    --table-row-sky: oklch(50% 0.134 242.749);
+    --table-row-sky-hover: oklch(58.8% 0.158 241.966);
+    --table-row-id-sky: initial;
+    --table-row-violet: oklch(49.1% 0.27 292.581);
+    --table-row-violet-hover: oklch(54.1% 0.281 293.009);
+    --table-row-id-violet: initial;
+    --table-row-grey: oklch(37.3% 0.034 259.733);
+    --table-row-grey-hover: oklch(44.6% 0.03 256.802);
+    --table-row-id-grey: initial;
     --table-row-foreground: oklch(1 0 0);
     --table-row-id-red: initial;
     --table-row-id-yellow: initial;
@@ -531,6 +629,18 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     --table-row-blue: oklch(62.3% 0.214 259.815 / 15%);
     --table-row-green-hover: oklch(72.3% 0.219 149.579 / 20%);
     --table-row-blue-hover: oklch(62.3% 0.214 259.815 / 20%);
+    --table-row-orange: oklch(70.5% 0.213 47.604 / 15%);
+    --table-row-orange-hover: oklch(70.5% 0.213 47.604 / 20%);
+    --table-row-id-orange: initial;
+    --table-row-sky: oklch(68.5% 0.169 237.323 / 15%);
+    --table-row-sky-hover: oklch(68.5% 0.169 237.323 / 20%);
+    --table-row-id-sky: initial;
+    --table-row-violet: oklch(60.6% 0.25 292.717 / 15%);
+    --table-row-violet-hover: oklch(60.6% 0.25 292.717 / 20%);
+    --table-row-id-violet: initial;
+    --table-row-grey: oklch(55.1% 0.027 264.364 / 15%);
+    --table-row-grey-hover: oklch(55.1% 0.027 264.364 / 20%);
+    --table-row-id-grey: initial;
     --table-row-foreground: var(--foreground);
     --table-row-id-red: initial;
     --table-row-id-yellow: initial;
@@ -549,6 +659,18 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     --table-row-blue: oklch(42.4% 0.199 265.638);
     --table-row-green-hover: oklch(52.7% 0.154 150.069);
     --table-row-blue-hover: oklch(48.8% 0.243 264.376);
+    --table-row-orange: oklch(47% 0.157 37.304);
+    --table-row-orange-hover: oklch(55.3% 0.195 38.402);
+    --table-row-id-orange: initial;
+    --table-row-sky: oklch(44.3% 0.11 240.79);
+    --table-row-sky-hover: oklch(50% 0.134 242.749);
+    --table-row-id-sky: initial;
+    --table-row-violet: oklch(43.2% 0.232 292.759);
+    --table-row-violet-hover: oklch(49.1% 0.27 292.581);
+    --table-row-id-violet: initial;
+    --table-row-grey: oklch(27.8% 0.033 256.848);
+    --table-row-grey-hover: oklch(37.3% 0.034 259.733);
+    --table-row-id-grey: initial;
     --table-row-foreground: oklch(1 0 0);
     --table-row-id-red: initial;
     --table-row-id-yellow: initial;
@@ -592,6 +714,30 @@ tr[data-status-color="blue"] {
     --table-row-id-bg: var(--table-row-id-blue);
 }
 
+tr[data-status-color="orange"] {
+    --table-row-bg: var(--table-row-orange);
+    --table-row-bg-hover: var(--table-row-orange-hover);
+    --table-row-id-bg: var(--table-row-id-orange);
+}
+
+tr[data-status-color="sky"] {
+    --table-row-bg: var(--table-row-sky);
+    --table-row-bg-hover: var(--table-row-sky-hover);
+    --table-row-id-bg: var(--table-row-id-sky);
+}
+
+tr[data-status-color="violet"] {
+    --table-row-bg: var(--table-row-violet);
+    --table-row-bg-hover: var(--table-row-violet-hover);
+    --table-row-id-bg: var(--table-row-id-violet);
+}
+
+tr[data-status-color="grey"] {
+    --table-row-bg: var(--table-row-grey);
+    --table-row-bg-hover: var(--table-row-grey-hover);
+    --table-row-id-bg: var(--table-row-id-grey);
+}
+
 /* Nello stile predefinito la riga resta neutra e a colorarsi è solo la cella ID: pieno e con
    testo bianco, come le righe piene ma limitato a una cella. Negli altri stili le variabili
    --table-row-id-* sono `initial` (valore non valido), quindi scattano i fallback qui sotto e
@@ -603,6 +749,19 @@ tr[data-status-color] > [data-status-cell] {
     background-color: var(--table-row-id-bg, transparent);
     color: var(--table-row-id-foreground, inherit);
     font-weight: 600;
+}
+
+/* Testo attenuato nelle celle (valori vuoti «—», «No», importi a zero, l'ora accanto alla data).
+   Non è `text-muted-foreground`: quel grigio fisso sulle righe piene (intensità "medio" e
+   "forte", testo bianco su rosso, verde, blu...) non si leggerebbe. Qui il colore è quello del
+   testo della riga, appena più trasparente; sulle righe di stato piene resta quasi pieno. */
+.cell-quiet {
+    color: color-mix(in oklab, currentColor 62%, transparent);
+}
+
+[data-table-row-intensity="medium"] tr[data-status-color] .cell-quiet,
+[data-table-row-intensity="strong"] tr[data-status-color] .cell-quiet {
+    color: color-mix(in oklab, currentColor 90%, transparent);
 }
 
 /* Densità delle tabelle: l'attributo sta su <html> (scritto da applyTableDensity in

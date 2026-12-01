@@ -180,26 +180,28 @@ describe("getInterventionRowColor", () => {
     const base = { status: "completed", paid: true, toInvoice: false, invoiced: false } as const;
 
     it("rosso: programmato, qualunque sia il pagamento", () => {
-        expect(getInterventionRowColor({ ...base, status: "scheduled", paid: false })).toBe("red");
+        expect(getInterventionRowColor({ ...base, status: "scheduled", paid: false })).toBe("intervention.unpaid");
         // Lo stato viene prima: pagato ma ancora programmato resta rosso.
-        expect(getInterventionRowColor({ ...base, status: "scheduled", paid: true })).toBe("red");
-        expect(getInterventionRowColor({ ...base, status: "scheduled", toInvoice: true, invoiced: true })).toBe("red");
+        expect(getInterventionRowColor({ ...base, status: "scheduled", paid: true })).toBe("intervention.unpaid");
+        expect(getInterventionRowColor({ ...base, status: "scheduled", toInvoice: true, invoiced: true })).toBe(
+            "intervention.unpaid"
+        );
     });
 
     it("rosso: completato e non pagato", () => {
-        expect(getInterventionRowColor({ ...base, paid: false })).toBe("red");
-        expect(getInterventionRowColor({ ...base, paid: false, toInvoice: true })).toBe("red");
+        expect(getInterventionRowColor({ ...base, paid: false })).toBe("intervention.unpaid");
+        expect(getInterventionRowColor({ ...base, paid: false, toInvoice: true })).toBe("intervention.unpaid");
     });
 
     it("blu: pagato e non da fatturare", () => {
-        expect(getInterventionRowColor(base)).toBe("blue");
+        expect(getInterventionRowColor(base)).toBe("intervention.paidNoInvoice");
     });
 
     it("giallo: pagato, da fatturare e non fatturato", () => {
-        expect(getInterventionRowColor({ ...base, toInvoice: true })).toBe("yellow");
+        expect(getInterventionRowColor({ ...base, toInvoice: true })).toBe("intervention.toInvoice");
     });
 
     it("verde: pagato e fatturato", () => {
-        expect(getInterventionRowColor({ ...base, toInvoice: true, invoiced: true })).toBe("green");
+        expect(getInterventionRowColor({ ...base, toInvoice: true, invoiced: true })).toBe("intervention.invoiced");
     });
 });

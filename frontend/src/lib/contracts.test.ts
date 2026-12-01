@@ -119,10 +119,10 @@ describe("formattazione", () => {
     });
 
     it("colora gli stati", () => {
-        expect(contractStatusColor("active")).toBe("green");
-        expect(contractStatusColor("expired")).toBe("red");
-        expect(contractStatusColor("draft")).toBe("yellow");
-        expect(contractStatusColor("cancelled")).toBe("red");
+        expect(contractStatusColor("active")).toBe("contract.active");
+        expect(contractStatusColor("expired")).toBe("contract.ended");
+        expect(contractStatusColor("draft")).toBe("contract.draft");
+        expect(contractStatusColor("cancelled")).toBe("contract.ended");
     });
 });
 

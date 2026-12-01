@@ -18,4 +18,12 @@ describe("PageLoadingSkeleton", () => {
         expect(screen.getByRole("status")).toHaveTextContent("Caricamento della pagina");
         expect(document.querySelector(".-ml-2")).toBeNull();
     });
+
+    it("lo scheletro delle liste non ha la riga del sottotitolo e disegna la tabella vera", () => {
+        renderWithProviders(<PageLoadingSkeleton pathname="/reports" />);
+
+        expect(document.querySelector(".h-5.w-64")).toBeNull();
+        expect(screen.getByRole("table", { hidden: true })).toBeInTheDocument();
+        expect(document.querySelectorAll("tbody tr")).toHaveLength(8);
+    });
 });

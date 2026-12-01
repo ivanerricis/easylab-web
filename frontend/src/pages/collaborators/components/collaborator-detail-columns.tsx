@@ -2,7 +2,7 @@ import CustomerLink from "@/components/customer-link";
 import type { EntityCardSlot } from "@/components/entity-card-list";
 import HoverDetailCell from "@/components/hover-detail-cell";
 import { formatInterventionStatus, formatInterventionType } from "@/lib/interventions";
-import { formatDateTime } from "@/lib/utils";
+import { DateTimeValue } from "@/components/table-cells";
 import type { InterventionDto, ReportDto } from "@/types/dtos";
 import type { ReactNode } from "react";
 import { formatReportStatus } from "@/lib/reports";
@@ -74,7 +74,7 @@ export const collaboratorReportColumns: CollaboratorReportColumn[] = [
     {
         key: "createdAt",
         header: "Creato il",
-        render: (row) => formatDateTime(row.createdAt),
+        render: (row) => <DateTimeValue value={row.createdAt} />,
     },
 ];
 
@@ -121,6 +121,6 @@ export const collaboratorInterventionColumns: CollaboratorInterventionColumn[] =
     {
         key: "createdAt",
         header: "Creato il",
-        render: (row) => formatDateTime(row.createdAt),
+        render: (row) => <DateTimeValue value={row.createdAt} />,
     },
 ];

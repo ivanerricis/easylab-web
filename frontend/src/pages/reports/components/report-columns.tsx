@@ -1,10 +1,16 @@
 import CustomerLink from "@/components/customer-link";
 import type { EntityColumn } from "@/components/entity-table";
 import HoverDetailCell from "@/components/hover-detail-cell";
-import { formatDateTime, formatEuro, formatYesNo } from "@/lib/utils";
+import {
+    DateTimeValue,
+    MoneyValue,
+    PaymentMethodLabel,
+    YesNoValue,
+    moneyColumnClassName,
+} from "@/components/table-cells";
 import type { ReportDto } from "@/types/dtos";
 import { formatToInvoiceStatus } from "@/lib/interventions";
-import { formatReportStatus, paymentMethodLabels } from "@/lib/reports";
+import { formatReportStatus } from "@/lib/reports";
 
 // Le proprietà di `EntityColumn` (ordinamento, visibilità), con la chiave ristretta ai campi
 // di questa entità.
@@ -52,19 +58,20 @@ export const reportColumns: ReportColumn[] = [
         key: "dataBackup",
         header: "Backup dati",
         cardCollapsed: true,
-        render: (row) => formatYesNo(row.dataBackup),
+        render: (row) => <YesNoValue value={row.dataBackup} />,
     },
     {
         key: "charger",
         header: "Alimentatore",
         cardCollapsed: true,
-        render: (row) => formatYesNo(row.charger),
+        render: (row) => <YesNoValue value={row.charger} />,
     },
     {
         key: "totalPrice",
         header: "Prezzo totale",
         cardCollapsed: true,
-        render: (row) => formatEuro(row.totalPrice),
+        className: moneyColumnClassName,
+        render: (row) => <MoneyValue value={row.totalPrice} />,
     },
     {
         // Come si è pagato (stesse diciture del dialog e della scheda del report), o semplicemente
@@ -72,7 +79,7 @@ export const reportColumns: ReportColumn[] = [
         key: "paymentMethod",
         header: "Pagato",
         cardCollapsed: true,
-        render: (row) => (row.paymentMethod === "non_paid" ? "No" : paymentMethodLabels[row.paymentMethod]),
+        render: (row) => <PaymentMethodLabel method={row.paymentMethod} />,
     },
     {
         // Facoltativa e nascosta di default: la fattura è l'eccezione, e la colonna serve solo a
@@ -100,7 +107,7 @@ export const reportColumns: ReportColumn[] = [
         cardCollapsed: true,
         sortKey: "createdAt",
         defaultSortDirection: "desc",
-        render: (row) => formatDateTime(row.createdAt),
+        render: (row) => <DateTimeValue value={row.createdAt} />,
     },
     {
         key: "actions",

@@ -1,7 +1,7 @@
 import CustomerLink from "@/components/customer-link";
 import type { EntityColumn } from "@/components/entity-table";
 import HoverDetailCell from "@/components/hover-detail-cell";
-import { formatDateTime } from "@/lib/utils";
+import { DateTimeValue } from "@/components/table-cells";
 import { formatInterventionStatus, formatInterventionType } from "@/lib/interventions";
 import type { InterventionDto } from "@/types/dtos";
 import InterventionSchedule from "@/components/intervention-schedule";
@@ -68,7 +68,7 @@ export const interventionColumns: InterventionColumn[] = [
         header: "Creato il",
         sortKey: "createdAt",
         defaultSortDirection: "desc",
-        render: (row) => formatDateTime(row.createdAt),
+        render: (row) => <DateTimeValue value={row.createdAt} />,
     },
     {
         key: "actions",

@@ -1,7 +1,7 @@
 import type { EntityColumn } from "@/components/entity-table";
 import HoverDetailCell from "@/components/hover-detail-cell";
 import { formatInterventionStatus, formatInterventionType } from "@/lib/interventions";
-import { formatDateTime, formatEuro } from "@/lib/utils";
+import { DateTimeValue, MoneyValue, moneyColumnClassName } from "@/components/table-cells";
 import type { InterventionDto, ReportDto } from "@/types/dtos";
 import { formatReportStatus } from "@/lib/reports";
 import InterventionSchedule from "@/components/intervention-schedule";
@@ -38,7 +38,8 @@ export const customerReportColumns: EntityColumn<ReportDto>[] = [
     {
         key: "totalPrice",
         header: "Prezzo totale",
-        render: (row) => formatEuro(row.totalPrice),
+        className: moneyColumnClassName,
+        render: (row) => <MoneyValue value={row.totalPrice} />,
     },
     {
         key: "closed",
@@ -50,7 +51,7 @@ export const customerReportColumns: EntityColumn<ReportDto>[] = [
     {
         key: "createdAt",
         header: "Creato il",
-        render: (row) => formatDateTime(row.createdAt),
+        render: (row) => <DateTimeValue value={row.createdAt} />,
     },
 ];
 
@@ -92,6 +93,6 @@ export const customerInterventionColumns: EntityColumn<InterventionDto>[] = [
     {
         key: "createdAt",
         header: "Creato il",
-        render: (row) => formatDateTime(row.createdAt),
+        render: (row) => <DateTimeValue value={row.createdAt} />,
     },
 ];

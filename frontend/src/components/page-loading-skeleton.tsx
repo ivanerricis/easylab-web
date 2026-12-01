@@ -1,5 +1,6 @@
 import DetailPageSkeleton, { detailSkeletonVariantForPath } from "@/components/detail-page-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import DashboardSkeleton from "@/pages/dashboard/components/dashboard-skeleton";
 import SettingsPageSkeleton from "@/pages/settings/settings-skeleton";
 
@@ -26,10 +27,7 @@ const ListPageSkeleton = ({ kind = "filtered" }: { kind?: ListSkeletonKind }) =>
     <div role="status" aria-busy="true" className="flex w-full flex-col gap-4 self-start">
         <span className="sr-only">Caricamento della pagina</span>
         <div aria-hidden="true" className="flex items-center justify-between gap-4">
-            <div className="grid gap-2">
-                <Skeleton className="h-8 w-40" />
-                <Skeleton className="hidden h-5 w-64 lg:block" />
-            </div>
+            <Skeleton className="h-8 w-40" />
             <Skeleton className="h-9 w-40 max-sm:w-10" />
         </div>
         <div aria-hidden="true" className="flex flex-wrap gap-2">
@@ -52,11 +50,32 @@ const ListPageSkeleton = ({ kind = "filtered" }: { kind?: ListSkeletonKind }) =>
                 <Skeleton className="h-9 w-28" />
             </div>
         ) : null}
-        <div aria-hidden="true" className="grid gap-2">
-            <Skeleton className="h-10 w-full" />
-            {Array.from({ length: 8 }, (_, row) => (
-                <Skeleton key={row} className="h-12 w-full" />
-            ))}
+        {/* La tabella è quella vera (intestazione grigia, linee sottili) con le stesse celle-scheletro
+            di `EntityTable` durante il primo caricamento: quando arriva il codice della pagina e
+            mostra le proprie, a schermo non cambia niente. */}
+        <div aria-hidden="true">
+            <Table containerClassName="h-auto overflow-hidden">
+                <TableHeader>
+                    <TableRow>
+                        {Array.from({ length: 5 }, (_, cell) => (
+                            <TableHead key={cell}>
+                                <Skeleton className="h-4 w-16" />
+                            </TableHead>
+                        ))}
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {Array.from({ length: 8 }, (_, row) => (
+                        <TableRow key={row}>
+                            {Array.from({ length: 5 }, (_, cell) => (
+                                <TableCell key={cell}>
+                                    <Skeleton className="h-4 w-full" />
+                                </TableCell>
+                            ))}
+                        </TableRow>
+                    ))}
+                </TableBody>
+            </Table>
         </div>
     </div>
 );
@@ -66,7 +85,8 @@ const ListPageSkeleton = ({ kind = "filtered" }: { kind?: ListSkeletonKind }) =>
  * scheletro della pagina che si sta aprendo, scelto dal percorso, con la stessa forma di quello
  * che la pagina mostrerà da sé mentre aspetta i dati. Prima era una rotellina sopra un velo, e
  * subito dopo la pagina mostrava i propri scheletri: due indicatori di fila per la stessa
- * attesa. Ora il secondo prende il posto del primo, e a schermo non cambia niente.
+ * attesa. Ora il secondo prende il posto del primo, e a schermo non cambia niente. Il fallback compare solo dopo un
+ * attimo (`DelayedFallback` in `MainLayout`): se il codice arriva subito non si vede nessuno scheletro.
  */
 const PageLoadingSkeleton = ({ pathname }: { pathname: string }) => {
     if (pathname === "/dashboard") {

@@ -206,6 +206,15 @@ export const getPurchaseRetention = async () =>
 export const updatePurchaseRetention = async (historyDays: number) =>
     (await api.put<PurchaseRetentionDto>("/settings/purchases/retention", { historyDays })).data;
 
+/** Il colore scelto per ogni significato di stato (chiavi e colori: `lib/statusColors.ts`). */
+export type StatusColorsDto = Record<string, string>;
+
+/** Lo legge ogni utente loggato (colora le tabelle di tutti); lo cambia solo l'amministratore. */
+export const getStatusColorSettings = async () => (await api.get<StatusColorsDto>("/settings/status-colors")).data;
+
+export const updateStatusColorSettings = async (colors: StatusColorsDto) =>
+    (await api.put<StatusColorsDto>("/settings/status-colors", colors)).data;
+
 export const listRecentFailedLogins = async (limit?: number) =>
     (await api.get<LogEntryDto[]>("/settings/logs/failed-logins", { params: { limit } })).data;
 

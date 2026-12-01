@@ -4,7 +4,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import StatusColorsCard from "@/components/settings/statusColorsCard";
 import { SettingsCard, SettingsGroup, SettingsSection } from "@/components/settings/settingsUi";
+import { useStatusColors } from "@/components/status-colors-context";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { useTheme } from "@/components/use-theme";
 import { interventionLegend } from "@/lib/statusLegends";
@@ -33,14 +35,8 @@ type ModeOption = {
     icon: typeof Sun;
 };
 
-/**
- * Le righe d'anteprima riusano la legenda dei colori degli interventi (`lib/statusLegends.ts`), quattro
- * colori, invece di riscriverli: una modifica a colori o etichette lì si vede anche qui.
- */
-const rowIntensityPreviewRows = interventionLegend.map((item) => ({
-    statusColor: item.color,
-    label: item.label,
-}));
+// Le righe d'anteprima riusano la legenda dei colori degli interventi (`lib/statusLegends.ts`)
+// invece di riscriverli: una modifica a etichette o colori scelti si vede anche qui.
 
 const modeOptions: ModeOption[] = [
     { value: "light", label: "Chiaro", description: "Interfaccia luminosa e pulita.", icon: Sun },
@@ -115,6 +111,7 @@ const FontSizePreview = ({ fontSizeKey }: { fontSizeKey: FontSizeKey }) => (
 
 const ThemeSettingsSection = () => {
     const { theme, setTheme } = useTheme();
+    const { colors: statusColors } = useStatusColors();
     const [selected, setSelected] = useState(() => ({
         accent: getStoredPreference("accent") ?? "default",
         rowIntensity: getStoredPreference("rowIntensity") ?? "default",
@@ -253,8 +250,8 @@ const ThemeSettingsSection = () => {
                 <SettingsGroup title="Anteprima" description="Le righe qui sotto usano il livello selezionato.">
                     <Table className="bg-card">
                         <TableBody>
-                            {rowIntensityPreviewRows.map((previewRow, index) => (
-                                <TableRow key={previewRow.statusColor} data-status-color={previewRow.statusColor}>
+                            {interventionLegend.map((previewRow, index) => (
+                                <TableRow key={previewRow.key} data-status-color={statusColors[previewRow.key]}>
                                     {/* Due celle, come in una tabella vera: nello stile "Cella ID" si colora
                                         solo la prima, e con una cella sola si colorerebbe tutta la riga. */}
                                     <TableCell className="w-16" data-status-cell="">
@@ -267,6 +264,8 @@ const ThemeSettingsSection = () => {
                     </Table>
                 </SettingsGroup>
             </SettingsCard>
+
+            <StatusColorsCard />
 
             <SettingsCard
                 title="Densità tabelle"

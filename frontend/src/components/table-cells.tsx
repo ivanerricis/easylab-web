@@ -2,13 +2,12 @@
 import type { ReactNode } from "react";
 import { paymentMethodLabels } from "@/lib/reports";
 import { formatDate, formatEuro } from "@/lib/utils";
-import { cn } from "@/lib/utils";
 import type { PaymentMethod } from "@/types/dtos";
 
 /**
  * I pezzi con cui le colonne scrivono i valori nelle tabelle. Le tabelle sono più leggere perché
- * quello che conta si legge subito e il resto sta in secondo piano: il vuoto, il «No», l'importo a
- * zero e l'ora accanto alla data usano `cell-quiet` (index.css), un testo appena attenuato che
+ * quello che conta si legge subito e il resto sta in secondo piano: il vuoto e l'ora accanto alla
+ * data usano `cell-quiet` (index.css), un testo appena attenuato che
  * segue il colore della riga: un grigio fisso non si leggerebbe sulle righe piene.
  */
 
@@ -25,20 +24,20 @@ export const EmptyValue = () => <span className="cell-quiet">—</span>;
 export const renderCellValue = (value: ReactNode): ReactNode =>
     value === emptyValuePlaceholder ? <EmptyValue /> : value;
 
-/** Prezzi e importi: a destra, cifre di larghezza uguale, e lo zero in secondo piano. */
+/** Prezzi e importi: a destra, cifre di larghezza uguale. Lo zero non si attenua: è un dato. */
 export const moneyColumnClassName = "text-right tabular-nums";
 
 export const MoneyValue = ({ value }: { value: number | null | undefined }) => (
-    <span className={cn("tabular-nums", !value && "cell-quiet")}>{formatEuro(value)}</span>
+    <span className="tabular-nums">{formatEuro(value)}</span>
 );
 
-/** Sì/No restano parole: «Sì» normale, «No» attenuato. Niente spunte. */
-export const YesNoValue = ({ value }: { value: boolean }) => (value ? <>Sì</> : <span className="cell-quiet">No</span>);
+/** Sì/No restano parole, tutte e due a piena intensità: il «No» è un dato, non un vuoto. Niente spunte. */
+export const YesNoValue = ({ value }: { value: boolean }) => <>{value ? "Sì" : "No"}</>;
 
-/** Il metodo di pagamento come piccola etichetta; «No» (non pagato) resta una parola attenuata. */
+/** Il metodo di pagamento come piccola etichetta; «No» (non pagato) resta una parola, a piena intensità. */
 export const PaymentMethodLabel = ({ method }: { method: PaymentMethod }) =>
     method === "non_paid" ? (
-        <span className="cell-quiet">No</span>
+        <>No</>
     ) : (
         <span className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
             {paymentMethodLabels[method]}

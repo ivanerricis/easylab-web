@@ -104,4 +104,24 @@ describe("AppErrorBoundary", () => {
 
         expect(reload).toHaveBeenCalled();
     });
+
+    /**
+     * L'errore non dipende da qualcosa che passa da solo: dopo "Riprova" il ridisegno esplode
+     * di nuovo. Prima la schermata tornava identica e il pulsante sembrava non fare niente.
+     */
+    it("se l'errore si ripete subito dopo Riprova, ricarica la pagina", async () => {
+        const user = userEvent.setup();
+        const reload = vi.fn();
+        vi.spyOn(window, "location", "get").mockReturnValue({ ...window.location, reload });
+
+        render(
+            <AppErrorBoundary>
+                <Exploding shouldThrow />
+            </AppErrorBoundary>
+        );
+
+        await user.click(screen.getByRole("button", { name: /Riprova/i }));
+
+        expect(reload).toHaveBeenCalledTimes(1);
+    });
 });

@@ -23,6 +23,9 @@ const isChunkLoadError = (error: unknown) =>
         error.message
     );
 
+/** Entro quanto dal "Riprova" un nuovo errore vuol dire che il ridisegno non è bastato. */
+const retryReloadWindowMs = 2000;
+
 class AppErrorBoundary extends React.Component<AppErrorBoundaryProps, AppErrorBoundaryState> {
     public state: AppErrorBoundaryState = {
         hasError: false,
@@ -33,11 +36,23 @@ class AppErrorBoundary extends React.Component<AppErrorBoundaryProps, AppErrorBo
         return { hasError: true, isChunkLoadError: isChunkLoadError(error) };
     }
 
+    /** Quando è stato premuto l'ultimo "Riprova" (ms), per capire se l'errore è tornato subito. */
+    private lastRetryAt = 0;
+
     public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
         console.error("Unhandled application error", error, errorInfo);
+
+        // L'errore è ricomparso appena dopo "Riprova": ridisegnare non è servito, e senza questo
+        // la stessa schermata tornava identica, come se il pulsante non facesse niente. Allora si
+        // ricarica davvero la pagina, che riprende anche i file cambiati nel frattempo.
+        if (Date.now() - this.lastRetryAt < retryReloadWindowMs) {
+            this.lastRetryAt = 0;
+            window.location.reload();
+        }
     }
 
     private resetError = () => {
+        this.lastRetryAt = Date.now();
         this.setState({ hasError: false, isChunkLoadError: false });
     };
 

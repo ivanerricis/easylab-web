@@ -1,5 +1,6 @@
 import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import RefreshButton from "@/components/refresh-button";
 import SettingsFileInput from "@/components/settings/settingsFileInput";
 import {
     SettingsCard,
@@ -11,15 +12,39 @@ import {
 } from "@/components/settings/settingsUi";
 import DetailItem, { DetailGrid } from "@/components/detail-item";
 import { formatDateTime, formatFileSize } from "@/lib/utils";
+import BackupDumpsList from "./backupDumpsList";
 import type { BackupPanel } from "./useBackupPanel";
 
+/** Un titoletto dentro la card, come i gruppi di righe della sezione Tema. */
+const RestoreGroupTitle = ({ children }: { children: string }) => (
+    <p className="text-xs font-bold tracking-wider text-foreground/60 uppercase">{children}</p>
+);
+
+/**
+ * I due modi di ripristinare in una card sola: prima erano "Archivio dump" e "Ripristino da file
+ * esterno", due card con la stessa avvertenza ripetuta, e l'esito dell'ultimo ripristino stava solo
+ * nella seconda anche quando si era ripristinato un dump dell'archivio.
+ */
 const BackupRestoreCard = ({ panel }: { panel: BackupPanel }) => (
     <SettingsCard
-        title="Ripristino da file esterno"
+        id="search-backup-restore"
+        title="Ripristino"
         keepDescriptionOnMobile
-        description="Carica un dump che non si trova sul server per sovrascrivere i dati attuali. Operazione irreversibile: valuta di eseguire prima un dump del database corrente."
+        description="Sovrascrive i dati attuali ed è irreversibile: valuta di eseguire prima un dump del database corrente."
         destructive
+        action={
+            <RefreshButton
+                size="icon"
+                onRefresh={panel.loadDumpFiles}
+                isRefreshing={panel.isLoadingDumps}
+                label="Aggiorna elenco dump"
+            />
+        }
     >
+        <RestoreGroupTitle>Dump sul server</RestoreGroupTitle>
+        <BackupDumpsList panel={panel} />
+
+        <RestoreGroupTitle>Da un file esterno</RestoreGroupTitle>
         {panel.isLoading ? (
             <SettingsLoadingBox destructive />
         ) : (

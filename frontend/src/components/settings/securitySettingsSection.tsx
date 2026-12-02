@@ -209,6 +209,7 @@ const SecuritySettingsSection = () => {
     return (
         <SettingsSection>
             <SettingsCard
+                id="search-two-factor"
                 title="Verifica in due passaggi"
                 description="Oltre alla password, all'accesso viene chiesto un codice generato dal tuo telefono. Una password rubata da sola non basta più per entrare."
                 action={
@@ -280,6 +281,7 @@ const SecuritySettingsSection = () => {
             </SettingsCard>
 
             <SettingsCard
+                id="search-sessions"
                 title="Le tue sessioni"
                 description="Gli accessi aperti col tuo account, su questo e altri dispositivi."
                 action={
@@ -341,6 +343,7 @@ const SecuritySettingsSection = () => {
 
             {user?.isAdmin ? (
                 <SettingsCard
+                    id="search-failed-logins"
                     title="Tentativi di accesso falliti"
                     description="Gli ultimi accessi respinti su tutti gli account, dal registro delle azioni."
                     action={

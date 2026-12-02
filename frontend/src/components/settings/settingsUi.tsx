@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { Save, Undo2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import StatusBadge from "@/components/status-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -36,6 +38,7 @@ export const SettingsSection = ({ className, children }: { className?: string; c
 );
 
 export const SettingsCard = ({
+    id,
     title,
     description,
     keepDescriptionOnMobile = false,
@@ -53,8 +56,14 @@ export const SettingsCard = ({
     className?: string;
     contentClassName?: string;
     children: ReactNode;
+    /** L'ancora a cui porta la ricerca delle impostazioni (`settingsSearch.ts`). */
+    id?: string;
 }) => (
-    <Card size="sm" className={cn("shadow-sm", destructive ? "border-destructive/30" : "border-primary/15", className)}>
+    <Card
+        id={id}
+        size="sm"
+        className={cn("scroll-mt-4 shadow-sm", destructive ? "border-destructive/30" : "border-primary/15", className)}
+    >
         <CardHeader
             className={cn(
                 // Il padding verticale della card sta sul contenitore, non sull'header: senza
@@ -107,6 +116,7 @@ export const SettingsCard = ({
 );
 
 export const SettingsGroup = ({
+    id,
     title,
     description,
     keepDescriptionOnMobile = false,
@@ -120,10 +130,13 @@ export const SettingsGroup = ({
     destructive?: boolean;
     className?: string;
     children: ReactNode;
+    /** L'ancora a cui porta la ricerca delle impostazioni (`settingsSearch.ts`). */
+    id?: string;
 }) => (
     <div
+        id={id}
         className={cn(
-            "grid content-start gap-3 rounded-md border bg-muted/20 p-3",
+            "grid scroll-mt-4 content-start gap-3 rounded-md border bg-muted/20 p-3",
             destructive ? "border-destructive/15" : "border-primary/15",
             className
         )}
@@ -243,6 +256,52 @@ export const SettingsEmptyBox = ({ children }: { children: ReactNode }) => (
         {children}
     </div>
 );
+
+/**
+ * La barra "Modifiche non salvate" delle sezioni che si salvano con un pulsante (Azienda, Email,
+ * Backup): compare appena il modulo è diverso da quanto salvato e resta in fondo allo schermo
+ * mentre si scorre, con "Annulla" e "Salva". Prende il posto del "Salva" in fondo alla card: in
+ * moduli lunghi stava sotto la piega, e ci si accorgeva di non aver salvato solo alla domanda
+ * uscendo dalla sezione.
+ *
+ * `sticky` funziona perché sotto `xl` la sezione non scorre da sé (scorre la pagina): vedi
+ * SettingsPage.
+ */
+export const SettingsUnsavedBar = ({
+    isDirty,
+    isSaving,
+    disabled = false,
+    onSave,
+    onDiscard,
+}: {
+    isDirty: boolean;
+    isSaving: boolean;
+    disabled?: boolean;
+    onSave: () => void;
+    onDiscard: () => void;
+}) =>
+    isDirty || isSaving ? (
+        <div
+            role="region"
+            aria-label="Modifiche non salvate"
+            className="sticky bottom-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card px-4 py-3 shadow-lg"
+        >
+            <span className="flex items-center gap-2 text-sm font-medium">
+                <span aria-hidden="true" className="size-2 rounded-full bg-status-yellow" />
+                Modifiche non salvate
+            </span>
+            <span className="ml-auto flex gap-2">
+                <Button type="button" variant="outline" disabled={isSaving} onClick={onDiscard}>
+                    <Undo2 className="size-4" />
+                    Annulla
+                </Button>
+                <Button type="button" disabled={isSaving || disabled} onClick={onSave}>
+                    <Save className="size-4" />
+                    {isSaving ? "Salvataggio..." : "Salva"}
+                </Button>
+            </span>
+        </div>
+    ) : null;
 
 export const SettingsActions = ({ children }: { children: ReactNode }) => (
     <div className="flex flex-wrap justify-end gap-2">{children}</div>

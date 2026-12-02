@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-02 — Impostazioni: elenco su telefono, stato nel menu, barra delle modifiche, ricerca](changelog/2026-12.md#2026-12-02-impostazioni-elenco-su-telefono-stato-nel-menu-barra-delle-modifiche-ricerca)
 - [2026-12-02 — Sezione Tema compatta, colori di stato con la riga d'esempio](changelog/2026-12.md#2026-12-02-sezione-tema-compatta-colori-di-stato-con-la-riga-desempio)
 - [2026-12-02 — Pulizia del codice morto dall'audit](changelog/2026-12.md#2026-12-02-pulizia-del-codice-morto-dallaudit)
 - [2026-12-02 — Un solo hook per «vale solo l'ultima richiesta»](changelog/2026-12.md#2026-12-02-un-solo-hook-per-vale-solo-lultima-richiesta)

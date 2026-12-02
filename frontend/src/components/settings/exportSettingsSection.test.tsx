@@ -28,11 +28,11 @@ const stubLocation = () => {
 };
 
 /**
- * Le tre card hanno gli stessi campi ("Stato", "Data di inizio"...): ogni ricerca parte dalla
- * card del proprio pulsante, altrimenti trova quella sbagliata o ne trova due.
+ * Le tre righe hanno gli stessi campi ("Stato", "Data di inizio"...): ogni ricerca parte dalla
+ * riga del proprio pulsante, altrimenti trova quella sbagliata o ne trova due.
  */
 const cardOf = (exportButtonName: string) =>
-    within(screen.getByRole("button", { name: exportButtonName }).closest("[data-slot='card']") as HTMLElement);
+    within(screen.getByRole("button", { name: exportButtonName }).closest("[data-export-row]") as HTMLElement);
 
 describe("ExportSettingsSection", () => {
     beforeEach(() => {

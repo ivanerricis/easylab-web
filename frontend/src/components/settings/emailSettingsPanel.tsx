@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { Eye, EyeOff, Save, Send } from "lucide-react";
+import { Eye, EyeOff, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { FieldError, RequiredMark } from "@/components/form-field";
 import {
     SettingsActions,
+    SettingsUnsavedBar,
     SettingsCard,
     SettingsField,
     SettingsFieldRow,
@@ -125,6 +126,7 @@ const EmailSettingsPanel = ({ onDirtyChange }: Props) => {
         formValues,
         setFormValues,
         isDirty,
+        discardChanges,
         isLoading,
         isSaving,
         errors,
@@ -252,7 +254,7 @@ const EmailSettingsPanel = ({ onDirtyChange }: Props) => {
                             e ognuno li ridivideva in due colonne: sei campi larghi 164px, con
                             host e indirizzo mittente tagliati. */}
                         <div className="grid gap-3 @5xl:grid-cols-2">
-                            <SettingsGroup title="Server SMTP">
+                            <SettingsGroup id="search-smtp" title="Server SMTP">
                                 <SettingsFieldRow>
                                     <SettingsField>
                                         <Label htmlFor="emailHost">
@@ -388,7 +390,7 @@ const EmailSettingsPanel = ({ onDirtyChange }: Props) => {
                                 </p>
                             </SettingsGroup>
 
-                            <SettingsGroup title="Mittente">
+                            <SettingsGroup id="search-sender" title="Mittente">
                                 <SettingsFieldRow>
                                     <SettingsField>
                                         <Label htmlFor="emailFromName">Nome mittente</Label>
@@ -433,7 +435,7 @@ const EmailSettingsPanel = ({ onDirtyChange }: Props) => {
                             </SettingsGroup>
                         </div>
 
-                        <SettingsGroup title="Avvisi">
+                        <SettingsGroup id="search-alerts" title="Avvisi">
                             <SettingsFieldRow>
                                 <SettingsField>
                                     <Label htmlFor="emailAlertAddress">Email per gli avvisi tecnici</Label>
@@ -474,18 +476,16 @@ const EmailSettingsPanel = ({ onDirtyChange }: Props) => {
                                 <Send className="size-4" />
                                 {isTesting ? "Invio email di test..." : "Testa connessione"}
                             </Button>
-                            <Button
-                                type="button"
-                                disabled={isSaving || isLoading || !isDirty}
-                                onClick={() => void handleSave()}
-                            >
-                                <Save className="size-4" />
-                                {isSaving ? "Salvataggio..." : "Salva"}
-                            </Button>
                         </SettingsActions>
                     </>
                 )}
             </SettingsCard>
+            <SettingsUnsavedBar
+                isDirty={isDirty}
+                isSaving={isSaving}
+                onSave={() => void handleSave()}
+                onDiscard={discardChanges}
+            />
         </SettingsSection>
     );
 };

@@ -969,17 +969,34 @@ describe("EmailSettingsPanel", () => {
         });
     });
 
-    it("attiva Salva solo quando qualcosa è cambiato", async () => {
+    it("la barra con Salva compare solo quando qualcosa è cambiato", async () => {
         renderWithUser(<EmailSettingsPanel />);
         await waitFor(() => {
             expect(screen.getByLabelText(/^Host SMTP/)).toHaveValue("smtp.example.com");
         });
 
-        expect(saveButton()).toBeDisabled();
+        expect(screen.queryByRole("region", { name: "Modifiche non salvate" })).not.toBeInTheDocument();
 
         await userEvent.type(screen.getByLabelText("Password"), "nuova");
 
+        expect(screen.getByRole("region", { name: "Modifiche non salvate" })).toBeInTheDocument();
         expect(saveButton()).toBeEnabled();
+    });
+
+    it("«Annulla» riporta il modulo all'ultimo stato salvato", async () => {
+        renderWithUser(<EmailSettingsPanel />);
+        const host = await screen.findByLabelText(/^Host SMTP/);
+        await waitFor(() => {
+            expect(host).toHaveValue("smtp.example.com");
+        });
+
+        await userEvent.clear(host);
+        await userEvent.type(host, "smtp.sbagliato.it");
+        await userEvent.click(screen.getByRole("button", { name: "Annulla" }));
+
+        expect(host).toHaveValue("smtp.example.com");
+        expect(screen.queryByRole("region", { name: "Modifiche non salvate" })).not.toBeInTheDocument();
+        expect(api.updateEmailSettings).not.toHaveBeenCalled();
     });
 
     /** Anche una password nuova è una modifica: la pagina chiede prima di lasciare la sezione. */
@@ -1057,7 +1074,9 @@ describe("EmailSettingsPanel", () => {
         });
         expect(api.updateEmailSettings).toHaveBeenCalledWith(expect.objectContaining({ host: "smtp.nuovo.it" }));
         expect(host).toHaveValue("smtp.nuovo.it");
-        expect(saveButton()).toBeDisabled();
+        await waitFor(() => {
+            expect(screen.queryByRole("region", { name: "Modifiche non salvate" })).not.toBeInTheDocument();
+        });
     });
 
     const renderLoaded = async (settings: typeof saved = saved) => {

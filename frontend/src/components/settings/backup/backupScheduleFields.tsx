@@ -14,7 +14,7 @@ const BackupScheduleFields = ({ panel }: { panel: BackupPanel }) => {
     const { formValues, changeFormValues, errors, emailConfigured } = panel;
 
     return (
-        <SettingsGroup title="Pianificazione">
+        <SettingsGroup id="search-backup-schedule" title="Pianificazione">
             {/* `items-start` e `leading-snug` sulle caselle, come nel dialogo di ripristino: su un
                 telefono le etichette vanno a capo, e con `leading-none` le righe si toccavano e la
                 casella finiva a metà testo. */}
@@ -29,54 +29,58 @@ const BackupScheduleFields = ({ panel }: { panel: BackupPanel }) => {
                 </Label>
             </div>
 
-            {/* Le etichette restano piccole come nel resto delle Impostazioni (`FormField` di serie le
-                fa `text-lg`, la misura dei dialoghi). `contents` toglie il contenitore di
-                `FormField`: etichetta e blocco controllo+errore diventano le due righe di
-                `SettingsField`, che le allinea con il campo accanto (subgrid); con un contenitore
-                in mezzo l'allineamento si perderebbe. */}
-            <SettingsFieldRow>
-                <SettingsField>
-                    <FormField
-                        id="frequencyDays"
-                        label="Ogni quanti giorni"
-                        error={errors.frequencyDays}
-                        className="contents"
-                        labelSize="sm"
-                        groupControlAndError
-                    >
-                        <Input
-                            {...fieldProps("frequencyDays", { error: errors.frequencyDays })}
-                            type="number"
-                            min={1}
-                            max={365}
-                            disabled={!formValues.autoEnabled}
-                            value={formValues.frequencyDays}
-                            onChange={(event) => changeFormValues({ frequencyDays: Number(event.target.value) })}
-                        />
-                    </FormField>
-                </SettingsField>
+            {formValues.autoEnabled ? (
+                <>
+                    {/* Le etichette restano piccole come nel resto delle Impostazioni (`FormField` di serie le
+                        fa `text-lg`, la misura dei dialoghi). `contents` toglie il contenitore di
+                        `FormField`: etichetta e blocco controllo+errore diventano le due righe di
+                        `SettingsField`, che le allinea con il campo accanto (subgrid); con un contenitore
+                        in mezzo l'allineamento si perderebbe. */}
+                    <SettingsFieldRow>
+                        <SettingsField>
+                            <FormField
+                                id="frequencyDays"
+                                label="Ogni quanti giorni"
+                                error={errors.frequencyDays}
+                                className="contents"
+                                labelSize="sm"
+                                groupControlAndError
+                            >
+                                <Input
+                                    {...fieldProps("frequencyDays", { error: errors.frequencyDays })}
+                                    type="number"
+                                    min={1}
+                                    max={365}
+                                    value={formValues.frequencyDays}
+                                    onChange={(event) =>
+                                        changeFormValues({ frequencyDays: Number(event.target.value) })
+                                    }
+                                />
+                            </FormField>
+                        </SettingsField>
 
-                <SettingsField>
-                    <FormField
-                        id="runAt"
-                        label="Orario"
-                        error={errors.runAt}
-                        className="contents"
-                        labelSize="sm"
-                        groupControlAndError
-                    >
-                        <TimeField
-                            id="runAt"
-                            {...fieldErrorAria("runAt", errors.runAt)}
-                            disabled={!formValues.autoEnabled}
-                            value={formValues.runAt}
-                            // Un backup non ha bisogno del quarto d'ora: mezz'ore, scrivibile a mano.
-                            step={30}
-                            onValueChange={(runAt) => changeFormValues({ runAt })}
-                        />
-                    </FormField>
-                </SettingsField>
-            </SettingsFieldRow>
+                        <SettingsField>
+                            <FormField
+                                id="runAt"
+                                label="Orario"
+                                error={errors.runAt}
+                                className="contents"
+                                labelSize="sm"
+                                groupControlAndError
+                            >
+                                <TimeField
+                                    id="runAt"
+                                    {...fieldErrorAria("runAt", errors.runAt)}
+                                    value={formValues.runAt}
+                                    // Un backup non ha bisogno del quarto d'ora: mezz'ore, scrivibile a mano.
+                                    step={30}
+                                    onValueChange={(runAt) => changeFormValues({ runAt })}
+                                />
+                            </FormField>
+                        </SettingsField>
+                    </SettingsFieldRow>
+                </>
+            ) : null}
 
             <FormField
                 id="maxBackupsToKeep"
@@ -97,44 +101,47 @@ const BackupScheduleFields = ({ panel }: { panel: BackupPanel }) => {
                 />
             </FormField>
 
-            <div className="relative grid gap-2">
-                {/* Senza email configurata l'avviso non si può accendere, ma deve potersi spegnere:
-                    se era stato salvato acceso e poi l'invio email è stato disattivato, la casella
-                    restava spuntata e bloccata, e il salvataggio rifiutato per un errore che non
-                    si poteva correggere. Spenta, si blocca. */}
-                <div className="flex items-start gap-3">
-                    <Checkbox
-                        id="notifyEmailOnFailure"
-                        {...fieldErrorAria("notifyEmailOnFailure", errors.notifyEmailOnFailure)}
-                        checked={formValues.notifyEmailOnFailure}
-                        disabled={!emailConfigured && !formValues.notifyEmailOnFailure}
-                        onCheckedChange={(checked) => changeFormValues({ notifyEmailOnFailure: Boolean(checked) })}
-                    />
-                    <Label
-                        htmlFor="notifyEmailOnFailure"
-                        className={cn(
-                            "cursor-pointer leading-snug",
-                            !emailConfigured && !formValues.notifyEmailOnFailure && "text-muted-foreground"
+            {/* L'avviso riguarda solo il dump automatico: spento quello, non c'è niente da avvisare. */}
+            {formValues.autoEnabled ? (
+                <div className="relative grid gap-2">
+                    {/* Senza email configurata l'avviso non si può accendere, ma deve potersi spegnere:
+                        se era stato salvato acceso e poi l'invio email è stato disattivato, la casella
+                        restava spuntata e bloccata, e il salvataggio rifiutato per un errore che non
+                        si poteva correggere. Spenta, si blocca. */}
+                    <div className="flex items-start gap-3">
+                        <Checkbox
+                            id="notifyEmailOnFailure"
+                            {...fieldErrorAria("notifyEmailOnFailure", errors.notifyEmailOnFailure)}
+                            checked={formValues.notifyEmailOnFailure}
+                            disabled={!emailConfigured && !formValues.notifyEmailOnFailure}
+                            onCheckedChange={(checked) => changeFormValues({ notifyEmailOnFailure: Boolean(checked) })}
+                        />
+                        <Label
+                            htmlFor="notifyEmailOnFailure"
+                            className={cn(
+                                "cursor-pointer leading-snug",
+                                !emailConfigured && !formValues.notifyEmailOnFailure && "text-muted-foreground"
+                            )}
+                        >
+                            Invia una email se il backup automatico non va a buon fine
+                        </Label>
+                    </div>
+                    <FieldError id="notifyEmailOnFailure" error={errors.notifyEmailOnFailure} />
+                    <p className="text-xs text-muted-foreground">
+                        {emailConfigured ? (
+                            <>L&apos;avviso viene inviato all&apos;email aziendale configurata in Azienda.</>
+                        ) : (
+                            <>
+                                Configura prima l&apos;invio email nella sezione{" "}
+                                <Link to="/settings?section=email" className="underline underline-offset-2">
+                                    Email
+                                </Link>{" "}
+                                per attivare questo avviso.
+                            </>
                         )}
-                    >
-                        Invia una email se il backup automatico non va a buon fine
-                    </Label>
+                    </p>
                 </div>
-                <FieldError id="notifyEmailOnFailure" error={errors.notifyEmailOnFailure} />
-                <p className="text-xs text-muted-foreground">
-                    {emailConfigured ? (
-                        <>L&apos;avviso viene inviato all&apos;email aziendale configurata in Azienda.</>
-                    ) : (
-                        <>
-                            Configura prima l&apos;invio email nella sezione{" "}
-                            <Link to="/settings?section=email" className="underline underline-offset-2">
-                                Email
-                            </Link>{" "}
-                            per attivare questo avviso.
-                        </>
-                    )}
-                </p>
-            </div>
+            ) : null}
 
             <div className="grid gap-1">
                 <DetailGrid layout="rows">

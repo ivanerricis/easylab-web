@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Le sezioni hanno i loro test: qui ciascuna è un titolo, per vedere quale compare.
 vi.mock("@/components/settings/themeSettingsSection", () => ({ default: () => <h2>Sezione tema</h2> }));
@@ -23,6 +23,22 @@ vi.mock("@/components/settings/backupSettingsPanel", () => ({ default: () => <h2
 vi.mock("@/components/settings/systemSettingsPanel", () => ({ default: () => <h2>Sezione sistema</h2> }));
 vi.mock("@/components/settings/updateSettingsPanel", () => ({ default: () => <h2>Sezione aggiornamenti</h2> }));
 vi.mock("@/components/settings/logsSettingsPanel", () => ({ default: () => <h2>Sezione log</h2> }));
+
+// Le etichette di stato del menu (`useSettingsSectionBadges`): di serie nessuna.
+const badgeApi = vi.hoisted(() => ({
+    getBackupSettings: vi.fn(),
+    getSystemStatus: vi.fn(),
+    getUpdateInfo: vi.fn(),
+}));
+vi.mock("@/lib/api/settings", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/lib/api/settings")>()),
+    getBackupSettings: badgeApi.getBackupSettings,
+    getSystemStatus: badgeApi.getSystemStatus,
+}));
+vi.mock("@/lib/api/system", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/lib/api/system")>()),
+    getUpdateInfo: badgeApi.getUpdateInfo,
+}));
 
 import { Link } from "react-router-dom";
 import { AuthProviderContext, initialAuthProviderState } from "@/components/auth-provider-context";
@@ -54,13 +70,19 @@ const renderPage = (route: string, currentUser: UserDto) =>
         { route }
     );
 
-/** I pulsanti della barra laterale: sulla versione mobile c'è un select, nascosto dal CSS. */
+/** I pulsanti della barra laterale; sotto `xl` c'è l'elenco di link, nascosto dal CSS da `xl` in su. */
 const sectionButtons = () =>
     within(screen.getByRole("navigation", { name: "Sezioni delle impostazioni" }))
         .getAllByRole("button")
         .map((button) => button.textContent);
 
 describe("SettingsPage", () => {
+    beforeEach(() => {
+        badgeApi.getBackupSettings.mockResolvedValue({ lastRunStatus: "success" });
+        badgeApi.getSystemStatus.mockResolvedValue({ disks: [] });
+        badgeApi.getUpdateInfo.mockResolvedValue({ updateAvailable: false, remoteVersion: null });
+    });
+
     it("apre il tema di default", async () => {
         renderPage("/settings", user);
 
@@ -220,5 +242,109 @@ describe("SettingsPage: modifiche non salvate", () => {
         const dirtyEvent = new Event("beforeunload", { cancelable: true });
         fireEvent(window, dirtyEvent);
         expect(dirtyEvent.defaultPrevented).toBe(true);
+    });
+
+    /** Sotto `xl` il menu laterale è nascosto dal CSS: al suo posto, senza sezione, c'è l'elenco. */
+    const sectionList = () => within(screen.getByRole("navigation", { name: "Elenco delle impostazioni" }));
+
+    it("senza sezione nell'indirizzo mostra l'elenco delle sezioni con la descrizione", async () => {
+        renderPage("/settings", admin);
+
+        expect(sectionList().getByRole("link", { name: /Backup.*Dump, archivio e ripristino/ })).toBeInTheDocument();
+        expect(sectionList().getAllByRole("link")).toHaveLength(10);
+        expect(screen.queryByRole("button", { name: "Impostazioni" })).not.toBeInTheDocument();
+    });
+
+    it("un tocco nell'elenco apre la sezione, la freccia torna all'elenco", async () => {
+        renderPage("/settings", admin);
+
+        await userEvent.click(sectionList().getByRole("link", { name: /Log/ }));
+
+        expect(await screen.findByRole("heading", { name: "Sezione log" })).toBeInTheDocument();
+        expect(currentLocation().params.section).toBe("logs");
+        expect(screen.queryByRole("navigation", { name: "Elenco delle impostazioni" })).not.toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole("button", { name: "Impostazioni" }));
+
+        expect(currentLocation().params.section).toBeUndefined();
+        expect(sectionList().getAllByRole("link")).toHaveLength(10);
+    });
+
+    it("con modifiche in sospeso la freccia chiede prima di tornare all'elenco", async () => {
+        await openDirtyCompanySection();
+
+        await userEvent.click(screen.getByRole("button", { name: "Impostazioni" }));
+
+        expect(await screen.findByRole("dialog", { name: "Modifiche non salvate" })).toBeInTheDocument();
+        expect(currentLocation().params.section).toBe("company");
+
+        await userEvent.click(screen.getByRole("button", { name: "Chiudi senza salvare" }));
+
+        expect(currentLocation().params.section).toBeUndefined();
+    });
+
+    it("mostra nel menu backup fallito, disco quasi pieno e versione nuova", async () => {
+        badgeApi.getBackupSettings.mockResolvedValue({ lastRunStatus: "failed" });
+        badgeApi.getSystemStatus.mockResolvedValue({
+            disks: [
+                { key: "data", low: true, usedBytes: 92, totalBytes: 100 },
+                { key: "backups", low: false, usedBytes: 10, totalBytes: 100 },
+            ],
+        });
+        badgeApi.getUpdateInfo.mockResolvedValue({ updateAvailable: true, remoteVersion: "v1.3.3" });
+        renderPage("/settings?section=theme", admin);
+
+        const menu = within(screen.getByRole("navigation", { name: "Sezioni delle impostazioni" }));
+        expect(await menu.findByRole("button", { name: /Backup.*Fallito/ })).toBeInTheDocument();
+        expect(menu.getByRole("button", { name: /Sistema.*Disco 92%/ })).toBeInTheDocument();
+        expect(menu.getByRole("button", { name: /Aggiornamenti.*v1\.3\.3/ })).toBeInTheDocument();
+    });
+
+    it("a chi non è amministratore non chiede lo stato di backup e disco", async () => {
+        renderPage("/settings", user);
+        await screen.findByRole("heading", { name: "Sezione tema" });
+
+        expect(badgeApi.getUpdateInfo).toHaveBeenCalled();
+        expect(badgeApi.getBackupSettings).not.toHaveBeenCalled();
+        expect(badgeApi.getSystemStatus).not.toHaveBeenCalled();
+    });
+
+    /** La ricerca sta in cima al menu laterale e all'elenco su telefono: qui quella del menu. */
+    const sideSearch = () =>
+        within(screen.getByRole("navigation", { name: "Sezioni delle impostazioni" })).getByRole("searchbox", {
+            name: "Cerca nelle impostazioni",
+        });
+
+    it("la ricerca trova un'impostazione e ne apre la sezione", async () => {
+        renderPage("/settings?section=theme", admin);
+        await screen.findByRole("heading", { name: "Sezione tema" });
+
+        await userEvent.type(sideSearch(), "smtp");
+        const menu = within(screen.getByRole("navigation", { name: "Sezioni delle impostazioni" }));
+        // Con una ricerca in corso le voci del menu lasciano il posto ai risultati.
+        expect(menu.queryByRole("button", { name: /^Log/ })).not.toBeInTheDocument();
+        await userEvent.click(menu.getByRole("button", { name: /Server SMTP/ }));
+
+        expect(await screen.findByRole("heading", { name: "Sezione email" })).toBeInTheDocument();
+        expect(currentLocation().params.section).toBe("email");
+        expect(sideSearch()).toHaveValue("");
+    });
+
+    it("la ricerca ignora gli accenti e Invio apre il primo risultato", async () => {
+        renderPage("/settings?section=company", admin);
+        await screen.findByRole("heading", { name: "Sezione azienda" });
+
+        await userEvent.type(sideSearch(), "densita{Enter}");
+
+        expect(await screen.findByRole("heading", { name: "Sezione tema" })).toBeInTheDocument();
+    });
+
+    it("a chi non è amministratore la ricerca non mostra le sezioni che non può aprire", async () => {
+        renderPage("/settings?section=theme", user);
+        await screen.findByRole("heading", { name: "Sezione tema" });
+
+        await userEvent.type(sideSearch(), "smtp");
+
+        expect(screen.getAllByText("Nessuna impostazione trovata.").length).toBeGreaterThan(0);
     });
 });

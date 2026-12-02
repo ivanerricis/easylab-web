@@ -1,8 +1,6 @@
 import { Download, RotateCcw } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
-import { SettingsCard } from "@/components/settings/settingsUi";
-import RefreshButton from "@/components/refresh-button";
 import TableActionButton from "@/components/table-action-button";
 import EntityCardList, { type EntityCardColumn } from "@/components/entity-card-list";
 import { Button } from "@/components/ui/button";
@@ -30,20 +28,9 @@ const dumpCardColumns: EntityCardColumn<DumpFile>[] = [
     { key: "size", header: "Dimensione", render: (dump) => formatFileSize(dump.sizeBytes) },
 ];
 
-const BackupDumpsCard = ({ panel }: { panel: BackupPanel }) => (
-    <SettingsCard
-        title="Archivio dump"
-        keepDescriptionOnMobile
-        description="Dump presenti sul server: scaricali oppure ripristinali direttamente. Il ripristino sovrascrive i dati attuali ed è irreversibile."
-        action={
-            <RefreshButton
-                size="icon"
-                onRefresh={panel.loadDumpFiles}
-                isRefreshing={panel.isLoadingDumps}
-                label="Aggiorna elenco dump"
-            />
-        }
-    >
+/** L'elenco dei dump sul server, dentro la card Ripristino (`BackupRestoreCard`). */
+const BackupDumpsList = ({ panel }: { panel: BackupPanel }) => (
+    <>
         {/* Tabella e schede si scambiano sulla larghezza della sezione (`@container` in
             SettingsPage), non dello schermo, come nei Log: a 768px con la barra laterale aperta
             la sezione è larga circa 440px e con `sm` la tabella c'era già, col nome del file su
@@ -164,7 +151,7 @@ const BackupDumpsCard = ({ panel }: { panel: BackupPanel }) => (
                 </>
             )}
         />
-    </SettingsCard>
+    </>
 );
 
-export default BackupDumpsCard;
+export default BackupDumpsList;

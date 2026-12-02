@@ -13,6 +13,7 @@ import type { BackupPanel } from "./useBackupPanel";
 
 const BackupStatusCard = ({ panel }: { panel: BackupPanel }) => (
     <SettingsCard
+        id="search-backup-status"
         title="Stato backup"
         action={
             <Button

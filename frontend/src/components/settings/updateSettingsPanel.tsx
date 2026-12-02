@@ -287,6 +287,7 @@ const UpdateSettingsPanel = ({ readOnly = false }: { readOnly?: boolean }) => {
     return (
         <SettingsSection>
             <SettingsCard
+                id="search-updates"
                 title="Stato aggiornamenti"
                 action={
                     readOnly ? undefined : (

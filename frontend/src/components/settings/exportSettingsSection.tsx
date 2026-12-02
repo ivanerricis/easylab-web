@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from "react";
-import { Download } from "lucide-react";
+import { Download, Info } from "lucide-react";
 import DateRangeFilter from "@/components/filters/date-range-filter";
-import { SettingsCard, SettingsGroup, SettingsSection } from "@/components/settings/settingsUi";
+import { SettingsCard, SettingsSection } from "@/components/settings/settingsUi";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
     getCustomersExportUrl,
@@ -114,27 +115,57 @@ const ExportDateRange = ({
 );
 
 const ExportButton = ({ label, onClick }: { label: string; onClick: () => void }) => (
-    <Button type="button" variant="outline" onClick={onClick}>
+    // `lg` (40px) come i menu e le date della stessa riga: con la misura di serie (36px) il
+    // pulsante restava 4px più basso dei campi accanto.
+    <Button type="button" variant="outline" size="lg" onClick={onClick}>
         <Download className="size-4" />
         {label}
     </Button>
 );
 
+// Colonne in base alla larghezza dei filtri, non dello schermo: le date hanno bisogno di ~160px
+// ciascuna. Da 672px quattro colonne (stato, tipo, dal, al), da 448 due, sotto una. Etichette in
+// alto (`items-start`): con `items-end` "Stato" e "Tipo" finivano più in basso di "Periodo".
 const ExportFilters = ({ children }: { children: ReactNode }) => (
-    <SettingsGroup
-        title="Cosa esportare"
-        keepDescriptionOnMobile
-        description="Senza filtri esce l'archivio intero, in un file solo."
+    <div className="@container min-w-0">
+        <div className="grid items-start gap-3 @md:grid-cols-2 @2xl:grid-cols-4">{children}</div>
+    </div>
+);
+
+/**
+ * Una riga per tipo di file: nome, filtri, pulsante. Quali colonne ci sono sta nella (i), che si
+ * apre anche con un tocco (un `title` sul telefono non si vede): prima era un paragrafo sotto ogni
+ * card, e le tre card con il loro riquadro «Cosa esportare» erano una schermata e mezza.
+ */
+const ExportRow = ({
+    label,
+    columns,
+    filters,
+    action,
+}: {
+    label: string;
+    columns: string;
+    filters: ReactNode;
+    action: ReactNode;
+}) => (
+    <div
+        data-export-row={label}
+        className="grid gap-3 border-t pt-4 first:border-t-0 first:pt-0 @3xl:grid-cols-[8rem_minmax(0,1fr)_auto] @3xl:items-end"
     >
-        {/* Colonne in base alla larghezza del riquadro, non dello schermo: le date hanno bisogno
-            di ~160px ciascuna, e a `xl` con barra laterale e menu delle impostazioni aperti tre
-            colonne ne davano ~230 al periodo intero. Da 672px di riquadro quattro colonne (stato,
-            tipo, dal, al), da 448 due, sotto una. Etichette in alto (`items-start`): con
-            `items-end` "Stato" e "Tipo" finivano 52px più in basso di "Periodo". */}
-        <div className="@container">
-            <div className="grid items-start gap-3 @md:grid-cols-2 @2xl:grid-cols-4">{children}</div>
+        <div className="flex items-center gap-1 @3xl:self-center">
+            <span className="font-semibold">{label}</span>
+            <Popover>
+                <PopoverTrigger asChild>
+                    <Button type="button" variant="ghost" size="icon-sm" aria-label={`Cosa contiene il file ${label}`}>
+                        <Info className="size-4 text-muted-foreground" />
+                    </Button>
+                </PopoverTrigger>
+                <PopoverContent className="max-w-xs text-sm">{columns}</PopoverContent>
+            </Popover>
         </div>
-    </SettingsGroup>
+        {filters}
+        <div className="@3xl:self-end">{action}</div>
+    </div>
 );
 
 const ExportSettingsSection = () => {
@@ -156,114 +187,105 @@ const ExportSettingsSection = () => {
 
     return (
         <SettingsSection>
-            {/* Senza descrizione: "L'anagrafica completa in un file CSV" la ripeteva, in breve,
-                il paragrafo qui sotto, che dice anche quali colonne ci sono. */}
             <SettingsCard
-                title="Clienti"
-                action={<ExportButton label="Esporta clienti" onClick={() => download(getCustomersExportUrl())} />}
+                title="Esportazione"
+                description="File CSV in UTF-8 con il segnabyte, così Excel apre gli accenti senza sbagliarli. Senza filtri esce l'archivio intero, in un file solo."
+                contentClassName="@container gap-4"
             >
-                <p className="text-sm text-muted-foreground">
-                    Una riga per cliente con id, nome, cognome, email, i due numeri di telefono, città e data di
-                    creazione. Il file è in UTF-8 con il segnabyte in testa, così Excel su Windows apre gli accenti
-                    senza sbagliarli.
-                </p>
-            </SettingsCard>
+                <ExportRow
+                    label="Clienti"
+                    columns="Una riga per cliente con id, nome, cognome, email, i due numeri di telefono, città e data di creazione."
+                    filters={<p className="text-sm text-muted-foreground @3xl:self-center">Tutti i clienti.</p>}
+                    action={<ExportButton label="Esporta clienti" onClick={() => download(getCustomersExportUrl())} />}
+                />
 
-            <SettingsCard
-                title="Report"
-                description="Tutti i report, o solo quelli di un periodo."
-                action={
-                    <ExportButton
-                        label="Esporta report"
-                        onClick={() =>
-                            download(
-                                getReportsExportUrl({
-                                    visibility: reportVisibility,
-                                    dateFrom: reportDateFrom,
-                                    dateTo: reportDateTo,
-                                })
-                            )
-                        }
-                    />
-                }
-            >
-                <ExportFilters>
-                    <ExportFilterSelect
-                        id="export-reports-visibility"
-                        label="Stato"
-                        value={reportVisibility}
-                        options={reportVisibilityOptions}
-                        onValueChange={setReportVisibility}
-                    />
-                    <ExportDateRange
-                        dateFrom={reportDateFrom}
-                        dateTo={reportDateTo}
-                        onDateFromChange={setReportDateFrom}
-                        onDateToChange={setReportDateTo}
-                        onClearDates={() => {
-                            setReportDateFrom(undefined);
-                            setReportDateTo(undefined);
-                        }}
-                    />
-                </ExportFilters>
+                <ExportRow
+                    label="Report"
+                    columns="Una riga per report con cliente e telefono, dispositivo, difetto, descrizione del problema e dell'intervento, prezzi, metodo di pagamento, stato e date."
+                    filters={
+                        <ExportFilters>
+                            <ExportFilterSelect
+                                id="export-reports-visibility"
+                                label="Stato"
+                                value={reportVisibility}
+                                options={reportVisibilityOptions}
+                                onValueChange={setReportVisibility}
+                            />
+                            <ExportDateRange
+                                dateFrom={reportDateFrom}
+                                dateTo={reportDateTo}
+                                onDateFromChange={setReportDateFrom}
+                                onDateToChange={setReportDateTo}
+                                onClearDates={() => {
+                                    setReportDateFrom(undefined);
+                                    setReportDateTo(undefined);
+                                }}
+                            />
+                        </ExportFilters>
+                    }
+                    action={
+                        <ExportButton
+                            label="Esporta report"
+                            onClick={() =>
+                                download(
+                                    getReportsExportUrl({
+                                        visibility: reportVisibility,
+                                        dateFrom: reportDateFrom,
+                                        dateTo: reportDateTo,
+                                    })
+                                )
+                            }
+                        />
+                    }
+                />
 
-                <p className="text-sm text-muted-foreground">
-                    Una riga per report con cliente e telefono, dispositivo, difetto, descrizione del problema e
-                    dell'intervento, prezzi, metodo di pagamento, stato e date.
-                </p>
-            </SettingsCard>
-
-            <SettingsCard
-                title="Interventi"
-                description="Consegne, interventi in sede e da remoto."
-                action={
-                    <ExportButton
-                        label="Esporta interventi"
-                        onClick={() =>
-                            download(
-                                getInterventionsExportUrl({
-                                    status: interventionStatus,
-                                    type: interventionType,
-                                    dateFrom: interventionDateFrom,
-                                    dateTo: interventionDateTo,
-                                })
-                            )
-                        }
-                    />
-                }
-            >
-                <ExportFilters>
-                    <ExportFilterSelect
-                        id="export-interventions-status"
-                        label="Stato"
-                        value={interventionStatus}
-                        options={interventionStatusFilterOptions}
-                        onValueChange={setInterventionStatus}
-                    />
-                    <ExportFilterSelect
-                        id="export-interventions-type"
-                        label="Tipo"
-                        value={interventionType}
-                        options={interventionTypeFilterOptions}
-                        onValueChange={setInterventionType}
-                    />
-                    <ExportDateRange
-                        dateFrom={interventionDateFrom}
-                        dateTo={interventionDateTo}
-                        onDateFromChange={setInterventionDateFrom}
-                        onDateToChange={setInterventionDateTo}
-                        onClearDates={() => {
-                            setInterventionDateFrom(undefined);
-                            setInterventionDateTo(undefined);
-                        }}
-                    />
-                </ExportFilters>
-
-                <p className="text-sm text-muted-foreground">
-                    Una riga per intervento con cliente e telefono, collaboratore, tipo, stato, data e orari, problema,
-                    descrizione e note, prezzo e data di creazione. Il periodo filtra la data di creazione, come
-                    nell'elenco interventi.
-                </p>
+                <ExportRow
+                    label="Interventi"
+                    columns="Una riga per intervento con cliente e telefono, collaboratore, tipo, stato, data e orari, problema, descrizione e note, prezzo e data di creazione. Il periodo filtra la data di creazione, come nell'elenco interventi."
+                    filters={
+                        <ExportFilters>
+                            <ExportFilterSelect
+                                id="export-interventions-status"
+                                label="Stato"
+                                value={interventionStatus}
+                                options={interventionStatusFilterOptions}
+                                onValueChange={setInterventionStatus}
+                            />
+                            <ExportFilterSelect
+                                id="export-interventions-type"
+                                label="Tipo"
+                                value={interventionType}
+                                options={interventionTypeFilterOptions}
+                                onValueChange={setInterventionType}
+                            />
+                            <ExportDateRange
+                                dateFrom={interventionDateFrom}
+                                dateTo={interventionDateTo}
+                                onDateFromChange={setInterventionDateFrom}
+                                onDateToChange={setInterventionDateTo}
+                                onClearDates={() => {
+                                    setInterventionDateFrom(undefined);
+                                    setInterventionDateTo(undefined);
+                                }}
+                            />
+                        </ExportFilters>
+                    }
+                    action={
+                        <ExportButton
+                            label="Esporta interventi"
+                            onClick={() =>
+                                download(
+                                    getInterventionsExportUrl({
+                                        status: interventionStatus,
+                                        type: interventionType,
+                                        dateFrom: interventionDateFrom,
+                                        dateTo: interventionDateTo,
+                                    })
+                                )
+                            }
+                        />
+                    }
+                />
             </SettingsCard>
         </SettingsSection>
     );

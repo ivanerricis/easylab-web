@@ -226,11 +226,11 @@ describe("BackupSettingsPanel: campi della pianificazione e del NAS", () => {
         change(/^Password/, "segreta");
     };
 
-    it("i campi del NAS restano disattivati finché la copia non viene attivata", async () => {
+    it("i campi del NAS compaiono solo quando la copia viene attivata", async () => {
         await renderPanel();
 
-        expect(screen.getByLabelText("Host / IP del NAS")).toBeDisabled();
-        expect(screen.getByRole("button", { name: "Testa connessione" })).toBeDisabled();
+        expect(screen.queryByLabelText(/Host \/ IP del NAS/)).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Testa connessione" })).not.toBeInTheDocument();
 
         await userEvent.click(screen.getByLabelText("Copia ogni backup su una condivisione SMB/CIFS"));
 
@@ -242,11 +242,13 @@ describe("BackupSettingsPanel: campi della pianificazione e del NAS", () => {
         api.updateBackupSettings.mockResolvedValue({ ...settings, restoreSecretsToReconfigure: [] });
         await renderPanel();
 
-        await userEvent.click(screen.getByLabelText("Esegui dump in automatico"));
+        // Frequenza e orario si vedono solo con il dump automatico acceso: si scrivono prima di spegnerlo.
         change("Ogni quanti giorni", "3");
         change("Orario", "03:30");
         // Il campo orario conferma quello che è scritto quando lo si lascia.
         fireEvent.blur(screen.getByLabelText("Orario"));
+        await userEvent.click(screen.getByLabelText("Esegui dump in automatico"));
+        expect(screen.queryByLabelText("Ogni quanti giorni")).not.toBeInTheDocument();
         change("Numero di backup da mantenere", "7");
         await fillNasFields();
         await userEvent.click(screen.getByRole("button", { name: "Salva" }));

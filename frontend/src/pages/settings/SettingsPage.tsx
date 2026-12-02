@@ -1,8 +1,10 @@
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
     Building2,
+    ChevronLeft,
+    ChevronRight,
     Database,
     FileDown,
     HardDrive,
@@ -22,15 +24,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
-import {
-    Select,
-    SelectContent,
-    SelectGroup,
-    SelectItem,
-    SelectLabel,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
 import { SettingsSectionSkeleton } from "./settings-skeleton";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/components/use-auth";
@@ -86,7 +79,7 @@ const settingsSections: Array<{
         key: "theme",
         group: "preferences",
         label: "Tema",
-        description: "Colori, modalità e accenti visivi",
+        description: "Colori, modalità e tabelle",
         icon: Palette,
     },
     {
@@ -165,7 +158,7 @@ const isSettingsSectionKey = (value: string | null): value is SettingsSectionKey
 const adminOnlySections = new Set<SettingsSectionKey>(["users", "company", "email", "backup", "system", "logs"]);
 
 /** Dove si voleva andare quando è comparsa la domanda "Modifiche non salvate". */
-type PendingLeave = { type: "section"; section: SettingsSectionKey } | { type: "link"; to: string };
+type PendingLeave = { type: "section"; section: SettingsSectionKey } | { type: "link"; to: string } | { type: "list" };
 
 /**
  * Il link interno su cui si è cliccato, se è una navigazione che questa pagina deve fermare:
@@ -202,8 +195,10 @@ const SettingsPage = () => {
     const [searchParams, setSearchParams] = useSearchParams();
     const sectionFromUrl = searchParams.get("section");
     const canOpenSection = (section: SettingsSectionKey) => !adminOnlySections.has(section) || Boolean(user?.isAdmin);
-    const activeSection: SettingsSectionKey =
-        isSettingsSectionKey(sectionFromUrl) && canOpenSection(sectionFromUrl) ? sectionFromUrl : "theme";
+    // Sotto `xl` senza una sezione nell'indirizzo si vede l'elenco delle sezioni; da `xl` in su
+    // il menu laterale, con il tema aperto.
+    const hasSectionInUrl = isSettingsSectionKey(sectionFromUrl) && canOpenSection(sectionFromUrl);
+    const activeSection: SettingsSectionKey = hasSectionInUrl ? sectionFromUrl : "theme";
     const visibleSettingsSections = settingsSections.filter((section) => canOpenSection(section.key));
     const visibleSettingsGroups = settingsGroups
         .map((group) => ({
@@ -311,6 +306,34 @@ const SettingsPage = () => {
         showSection(section);
     };
 
+    // Torna all'elenco (sotto `xl`). Se ci si è arrivati dall'elenco si torna indietro nella
+    // cronologia, così il tasto Indietro del telefono e questa freccia fanno la stessa cosa; se la
+    // sezione è stata aperta da un link diretto, si toglie la sezione dall'indirizzo.
+    const showList = () => {
+        if ((location.state as { fromSettingsList?: boolean } | null)?.fromSettingsList) {
+            navigate(-1);
+            return;
+        }
+
+        setSearchParams(
+            (prev) => {
+                const next = new URLSearchParams(prev);
+                next.delete("section");
+                return next;
+            },
+            { replace: true }
+        );
+    };
+
+    const handleBackToList = () => {
+        if (isSectionDirty) {
+            setPendingLeave({ type: "list" });
+            return;
+        }
+
+        showList();
+    };
+
     const handleDiscard = () => {
         const leave = pendingLeave;
         setPendingLeave(null);
@@ -323,41 +346,78 @@ const SettingsPage = () => {
             showSection(leave.section);
         } else if (leave?.type === "link") {
             navigate(leave.to);
+        } else if (leave?.type === "list") {
+            showList();
         }
     };
 
-    // Il menu laterale (320px) compare solo da `xl`; sotto c'è il selettore a tendina. Prima il
-    // cambio era a `sm`, ma la barra laterale dell'app resta aperta da `md` in su (scelta
-    // dell'utente): fra 640 e ~1280px, tolti barra e menu, alla sezione restavano 250–600px e
-    // le opzioni del tema si leggevano "Chiar", "Scur". La sezione è un `@container`, così le
-    // griglie al suo interno si regolano sullo spazio che hanno davvero e non sulla finestra.
+    // Il menu laterale compare solo da `xl`. Sotto, al posto del menu a tendina di prima (non si
+    // vedeva quante sezioni ci fossero e servivano due tocchi per cambiare), la pagina è un elenco
+    // delle sezioni con la loro descrizione: un tocco apre la sezione, la freccia torna all'elenco.
+    // Il cambio resta a `xl` e non a `sm`: la barra laterale dell'app resta aperta da `md` in su, e
+    // fra 640 e ~1280px, tolti barra e menu, alla sezione restavano 250–600px. La sezione è un
+    // `@container`, così le griglie al suo interno si regolano sullo spazio che hanno davvero.
     return (
         <div className="flex h-full min-h-0 w-full flex-col gap-4 overflow-y-auto xl:flex-row xl:overflow-visible">
             {/* Le altre pagine hanno il titolo nel PageHeader; qui il titolo visibile è la voce
                 attiva del menu, ma chi naviga per intestazioni deve comunque trovare un h1. */}
             <h1 className="sr-only">Impostazioni</h1>
-            <Select value={activeSection} onValueChange={(value) => setActiveSection(value as SettingsSectionKey)}>
-                <SelectTrigger className="w-full xl:hidden">
-                    <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                    {visibleSettingsGroups.map((group) => (
-                        <SelectGroup key={group.key}>
-                            <SelectLabel>{group.label}</SelectLabel>
-                            {group.sections.map((section) => {
-                                const Icon = section.icon;
 
-                                return (
-                                    <SelectItem key={section.key} value={section.key}>
-                                        <Icon className="size-4" />
-                                        {section.label}
-                                    </SelectItem>
-                                );
-                            })}
-                        </SelectGroup>
+            {hasSectionInUrl ? (
+                <div className="flex items-center gap-2 xl:hidden">
+                    <Button type="button" variant="ghost" className="-ml-2 gap-1 px-2" onClick={handleBackToList}>
+                        <ChevronLeft className="size-5" />
+                        Impostazioni
+                    </Button>
+                    <span aria-hidden="true" className="text-muted-foreground">
+                        /
+                    </span>
+                    <span className="font-semibold">
+                        {settingsSections.find((section) => section.key === activeSection)?.label}
+                    </span>
+                </div>
+            ) : (
+                // Link e non pulsanti: aprono la sezione aggiungendo un passo alla cronologia, così il
+                // tasto Indietro del telefono riporta qui.
+                <nav aria-label="Elenco delle impostazioni" className="grid gap-4 xl:hidden">
+                    {visibleSettingsGroups.map((group) => (
+                        <div key={group.key} className="grid gap-1.5">
+                            <p className="px-1 text-xs font-bold tracking-wider text-foreground/60 uppercase">
+                                {group.label}
+                            </p>
+                            <ul className="divide-y overflow-hidden rounded-xl border bg-card shadow-sm">
+                                {group.sections.map((section) => {
+                                    const Icon = section.icon;
+
+                                    return (
+                                        <li key={section.key}>
+                                            <Link
+                                                to={{ search: `?section=${section.key}` }}
+                                                state={{ fromSettingsList: true }}
+                                                className="flex items-center gap-3 px-4 py-3 transition-colors outline-none hover:bg-muted focus-visible:bg-muted active:bg-muted"
+                                            >
+                                                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-text">
+                                                    <Icon className="size-5" />
+                                                </span>
+                                                <span className="grid min-w-0 flex-1 gap-0.5">
+                                                    <span className="font-semibold">{section.label}</span>
+                                                    <span className="text-sm text-muted-foreground">
+                                                        {section.description}
+                                                    </span>
+                                                </span>
+                                                <ChevronRight
+                                                    aria-hidden="true"
+                                                    className="size-5 shrink-0 text-muted-foreground"
+                                                />
+                                            </Link>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </div>
                     ))}
-                </SelectContent>
-            </Select>
+                </nav>
+            )}
 
             {/* `self-start` e `max-h-full`: alto quanto le sue voci, non quanto la pagina. Stirato
                 dal flex, per chi non è amministratore (due voci) era una card con ~600px vuoti. */}
@@ -412,7 +472,7 @@ const SettingsPage = () => {
             {/* Niente bordo né sfondo attorno alla sezione: le card delle impostazioni stanno
                 direttamente sulla pagina, come le DetailSection delle schede. Prima erano una
                 scatola (sezione) nella scatola (card) nella scatola (riquadro). */}
-            <section className="@container min-w-0 flex-1 overflow-y-auto">
+            <section className={cn("@container min-w-0 flex-1 overflow-y-auto", !hasSectionInUrl && "max-xl:hidden")}>
                 <Suspense fallback={<SettingsSectionSkeleton />}>{sectionContent[activeSection]}</Suspense>
             </section>
 

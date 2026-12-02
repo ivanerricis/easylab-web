@@ -54,7 +54,7 @@ const renderPage = (route: string, currentUser: UserDto) =>
         { route }
     );
 
-/** I pulsanti della barra laterale: sulla versione mobile c'è un select, nascosto dal CSS. */
+/** I pulsanti della barra laterale; sotto `xl` c'è l'elenco di link, nascosto dal CSS da `xl` in su. */
 const sectionButtons = () =>
     within(screen.getByRole("navigation", { name: "Sezioni delle impostazioni" }))
         .getAllByRole("button")
@@ -220,5 +220,44 @@ describe("SettingsPage: modifiche non salvate", () => {
         const dirtyEvent = new Event("beforeunload", { cancelable: true });
         fireEvent(window, dirtyEvent);
         expect(dirtyEvent.defaultPrevented).toBe(true);
+    });
+
+    /** Sotto `xl` il menu laterale è nascosto dal CSS: al suo posto, senza sezione, c'è l'elenco. */
+    const sectionList = () => within(screen.getByRole("navigation", { name: "Elenco delle impostazioni" }));
+
+    it("senza sezione nell'indirizzo mostra l'elenco delle sezioni con la descrizione", async () => {
+        renderPage("/settings", admin);
+
+        expect(sectionList().getByRole("link", { name: /Backup.*Dump, archivio e ripristino/ })).toBeInTheDocument();
+        expect(sectionList().getAllByRole("link")).toHaveLength(10);
+        expect(screen.queryByRole("button", { name: "Impostazioni" })).not.toBeInTheDocument();
+    });
+
+    it("un tocco nell'elenco apre la sezione, la freccia torna all'elenco", async () => {
+        renderPage("/settings", admin);
+
+        await userEvent.click(sectionList().getByRole("link", { name: /Log/ }));
+
+        expect(await screen.findByRole("heading", { name: "Sezione log" })).toBeInTheDocument();
+        expect(currentLocation().params.section).toBe("logs");
+        expect(screen.queryByRole("navigation", { name: "Elenco delle impostazioni" })).not.toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole("button", { name: "Impostazioni" }));
+
+        expect(currentLocation().params.section).toBeUndefined();
+        expect(sectionList().getAllByRole("link")).toHaveLength(10);
+    });
+
+    it("con modifiche in sospeso la freccia chiede prima di tornare all'elenco", async () => {
+        await openDirtyCompanySection();
+
+        await userEvent.click(screen.getByRole("button", { name: "Impostazioni" }));
+
+        expect(await screen.findByRole("dialog", { name: "Modifiche non salvate" })).toBeInTheDocument();
+        expect(currentLocation().params.section).toBe("company");
+
+        await userEvent.click(screen.getByRole("button", { name: "Chiudi senza salvare" }));
+
+        expect(currentLocation().params.section).toBeUndefined();
     });
 });

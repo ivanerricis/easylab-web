@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-02 — Dialoghi che si aprono subito: modali senza toccare il body](changelog/2026-12.md#2026-12-02-dialoghi-che-si-aprono-subito-modali-senza-toccare-il-body)
 - [2026-12-02 — Ricevuta del report: «Avvisato» con la spunta, più spazio all'importo](changelog/2026-12.md#2026-12-02-ricevuta-del-report-avvisato-con-la-spunta-piu-spazio-allimporto)
 - [2026-12-02 — Interventi: pagato oppure da fatturare, con contanti e carta](changelog/2026-12.md#2026-12-02-interventi-pagato-oppure-da-fatturare-con-contanti-e-carta)
 - [2026-12-02 — Menu a tendina che si aprono subito: non più modali](changelog/2026-12.md#2026-12-02-menu-a-tendina-che-si-aprono-subito-non-piu-modali)

@@ -92,7 +92,7 @@ const isPdf = (content: Buffer) => content.subarray(0, 1024).includes("%PDF-");
  * Il nome con cui mostrare il file: senza percorso e senza caratteri di controllo. Multer legge
  * il nome come latin1, quindi si riconverte in UTF-8 per non rovinare le lettere accentate.
  */
-export const cleanUploadedFileName = (originalName: string) => {
+const cleanUploadedFileName = (originalName: string) => {
     const decoded = Buffer.from(originalName, "latin1").toString("utf8");
     const baseName = (decoded.includes("�") ? originalName : decoded).split(/[\\/]/).pop() ?? "";
     // eslint-disable-next-line no-control-regex

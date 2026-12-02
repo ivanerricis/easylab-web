@@ -3,7 +3,6 @@ import { Outlet, useLocation } from "react-router-dom";
 import AppErrorBoundary from "@/components/app-error-boundary";
 import DelayedFallback from "@/components/delayed-fallback";
 import PageLoadingSkeleton from "@/components/page-loading-skeleton";
-// import { ModeToggle } from "@/components/mode-toggle"
 import GlobalSearch from "@/components/global-search";
 import ShortcutsLegend from "@/components/shortcuts-legend";
 import { NotificationsMenu } from "@/components/notifications-menu";
@@ -146,7 +145,6 @@ export const MainLayout = () => {
                             {/* Non si vede: è solo l'elenco che "?" apre. */}
                             <ShortcutsLegend />
                             <NotificationsMenu />
-                            {/* <ModeToggle /> */}
                             <UserBadge />
                         </div>
                     </header>

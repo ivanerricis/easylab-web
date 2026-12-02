@@ -16,7 +16,7 @@ const normalizeReportDto = (report: RawReportDto): ReportDto => ({
     totalPrice: Number(report.totalPrice),
 });
 
-export type ReportEntityDto = {
+type ReportEntityDto = {
     id: number;
     note: string | null;
     password: string | null;
@@ -130,7 +130,7 @@ export async function listReports(params?: ListReportsParams) {
  * Il report come lo restituisce `GET /reports/:id`: con il tecnico esterno e i nomi di ciò a cui
  * rimanda, così la pagina di dettaglio non scarica i cataloghi interi per mostrarli.
  */
-export type ReportDetailDto = ReportEntityDto & {
+type ReportDetailDto = ReportEntityDto & {
     technicianId: number | null;
     technicianPrice: number;
     technicianName: string | null;

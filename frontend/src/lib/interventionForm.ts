@@ -73,8 +73,7 @@ export const interventionFieldOrder = [
 ] as const;
 
 /** Il messaggio del campo "Fatturato" quando è segnato ma l'intervento non è da fatturare. */
-export const invoicedWithoutToInvoiceMessage =
-    "Togli prima «Fatturato»: un intervento fatturato deve restare da fatturare.";
+const invoicedWithoutToInvoiceMessage = "Togli prima «Fatturato»: un intervento fatturato deve restare da fatturare.";
 
 /** Il prezzo è facoltativo: vuoto vale "nessun prezzo" (`null`), un testo illeggibile `NaN`. */
 const parsePrice = parseEuroAmount;

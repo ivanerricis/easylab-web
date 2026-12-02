@@ -375,7 +375,7 @@ export const contractStoredStatuses = ["draft", "active", "cancelled"] as const;
  */
 export const contractStatuses = [...contractStoredStatuses, "expired"] as const;
 export type ContractType = (typeof contractTypes)[number];
-export type ContractStoredStatus = (typeof contractStoredStatuses)[number];
+type ContractStoredStatus = (typeof contractStoredStatuses)[number];
 export type ContractStatus = (typeof contractStatuses)[number];
 
 /** Durata del contratto, in mesi interi: da qui la data di fine (`start_date + N mesi`). */
@@ -397,8 +397,7 @@ export const assistancePackageKeys = [
 ] as const;
 export type AssistancePackage = (typeof assistancePackageKeys)[number];
 
-export const assistanceAlertKinds = ["warning", "exhausted"] as const;
-export type AssistanceAlertKind = (typeof assistanceAlertKinds)[number];
+export type AssistanceAlertKind = "warning" | "exhausted";
 
 export const providerTable = pgTable(
     "provider",

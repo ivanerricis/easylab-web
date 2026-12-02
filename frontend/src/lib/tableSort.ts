@@ -16,10 +16,10 @@ export const parseSortOption = (value: string): TableSort => {
 export const formatSortOption = ({ key, direction }: TableSort) => `${key}:${direction}`;
 
 /** Un'opzione di ordinamento come la tengono i select delle liste: "campo:verso". */
-export type SortOptionValue<SortBy extends string> = `${SortBy}:${SortDirection}`;
+type SortOptionValue<SortBy extends string> = `${SortBy}:${SortDirection}`;
 
 /** I parametri di ordinamento delle API delle liste. */
-export type SortParams<SortBy extends string> = { sortBy: SortBy; sortOrder: SortDirection };
+type SortParams<SortBy extends string> = { sortBy: SortBy; sortOrder: SortDirection };
 
 const isSortDirection = (value: string): value is SortDirection => value === "asc" || value === "desc";
 

@@ -1,11 +1,11 @@
 import type { DeviceDto } from "@/types/dtos";
 import { createEntityApi } from "./client";
 
-export type DeviceCreateInput = {
+type DeviceCreateInput = {
     name: string;
 };
 
-export type DeviceUpdateInput = Partial<DeviceCreateInput>;
+type DeviceUpdateInput = Partial<DeviceCreateInput>;
 
 // Le chiamate vengono tutte da `createEntityApi` (vedi `client.ts`): qui restano solo i nomi
 // che il resto dell'app già usa.

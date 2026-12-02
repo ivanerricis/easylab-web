@@ -11,7 +11,7 @@ import path from "node:path";
  * Il nome del file è l'id del contratto, mai il nome scelto da chi carica: niente percorsi da
  * controllare e un solo file per contratto, sovrascritto da un nuovo caricamento.
  */
-export const signedContractsDirName = "signed-contracts";
+const signedContractsDirName = "signed-contracts";
 
 const signedContractsDir = () => path.join(process.cwd(), "data", signedContractsDirName);
 

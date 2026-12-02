@@ -2,7 +2,7 @@ import type { CustomerDeviceDto, CustomerDeviceType } from "@/types/dtos";
 import { createEntityApi } from "./client";
 import type { EntityListParams } from "./client";
 
-export type CustomerDeviceCreateInput = {
+type CustomerDeviceCreateInput = {
     type: CustomerDeviceType;
     name: string;
     serialNumber: string;
@@ -12,7 +12,7 @@ export type CustomerDeviceCreateInput = {
 };
 
 /** Il cliente di un dispositivo non si cambia: il server rifiuta il campo. */
-export type CustomerDeviceUpdateInput = Partial<Omit<CustomerDeviceCreateInput, "customerId">>;
+type CustomerDeviceUpdateInput = Partial<Omit<CustomerDeviceCreateInput, "customerId">>;
 
 export type ListCustomerDevicesParams = EntityListParams & {
     customerId?: number;

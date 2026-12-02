@@ -7,7 +7,7 @@ export type UpdateBuildDto = { service: string; step: number; total: number; nam
 export type UpdateScheduleOutcome = "success" | "failed" | "cancelled";
 
 /** La programmazione di un aggiornamento (solo amministratore): vedi `updateSchedule.ts` nel backend. */
-export type UpdateScheduleDto = {
+type UpdateScheduleDto = {
     /** L'istante programmato (ISO), `null` se non c'è nulla in programma. */
     scheduledAt: string | null;
     scheduledBy: string | null;
@@ -37,7 +37,7 @@ export type UpdateStatusDto = {
 };
 
 /** Lo stato nudo, leggibile da qualunque utente autenticato: vedi hooks/useUpdateWatcher.ts. */
-export type UpdateStateDto = Pick<UpdateStatusDto, "state" | "phase" | "build"> & {
+type UpdateStateDto = Pick<UpdateStatusDto, "state" | "phase" | "build"> & {
     /** Quando c'è un aggiornamento programmato, per il banner che lo annuncia a tutti. */
     scheduledAt?: string | null;
 };
@@ -62,7 +62,7 @@ export const getUpdateState = async () => (await api.get<UpdateStateDto>("/setti
 
 export const runUpdateNow = async () => (await api.post<UpdateStatusDto>("/settings/update/run")).data;
 
-export type ScheduleUpdateInput = {
+type ScheduleUpdateInput = {
     /** "AAAA-MM-GG", ora del laboratorio. */
     date: string;
     /** "HH:mm", ora del laboratorio. */

@@ -20,7 +20,7 @@ import { getUpdateStatus, requestUpdate, writeApplyTrigger, type UpdateStatus } 
  * fallita e l'admin la ripianifica a mano.
  */
 
-export class UpdateScheduleError extends ApiError {}
+class UpdateScheduleError extends ApiError {}
 
 export type UpdateScheduleOutcome = "success" | "failed" | "cancelled";
 
@@ -36,7 +36,7 @@ type UpdateScheduleState = {
 };
 
 /** Cio' che esce verso l'interfaccia: `triggeredAt` e' un dettaglio interno dello scheduler. */
-export type UpdateSchedulePublic = Omit<UpdateScheduleState, "triggeredAt">;
+type UpdateSchedulePublic = Omit<UpdateScheduleState, "triggeredAt">;
 
 const minLeadMs = 2 * 60 * 1000;
 const maxLeadMs = 30 * 24 * 60 * 60 * 1000;

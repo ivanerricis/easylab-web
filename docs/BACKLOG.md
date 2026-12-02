@@ -167,6 +167,10 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
   `drizzle-kit` quando la catena `@esbuild-kit` sparirà dalle sue dipendenze. Rilevato
   nell'audit del 2026-09-14.
 
+**Prestazioni e codice**
+- [Rimandati dall'audit del codice del 2026-12-02](#rimandati-dallaudit-del-codice-del-2026-12-02):
+  indici trigram, cache della sessione, lettura dei log, attese in sequenza, caricamenti del frontend.
+
 ---
 
 ## Contrasto del testo sulle righe e sugli eventi gialli e verdi
@@ -302,6 +306,22 @@ scelta.*
   (fatti nello stesso giorno, vedi CHANGELOG: "Rimuovi tutte" nelle notifiche, logo e nome
   nella pagina di accesso, confronto di "Incassi mese" sugli stessi giorni, e le due pulizie
   lasciate dalla revisione.)
+
+## Rimandati dall'audit del codice del 2026-12-02
+
+*La pulizia del codice morto fatta lo stesso giorno è nel CHANGELOG. Queste voci sono rimaste fuori per scelta.*
+
+- **Indici trigram per le ricerche di dispositivi e contratti.** Le ricerche su `customer_device.model`, `customer_device.note` e `contract.note` fanno una scansione della tabella, e il ramo `personName(...)` in `db/queries/contract.ts` non è indicizzabile. Strada: indici `gin_trgm_ops` sulle colonne di testo e `matchesAllWords` di `db/queries/search.ts` per le frasi, da misurare con `EXPLAIN` sui dati generati.
+- **Query di sessione a ogni richiesta API.** `authManager.getSessionUser` interroga il database a ogni chiamata autenticata. Strada: una cache breve per `tokenHash`, svuotata a logout, revoca e disattivazione dell'utente.
+- **Log del giorno letto per intero e filtrato in JS.** `logManager.readLogEntries` (anche per i login falliti della sezione Sicurezza) legge tutto il file del giorno e filtra in memoria. Strada: lettura dalla coda del file oppure una cache invalidata dalla data di modifica (`mtime`).
+- **Attese in sequenza di operazioni indipendenti.** `systemStatus.getSystemStatus`, `GET /api/contracts/:id` e il salvataggio di un intervento (che chiama `getContractById` completo) aspettano una dopo l'altra richieste che non dipendono fra loro. Strada: `Promise.all`, e per l'intervento una query più leggera del contratto intero.
+- **Frontend: caricamenti che non servono subito.**
+  - la scheda cliente o collaboratore carica tutte le liste, anche quelle delle tab nascoste: serve un'opzione `enabled` in `usePaginatedRows`;
+  - `useUpdateWatcher` interroga il server ogni 5 secondi anche da schede nascoste: pausa su `document.hidden` e intervallo di 30-60 secondi;
+  - la misura delle colonne in `entity-table.tsx` si rifà a ogni blocco di righe (`dataVersion: rows`): passare a `allRows`;
+  - i dialoghi grandi sono importati staticamente e i cataloghi (dispositivi, difetti, collaboratori) vengono riscaricati a ogni apertura.
+- **`listContracts` e la stampa dei contratti.** `listContracts` obbliga a `Array.isArray` in 4 punti, e la route di stampa dei contratti è duplicata fra `routes/customers.ts` e `routes/providers.ts`. Strada: un tipo di ritorno unico e una funzione condivisa.
+- **`frontend/icon-candidates/`.** Archivio di design tenuto di proposito: da decidere se tenerlo nel repository o toglierlo.
 
 ## Test sul database vero, seconda parte
 

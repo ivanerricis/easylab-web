@@ -61,7 +61,7 @@ export const updateBackupSettings = async (payload: BackupSettingsInput) =>
 export const runBackupNow = async () =>
     (await api.post<BackupSettingsDto & { message: string }>("/settings/backup/run")).data;
 
-export type SmbConnectionTestInput = {
+type SmbConnectionTestInput = {
     host: string;
     share: string;
     path: string;
@@ -85,7 +85,7 @@ export const listBackupDumps = async () => (await api.get<BackupDumpFileDto[]>("
 export const getBackupDumpDownloadUrl = (fileName: string) =>
     api.getUri({ url: `/settings/backup/download/${encodeURIComponent(fileName)}` });
 
-export type RestoreBackupResult = BackupSettingsDto & { message: string };
+type RestoreBackupResult = BackupSettingsDto & { message: string };
 
 /**
  * `password` è quella dell'admin: il server la chiede di nuovo prima di sostituire il database,
@@ -130,7 +130,7 @@ export const restoreBackupFromUpload = async (
 export const getBackupKey = async (password: string) =>
     (await api.post<{ key: string }>("/settings/backup/key", { password })).data;
 
-export type LogoStatusDto = {
+type LogoStatusDto = {
     hasCustomLogo: boolean;
     updatedAt: string | null;
 };
@@ -163,7 +163,7 @@ export type LogEntryDto = {
 
 export const listLogFiles = async () => (await api.get<LogFileDto[]>("/settings/logs")).data;
 
-export type ListLogEntriesParams = {
+type ListLogEntriesParams = {
     page?: number;
     pageSize?: number;
     search?: string;
@@ -207,7 +207,7 @@ export const updatePurchaseRetention = async (historyDays: number) =>
     (await api.put<PurchaseRetentionDto>("/settings/purchases/retention", { historyDays })).data;
 
 /** Il colore scelto per ogni significato di stato (chiavi e colori: `lib/statusColors.ts`). */
-export type StatusColorsDto = Record<string, string>;
+type StatusColorsDto = Record<string, string>;
 
 /** Lo legge ogni utente loggato (colora le tabelle di tutti); lo cambia solo l'amministratore. */
 export const getStatusColorSettings = async () => (await api.get<StatusColorsDto>("/settings/status-colors")).data;
@@ -218,7 +218,7 @@ export const updateStatusColorSettings = async (colors: StatusColorsDto) =>
 export const listRecentFailedLogins = async (limit?: number) =>
     (await api.get<LogEntryDto[]>("/settings/logs/failed-logins", { params: { limit } })).data;
 
-export type CompanySettingsDto = {
+type CompanySettingsDto = {
     name: string;
     email: string;
     address: string;
@@ -260,7 +260,7 @@ export const getEmailSettings = async () => (await api.get<EmailSettingsDto>("/s
 export const updateEmailSettings = async (payload: EmailSettingsInput) =>
     (await api.put<EmailSettingsDto>("/settings/email", payload)).data;
 
-export type EmailConnectionTestInput = {
+type EmailConnectionTestInput = {
     host: string;
     port: number;
     secure: boolean;

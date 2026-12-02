@@ -114,14 +114,14 @@ export const listPurchases = async ({
 
 export const getPurchaseById = (id: number) => selectPurchases().where(eq(purchaseItemTable.id, id));
 
-export type NewPurchase = {
+type NewPurchase = {
     material: string;
     quantity: number;
     note: string | null;
     customerId: number | null;
 };
 
-export type UpdatePurchase = Partial<NewPurchase>;
+type UpdatePurchase = Partial<NewPurchase>;
 
 // Create e update rileggono la riga con la stessa forma della lista (cliente e username già
 // risolti): costa una query in più, ma la risposta non cambia forma a seconda della rotta.

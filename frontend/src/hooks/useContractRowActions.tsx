@@ -15,8 +15,6 @@ const { Component: EditContractDialog, prefetch: prefetchEditContractDialog } = 
     () => import("@/components/dialogs/create/createContractDialog")
 );
 
-export { prefetchEditContractDialog };
-
 type ContractRowActionsOptions = {
     /** Dopo una modifica o un'eliminazione riuscita: di norma ricarica la lista (e la scheda). */
     onChanged: () => Promise<unknown> | void;

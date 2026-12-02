@@ -2,7 +2,7 @@ import type { CustomerDto } from "@/types/dtos";
 import { api, createEntityApi } from "./client";
 import type { EntityListParams } from "./client";
 
-export type CustomerCreateInput = {
+type CustomerCreateInput = {
     firstName: string;
     lastName?: string | null;
     phoneNumber?: string | null;
@@ -11,7 +11,7 @@ export type CustomerCreateInput = {
     city?: string | null;
 };
 
-export type CustomerUpdateInput = Partial<CustomerCreateInput>;
+type CustomerUpdateInput = Partial<CustomerCreateInput>;
 
 export type CustomerSortBy = "createdAt" | "name";
 
@@ -44,7 +44,7 @@ export const createCustomer = customersApi.create;
 export const updateCustomer = customersApi.update;
 export const deleteCustomer = customersApi.remove;
 
-export type CustomerPrintRangeParams = {
+type CustomerPrintRangeParams = {
     dateFrom?: string;
     dateTo?: string;
 };

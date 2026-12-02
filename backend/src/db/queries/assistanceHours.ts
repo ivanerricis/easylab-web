@@ -15,7 +15,7 @@ import {
 import { personName } from "./personName";
 
 /** Il primo giorno del mese `YYYY-MM`, come lo scrive la colonna `month` degli avvisi. */
-export const monthStart = (month: string) => `${month}-01`;
+const monthStart = (month: string) => `${month}-01`;
 
 /**
  * Le ore svolte, in decimale, di un intervento completato: `end_time - start_time`. Arrotondate

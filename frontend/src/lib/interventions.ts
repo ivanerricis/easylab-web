@@ -127,7 +127,7 @@ type InterventionFormValues = {
 /** I campi dell'intervento che possono risultare invalidi, cioè avere un errore accanto. */
 export type InterventionField = "description" | "interventionDate" | "problem" | "startTime" | "endTime";
 
-export type InterventionValidationError = {
+type InterventionValidationError = {
     /** Su quale campo va mostrato il messaggio. */
     field: InterventionField;
     message: string;

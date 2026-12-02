@@ -3,12 +3,12 @@ import {
     buildOtpauthUri,
     decodeBase32,
     encodeBase32,
-    generateTotpCode,
     generateTotpSecret,
     stepForTimestamp,
     totpStepSeconds,
     verifyTotp,
 } from "./totp";
+import { generateTotpCode } from "../test/totp";
 
 // Il segreto dei vettori ufficiali della RFC 6238: la stringa ASCII "12345678901234567890",
 // cioè esattamente i 20 byte che l'algoritmo si aspetta.

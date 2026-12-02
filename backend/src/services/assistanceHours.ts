@@ -30,24 +30,6 @@ import { recordNotification } from "./notificationManager";
 export const consumingInterventionTypes = (pack: AssistancePackage): readonly InterventionType[] =>
     getPackageInfo(pack).coveredInterventionTypes;
 
-/**
- * Le ore usate da un contratto di assistenza: nel mese (`YYYY-MM`) per i pacchetti mensili, in
- * tutto il contratto per i Supporto (il mese è ignorato); 0 per ogni altro contratto.
- */
-export const getUsedHours = async (contractId: number, month: string) => {
-    const assistance = await getAssistancePackage(contractId);
-
-    if (!assistance) {
-        return 0;
-    }
-
-    const types = consumingInterventionTypes(assistance.package);
-
-    return getPackageInfo(assistance.package).period === "contract"
-        ? sumUsedHoursTotal(contractId, types)
-        : sumUsedHours(contractId, types, month);
-};
-
 export type MonthlyHours = { month: string; usedHours: number };
 
 /**

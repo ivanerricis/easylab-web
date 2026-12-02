@@ -1,11 +1,11 @@
 import type { IssueDto } from "@/types/dtos";
 import { createEntityApi } from "./client";
 
-export type IssueCreateInput = {
+type IssueCreateInput = {
     description: string;
 };
 
-export type IssueUpdateInput = Partial<IssueCreateInput>;
+type IssueUpdateInput = Partial<IssueCreateInput>;
 
 // Le chiamate vengono tutte da `createEntityApi` (vedi `client.ts`): qui restano solo i nomi
 // che il resto dell'app già usa.

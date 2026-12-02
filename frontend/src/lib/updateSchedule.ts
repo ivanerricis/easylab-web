@@ -5,7 +5,7 @@ import { formatDateISO, timeFormatter } from "@/lib/utils";
  * di serie del backup notturno: i due lavori non devono partire insieme (e se si incrociano
  * lo scheduler rimanda l'aggiornamento, ma è meglio non contarci).
  */
-export const suggestedUpdateTime = "03:00";
+const suggestedUpdateTime = "03:00";
 
 /** Quanto in anticipo, come minimo, deve essere l'orario scelto: lo stesso limite del server. */
 const minLeadMs = 2 * 60 * 1000;

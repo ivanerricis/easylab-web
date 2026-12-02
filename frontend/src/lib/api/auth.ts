@@ -17,7 +17,7 @@ export type UserDto = {
  * Con la 2FA attiva il primo passo non apre nessuna sessione: risponde 200 con questo
  * corpo al posto dell'utente, e il cookie arriva solo dopo `verifyTwoFactorLogin`.
  */
-export type TwoFactorChallengeDto = {
+type TwoFactorChallengeDto = {
     twoFactorRequired: true;
     challengeId: string;
 };
@@ -46,7 +46,7 @@ export const logout = async () => {
 
 export const getMe = async () => (await api.get<UserDto>("/auth/me")).data;
 
-export type ChangePasswordInput = {
+type ChangePasswordInput = {
     currentPassword: string;
     newPassword: string;
 };

@@ -1,4 +1,4 @@
-export type GlobalQuery = {
+type GlobalQuery = {
     /** `numbered`: la ricerca comincia con "#" e guarda solo le entità numerate, mai i clienti. */
     scope: "all" | "numbered";
     /** Il testo da cercare, senza il "#". */

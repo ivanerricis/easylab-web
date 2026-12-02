@@ -42,7 +42,7 @@ describe("listCustomers: ricerca libera", () => {
             ["il nome", { firstName: "Nicolò" }, "Nicolo"],
             ["il cognome", { firstName: "Mario", lastName: "Perù" }, "Peru"],
             ["la città", { firstName: "Mario", city: "Forlì" }, "Forli"],
-        ])("trova per %s scritto senza accento", async (label, values, searchText) => {
+        ])("trova per %s scritto senza accento", async (_label, values, searchText) => {
             const target = await insertCustomer(values);
             const decoy = await insertCustomer();
 

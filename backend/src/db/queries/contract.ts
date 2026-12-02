@@ -48,7 +48,7 @@ type ListContractsParams = {
  *   `expired`. Mai scritto sul database, quindi niente cron che lo riscriva e niente stato
  *   salvato che invecchia. "Oggi" è il giorno del laboratorio, non quello del server.
  */
-export const contractDerivedColumns = (timeZone: string) => {
+const contractDerivedColumns = (timeZone: string) => {
     const endDate = sql<string>`(${contractTable.startDate} + ${contractTable.termMonths} * interval '1 month')::date`;
     const effectiveStatus = sql<ContractStatus>`CASE WHEN ${contractTable.status} = 'active' AND ${endDate} <= ${currentLocalDay(timeZone)}::date THEN 'expired' ELSE ${contractTable.status} END`;
 

@@ -1,14 +1,14 @@
 import type { TechnicianDto } from "@/types/dtos";
 import { createEntityApi } from "./client";
 
-export type TechnicianCreateInput = {
+type TechnicianCreateInput = {
     firstName: string;
     lastName?: string | null;
     phoneNumber?: string | null;
     vatNumber?: string | null;
 };
 
-export type TechnicianUpdateInput = Partial<TechnicianCreateInput>;
+type TechnicianUpdateInput = Partial<TechnicianCreateInput>;
 
 // Le chiamate vengono tutte da `createEntityApi` (vedi `client.ts`): qui restano solo i nomi
 // che il resto dell'app già usa.

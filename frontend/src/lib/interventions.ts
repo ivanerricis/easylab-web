@@ -1,4 +1,5 @@
-import type { InterventionDto, InterventionStatus, InterventionType } from "@/types/dtos";
+import type { InterventionDto, InterventionStatus, InterventionType, PaymentMethod } from "@/types/dtos";
+import { paymentMethodLabels } from "@/lib/reports";
 import { formatDateISO, formatYesNo } from "@/lib/utils";
 import type { StatusKey } from "@/lib/statusColors";
 
@@ -39,11 +40,14 @@ export const fromLegacyInterventionValue = (value: string | null) =>
 /**
  * Colore della riga di un intervento: lo legge `index.css` da `data-status-color`, insieme
  * all'intensità scelta in Impostazioni > Tema. Si calcola dall'intervento intero e non dal solo
- * stato, perché dipende anche da pagamento e fatturazione:
- * - rosso: programmato (lo stato viene prima di tutto), oppure completato e non pagato;
- * - blu: pagato e senza fattura da emettere;
- * - giallo: pagato, da fatturare e non ancora fatturato;
- * - verde: pagato e fatturato.
+ * stato, perché dipende anche da come è stato chiuso: pagato sul posto oppure fatturato.
+ * - rosso: programmato (lo stato viene prima di tutto), oppure completato e né pagato né da fatturare;
+ * - giallo: da fatturare e non ancora fatturato, pagato o no (chi si fattura paga dopo);
+ * - verde: fatturato;
+ * - blu: pagato sul posto, in contanti o con carta.
+ *
+ * Fino alla 0053 il giallo chiedeva anche "pagato", e gli interventi da fatturare restavano rossi.
+ * Le chiavi (`intervention.paidNoInvoice`...) restano le stesse: sono quelle dei colori salvati.
  *
  * Sta qui e non accanto alla tabella perché le liste che mostrano interventi sono più di una
  * (elenco, cliente, contratto, collaboratore, calendario) e la regola era ricopiata in ognuna.
@@ -52,15 +56,15 @@ export const fromLegacyInterventionValue = (value: string | null) =>
 export const getInterventionRowColor = (
     row: Pick<InterventionDto, "status" | "paid" | "toInvoice" | "invoiced">
 ): StatusKey => {
-    if (row.status === "scheduled" || !row.paid) {
+    if (row.status === "scheduled") {
         return "intervention.unpaid";
     }
 
-    if (!row.toInvoice) {
-        return "intervention.paidNoInvoice";
+    if (row.toInvoice) {
+        return row.invoiced ? "intervention.invoiced" : "intervention.toInvoice";
     }
 
-    return row.invoiced ? "intervention.invoiced" : "intervention.toInvoice";
+    return row.paid ? "intervention.paidNoInvoice" : "intervention.unpaid";
 };
 /**
  * Lo stato nel badge delle schede su mobile: dice cosa significa il colore della riga, che su
@@ -74,16 +78,34 @@ export const formatInterventionCardStatus = (
         return "Programmato";
     }
 
-    if (!row.paid) {
-        return "Da incassare";
+    if (row.toInvoice) {
+        return row.invoiced ? "Fatturato" : "Da fatturare";
     }
 
-    if (!row.toInvoice) {
-        return "Pagato";
-    }
-
-    return row.invoiced ? "Fatturato" : "Da fatturare";
+    return row.paid ? "Pagato" : "Da incassare";
 };
+
+/** Come si chiude un intervento: il metodo di pagamento, oppure la fattura. Vedi `SettlementSelector`. */
+export type InterventionSettlement = PaymentMethod | "to_invoice";
+
+export const interventionSettlementLabels: Record<InterventionSettlement, string> = {
+    ...paymentMethodLabels,
+    to_invoice: "Da fatturare",
+};
+
+/**
+ * La chiusura di un intervento salvato. Se una riga di prima della 0053 è sia pagata sia da
+ * fatturare vale la fattura: salvandola dal modulo si sistema (il pagamento torna «non pagato»).
+ */
+export const getInterventionSettlement = (
+    row: Pick<InterventionDto, "paymentMethod" | "toInvoice">
+): InterventionSettlement => (row.toInvoice ? "to_invoice" : row.paymentMethod);
+
+/** Il metodo di pagamento e la fattura da mandare al server per una chiusura scelta nel modulo. */
+export const settlementToFields = (settlement: InterventionSettlement) => ({
+    paymentMethod: settlement === "to_invoice" ? ("non_paid" as const) : settlement,
+    toInvoice: settlement === "to_invoice",
+});
 
 export const formatInterventionType = (value: InterventionType) =>
     interventionTypeOptions.find((option) => option.value === value)?.label ?? value;
@@ -194,8 +216,6 @@ export const interventionDateLabel = (value: InterventionType) =>
     value === "material_delivery" ? "Data consegna" : "Data intervento";
 
 export const formatInterventionTime = (value: string | null) => (value ? value.slice(0, 5) : "-");
-
-export const formatPaidStatus = (value: boolean) => (value ? "Pagato" : "Non pagato");
 
 export const formatToInvoiceStatus = formatYesNo;
 

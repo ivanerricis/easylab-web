@@ -128,13 +128,13 @@ describe("CreateInterventionDialog", () => {
         const panel = progressPanel();
         expect(panel.getByRole("combobox", { name: "Stato" })).toBeInTheDocument();
         expect(panel.getByLabelText(/^Prezzo/)).toBeInTheDocument();
-        expect(panel.getByRole("radiogroup", { name: "Pagamento" })).toBeInTheDocument();
-        expect(panel.getByRole("radiogroup", { name: "Fatturazione" })).toBeInTheDocument();
+        expect(panel.getByRole("radiogroup", { name: "Chiusura" })).toBeInTheDocument();
         expect(panel.getByRole("radiogroup", { name: "Fatturato" })).toBeInTheDocument();
         // Il resto sta nell'altra colonna: il riquadro non ha né il tipo né il collaboratore.
         expect(panel.queryByRole("combobox", { name: "Tipo intervento" })).not.toBeInTheDocument();
         expect(panel.queryByRole("combobox", { name: /^Collaboratore/ })).not.toBeInTheDocument();
-        expect(screen.getAllByRole("radiogroup")).toHaveLength(3);
+        // Chiusura (pagato o da fatturare, una scelta sola) e Fatturato: prima erano tre gruppi.
+        expect(screen.getAllByRole("radiogroup")).toHaveLength(2);
     });
 
     it('tiene "Fatturato" spento finché l\'intervento non è da fatturare', async () => {
@@ -151,7 +151,7 @@ describe("CreateInterventionDialog", () => {
 
         // Togliendo "da fatturare" "fatturato" NON si azzera: resta attivo, il modulo segnala l'errore
         // e non salva, finché non si toglie prima "Fatturato".
-        await userEvent.click(progressPanel().getByRole("radio", { name: "Non da fatturare" }));
+        await userEvent.click(progressPanel().getByRole("radio", { name: "Non pagato" }));
         expect(invoiced.getByRole("radio", { name: "Fatturato" })).toBeChecked();
         expect(invoiced.getByRole("radio", { name: "Fatturato" })).toBeEnabled();
 
@@ -206,7 +206,7 @@ describe("CreateInterventionDialog", () => {
                 problem: null,
                 note: null,
                 price: null,
-                paid: false,
+                paymentMethod: "non_paid",
                 toInvoice: false,
                 invoiced: false,
                 customer: "Mario Rossi - 333",
@@ -462,8 +462,7 @@ describe("CreateInterventionDialog", () => {
             expect(await screen.findByRole("combobox", { name: "Tipo intervento" })).toBeInTheDocument();
             expect(screen.getByLabelText(/^Note/)).toBeInTheDocument();
             expect(screen.getByRole("combobox", { name: "Stato" })).toBeInTheDocument();
-            expect(screen.getByRole("radiogroup", { name: "Pagamento" })).toBeInTheDocument();
-            expect(screen.getByRole("radiogroup", { name: "Fatturazione" })).toBeInTheDocument();
+            expect(screen.getByRole("radiogroup", { name: "Chiusura" })).toBeInTheDocument();
             // Su telefono stato e pagamento stanno nella sezione, non nel riquadro di destra.
             expect(screen.queryByRole("heading", { name: "Stato e pagamento" })).not.toBeInTheDocument();
 
@@ -537,6 +536,7 @@ describe("EditInterventionDialog", () => {
         note: null,
         price: null,
         paid: true,
+        paymentMethod: "cash",
         toInvoice: true,
         invoiced: false,
         status: "completed",
@@ -584,8 +584,10 @@ describe("EditInterventionDialog", () => {
         const panel = progressPanel();
         expect(panel.getByRole("combobox", { name: "Stato" })).toHaveTextContent("Completato");
         expect(panel.getByLabelText(/^Prezzo/)).toBeInTheDocument();
-        expect(panel.getByRole("radio", { name: "Pagato" })).toBeChecked();
+        // L'intervento di prova era pagato e anche da fatturare (prima della 0053 si poteva): si
+        // apre come «Da fatturare», e il pagamento non è più segnato.
         expect(panel.getByRole("radio", { name: "Da fatturare" })).toBeChecked();
+        expect(panel.getByRole("radio", { name: "Contanti" })).not.toBeChecked();
         expect(panel.queryByLabelText(/^Problema/)).not.toBeInTheDocument();
     });
 
@@ -604,7 +606,7 @@ describe("EditInterventionDialog", () => {
                 problem: "Rete assente",
                 note: "Richiamare lunedì",
                 price: null,
-                paid: true,
+                paymentMethod: "non_paid",
                 toInvoice: true,
                 invoiced: false,
                 collaboratorId: 40,
@@ -829,6 +831,7 @@ describe("contratto di assistenza negli interventi", () => {
             note: null,
             price: null,
             paid: false,
+            paymentMethod: "non_paid",
             toInvoice: false,
             invoiced: false,
             status: "completed",
@@ -875,6 +878,7 @@ describe("contratto di assistenza negli interventi", () => {
             note: null,
             price: null,
             paid: false,
+            paymentMethod: "non_paid",
             toInvoice: false,
             invoiced: false,
             status: "completed",

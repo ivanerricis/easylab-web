@@ -29,6 +29,7 @@ const event: InterventionCalendarEvent = {
         description: null,
         status: "scheduled",
         paid: false,
+        paymentMethod: "non_paid" as const,
         toInvoice: false,
         invoiced: false,
         interventionDate: "2026-09-11",
@@ -138,7 +139,7 @@ describe("InterventionsCalendar", () => {
         const legend = screen.getByRole("list", { name: "Legenda dei colori" });
 
         expect(legend.querySelectorAll("li")).toHaveLength(4);
-        expect(legend).toHaveTextContent("Pagato, senza fattura");
+        expect(legend).toHaveTextContent("Pagato (contanti o carta)");
     });
 
     it("ricorda la vista scelta e annuncia il nuovo intervallo", async () => {

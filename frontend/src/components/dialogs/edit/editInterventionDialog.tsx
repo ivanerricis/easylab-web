@@ -17,7 +17,8 @@ import {
     type InterventionFieldErrors,
     type InterventionFormState,
 } from "@/lib/interventionForm";
-import type { CollaboratorDto, InterventionStatus, InterventionType } from "@/types/dtos";
+import type { CollaboratorDto, InterventionStatus, InterventionType, PaymentMethod } from "@/types/dtos";
+import { getInterventionSettlement, settlementToFields } from "@/lib/interventions";
 import { useInterventionDeviceChoice } from "@/hooks/useInterventionDeviceChoice";
 import { useLinkableContracts } from "@/hooks/useLinkableContracts";
 import { startTransition, useEffect, useEffectEvent, useState } from "react";
@@ -35,7 +36,7 @@ export type EditInterventionSubmitValues = {
     /** Facoltativo per qualunque tipo di intervento. */
     price: number | null;
     /** A differenza dei report: solo pagato/non pagato, senza distinguere contanti/carta. */
-    paid: boolean;
+    paymentMethod: PaymentMethod;
     /** Indipendente dal pagamento: dice se va emessa fattura. Di default no. */
     toInvoice: boolean;
     invoiced: boolean;
@@ -172,8 +173,10 @@ const EditInterventionDialog = ({
                     problem: intervention.problem ?? "",
                     note: intervention.note ?? "",
                     price: intervention.price != null ? String(intervention.price) : "",
-                    paid: intervention.paid,
-                    toInvoice: intervention.toInvoice,
+                    // Una riga di prima della 0053 pagata e anche da fatturare si apre come «Da
+                    // fatturare»: salvandola il pagamento torna «non pagato» (vedi
+                    // `getInterventionSettlement`).
+                    ...settlementToFields(getInterventionSettlement(intervention)),
                     invoiced: intervention.invoiced,
                     collaboratorId: String(intervention.collaboratorId),
                     contractId: intervention.contractId != null ? String(intervention.contractId) : "",

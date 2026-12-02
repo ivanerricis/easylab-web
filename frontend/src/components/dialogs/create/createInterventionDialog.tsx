@@ -27,7 +27,7 @@ import {
 import { getTodayDateString } from "@/lib/interventions";
 import { useInterventionDeviceChoice } from "@/hooks/useInterventionDeviceChoice";
 import { useLinkableContracts } from "@/hooks/useLinkableContracts";
-import type { CollaboratorDto, CustomerDto, InterventionStatus, InterventionType } from "@/types/dtos";
+import type { CollaboratorDto, CustomerDto, InterventionStatus, InterventionType, PaymentMethod } from "@/types/dtos";
 import { Plus, Save } from "lucide-react";
 import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -42,7 +42,7 @@ export type CreateInterventionSubmitValues = {
     /** Facoltativo per qualunque tipo di intervento. */
     price: number | null;
     /** A differenza dei report: solo pagato/non pagato, senza distinguere contanti/carta. */
-    paid: boolean;
+    paymentMethod: PaymentMethod;
     /** Indipendente dal pagamento: dice se va emessa fattura. Di default no. */
     toInvoice: boolean;
     invoiced: boolean;

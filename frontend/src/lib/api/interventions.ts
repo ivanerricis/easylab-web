@@ -1,6 +1,12 @@
 import { api, signalArgs } from "./client";
 import type { PaginatedResponse } from "./client";
-import type { InterventionDto, InterventionStatus, InterventionType, LinkedDeviceDto } from "@/types/dtos";
+import type {
+    InterventionDto,
+    InterventionStatus,
+    InterventionType,
+    LinkedDeviceDto,
+    PaymentMethod,
+} from "@/types/dtos";
 
 type InterventionEntityDto = {
     id: number;
@@ -12,9 +18,11 @@ type InterventionEntityDto = {
     note: string | null;
     /** Facoltativo per qualunque tipo di intervento. */
     price: number | null;
-    /** A differenza dei report: solo pagato/non pagato, senza distinguere contanti/carta. */
+    /** Pagato sul posto: lo ricava il server da `paymentMethod`. */
     paid: boolean;
-    /** Indipendente da `paid`: dice se va emessa fattura, non se è stato incassato. */
+    /** Come nei report: non pagato, contanti o carta. */
+    paymentMethod: PaymentMethod;
+    /** L'altro modo di chiudere l'intervento: si fattura invece di incassare. Esclude il pagamento. */
     toInvoice: boolean;
     /** Fattura già emessa: si può segnare solo se `toInvoice`. */
     invoiced: boolean;
@@ -38,7 +46,7 @@ export type InterventionCreateInput = {
     problem?: string | null;
     note?: string | null;
     price?: number | null;
-    paid?: boolean;
+    paymentMethod?: PaymentMethod;
     toInvoice?: boolean;
     invoiced?: boolean;
     status?: InterventionStatus;

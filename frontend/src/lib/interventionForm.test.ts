@@ -27,7 +27,7 @@ const shared = {
     problem: "Rete assente",
     note: "Richiamare lunedì",
     price: 80,
-    paid: true,
+    paymentMethod: "cash" as const,
     toInvoice: false,
     invoiced: false,
     collaboratorId: 40,

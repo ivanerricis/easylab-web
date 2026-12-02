@@ -6,6 +6,8 @@ import {
     formatInterventionTime,
     formatInterventionType,
     getInterventionRowColor,
+    getInterventionSettlement,
+    settlementToFields,
     getInterventionValidationError,
     getTodayDateString,
     interventionDateLabel,
@@ -178,42 +180,53 @@ describe("getInterventionValidationError", () => {
 });
 
 describe("getInterventionRowColor", () => {
-    const base = { status: "completed", paid: true, toInvoice: false, invoiced: false } as const;
+    const base = { status: "completed", paid: false, toInvoice: false, invoiced: false } as const;
 
-    it("rosso: programmato, qualunque sia il pagamento", () => {
-        expect(getInterventionRowColor({ ...base, status: "scheduled", paid: false })).toBe("intervention.unpaid");
-        // Lo stato viene prima: pagato ma ancora programmato resta rosso.
+    it("rosso: programmato, qualunque sia la chiusura", () => {
+        expect(getInterventionRowColor({ ...base, status: "scheduled" })).toBe("intervention.unpaid");
+        // Lo stato viene prima: pagato o da fatturare ma ancora programmato resta rosso.
         expect(getInterventionRowColor({ ...base, status: "scheduled", paid: true })).toBe("intervention.unpaid");
         expect(getInterventionRowColor({ ...base, status: "scheduled", toInvoice: true, invoiced: true })).toBe(
             "intervention.unpaid"
         );
     });
 
-    it("rosso: completato e non pagato", () => {
-        expect(getInterventionRowColor({ ...base, paid: false })).toBe("intervention.unpaid");
-        expect(getInterventionRowColor({ ...base, paid: false, toInvoice: true })).toBe("intervention.unpaid");
+    it("rosso: completato, né pagato né da fatturare", () => {
+        expect(getInterventionRowColor(base)).toBe("intervention.unpaid");
     });
 
-    it("blu: pagato e non da fatturare", () => {
-        expect(getInterventionRowColor(base)).toBe("intervention.paidNoInvoice");
+    it("blu: pagato sul posto", () => {
+        expect(getInterventionRowColor({ ...base, paid: true })).toBe("intervention.paidNoInvoice");
     });
 
-    it("giallo: pagato, da fatturare e non fatturato", () => {
+    /** Il caso di produzione: chi si fattura paga dopo, e la riga restava rossa finché non era pagata. */
+    it("giallo: da fatturare e non fatturato, anche se non è pagato", () => {
         expect(getInterventionRowColor({ ...base, toInvoice: true })).toBe("intervention.toInvoice");
+        // Una riga di prima della 0053 pagata e da fatturare: vale la fattura.
+        expect(getInterventionRowColor({ ...base, paid: true, toInvoice: true })).toBe("intervention.toInvoice");
     });
 
-    it("verde: pagato e fatturato", () => {
+    it("verde: fatturato", () => {
         expect(getInterventionRowColor({ ...base, toInvoice: true, invoiced: true })).toBe("intervention.invoiced");
     });
 });
 
+describe("chiusura dell'intervento", () => {
+    it("la fattura prevale su un pagamento di prima della 0053, e il modulo manda campi coerenti", () => {
+        expect(getInterventionSettlement({ paymentMethod: "card", toInvoice: false })).toBe("card");
+        expect(getInterventionSettlement({ paymentMethod: "cash", toInvoice: true })).toBe("to_invoice");
+        expect(settlementToFields("to_invoice")).toEqual({ paymentMethod: "non_paid", toInvoice: true });
+        expect(settlementToFields("card")).toEqual({ paymentMethod: "card", toInvoice: false });
+    });
+});
+
 describe("formatInterventionCardStatus", () => {
-    const base = { status: "completed", paid: true, toInvoice: false, invoiced: false } as const;
+    const base = { status: "completed", paid: false, toInvoice: false, invoiced: false } as const;
 
     it("dice cosa significa il colore della riga, distinguendo i due rossi", () => {
         expect(formatInterventionCardStatus({ ...base, status: "scheduled", paid: true })).toBe("Programmato");
-        expect(formatInterventionCardStatus({ ...base, paid: false })).toBe("Da incassare");
-        expect(formatInterventionCardStatus(base)).toBe("Pagato");
+        expect(formatInterventionCardStatus(base)).toBe("Da incassare");
+        expect(formatInterventionCardStatus({ ...base, paid: true })).toBe("Pagato");
         expect(formatInterventionCardStatus({ ...base, toInvoice: true })).toBe("Da fatturare");
         expect(formatInterventionCardStatus({ ...base, toInvoice: true, invoiced: true })).toBe("Fatturato");
     });

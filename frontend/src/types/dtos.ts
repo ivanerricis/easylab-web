@@ -109,8 +109,10 @@ export type InterventionDto = {
     /** Assente finché l'intervento è solo scheduled: il lavoro non è ancora stato svolto. */
     description: string | null;
     status: InterventionStatus;
-    /** Insieme a `toInvoice` e `invoiced` decide il colore della riga: vedi `getInterventionRowColor`. */
+    /** Pagato sul posto: vero quando `paymentMethod` è contanti o carta. Vedi `getInterventionRowColor`. */
     paid: boolean;
+    /** Come nei report: non pagato, contanti o carta. */
+    paymentMethod: PaymentMethod;
     toInvoice: boolean;
     /** Fattura già emessa: vero solo se `toInvoice` lo è. */
     invoiced: boolean;

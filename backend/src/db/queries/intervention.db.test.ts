@@ -301,6 +301,7 @@ describe("listInterventions: righe e join", () => {
                     note: null,
                     price: 40,
                     paid: true,
+                    paymentMethod: "cash",
                     toInvoice: true,
                     invoiced: false,
                     interventionDate: "2026-06-10",
@@ -352,26 +353,32 @@ describe("getInterventionStats", () => {
         });
     });
 
-    it("toInvoiceCount conta solo i pagati, da fatturare e non ancora fatturati", async () => {
-        await insertIntervention({ status: "completed", paid: true, toInvoice: true });
+    /**
+     * Il caso di produzione (dicembre 2026): 103 interventi da fatturare, nessuno pagato, e la card
+     * li contava zero perché chiedeva anche "pagato". Chi si fattura paga dopo.
+     */
+    it("toInvoiceCount conta i completati da fatturare e non ancora fatturati, pagati o no", async () => {
+        await insertIntervention({ status: "completed", toInvoice: true });
+        await insertIntervention({ status: "completed", toInvoice: true });
+        // Una riga di prima della 0053 pagata e da fatturare: vale la fattura, come nella tabella.
         await insertIntervention({ status: "completed", paid: true, toInvoice: true });
         // Fatturato: non va più emessa la fattura.
-        await insertIntervention({ status: "completed", paid: true, toInvoice: true, invoiced: true });
-        // Da fatturare ma non ancora pagato.
-        await insertIntervention({ status: "completed", paid: false, toInvoice: true });
-        // Pagato, senza fattura.
-        await insertIntervention({ status: "completed", paid: true, toInvoice: false });
+        await insertIntervention({ status: "completed", toInvoice: true, invoiced: true });
+        // Ancora programmato: la tabella lo mostra rosso, la card non lo conta.
+        await insertIntervention({ status: "scheduled", toInvoice: true });
+        // Pagato sul posto, senza fattura.
+        await insertIntervention({ status: "completed", paid: true, paymentMethod: "card" });
 
-        expect((await getInterventionStats()).toInvoiceCount).toBe(2);
+        expect((await getInterventionStats()).toInvoiceCount).toBe(3);
     });
 });
 
 describe("listInterventions: filtro billing=to_invoice", () => {
-    it("restituisce solo i pagati, da fatturare e non fatturati", async () => {
-        const target = await insertIntervention({ paid: true, toInvoice: true, invoiced: false });
-        await insertIntervention({ paid: true, toInvoice: true, invoiced: true });
-        await insertIntervention({ paid: false, toInvoice: true });
-        await insertIntervention({ paid: true, toInvoice: false });
+    it("restituisce i completati da fatturare e non fatturati, le stesse righe della card", async () => {
+        const target = await insertIntervention({ status: "completed", toInvoice: true, invoiced: false });
+        await insertIntervention({ status: "completed", toInvoice: true, invoiced: true });
+        await insertIntervention({ status: "scheduled", toInvoice: true });
+        await insertIntervention({ status: "completed", paid: true });
 
         expect(await findIds({ billing: "to_invoice" })).toEqual([target.id]);
         expect(await findIds({})).toHaveLength(4);
@@ -388,6 +395,22 @@ describe("vincoli CHECK su tipo e stato", () => {
     it("rifiuta lo stato in lavorazione, tolto dalla migrazione 0050", async () => {
         await expect(insertIntervention({ status: "in_progress" as never })).rejects.toMatchObject({
             cause: { code: "23514", constraint: "intervention_status_check" },
+        });
+    });
+
+    it("tiene legati pagato e metodo di pagamento (0053)", async () => {
+        await expect(insertIntervention({ paid: true, paymentMethod: "non_paid" })).rejects.toMatchObject({
+            cause: { code: "23514", constraint: "intervention_paid_method_check" },
+        });
+        await expect(insertIntervention({ paid: false, paymentMethod: "card" })).rejects.toMatchObject({
+            cause: { code: "23514", constraint: "intervention_paid_method_check" },
+        });
+        await expect(insertIntervention({ paid: true, paymentMethod: "cheque" as never })).rejects.toMatchObject({
+            cause: { code: "23514" },
+        });
+        expect(await insertIntervention({ paid: true, paymentMethod: "card" })).toMatchObject({
+            paid: true,
+            paymentMethod: "card",
         });
     });
 

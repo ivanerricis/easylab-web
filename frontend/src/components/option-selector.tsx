@@ -46,10 +46,16 @@ const horizontalColumnsClassName: Record<number, string> = {
     3: "md:grid-cols-3",
 };
 
-/** Le colonne di `stacked` e `segmented`: tante quante le voci, da subito e non da `md`. */
+/**
+ * Le colonne di `stacked` e `segmented`: tante quante le voci, da subito e non da `md`. Con quattro
+ * (la chiusura dell'intervento: non pagato, contanti, carta, da fatturare) due per riga: in una
+ * riga sola nel riquadro "Stato e pagamento" le scritte non ci stavano, e senza regola le voci
+ * finivano una sotto l'altra, alte il doppio del necessario.
+ */
 const rowColumnsClassName: Record<number, string> = {
     2: "grid-cols-2",
     3: "grid-cols-3",
+    4: "grid-cols-2",
 };
 
 /**

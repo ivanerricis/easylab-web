@@ -133,6 +133,8 @@ export const insertIntervention = async (values: Partial<NewIntervention> = {}) 
             interventionDate: "2026-01-01",
             customerId: values.customerId ?? (await insertCustomer()).id,
             collaboratorId: values.collaboratorId ?? (await insertCollaborator()).id,
+            // Un pagato senza metodo violerebbe `intervention_paid_method_check`: di serie contanti.
+            ...(values.paid && !values.paymentMethod ? { paymentMethod: "cash" as const } : {}),
             ...values,
         })
         .returning();

@@ -2,9 +2,8 @@ import DatePickerField from "@/components/date-picker-field";
 import EuroInput from "@/components/euro-input";
 import FormField from "@/components/form-field";
 import FormSection, { tintedSectionClassName } from "@/components/dialogs/form-section";
-import PaidStatusSelector from "@/components/paid-status-selector";
+import SettlementSelector from "@/components/settlement-selector";
 import InvoicedSelector from "@/components/invoiced-selector";
-import ToInvoiceSelector from "@/components/to-invoice-selector";
 import TimeField from "@/components/time-field";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -12,12 +11,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { fieldErrorAria, fieldProps } from "@/lib/formField";
 import { type InterventionFieldErrors, type InterventionFormState } from "@/lib/interventionForm";
 import {
+    getInterventionSettlement,
     interventionDateLabel,
     interventionDescriptionLabel,
     interventionStatusOptions,
     interventionTypeOptions,
     isAssistanceInterventionType,
     isCompletedInterventionStatus,
+    settlementToFields,
 } from "@/lib/interventions";
 import { formatContractOption } from "@/lib/contracts";
 import { formatDeviceLine } from "@/lib/customerDevices";
@@ -260,17 +261,12 @@ const InterventionChoiceField = ({ label, children }: { label: string; children:
     </div>
 );
 
-const InterventionPaidField = ({ values, onChange }: Pick<FieldsProps, "values" | "onChange">) => (
-    <InterventionChoiceField label="Pagamento">
-        <PaidStatusSelector value={values.paid} onValueChange={(paid) => onChange({ paid })} orientation="stacked" />
-    </InterventionChoiceField>
-);
-
-const InterventionInvoiceField = ({ values, onChange }: Pick<FieldsProps, "values" | "onChange">) => (
-    <InterventionChoiceField label="Fatturazione">
-        <ToInvoiceSelector
-            value={values.toInvoice}
-            onValueChange={(toInvoice) => onChange({ toInvoice })}
+/** Pagato sul posto (contanti o carta) oppure da fatturare: una scelta sola, vedi `SettlementSelector`. */
+const InterventionSettlementField = ({ values, onChange }: Pick<FieldsProps, "values" | "onChange">) => (
+    <InterventionChoiceField label="Chiusura">
+        <SettlementSelector
+            value={getInterventionSettlement(values)}
+            onValueChange={(settlement) => onChange(settlementToFields(settlement))}
             orientation="stacked"
         />
     </InterventionChoiceField>
@@ -315,8 +311,7 @@ export const InterventionProgressSection = (props: FieldsProps) => (
         <div className="grid items-start gap-4">
             <InterventionStatusField {...props} />
             <InterventionPriceField {...props} />
-            <InterventionPaidField {...props} />
-            <InterventionInvoiceField {...props} />
+            <InterventionSettlementField {...props} />
             <InterventionInvoicedField {...props} />
         </div>
     </FormSection>
@@ -436,8 +431,7 @@ export const InterventionDetailsSection = ({
                 {!withoutProgress ? (
                     <>
                         <InterventionPriceField {...common} />
-                        <InterventionPaidField {...common} />
-                        <InterventionInvoiceField {...common} />
+                        <InterventionSettlementField {...common} />
                         <InterventionInvoicedField {...common} />
                     </>
                 ) : null}

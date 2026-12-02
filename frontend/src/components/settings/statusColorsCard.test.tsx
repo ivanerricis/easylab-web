@@ -53,7 +53,7 @@ describe("StatusColorsCard", () => {
 
         expect(within(daFatturare).getAllByRole("radio")).toHaveLength(8);
         expect(within(daFatturare).getByRole("radio", { name: "Giallo" })).toBeChecked();
-        expect(within(group("Pagato, senza fattura")).getByRole("radio", { name: "Blu" })).toBeChecked();
+        expect(within(group("Pagato (contanti o carta)")).getByRole("radio", { name: "Blu" })).toBeChecked();
         expect(screen.getByText("Interventi")).toBeInTheDocument();
         expect(screen.getByText("Report")).toBeInTheDocument();
         expect(screen.getByText("Contratti")).toBeInTheDocument();

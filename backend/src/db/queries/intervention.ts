@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, getTableColumns, inArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, inArray, ne, or, sql, type SQL } from "drizzle-orm";
 import { union } from "drizzle-orm/pg-core";
 import { db } from "../index";
 import {
@@ -86,14 +86,16 @@ const matchingInterventionIds = (search: string) => {
 };
 
 /**
- * Da emettere fattura: pagato, segnato da fatturare e non ancora fatturato. È la riga gialla
- * della tabella; la usano sia il filtro `billing=to_invoice` della lista sia il conteggio della
- * dashboard, così la card e l'elenco su cui porta non possono dire due numeri diversi.
+ * Da emettere fattura: completato, segnato da fatturare e non ancora fatturato. È la riga gialla
+ * della tabella (`getInterventionRowColor`, dove il programmato resta rosso); la usano sia il filtro
+ * `billing=to_invoice` della lista sia il conteggio della dashboard, così la card e l'elenco su cui
+ * porta non possono dire due numeri diversi. Fino alla 0053 chiedeva anche "pagato": ma chi si
+ * fattura paga dopo, e la card non contava nessuno degli interventi da fatturare.
  */
 const toInvoiceCondition = and(
-    eq(interventionTable.paid, true),
     eq(interventionTable.toInvoice, true),
-    eq(interventionTable.invoiced, false)
+    eq(interventionTable.invoiced, false),
+    ne(interventionTable.status, "scheduled")
 );
 
 export const listInterventions = async ({
@@ -196,6 +198,7 @@ export const listInterventions = async ({
             note: includeFullText ? interventionTable.note : sql<string | null>`null`,
             price: interventionTable.price,
             paid: interventionTable.paid,
+            paymentMethod: interventionTable.paymentMethod,
             toInvoice: interventionTable.toInvoice,
             invoiced: interventionTable.invoiced,
             status: interventionTable.status,

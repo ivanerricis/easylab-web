@@ -350,6 +350,7 @@ describe("InterventionPage", () => {
         note: "Chiamare dopo le 15",
         status: "scheduled",
         paid: false,
+        paymentMethod: "non_paid",
         toInvoice: true,
         invoiced: false,
         interventionDate: "2026-09-10",
@@ -389,7 +390,7 @@ describe("InterventionPage", () => {
         expect(api.listCollaborators).not.toHaveBeenCalled();
         expect(screen.getByText("Programmato")).toBeInTheDocument();
         expect(screen.getByText("Intervento da remoto")).toBeInTheDocument();
-        expect(detailValue("Da fatturare")).toBe("Sì");
+        expect(detailValue("Chiusura")).toBe("Da fatturare");
         expect(detailValue("Fatturato")).toBe("No");
     });
 

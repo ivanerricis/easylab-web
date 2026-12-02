@@ -372,6 +372,13 @@
       "when": 1776888422000,
       "tag": "0052_report_intervention_partial_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1776974822000,
+      "tag": "0053_intervention_payment_method",
+      "breakpoints": true
     }
   ]
 }

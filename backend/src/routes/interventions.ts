@@ -27,7 +27,15 @@ import { idParamsSchema, listQuerySchema, sendListResponse } from "./crudRouter"
 import { getIdParam, validate } from "./validation";
 import { toCsv } from "../services/csv";
 import { exportRowLimit } from "../db/queries/pagination";
-import { interventionStatuses, interventionTypes, type InterventionStatus, type InterventionType } from "../db/schema";
+import {
+    interventionStatuses,
+    interventionTypes,
+    reportPaymentMethods,
+    type InterventionStatus,
+    type InterventionType,
+    type ReportPaymentMethod,
+} from "../db/schema";
+import { formatReportPaymentMethod } from "../services/reportLabels";
 
 const interventionsRouter = Router();
 
@@ -82,9 +90,11 @@ const interventionBodySchema = z
         note: z.string().trim().max(4000).nullable().optional(),
         // Facoltativo: alcuni interventi (es. consegne materiale) non hanno un prezzo da segnare.
         price: z.coerce.number().int().min(0).nullable().optional(),
-        // A differenza dei report: solo pagato/non pagato, senza distinguere il mezzo.
-        paid: z.boolean().optional(),
-        // Indipendente dal pagamento: dice se va emessa fattura, non se è stato incassato.
+        // Come nei report: non pagato, contanti o carta. `paid` non si scrive più dal corpo: lo ricava
+        // il server da qui, e il database li tiene legati (`intervention_paid_method_check`).
+        paymentMethod: z.enum(reportPaymentMethods).optional(),
+        // L'altro modo di chiudere l'intervento: si fattura invece di incassare sul posto. Con un
+        // pagamento in contanti o carta non si può (regola in `validateInterventionRow`).
         toInvoice: z.boolean().optional(),
         // Fattura già emessa: si può segnare solo se l'intervento è da fatturare (la regola è
         // in `validateInterventionRow`, il database la ripete con `intervention_invoiced_check`).
@@ -119,6 +129,7 @@ const isCompletedStatus = (status?: InterventionStatus) => status === "completed
 type InterventionValidationRow = {
     type: InterventionType;
     status?: InterventionStatus;
+    paymentMethod?: ReportPaymentMethod;
     toInvoice?: boolean;
     invoiced?: boolean;
     interventionDate?: string | null;
@@ -131,6 +142,7 @@ type InterventionValidationRow = {
 type InterventionValidationFailure = {
     field:
         | "interventionDate"
+        | "paymentMethod"
         | "invoiced"
         | "description"
         | "problem"
@@ -155,6 +167,16 @@ type InterventionValidationFailure = {
 const validateInterventionRow = (row: InterventionValidationRow): InterventionValidationFailure | null => {
     if (!row.interventionDate) {
         return { field: "interventionDate", message: "La data dell'intervento è obbligatoria" };
+    }
+
+    // Pagato sul posto e da fatturare sono i due modi di chiudere un intervento, non due passi: chi
+    // si fattura paga dopo, con la fattura. Insieme erano possibili prima della 0053 (due scelte
+    // separate nel modulo), e una riga così va sistemata scegliendone uno.
+    if (row.toInvoice && row.paymentMethod != null && row.paymentMethod !== "non_paid") {
+        return {
+            field: "paymentMethod",
+            message: "Un intervento si paga sul posto oppure si fattura: scegli uno dei due",
+        };
     }
 
     // Si controlla sulla riga risultante: anche togliere "da fatturare" a un intervento già
@@ -342,6 +364,10 @@ interventionsRouter.get("/export.csv", validate({ query: interventionExportQuery
             { header: "Note", value: (intervention) => intervention.note },
             { header: "Prezzo", value: (intervention) => intervention.price },
             { header: "Pagato", value: (intervention) => intervention.paid },
+            {
+                header: "Metodo di pagamento",
+                value: (intervention) => formatReportPaymentMethod(intervention.paymentMethod),
+            },
             { header: "Da fatturare", value: (intervention) => intervention.toInvoice },
             { header: "Fatturato", value: (intervention) => intervention.invoiced },
             { header: "Creato il", value: (intervention) => intervention.createdAt },
@@ -543,7 +569,8 @@ interventionsRouter.post(
             problem: isOnSite ? (req.body.problem ?? null) : null,
             note: req.body.note || null,
             price: req.body.price ?? null,
-            paid: req.body.paid ?? false,
+            paymentMethod: req.body.paymentMethod ?? "non_paid",
+            paid: (req.body.paymentMethod ?? "non_paid") !== "non_paid",
             toInvoice: req.body.toInvoice ?? false,
             invoiced: req.body.invoiced ?? false,
             status: req.body.status ?? "scheduled",
@@ -616,6 +643,7 @@ interventionsRouter.put(
         const nextEndTime = "endTime" in req.body ? (req.body.endTime ?? null) : existing.endTime;
         const nextProblem = "problem" in req.body ? (req.body.problem ?? null) : existing.problem;
         const nextStatus: InterventionStatus = req.body.status ?? existing.status;
+        const nextPaymentMethod: ReportPaymentMethod = req.body.paymentMethod ?? existing.paymentMethod;
         const nextToInvoice = req.body.toInvoice ?? existing.toInvoice;
         const nextInvoiced = req.body.invoiced ?? existing.invoiced;
         const nextDescription = "description" in req.body ? req.body.description || null : existing.description;
@@ -631,6 +659,7 @@ interventionsRouter.put(
         const validationFailure = validateInterventionRow({
             type: nextType,
             status: nextStatus,
+            paymentMethod: nextPaymentMethod,
             toInvoice: nextToInvoice,
             invoiced: nextInvoiced,
             interventionDate: nextInterventionDate,
@@ -680,6 +709,8 @@ interventionsRouter.put(
 
         const updatedIntervention = await updateInterventionById(id, {
             ...req.body,
+            // `paid` segue sempre il metodo: si riscrive solo se il corpo lo cambia.
+            ...(req.body.paymentMethod ? { paid: req.body.paymentMethod !== "non_paid" } : {}),
             customerDeviceId: nextCustomerDeviceId,
             interventionDate: nextInterventionDate,
             description: nextDescription,

@@ -123,6 +123,7 @@ const storedIntervention = {
     problem: null,
     note: null,
     paid: false,
+    paymentMethod: "non_paid",
     toInvoice: false,
     invoiced: false,
     status: "scheduled",
@@ -548,15 +549,47 @@ describe("interventions router", () => {
             expect(createIntervention).toHaveBeenCalledWith(expect.objectContaining({ paid: false }));
         });
 
-        it("crea un intervento già pagato", async () => {
+        it("crea un intervento già pagato con la carta: `paid` lo ricava il server dal metodo", async () => {
             vi.mocked(createIntervention).mockResolvedValue([storedIntervention] as never);
 
             const response = await request(buildApp())
                 .post("/api/interventions")
-                .send({ ...minimalBody, paid: true });
+                .send({ ...minimalBody, paymentMethod: "card" });
 
             expect(response.status).toBe(201);
-            expect(createIntervention).toHaveBeenCalledWith(expect.objectContaining({ paid: true }));
+            expect(createIntervention).toHaveBeenCalledWith(
+                expect.objectContaining({ paid: true, paymentMethod: "card" })
+            );
+        });
+
+        it("senza metodo l'intervento non è pagato", async () => {
+            vi.mocked(createIntervention).mockResolvedValue([storedIntervention] as never);
+
+            await request(buildApp()).post("/api/interventions").send(minimalBody);
+
+            expect(createIntervention).toHaveBeenCalledWith(
+                expect.objectContaining({ paid: false, paymentMethod: "non_paid" })
+            );
+        });
+
+        it("`paid` non si scrive più dal corpo: si manda il metodo di pagamento", async () => {
+            const response = await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...minimalBody, paid: true });
+
+            expect(response.status).toBe(400);
+            expect(createIntervention).not.toHaveBeenCalled();
+        });
+
+        /** Pagato sul posto e da fatturare sono i due modi di chiuderlo: insieme si rifiutano. */
+        it("rifiuta un intervento pagato e anche da fatturare", async () => {
+            const response = await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...minimalBody, paymentMethod: "cash", toInvoice: true });
+
+            expect(response.status).toBe(400);
+            expect(response.body.message).toBe("Un intervento si paga sul posto oppure si fattura: scegli uno dei due");
+            expect(createIntervention).not.toHaveBeenCalled();
         });
 
         it("senza indicarlo l'intervento non è da fatturare", async () => {
@@ -740,6 +773,26 @@ describe("interventions router", () => {
             const response = await request(buildApp()).put("/api/interventions/999").send({ note: "Nuova nota" });
 
             expect(response.status).toBe(404);
+        });
+
+        it("passando a «da fatturare» chi era pagato va rimesso a non pagato, nella stessa richiesta", async () => {
+            vi.mocked(getInterventionById).mockResolvedValue([
+                { ...storedIntervention, paid: true, paymentMethod: "cash", toInvoice: false },
+            ] as never);
+            vi.mocked(updateInterventionById).mockResolvedValue([storedIntervention] as never);
+
+            const rejected = await request(buildApp()).put("/api/interventions/1").send({ toInvoice: true });
+            expect(rejected.status).toBe(400);
+
+            const response = await request(buildApp())
+                .put("/api/interventions/1")
+                .send({ toInvoice: true, paymentMethod: "non_paid" });
+
+            expect(response.status).toBe(200);
+            expect(updateInterventionById).toHaveBeenCalledWith(
+                1,
+                expect.objectContaining({ toInvoice: true, paymentMethod: "non_paid", paid: false })
+            );
         });
 
         it("aggiorna un campo mantenendo il resto della riga esistente", async () => {

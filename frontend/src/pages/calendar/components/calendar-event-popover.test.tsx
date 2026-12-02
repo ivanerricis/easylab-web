@@ -11,6 +11,7 @@ const intervention: InterventionCalendarEvent["resource"] = {
     description: "Configurata la stampante di rete",
     status: "completed",
     paid: true,
+    paymentMethod: "cash" as const,
     toInvoice: false,
     invoiced: false,
     interventionDate: "2026-09-14",

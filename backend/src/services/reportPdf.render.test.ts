@@ -41,6 +41,7 @@ const buildReport = (overrides: Partial<ReportPrintData> = {}): ReportPrintData 
     dataBackup: false,
     charger: false,
     alerted: false,
+    paymentMethod: "non_paid",
     toInvoice: false,
     totalPrice: 120,
     createdAtLabel: "10/09/2026",

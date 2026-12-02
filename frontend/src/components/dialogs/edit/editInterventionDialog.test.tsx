@@ -30,6 +30,7 @@ const baseIntervention = {
     problem: "Non si accende",
     price: null,
     paid: false,
+    paymentMethod: "non_paid" as const,
     toInvoice: false,
     collaboratorId: 1,
     interventionDate: "2026-09-20",

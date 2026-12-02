@@ -161,7 +161,7 @@ describe("InterventionsPage", () => {
     it("mostra sempre la legenda dei colori sopra la paginazione", async () => {
         await renderPage();
 
-        expect(screen.getByRole("list", { name: "Legenda dei colori" })).toHaveTextContent("Pagato e fatturato");
+        expect(screen.getByRole("list", { name: "Legenda dei colori" })).toHaveTextContent("Fatturato");
     });
 
     it("un link salvato con i vecchi valori italiani filtra come prima (in lavorazione: i programmati)", async () => {

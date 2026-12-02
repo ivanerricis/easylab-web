@@ -26,9 +26,9 @@ describe("StatusLegend", () => {
         renderLegend();
 
         expect(dotClass("Programmato o da incassare")).toContain("bg-status-red");
-        expect(dotClass("Pagato, senza fattura")).toContain("bg-status-blue");
+        expect(dotClass("Pagato (contanti o carta)")).toContain("bg-status-blue");
         expect(dotClass("Da fatturare")).toContain("bg-status-yellow");
-        expect(dotClass("Pagato e fatturato")).toContain("bg-status-green");
+        expect(dotClass("Fatturato")).toContain("bg-status-green");
     });
 
     it("segue i colori scelti dall'amministratore", () => {
@@ -36,6 +36,6 @@ describe("StatusLegend", () => {
 
         expect(dotClass("Da fatturare")).toContain("bg-status-violet");
         expect(dotClass("Programmato o da incassare")).toContain("bg-status-orange");
-        expect(dotClass("Pagato e fatturato")).toContain("bg-status-green");
+        expect(dotClass("Fatturato")).toContain("bg-status-green");
     });
 });

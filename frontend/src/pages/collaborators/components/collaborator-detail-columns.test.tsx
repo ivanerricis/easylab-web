@@ -14,6 +14,7 @@ const intervention: InterventionDto = {
     description: "Sostituito l'alimentatore",
     status: "scheduled",
     paid: false,
+    paymentMethod: "non_paid" as const,
     toInvoice: false,
     invoiced: false,
     interventionDate: "2026-09-14",

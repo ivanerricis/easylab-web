@@ -683,19 +683,30 @@ export const interventionTable = pgTable(
         /** Facoltativo: alcuni interventi (es. consegne materiale) non hanno un prezzo da segnare. */
         price: integer("price"),
         /**
-         * A differenza dei report, qui non conta il mezzo (contanti/carta): solo se
-         * l'intervento è stato pagato o no.
+         * Pagato sul posto, in contanti o con carta: vero esattamente quando `paymentMethod` non è
+         * `non_paid` (`intervention_paid_method_check`). Resta come colonna a sé perché lo leggono
+         * filtri, esportazioni e conteggi; si scrive solo insieme a `paymentMethod`.
          */
         paid: boolean("paid").notNull().default(false),
         /**
-         * Indipendente da `paid`: dice se per questo intervento va emessa fattura, non se è
-         * stato incassato. La gran parte del lavoro non si fattura, quindi il default è `false`.
+         * Come nei report: `non_paid`, `cash`, `card`. Fino alla 0053 c'era solo `paid`, che per il
+         * laboratorio voleva dire contanti: la migrazione ha messo `cash` su tutti i pagati.
+         */
+        paymentMethod: varchar("payment_method", { length: 20 })
+            .$type<ReportPaymentMethod>()
+            .notNull()
+            .default("non_paid"),
+        /**
+         * L'altro modo di chiudere un intervento: si fattura invece di incassare sul posto. Per il
+         * laboratorio pagato e da fatturare si escludono (aziende e comuni si fatturano e pagano
+         * dopo): `intervention_paid_or_invoice_check`. La gran parte del lavoro non si fattura,
+         * quindi il default è `false`.
          */
         toInvoice: boolean("to_invoice").notNull().default(false),
         /**
          * Se la fattura è già stata emessa. Si può segnare solo per gli interventi da fatturare
-         * (`intervention_invoiced_check`). Insieme a `paid` e `toInvoice` decide il colore della
-         * riga: pagato e da fatturare ma non fatturato è il caso "da emettere".
+         * (`intervention_invoiced_check`). Da fatturare e non ancora fatturato è il caso "da
+         * emettere", la riga gialla.
          */
         invoiced: boolean("invoiced").notNull().default(false),
         status: varchar("status", { length: 20 }).$type<InterventionStatus>().notNull().default("scheduled"),
@@ -757,12 +768,17 @@ export const interventionTable = pgTable(
         // `toInvoiceCondition` (db/queries/intervention.ts), che altrimenti legge tutta la tabella.
         index("intervention_to_invoice_idx")
             .on(table.id)
-            .where(sql`${table.paid} AND ${table.toInvoice} AND NOT ${table.invoiced}`),
+            .where(sql`${table.toInvoice} AND NOT ${table.invoiced} AND ${table.status} <> 'scheduled'`),
         // I valori ammessi di tipo e stato erano solo un tipo TypeScript: una scrittura diretta
         // poteva salvarne uno qualunque. Il CHECK li fa rispettare dal database
         // (0040_intervention_enum_english); `errorHandler.ts` traduce la violazione.
         check("intervention_type_check", sql`${table.type} IN ('material_delivery', 'customer_site', 'remote', 'lab')`),
         check("intervention_invoiced_check", sql`NOT ${table.invoiced} OR ${table.toInvoice}`),
+        check("intervention_payment_method_check", sql`${table.paymentMethod} IN ('non_paid', 'cash', 'card')`),
+        check("intervention_paid_method_check", sql`${table.paid} = (${table.paymentMethod} <> 'non_paid')`),
+        // Pagato sul posto oppure da fatturare, non tutti e due: la rotta lo dice con un messaggio
+        // (`validateInterventionRow`), il database lo fa rispettare a ogni scrittura.
+        check("intervention_paid_or_invoice_check", sql`NOT (${table.paid} AND ${table.toInvoice})`),
         check("intervention_status_check", sql`${table.status} IN ('scheduled', 'completed')`),
     ]
 );

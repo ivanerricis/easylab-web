@@ -1,4 +1,4 @@
-import { useDocumentTitle } from "@/hooks/useDocumentTitle";
+﻿import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import DetailItem, { DetailGrid, DetailSection } from "@/components/detail-item";
 import { DetailHeader, DetailHeaderAction } from "@/components/detail-header";
 import DetailStats, { DetailStatBadge } from "@/components/detail-stats";
@@ -27,9 +27,9 @@ import {
     formatInterventionStatus,
     formatInterventionTime,
     formatInterventionType,
-    formatPaidStatus,
+    getInterventionSettlement,
+    interventionSettlementLabels,
     formatInvoicedStatus,
-    formatToInvoiceStatus,
     getInterventionRowColor,
     interventionDescriptionLabel,
     isAssistanceInterventionType,
@@ -60,7 +60,7 @@ const InterventionPage = () => {
     );
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     // Come nell'elenco interventi, da cui prima era l'unica strada: conferma, invio, e l'esito
-    // del server (a chi è andata, o perché no) in un avviso.
+    // del server (a chi Ã¨ andata, o perchÃ© no) in un avviso.
     const emailAction = usePendingAction({
         run: (interventionId: number) => sendInterventionEmail(interventionId),
         successMessage: (_, result) => result.message,
@@ -92,7 +92,7 @@ const InterventionPage = () => {
                 isLoading={isLoading}
                 notFound={{
                     title: "Intervento non trovato",
-                    description: "L'intervento che cerchi non esiste, oppure è stato eliminato.",
+                    description: "L'intervento che cerchi non esiste, oppure Ã¨ stato eliminato.",
                     backTo: "/interventions",
                     backLabel: "Vai agli interventi",
                 }}
@@ -109,7 +109,7 @@ const InterventionPage = () => {
     const pageTitle = (
         <>
             Intervento #{intervention.id} -{" "}
-            {/* Il nome è il primo che si guarda: è lui a portare al cliente, e l'anagrafica
+            {/* Il nome Ã¨ il primo che si guarda: Ã¨ lui a portare al cliente, e l'anagrafica
                 sotto resta testo per non ripeterlo. */}
             <CustomerLink
                 customerId={intervention.customerId}
@@ -119,7 +119,7 @@ const InterventionPage = () => {
     );
 
     return (
-        // Scorre il `main` del layout, come nella scheda del report: vedi il commento lì.
+        // Scorre il `main` del layout, come nella scheda del report: vedi il commento lÃ¬.
         <div className="flex w-full flex-col gap-4 self-start">
             <DetailHeader onBack={handleBack} hideTitleOnMobile title={pageTitle}>
                 <RefreshButton onRefresh={reload} label="Aggiorna intervento" />
@@ -166,7 +166,7 @@ const InterventionPage = () => {
                 aria-busy={isReloading}
                 className={cn("flex flex-col gap-4", isReloading && "opacity-60 transition-opacity")}
             >
-                {/* Sotto `xl` una riga per voce, con il valore a destra: "Intervento da remoto" non escono più dal bordo di una mezza card. */}
+                {/* Sotto `xl` una riga per voce, con il valore a destra: "Intervento da remoto" non escono piÃ¹ dal bordo di una mezza card. */}
                 <DetailStats
                     mobileTitle={pageTitle}
                     items={[
@@ -226,8 +226,10 @@ const InterventionPage = () => {
                                 label="Prezzo"
                                 value={intervention.price != null ? formatEuro(intervention.price) : "-"}
                             />
-                            <DetailItem label="Pagamento" value={formatPaidStatus(intervention.paid)} />
-                            <DetailItem label="Da fatturare" value={formatToInvoiceStatus(intervention.toInvoice)} />
+                            <DetailItem
+                                label="Chiusura"
+                                value={interventionSettlementLabels[getInterventionSettlement(intervention)]}
+                            />
                             <DetailItem label="Fatturato" value={formatInvoicedStatus(intervention.invoiced)} />
                             <DetailItem label="Creato il" value={formatDateTime(intervention.created_at)} />
                             <DetailItem

@@ -15,9 +15,9 @@ export type StatusLegendItem = { key: StatusKey; label: string };
  */
 export const interventionLegend: StatusLegendItem[] = [
     { key: "intervention.unpaid", label: "Programmato o da incassare" },
-    { key: "intervention.paidNoInvoice", label: "Pagato, senza fattura" },
+    { key: "intervention.paidNoInvoice", label: "Pagato (contanti o carta)" },
     { key: "intervention.toInvoice", label: "Da fatturare" },
-    { key: "intervention.invoiced", label: "Pagato e fatturato" },
+    { key: "intervention.invoiced", label: "Fatturato" },
 ];
 
 export const reportLegend: StatusLegendItem[] = [

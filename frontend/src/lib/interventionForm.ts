@@ -8,7 +8,7 @@ import {
     isAssistanceInterventionType,
     type InterventionField,
 } from "@/lib/interventions";
-import type { InterventionStatus, InterventionType } from "@/types/dtos";
+import type { InterventionStatus, InterventionType, PaymentMethod } from "@/types/dtos";
 
 /**
  * I campi dell'intervento come li tiene il modulo (testo, come arrivano dai controlli), comuni ai
@@ -24,7 +24,8 @@ export type InterventionFormState = {
     problem: string;
     note: string;
     price: string;
-    paid: boolean;
+    /** Pagato sul posto; con `toInvoice` forma la chiusura scelta in `SettlementSelector`. */
+    paymentMethod: PaymentMethod;
     toInvoice: boolean;
     /** Fattura già emessa: si può segnare solo con `toInvoice`. */
     invoiced: boolean;
@@ -49,7 +50,7 @@ export const emptyInterventionFormState = (interventionDate: string): Interventi
     problem: "",
     note: "",
     price: "",
-    paid: false,
+    paymentMethod: "non_paid",
     toInvoice: false,
     invoiced: false,
     collaboratorId: "",
@@ -129,7 +130,7 @@ export const toInterventionSubmitFields = (values: InterventionFormState) => {
         problem: isAssistance ? values.problem.trim() : null,
         note: values.note.trim() || null,
         price: parsePrice(values.price),
-        paid: values.paid,
+        paymentMethod: values.paymentMethod,
         toInvoice: values.toInvoice,
         invoiced: values.invoiced,
         collaboratorId: Number(values.collaboratorId),
@@ -165,7 +166,7 @@ export const toInterventionCreatePayload = (
     problem: values.problem,
     note: values.note,
     price: values.price,
-    paid: values.paid,
+    paymentMethod: values.paymentMethod,
     toInvoice: values.toInvoice,
     invoiced: values.invoiced,
     customerId,
@@ -202,7 +203,7 @@ export const toInterventionUpdatePayload = (
     problem: values.problem,
     note: values.note,
     price: values.price,
-    paid: values.paid,
+    paymentMethod: values.paymentMethod,
     toInvoice: values.toInvoice,
     invoiced: values.invoiced,
     collaboratorId: values.collaboratorId,

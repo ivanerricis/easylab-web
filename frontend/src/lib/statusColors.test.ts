@@ -26,10 +26,10 @@ describe("colori di stato", () => {
             color(getInterventionRowColor({ status: "completed", paid: true, toInvoice: false, invoiced: false }))
         ).toBe("blue");
         expect(
-            color(getInterventionRowColor({ status: "completed", paid: true, toInvoice: true, invoiced: false }))
+            color(getInterventionRowColor({ status: "completed", paid: false, toInvoice: true, invoiced: false }))
         ).toBe("yellow");
         expect(
-            color(getInterventionRowColor({ status: "completed", paid: true, toInvoice: true, invoiced: true }))
+            color(getInterventionRowColor({ status: "completed", paid: false, toInvoice: true, invoiced: true }))
         ).toBe("green");
         expect(color(reportStatusColor(false))).toBe("red");
         expect(color(reportStatusColor(true))).toBe("green");

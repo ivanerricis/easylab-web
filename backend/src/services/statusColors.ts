@@ -8,7 +8,7 @@ import { createJsonSettingsStore } from "./jsonSettingsStore";
  */
 export const statusColorNames = ["red", "orange", "yellow", "green", "sky", "blue", "violet", "grey"] as const;
 
-export type StatusColorName = (typeof statusColorNames)[number];
+type StatusColorName = (typeof statusColorNames)[number];
 
 export const statusColorKeys = [
     "intervention.unpaid",
@@ -22,7 +22,7 @@ export const statusColorKeys = [
     "contract.ended",
 ] as const;
 
-export type StatusColorKey = (typeof statusColorKeys)[number];
+type StatusColorKey = (typeof statusColorKeys)[number];
 
 export type StatusColorsState = Record<StatusColorKey, StatusColorName>;
 
@@ -39,7 +39,7 @@ export const defaultStatusColors: StatusColorsState = {
     "contract.ended": "red",
 };
 
-export const isStatusColorName = (value: unknown): value is StatusColorName =>
+const isStatusColorName = (value: unknown): value is StatusColorName =>
     typeof value === "string" && (statusColorNames as readonly string[]).includes(value);
 
 // Il file si può modificare a mano: una chiave mancante o un colore sconosciuto tornano al

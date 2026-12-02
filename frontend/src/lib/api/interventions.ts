@@ -2,7 +2,7 @@ import { api, signalArgs } from "./client";
 import type { PaginatedResponse } from "./client";
 import type { InterventionDto, InterventionStatus, InterventionType, LinkedDeviceDto } from "@/types/dtos";
 
-export type InterventionEntityDto = {
+type InterventionEntityDto = {
     id: number;
     type: InterventionType;
     description: string | null;
@@ -119,7 +119,7 @@ export async function listInterventions(params?: ListInterventionsParams) {
 }
 
 /** L'intervento come lo restituisce `GET /interventions/:id`: con i nomi di cliente e collaboratore. */
-export type InterventionDetailDto = InterventionEntityDto & {
+type InterventionDetailDto = InterventionEntityDto & {
     customerName: string | null;
     customerPhone: string | null;
     collaboratorName: string | null;

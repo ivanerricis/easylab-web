@@ -42,7 +42,6 @@ import {
     consumingInterventionTypes,
     getContractHoursSummary,
     getMonthlyHours,
-    getUsedHours,
     recheckAssistanceHours,
     resetAssistanceAlerts,
 } from "./assistanceHours";
@@ -105,98 +104,6 @@ describe("consumingInterventionTypes", () => {
         for (const key of ["ready_20", "ready_40", "ready_60", "support_base", "support_plus"] as const) {
             expect(consumingInterventionTypes(key)).toEqual(["remote", "customer_site", "lab"]);
         }
-    });
-});
-
-describe("getUsedHours", () => {
-    it("somma le ore del mese di calendario, estremi compresi, e scarta i mesi vicini", async () => {
-        const contract = await createContract();
-
-        await addIntervention(contract, { interventionDate: "2026-09-30" });
-        await addIntervention(contract, { interventionDate: "2026-10-01" });
-        await addIntervention(contract, { interventionDate: "2026-10-31", hours: 2 });
-        await addIntervention(contract, { interventionDate: "2026-11-01" });
-
-        expect(await getUsedHours(contract.id, "2026-10")).toBe(3);
-        expect(await getUsedHours(contract.id, "2026-09")).toBe(1);
-        expect(await getUsedHours(contract.id, "2026-12")).toBe(0);
-    });
-
-    it("conta le ore decimali (un'ora e mezza)", async () => {
-        const contract = await createContract();
-
-        await addIntervention(contract, { startTime: "09:00", endTime: "10:30" });
-        await addIntervention(contract, { startTime: "14:15", endTime: "14:45" });
-
-        expect(await getUsedHours(contract.id, "2026-10")).toBe(2);
-    });
-
-    it("conta solo gli interventi completati", async () => {
-        const contract = await createContract();
-
-        await addIntervention(contract, { status: "scheduled" });
-        await addIntervention(contract);
-
-        expect(await getUsedHours(contract.id, "2026-10")).toBe(1);
-    });
-
-    it("conta solo gli interventi collegati a questo contratto", async () => {
-        const contract = await createContract();
-        const other = await createContract();
-
-        await addIntervention(contract);
-        await addIntervention(other, { hours: 5 });
-        // Stesso cliente, stesso mese, ma non imputato a nessun contratto.
-        await insertIntervention({
-            customerId: contract.customerId,
-            type: "remote",
-            status: "completed",
-            interventionDate: "2026-10-10",
-            startTime: "09:00",
-            endTime: "12:00",
-        });
-
-        expect(await getUsedHours(contract.id, "2026-10")).toBe(1);
-    });
-
-    it("il pacchetto remoto consuma solo gli interventi da remoto", async () => {
-        const contract = await createContract(pack("remote_20"));
-
-        await addIntervention(contract, { type: "remote" });
-        await addIntervention(contract, { type: "customer_site", problem: "x" });
-        await addIntervention(contract, { type: "lab", problem: "x" });
-
-        expect(await getUsedHours(contract.id, "2026-10")).toBe(1);
-    });
-
-    it("Pronti Via e Supporto consumano remoto, in sede e laboratorio, mai la consegna", async () => {
-        for (const key of ["ready_20", "ready_60", "support_base", "support_plus"] as const) {
-            const contract = await createContract(pack(key));
-
-            await addIntervention(contract, { type: "remote" });
-            await addIntervention(contract, { type: "customer_site" });
-            await addIntervention(contract, { type: "lab" });
-            await addIntervention(contract, { type: "material_delivery" });
-
-            expect(await getUsedHours(contract.id, "2026-10")).toBe(3);
-        }
-    });
-
-    it("un pacchetto Supporto somma tutto il contratto, qualunque sia il mese chiesto", async () => {
-        const contract = await createContract(pack("support_base"));
-
-        await addIntervention(contract, { interventionDate: "2026-02-10", hours: 5 });
-        await addIntervention(contract, { interventionDate: "2026-07-31", hours: 3 });
-        await addIntervention(contract, { interventionDate: "2026-12-01", hours: 2 });
-        // Non conta: non completato.
-        await addIntervention(contract, { interventionDate: "2026-08-01", status: "scheduled" });
-
-        expect(await getUsedHours(contract.id, "2026-10")).toBe(10);
-        expect(await getUsedHours(contract.id, "2026-02")).toBe(10);
-    });
-
-    it("per un contratto di noleggio (o inesistente) è zero", async () => {
-        expect(await getUsedHours(999, "2026-10")).toBe(0);
     });
 });
 

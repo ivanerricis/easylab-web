@@ -92,7 +92,7 @@ export const generateTotpSecret = (): string => encodeBase32(crypto.randomBytes(
 export const stepForTimestamp = (timestampMs: number): number => Math.floor(timestampMs / 1000 / totpStepSeconds);
 
 /** RFC 4226 §5.3: HMAC del contatore, poi troncamento dinamico guidato dall'ultimo nibble. */
-const codeForStep = (secret: Buffer, step: number): string => {
+export const codeForStep = (secret: Buffer, step: number): string => {
     const counter = Buffer.alloc(8);
     // `writeBigUInt64BE` e non due writeUInt32: il passo sta comodamente in 32 bit oggi, ma
     // la RFC definisce il contatore a 64 bit e le app lo trattano come tale.
@@ -105,9 +105,6 @@ const codeForStep = (secret: Buffer, step: number): string => {
 
     return (binary % 10 ** totpDigits).toString().padStart(totpDigits, "0");
 };
-
-export const generateTotpCode = (secretBase32: string, timestampMs = Date.now()): string =>
-    codeForStep(decodeBase32(secretBase32), stepForTimestamp(timestampMs));
 
 const codesMatch = (expected: string, provided: string): boolean => {
     const expectedBuffer = Buffer.from(expected, "utf-8");

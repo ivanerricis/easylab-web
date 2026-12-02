@@ -1,9 +1,9 @@
 import { safeStorage } from "@/lib/safeStorage";
 
-export type ThemeAccentPresetKey =
+type ThemeAccentPresetKey =
     "default" | "ocean" | "forest" | "olive" | "amber" | "brick" | "rose" | "violet" | "graphite";
 
-export type ThemeAccentPreset = {
+type ThemeAccentPreset = {
     key: ThemeAccentPresetKey;
     label: string;
     description: string;
@@ -15,15 +15,15 @@ export type ThemeAccentPreset = {
 
 export type TableRowIntensityKey = "soft" | "default" | "medium" | "strong";
 
-export type TableRowIntensity = {
+type TableRowIntensity = {
     key: TableRowIntensityKey;
     label: string;
     description: string;
 };
 
-export type CornerRadiusKey = "square" | "default" | "round";
+type CornerRadiusKey = "square" | "default" | "round";
 
-export type CornerRadiusPreset = {
+type CornerRadiusPreset = {
     key: CornerRadiusKey;
     label: string;
     description: string;
@@ -32,7 +32,7 @@ export type CornerRadiusPreset = {
 
 export type TableDensityKey = "compact" | "default" | "comfortable";
 
-export type TableDensity = {
+type TableDensity = {
     key: TableDensityKey;
     label: string;
     description: string;
@@ -40,7 +40,7 @@ export type TableDensity = {
 
 export type FontSizeKey = "sm" | "default" | "lg";
 
-export type FontSize = {
+type FontSize = {
     key: FontSizeKey;
     label: string;
     description: string;
@@ -66,7 +66,7 @@ export const allTableRowsPageSize = 5000;
 
 export type TableRowsPerPageKey = 10 | 20 | 50 | typeof allTableRowsPageSize;
 
-export type TableRowsPerPage = {
+type TableRowsPerPage = {
     key: TableRowsPerPageKey;
     label: string;
     description: string;

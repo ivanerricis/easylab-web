@@ -2,7 +2,7 @@ import type { ProviderDto } from "@/types/dtos";
 import { api, createEntityApi } from "./client";
 import type { EntityListParams } from "./client";
 
-export type ProviderCreateInput = {
+type ProviderCreateInput = {
     providerName: string;
     firstName?: string | null;
     lastName?: string | null;
@@ -10,7 +10,7 @@ export type ProviderCreateInput = {
     phoneNumber: string;
 };
 
-export type ProviderUpdateInput = Partial<ProviderCreateInput>;
+type ProviderUpdateInput = Partial<ProviderCreateInput>;
 
 export type ProviderSortBy = "providerName" | "createdAt";
 

@@ -5,7 +5,7 @@ import { createJsonSettingsStore } from "./jsonSettingsStore";
 
 export type SetupStepKey = "company" | "email" | "backup";
 
-export type SetupChecklist = {
+type SetupChecklist = {
     steps: Array<{ key: SetupStepKey; done: boolean }>;
     /** L'amministratore ha chiuso la guida: non va più mostrata, a prescindere dai passi. */
     dismissed: boolean;

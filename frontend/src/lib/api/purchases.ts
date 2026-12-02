@@ -6,14 +6,14 @@ export type PurchaseView = "active" | "history";
 
 export type PurchaseSortBy = "material" | "quantity" | "customer" | "createdAt" | "removedAt";
 
-export type PurchaseCreateInput = {
+type PurchaseCreateInput = {
     material: string;
     quantity?: number;
     note?: string | null;
     customerId?: number | null;
 };
 
-export type PurchaseUpdateInput = Partial<PurchaseCreateInput>;
+type PurchaseUpdateInput = Partial<PurchaseCreateInput>;
 
 export type ListPurchasesParams = EntityListParams & {
     /** Di serie la lista; `history` mostra le voci tolte. */

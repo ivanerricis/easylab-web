@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
 
 /** Quante righe si disegnano subito e quante se ne aggiungono a ogni blocco. */
-export const progressiveRowsBatchSize = 100;
+const progressiveRowsBatchSize = 100;
 
 /** Quanto prima del fondo scatta il blocco successivo: si scorre senza vedere il vuoto. */
 const preloadMargin = "800px";

@@ -10,7 +10,7 @@ export type TwoFactorStatusDto = {
     remainingRecoveryCodes: number;
 };
 
-export type TwoFactorSetupDto = {
+type TwoFactorSetupDto = {
     /** Da mostrare accanto al QR, per chi inserisce il segreto a mano. */
     secretBase32: string;
     otpauthUri: string;
@@ -18,7 +18,7 @@ export type TwoFactorSetupDto = {
     qrDataUrl: string;
 };
 
-export type RecoveryCodesDto = {
+type RecoveryCodesDto = {
     recoveryCodes: string[];
 };
 
@@ -31,7 +31,7 @@ export const startTwoFactorSetup = async (password: string) =>
 export const enableTwoFactor = async (code: string) =>
     (await api.post<RecoveryCodesDto>("/auth/2fa/enable", { code })).data;
 
-export type TwoFactorConfirmInput = {
+type TwoFactorConfirmInput = {
     password: string;
     code: string;
 };

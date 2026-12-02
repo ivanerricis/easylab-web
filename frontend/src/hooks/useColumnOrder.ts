@@ -13,7 +13,7 @@ const actionsColumnKey = "actions";
  * non c'è nell'ordine salvato e non va in fondo: si mette subito dopo la colonna che la precede
  * nel predefinito, così resta vicina alle sue vicine di sempre. `actions` chiude sempre.
  */
-export const resolveColumnOrder = (columns: readonly OrderableColumn[], storedKeys: readonly string[]): string[] => {
+const resolveColumnOrder = (columns: readonly OrderableColumn[], storedKeys: readonly string[]): string[] => {
     const defaultKeys = columns.map((column) => column.key).filter((key) => key !== actionsColumnKey);
     const knownKeys = new Set(defaultKeys);
     const ordered = [...new Set(storedKeys)].filter((key) => knownKeys.has(key));

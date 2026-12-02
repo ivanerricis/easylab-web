@@ -59,7 +59,7 @@ api.interceptors.response.use(
     }
 );
 
-export type EntityWithRawTimestamps<T> = Omit<T, "createdAt" | "updatedAt"> & {
+type EntityWithRawTimestamps<T> = Omit<T, "createdAt" | "updatedAt"> & {
     created_at: string;
     updated_at: string | null;
 };

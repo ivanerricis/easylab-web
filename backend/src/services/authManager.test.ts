@@ -213,7 +213,8 @@ import {
     stopSessionCleanupScheduler,
 } from "./authManager";
 import { generateRecoveryCodes, hashRecoveryCode, looksLikeRecoveryCode } from "./recoveryCodes";
-import { generateTotpCode, stepForTimestamp } from "./totp";
+import { stepForTimestamp } from "./totp";
+import { generateTotpCode } from "../test/totp";
 
 /** Nello stesso formato prodotto da `hashPassword`: `salt:derivata`, scrypt a 64 byte. */
 const hashLikeTheAppDoes = (password: string) => {

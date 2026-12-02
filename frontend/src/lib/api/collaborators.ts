@@ -1,13 +1,13 @@
 import type { CollaboratorDto } from "@/types/dtos";
 import { api, createEntityApi } from "./client";
 
-export type CollaboratorCreateInput = {
+type CollaboratorCreateInput = {
     firstName: string;
     lastName?: string | null;
     phoneNumber?: string | null;
 };
 
-export type CollaboratorUpdateInput = Partial<CollaboratorCreateInput>;
+type CollaboratorUpdateInput = Partial<CollaboratorCreateInput>;
 
 // Le chiamate CRUD vengono tutte da `createEntityApi` (vedi `client.ts`): qui restano i nomi
 // che il resto dell'app già usa e le rotte proprie dei collaboratori (le stampe).

@@ -144,6 +144,10 @@ const buildAlertContent = (input: {
  * come notifica (stessa chiave = un solo avviso per contratto, periodo e soglia). Non lancia mai:
  * una notifica non riuscita non deve far fallire l'intervento che l'ha provocata. Sono email di
  * sistema, quindi non passano dal limite orario degli invii manuali (`emailSendRateLimit`).
+ *
+ * L'invio parte senza essere atteso, come l'avviso del disco (`systemStatus.alertLowDisk`): il
+ * salvataggio dell'intervento aspettava la risposta del server SMTP, e con il server spento i
+ * timeout di `emailManager` tenevano la richiesta appesa fino a circa 35 secondi.
  */
 const notifyThreshold = async (input: {
     kind: AssistanceAlertKind;
@@ -167,27 +171,28 @@ const notifyThreshold = async (input: {
             customerName: context.customerName ?? "",
             deviceNames: context.deviceNames,
         });
-        let failure: string;
+        const recordInApp = (failure: string) =>
+            recordNotification({
+                dedupeKey: `contract-hours-${input.contractId}-${input.month}-${input.kind}`,
+                severity: "warning",
+                title: content.title,
+                message: `${content.message} Email al fornitore ${context.providerName} non inviata: ${failure}.`,
+                link: `/contracts/${input.contractId}`,
+            });
 
         if (await isEmailConfigured()) {
-            try {
-                await sendEmail({ to: context.providerEmail, subject: content.subject, text: content.text });
-                return;
-            } catch (error) {
-                console.error("Impossibile inviare l'avviso delle ore di assistenza:", error);
-                failure = "invio non riuscito";
-            }
-        } else {
-            failure = "invio email non configurato";
+            void sendEmail({ to: context.providerEmail, subject: content.subject, text: content.text })
+                .catch((error: unknown) => {
+                    console.error("Impossibile inviare l'avviso delle ore di assistenza:", error);
+                    return recordInApp("invio non riuscito");
+                })
+                .catch((error: unknown) => {
+                    console.error("Impossibile notificare le ore di assistenza:", error);
+                });
+            return;
         }
 
-        await recordNotification({
-            dedupeKey: `contract-hours-${input.contractId}-${input.month}-${input.kind}`,
-            severity: "warning",
-            title: content.title,
-            message: `${content.message} Email al fornitore ${context.providerName} non inviata: ${failure}.`,
-            link: `/contracts/${input.contractId}`,
-        });
+        await recordInApp("invio email non configurato");
     } catch (error) {
         console.error("Impossibile notificare le ore di assistenza:", error);
     }

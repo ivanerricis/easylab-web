@@ -85,10 +85,15 @@ app.use(cookieParser());
  * - `Content-Disposition: attachment` fa scaricare il file invece di aprirlo, ma vale solo
  *   per la navigazione diretta: i browser lo ignorano sulle sottorisorse, quindi il logo
  *   continua a comparire regolarmente in sidebar, in anteprima e nei PDF.
+ *
+ * `no-cache` e non `no-store`: il browser tiene il file ma lo riconvalida a ogni uso, con l'ETag
+ * e il Last-Modified che `sendFile` mette da sé. Un logo nuovo compare subito (cambiano data e
+ * dimensione del file), quello di sempre torna come 304 senza corpo invece di essere riscaricato
+ * a ogni pagina.
  */
 app.get("/assets/logo.jpg", async (_req, res) => {
     const { filePath, mimeType } = await getLogoFile();
-    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Cache-Control", "no-cache");
     res.setHeader("Content-Security-Policy", "sandbox");
     res.setHeader("Content-Disposition", 'attachment; filename="logo"');
     res.type(mimeType);

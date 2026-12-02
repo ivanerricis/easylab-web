@@ -67,7 +67,8 @@ const wordingByType: Record<InterventionType, { subject: string; summary: string
 // e scritto in UTC resta quello, come in `formatDayLabel` (routes/formatting.ts).
 const dayFormatter = new Intl.DateTimeFormat("it-IT", { dateStyle: "long", timeZone: "UTC" });
 
-const formatDay = (day: string) => dayFormatter.format(new Date(`${day}T00:00:00Z`));
+/** Usato anche da `contractEmail.ts`. */
+export const formatDay = (day: string) => dayFormatter.format(new Date(`${day}T00:00:00Z`));
 
 export const buildInterventionEmail = (data: InterventionEmailData): InterventionEmailContent => {
     const dateLabel = formatDay(data.day);

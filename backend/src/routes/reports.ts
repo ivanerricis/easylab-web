@@ -20,7 +20,7 @@ import { toCsv } from "../services/csv";
 import { exportRowLimit } from "../db/queries/pagination";
 import { formatDateLabel, formatPhoneLabel } from "./formatting";
 import { idParamsSchema, listQuerySchema, sendListResponse } from "./crudRouter";
-import { validate } from "./validation";
+import { getIdParam, validate } from "./validation";
 import { reportPaymentMethods } from "../db/schema";
 
 const reportsRouter = Router();
@@ -200,7 +200,7 @@ reportsRouter.get("/stats", validate({ query: reportStatsQuerySchema }), async (
 });
 
 reportsRouter.get("/:id/print", validate({ params: idParamsSchema }), async (req, res) => {
-    const { id } = req.params as unknown as { id: number };
+    const id = getIdParam(req);
 
     const [report] = await getReportDetailById(id);
 
@@ -247,7 +247,7 @@ reportsRouter.get("/:id/print", validate({ params: idParamsSchema }), async (req
 
 /** Il report con i nomi di ciò a cui rimanda e il suo tecnico: vedi `getReportDetailById`. */
 reportsRouter.get("/:id", validate({ params: idParamsSchema }), async (req, res) => {
-    const { id } = req.params as unknown as { id: number };
+    const id = getIdParam(req);
     const [report] = await getReportDetailById(id);
 
     if (!report) {
@@ -308,7 +308,7 @@ reportsRouter.put(
     auditAs("modificato report"),
     validate({ params: idParamsSchema, body: reportUpdateBodySchema }),
     async (req, res) => {
-        const { id } = req.params as unknown as { id: number };
+        const id = getIdParam(req);
         const existingReport = await getReportById(id);
 
         if (existingReport.length === 0) {
@@ -351,7 +351,7 @@ reportsRouter.put(
 );
 
 reportsRouter.delete("/:id", auditAs("eliminato report"), validate({ params: idParamsSchema }), async (req, res) => {
-    const { id } = req.params as unknown as { id: number };
+    const id = getIdParam(req);
     const deletedReport = await deleteReportById(id);
 
     if (deletedReport.length === 0) {

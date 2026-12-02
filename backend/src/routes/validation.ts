@@ -83,3 +83,10 @@ export const validate = ({ params, query, body }: ValidationSchemas): RequestHan
         next();
     };
 };
+
+/**
+ * L'`id` numerico di una rotta `/:id` già passata da `validate({ params: idParamsSchema })`:
+ * `validate` sostituisce `req.params` con i dati di zod (il numero), ma il tipo di Express resta
+ * quello delle stringhe. Un solo cast qui invece che uno in ogni rotta.
+ */
+export const getIdParam = (req: Request) => (req.params as unknown as { id: number }).id;

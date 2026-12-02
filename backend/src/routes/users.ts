@@ -14,7 +14,7 @@ import {
 } from "../services/authManager";
 import { sessionCookieName } from "../middleware/requireAuth";
 import { idParamsSchema } from "./crudRouter";
-import { validate } from "./validation";
+import { getIdParam, validate } from "./validation";
 
 const usersRouter = Router();
 
@@ -56,7 +56,7 @@ usersRouter.post(
     auditAs("rigenerata password di utente"),
     validate({ params: idParamsSchema }),
     async (req, res) => {
-        const { id } = req.params as unknown as { id: number };
+        const id = getIdParam(req);
 
         if (id === req.user!.id) {
             res.status(400).json({
@@ -90,7 +90,7 @@ usersRouter.post(
     "/:id/disable-2fa",
     validate({ params: idParamsSchema, body: disableTwoFactorBodySchema }),
     async (req, res) => {
-        const { id } = req.params as unknown as { id: number };
+        const id = getIdParam(req);
         const password = (req.body as { password?: string } | undefined)?.password;
 
         if (id === req.user!.id) {
@@ -111,7 +111,7 @@ usersRouter.post(
     auditAs("disabilitato utente"),
     validate({ params: idParamsSchema }),
     async (req, res) => {
-        const { id } = req.params as unknown as { id: number };
+        const id = getIdParam(req);
 
         if (id === req.user!.id) {
             res.status(400).json({ message: "Non puoi disabilitare il tuo stesso account" });
@@ -130,7 +130,7 @@ usersRouter.post(
     auditAs("riabilitato utente"),
     validate({ params: idParamsSchema }),
     async (req, res) => {
-        const { id } = req.params as unknown as { id: number };
+        const id = getIdParam(req);
 
         const enabled = await setUserActive(id, true);
 
@@ -140,7 +140,7 @@ usersRouter.post(
 );
 
 usersRouter.delete("/:id", auditAs("eliminato utente"), validate({ params: idParamsSchema }), async (req, res) => {
-    const { id } = req.params as unknown as { id: number };
+    const id = getIdParam(req);
 
     if (id === req.user!.id) {
         res.status(400).json({ message: "Non puoi eliminare il tuo stesso account" });
@@ -153,7 +153,7 @@ usersRouter.delete("/:id", auditAs("eliminato utente"), validate({ params: idPar
 });
 
 usersRouter.get("/:id/sessions", validate({ params: idParamsSchema }), async (req, res) => {
-    const { id } = req.params as unknown as { id: number };
+    const id = getIdParam(req);
     const currentToken = req.cookies?.[sessionCookieName] as string | undefined;
 
     res.json(await listSessionsForUser(id, currentToken));

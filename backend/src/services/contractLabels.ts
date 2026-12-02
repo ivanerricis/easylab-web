@@ -31,9 +31,12 @@ export const formatBillingPeriod = (months: number) => (months === 1 ? "ogni mes
 /** Il nome del pacchetto dal listino ("Pronti Via 20"). */
 export const formatPackageName = (value: AssistancePackage) => getPackageInfo(value).name;
 
+/** "10", "7,5": le ore in formato italiano, al massimo due decimali. */
+export const formatHourNumber = (hours: number) => hours.toLocaleString("it-IT", { maximumFractionDigits: 2 });
+
 /** "20 ore al mese" per i pacchetti mensili, "80 ore in 12 mesi" per i Supporto. */
 export const formatIncludedHours = (hours: number, period: "month" | "contract") =>
-    `${hours.toLocaleString("it-IT", { maximumFractionDigits: 2 })} ore ${period === "month" ? "al mese" : "in 12 mesi"}`;
+    `${formatHourNumber(hours)} ore ${period === "month" ? "al mese" : "in 12 mesi"}`;
 
 // Le migliaia col punto anche a quattro cifre: `toLocaleString("it-IT")` le lascia senza.
 const formatEuros = (cents: number) => {
@@ -50,7 +53,7 @@ export const formatPackagePrice = (priceCents: number, period: "month" | "contra
 export const formatPriority = (priority: number) => (priority === 1 ? "1 (massima)" : String(priority));
 
 /** "10 h", "7,5 h": formato italiano, al massimo due decimali. */
-export const formatHours = (hours: number) => `${hours.toLocaleString("it-IT", { maximumFractionDigits: 2 })} h`;
+export const formatHours = (hours: number) => `${formatHourNumber(hours)} h`;
 
 // Per esteso ("ottobre 2026"). Il mese non ha fuso: si legge e si scrive in UTC. Creato una
 // volta sola, perché il costruttore di Intl è costoso.

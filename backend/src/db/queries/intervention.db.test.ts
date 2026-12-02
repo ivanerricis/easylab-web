@@ -283,7 +283,7 @@ describe("listInterventions: righe e join", () => {
             description: "Configurata la stampante",
             price: 40,
             paid: true,
-            toInvoice: true,
+            paymentMethod: "card",
             interventionDate: "2026-06-10",
             startTime: "09:00",
             endTime: "10:30",
@@ -301,8 +301,8 @@ describe("listInterventions: righe e join", () => {
                     note: null,
                     price: 40,
                     paid: true,
-                    paymentMethod: "cash",
-                    toInvoice: true,
+                    paymentMethod: "card",
+                    toInvoice: false,
                     invoiced: false,
                     interventionDate: "2026-06-10",
                     startTime: "09:00:00",
@@ -360,8 +360,6 @@ describe("getInterventionStats", () => {
     it("toInvoiceCount conta i completati da fatturare e non ancora fatturati, pagati o no", async () => {
         await insertIntervention({ status: "completed", toInvoice: true });
         await insertIntervention({ status: "completed", toInvoice: true });
-        // Una riga di prima della 0053 pagata e da fatturare: vale la fattura, come nella tabella.
-        await insertIntervention({ status: "completed", paid: true, toInvoice: true });
         // Fatturato: non va più emessa la fattura.
         await insertIntervention({ status: "completed", toInvoice: true, invoiced: true });
         // Ancora programmato: la tabella lo mostra rosso, la card non lo conta.
@@ -369,7 +367,7 @@ describe("getInterventionStats", () => {
         // Pagato sul posto, senza fattura.
         await insertIntervention({ status: "completed", paid: true, paymentMethod: "card" });
 
-        expect((await getInterventionStats()).toInvoiceCount).toBe(3);
+        expect((await getInterventionStats()).toInvoiceCount).toBe(2);
     });
 });
 
@@ -385,7 +383,7 @@ describe("listInterventions: filtro billing=to_invoice", () => {
     });
 
     it("restituisce anche il campo invoiced di ogni riga", async () => {
-        const invoiced = await insertIntervention({ paid: true, toInvoice: true, invoiced: true });
+        const invoiced = await insertIntervention({ toInvoice: true, invoiced: true });
 
         expect((await list({})).items).toMatchObject([{ id: invoiced.id, invoiced: true }]);
     });
@@ -411,6 +409,12 @@ describe("vincoli CHECK su tipo e stato", () => {
         expect(await insertIntervention({ paid: true, paymentMethod: "card" })).toMatchObject({
             paid: true,
             paymentMethod: "card",
+        });
+    });
+
+    it("rifiuta un intervento pagato e anche da fatturare (0053)", async () => {
+        await expect(insertIntervention({ paid: true, paymentMethod: "cash", toInvoice: true })).rejects.toMatchObject({
+            cause: { code: "23514", constraint: "intervention_paid_or_invoice_check" },
         });
     });
 

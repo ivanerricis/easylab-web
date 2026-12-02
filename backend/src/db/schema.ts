@@ -699,7 +699,7 @@ export const interventionTable = pgTable(
         /**
          * L'altro modo di chiudere un intervento: si fattura invece di incassare sul posto. Per il
          * laboratorio pagato e da fatturare si escludono (aziende e comuni si fatturano e pagano
-         * dopo); la rotta rifiuta di salvarli insieme. La gran parte del lavoro non si fattura,
+         * dopo): `intervention_paid_or_invoice_check`. La gran parte del lavoro non si fattura,
          * quindi il default è `false`.
          */
         toInvoice: boolean("to_invoice").notNull().default(false),
@@ -776,6 +776,9 @@ export const interventionTable = pgTable(
         check("intervention_invoiced_check", sql`NOT ${table.invoiced} OR ${table.toInvoice}`),
         check("intervention_payment_method_check", sql`${table.paymentMethod} IN ('non_paid', 'cash', 'card')`),
         check("intervention_paid_method_check", sql`${table.paid} = (${table.paymentMethod} <> 'non_paid')`),
+        // Pagato sul posto oppure da fatturare, non tutti e due: la rotta lo dice con un messaggio
+        // (`validateInterventionRow`), il database lo fa rispettare a ogni scrittura.
+        check("intervention_paid_or_invoice_check", sql`NOT (${table.paid} AND ${table.toInvoice})`),
         check("intervention_status_check", sql`${table.status} IN ('scheduled', 'completed')`),
     ]
 );

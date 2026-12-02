@@ -56,6 +56,8 @@ export type ReportPrintData = {
     dataBackup: boolean;
     charger: boolean;
     alerted: boolean;
+    /** Come è stato pagato: la casella corrispondente si segna nel riquadro PAGAMENTO. */
+    paymentMethod: ReportPaymentMethod;
     toInvoice: boolean;
     totalPrice: number;
     createdAtLabel: string;
@@ -136,6 +138,26 @@ const invoiceIconSvg = `
     <path d="M8.5 15h7" />
     <path d="M8.5 18h4" />
 </svg>`;
+
+/** Il colore principale delle icone della ricevuta: anche lo sfondo della voce scelta nel PAGAMENTO. */
+const primaryColor = "#2A75B9";
+
+/**
+ * L'icona della voce scelta nel riquadro PAGAMENTO: in bianco, perché sta sullo sfondo nel colore
+ * principale, con una spunta in un tondo bianco sull'angolo in alto a destra. Un solo SVG invece di
+ * due elementi sovrapposti, così la spunta resta sempre attaccata all'icona. Grande e su un fondo
+ * pieno: si legge anche nelle stampe in bianco e nero, dove lo sfondo chiaro di prima spariva.
+ */
+const markedPaymentIconSvg = (iconSvg: string) => {
+    const shapes = iconSvg.replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
+
+    return `
+<svg xmlns="http://www.w3.org/2000/svg" width="56" height="48" viewBox="0 0 28 24">
+    <g transform="translate(1 0)" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${shapes}</g>
+    <circle cx="21.5" cy="6.5" r="6" fill="#FFFFFF" stroke="${primaryColor}" stroke-width="1" />
+    <path d="M18.6 6.7l2 2 3.8-4" fill="none" stroke="${primaryColor}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+</svg>`;
+};
 
 const euroIconSvg = `
 <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#2A75B9" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
@@ -390,14 +412,21 @@ const boxedTable = (title: string, cell: object, rowPadding: number) => ({
     layout: reportTableLayout(rowPadding),
 });
 
-// `marked` evidenzia la casella gia' scelta nel gestionale (oggi solo "Da fatturare"): le altre
-// due si spuntano a mano alla consegna.
+// `marked` evidenzia la casella già scelta nel gestionale: il metodo di pagamento del report e
+// "Da fatturare". Quelle non scelte restano bianche, da spuntare a mano alla consegna.
 const paymentIconCell = (iconSvg: string, label: string, marked = false) => ({
     stack: [
-        { svg: iconSvg, width: 26, height: 26, alignment: "center", margin: [0, 1, 0, 2] },
-        { text: label, style: "paymentLabel", alignment: "center", ...(marked ? { bold: true } : {}) },
+        marked
+            ? { svg: markedPaymentIconSvg(iconSvg), width: 30, height: 26, alignment: "center", margin: [0, 1, 0, 2] }
+            : { svg: iconSvg, width: 26, height: 26, alignment: "center", margin: [0, 1, 0, 2] },
+        {
+            text: label,
+            style: "paymentLabel",
+            alignment: "center",
+            ...(marked ? { bold: true, color: "#FFFFFF" } : {}),
+        },
     ],
-    ...(marked ? { fillColor: "#E7ECF3" } : {}),
+    ...(marked ? { fillColor: primaryColor } : {}),
 });
 
 const buildAmountCell = (report: ReportPrintData) => ({
@@ -452,8 +481,10 @@ const buildNotesAndPaymentSection = (report: ReportPrintData, rowPadding: number
                 body: [
                     sectionBarRow("PAGAMENTO", 3),
                     [
-                        paymentIconCell(cashIconSvg, "Contanti"),
-                        paymentIconCell(cardIconSvg, "Carta"),
+                        // Segnate dal report stesso: prima solo "Da fatturare", e contanti e carta
+                        // restavano vuoti anche con il pagamento già registrato.
+                        paymentIconCell(cashIconSvg, "Contanti", report.paymentMethod === "cash"),
+                        paymentIconCell(cardIconSvg, "Carta", report.paymentMethod === "card"),
                         paymentIconCell(invoiceIconSvg, "Da fatturare", report.toInvoice),
                     ],
                 ],

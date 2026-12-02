@@ -235,6 +235,7 @@ reportsRouter.get("/:id/print", validate({ params: idParamsSchema }), async (req
         dataBackup: report.dataBackup,
         charger: report.charger,
         alerted: report.alerted,
+        paymentMethod: report.paymentMethod,
         toInvoice: report.toInvoice,
         totalPrice: report.totalPrice,
         createdAtLabel: formatDateLabel(report.created_at, timeZone),

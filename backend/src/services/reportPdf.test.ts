@@ -97,6 +97,7 @@ const buildReport = (overrides: Partial<ReportPrintData> = {}): ReportPrintData 
     dataBackup: false,
     charger: false,
     alerted: false,
+    paymentMethod: "non_paid",
     toInvoice: false,
     totalPrice: 120,
     createdAtLabel: "10/09/2026",
@@ -254,21 +255,21 @@ describe("createReportPdfBuffer", () => {
 });
 
 describe("riquadro PAGAMENTO della ricevuta", () => {
-    it("ha tre caselle (Contanti, Carta, Da fatturare) e mette in evidenza Da fatturare solo se il report lo e'", async () => {
-        const daFatturare = JSON.stringify(await captureFinalReportDoc(buildReport({ toInvoice: true })));
-        const normale = JSON.stringify(await captureFinalReportDoc(buildReport({ toInvoice: false })));
+    it("ha tre caselle (Contanti, Carta, Da fatturare) e segna quelle del report", async () => {
+        // Una voce segnata ha la scritta in grassetto, la spunta e lo sfondo; le altre nessuno dei tre.
+        const marked = async (overrides: Partial<ReportPrintData>) => {
+            const serialized = JSON.stringify(await captureFinalReportDoc(buildReport(overrides)));
+            return ["Contanti", "Carta", "Da fatturare"].filter((label) =>
+                new RegExp(`"text":"${label}"[^}]*"bold":true`).test(serialized)
+            );
+        };
 
-        for (const serialized of [daFatturare, normale]) {
-            expect(serialized).toContain("Contanti");
-            expect(serialized).toContain("Carta");
-            expect(serialized).toContain("Da fatturare");
-        }
-
-        // La casella evidenziata ha il grassetto sull'etichetta e lo sfondo di sezione.
-        const evidenziata = (json: string) => (json.match(/"text":"Da fatturare"[^}]*"bold":true/g) ?? []).length;
-
-        expect(evidenziata(daFatturare)).toBe(1);
-        expect(evidenziata(normale)).toBe(0);
+        expect(await marked({})).toEqual([]);
+        expect(await marked({ paymentMethod: "cash" })).toEqual(["Contanti"]);
+        expect(await marked({ paymentMethod: "card" })).toEqual(["Carta"]);
+        expect(await marked({ toInvoice: true })).toEqual(["Da fatturare"]);
+        // Nei report il metodo e la fattura sono indipendenti: si segnano entrambi.
+        expect(await marked({ paymentMethod: "card", toInvoice: true })).toEqual(["Carta", "Da fatturare"]);
     });
 });
 

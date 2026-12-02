@@ -94,8 +94,9 @@ export const interventionSettlementLabels: Record<InterventionSettlement, string
 };
 
 /**
- * La chiusura di un intervento salvato. Se una riga di prima della 0053 è sia pagata sia da
- * fatturare vale la fattura: salvandola dal modulo si sistema (il pagamento torna «non pagato»).
+ * La chiusura di un intervento salvato. Pagato e da fatturare insieme non possono più esserci
+ * (`intervention_paid_or_invoice_check`, 0053); se arrivasse una riga così varrebbe la fattura,
+ * la stessa regola con cui la migrazione ha sistemato quelle di prima.
  */
 export const getInterventionSettlement = (
     row: Pick<InterventionDto, "paymentMethod" | "toInvoice">

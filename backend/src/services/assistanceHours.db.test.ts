@@ -511,7 +511,8 @@ describe("checkAssistanceThresholds", () => {
         await addIntervention(contract, { hours: 16 });
         await checkAssistanceThresholds(contract.id, "2026-10");
 
-        expect(recordNotification).toHaveBeenCalledTimes(1);
+        // L'invio non è atteso dal ricalcolo: la notifica arriva quando l'errore dell'SMTP torna.
+        await vi.waitFor(() => expect(recordNotification).toHaveBeenCalledTimes(1));
         expect(recordNotification).toHaveBeenCalledWith(
             expect.objectContaining({
                 dedupeKey: `contract-hours-${contract.id}-2026-10-warning`,

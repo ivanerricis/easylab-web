@@ -183,14 +183,23 @@ describe("rotte da amministratore", () => {
 
 describe("logo caricato dagli utenti", () => {
     /** Un SVG aperto direttamente sarebbe un documento sulla stessa origin dell'app, script compresi. */
-    it("esce in sandbox, come allegato e senza cache", async () => {
+    it("esce in sandbox, come allegato e riconvalidato a ogni uso", async () => {
         const response = await request(app).get("/assets/logo.jpg");
 
         expect(response.status).toBe(200);
         expect(response.headers["content-security-policy"]).toBe("sandbox");
         expect(response.headers["content-disposition"]).toMatch(/^attachment/);
-        expect(response.headers["cache-control"]).toBe("no-store");
+        expect(response.headers["cache-control"]).toBe("no-cache");
         expect(response.headers["content-type"]).toContain("image/svg+xml");
+    });
+
+    it("ripresentato con il suo ETag torna 304, senza riscaricare il file", async () => {
+        const first = await request(app).get("/assets/logo.jpg");
+        const second = await request(app).get("/assets/logo.jpg").set("If-None-Match", first.headers.etag);
+
+        expect(first.headers.etag).toBeTruthy();
+        expect(second.status).toBe(304);
+        expect(second.headers["content-security-policy"]).toBe("sandbox");
     });
 });
 

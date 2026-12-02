@@ -27,6 +27,7 @@ const RestoreGroupTitle = ({ children }: { children: string }) => (
  */
 const BackupRestoreCard = ({ panel }: { panel: BackupPanel }) => (
     <SettingsCard
+        id="search-backup-restore"
         title="Ripristino"
         keepDescriptionOnMobile
         description="Sovrascrive i dati attuali ed è irreversibile: valuta di eseguire prima un dump del database corrente."

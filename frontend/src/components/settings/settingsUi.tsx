@@ -38,6 +38,7 @@ export const SettingsSection = ({ className, children }: { className?: string; c
 );
 
 export const SettingsCard = ({
+    id,
     title,
     description,
     keepDescriptionOnMobile = false,
@@ -55,8 +56,14 @@ export const SettingsCard = ({
     className?: string;
     contentClassName?: string;
     children: ReactNode;
+    /** L'ancora a cui porta la ricerca delle impostazioni (`settingsSearch.ts`). */
+    id?: string;
 }) => (
-    <Card size="sm" className={cn("shadow-sm", destructive ? "border-destructive/30" : "border-primary/15", className)}>
+    <Card
+        id={id}
+        size="sm"
+        className={cn("scroll-mt-4 shadow-sm", destructive ? "border-destructive/30" : "border-primary/15", className)}
+    >
         <CardHeader
             className={cn(
                 // Il padding verticale della card sta sul contenitore, non sull'header: senza
@@ -109,6 +116,7 @@ export const SettingsCard = ({
 );
 
 export const SettingsGroup = ({
+    id,
     title,
     description,
     keepDescriptionOnMobile = false,
@@ -122,10 +130,13 @@ export const SettingsGroup = ({
     destructive?: boolean;
     className?: string;
     children: ReactNode;
+    /** L'ancora a cui porta la ricerca delle impostazioni (`settingsSearch.ts`). */
+    id?: string;
 }) => (
     <div
+        id={id}
         className={cn(
-            "grid content-start gap-3 rounded-md border bg-muted/20 p-3",
+            "grid scroll-mt-4 content-start gap-3 rounded-md border bg-muted/20 p-3",
             destructive ? "border-destructive/15" : "border-primary/15",
             className
         )}

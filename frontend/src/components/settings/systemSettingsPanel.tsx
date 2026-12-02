@@ -90,6 +90,7 @@ const SystemSettingsPanel = () => {
     return (
         <SettingsSection>
             <SettingsCard
+                id="search-disk"
                 title="Spazio su disco"
                 description="Occupazione dei dischi del server, dimensione del database e dei contratti firmati caricati."
                 action={<RefreshButton size="icon" onRefresh={loadStatus} label="Aggiorna stato del sistema" />}

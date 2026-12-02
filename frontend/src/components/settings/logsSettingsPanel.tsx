@@ -172,6 +172,7 @@ const LogsSettingsPanel = () => {
         // (con la tabella che scorre) solo quando le righe non ci stanno.
         <SettingsSection className="flex min-h-0 flex-col sm:h-full">
             <SettingsCard
+                id="search-logs"
                 title="Log azioni"
                 className="min-h-0"
                 contentClassName={logFiles.length === 0 ? undefined : "flex min-h-0 flex-1 flex-col gap-3"}

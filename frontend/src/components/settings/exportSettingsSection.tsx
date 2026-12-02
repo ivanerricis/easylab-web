@@ -138,11 +138,13 @@ const ExportFilters = ({ children }: { children: ReactNode }) => (
  * card, e le tre card con il loro riquadro «Cosa esportare» erano una schermata e mezza.
  */
 const ExportRow = ({
+    anchorId,
     label,
     columns,
     filters,
     action,
 }: {
+    anchorId: string;
     label: string;
     columns: string;
     filters: ReactNode;
@@ -150,7 +152,8 @@ const ExportRow = ({
 }) => (
     <div
         data-export-row={label}
-        className="grid gap-3 border-t pt-4 first:border-t-0 first:pt-0 @3xl:grid-cols-[8rem_minmax(0,1fr)_auto] @3xl:items-end"
+        id={anchorId}
+        className="grid scroll-mt-4 gap-3 border-t pt-4 first:border-t-0 first:pt-0 @3xl:grid-cols-[8rem_minmax(0,1fr)_auto] @3xl:items-end"
     >
         <div className="flex items-center gap-1 @3xl:self-center">
             <span className="font-semibold">{label}</span>
@@ -188,11 +191,13 @@ const ExportSettingsSection = () => {
     return (
         <SettingsSection>
             <SettingsCard
+                id="search-export"
                 title="Esportazione"
                 description="File CSV in UTF-8 con il segnabyte, così Excel apre gli accenti senza sbagliarli. Senza filtri esce l'archivio intero, in un file solo."
                 contentClassName="@container gap-4"
             >
                 <ExportRow
+                    anchorId="search-export-customers"
                     label="Clienti"
                     columns="Una riga per cliente con id, nome, cognome, email, i due numeri di telefono, città e data di creazione."
                     filters={<p className="text-sm text-muted-foreground @3xl:self-center">Tutti i clienti.</p>}
@@ -200,6 +205,7 @@ const ExportSettingsSection = () => {
                 />
 
                 <ExportRow
+                    anchorId="search-export-reports"
                     label="Report"
                     columns="Una riga per report con cliente e telefono, dispositivo, difetto, descrizione del problema e dell'intervento, prezzi, metodo di pagamento, stato e date."
                     filters={
@@ -240,6 +246,7 @@ const ExportSettingsSection = () => {
                 />
 
                 <ExportRow
+                    anchorId="search-export-interventions"
                     label="Interventi"
                     columns="Una riga per intervento con cliente e telefono, collaboratore, tipo, stato, data e orari, problema, descrizione e note, prezzo e data di creazione. Il periodo filtra la data di creazione, come nell'elenco interventi."
                     filters={

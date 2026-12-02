@@ -14,7 +14,7 @@ const BackupScheduleFields = ({ panel }: { panel: BackupPanel }) => {
     const { formValues, changeFormValues, errors, emailConfigured } = panel;
 
     return (
-        <SettingsGroup title="Pianificazione">
+        <SettingsGroup id="search-backup-schedule" title="Pianificazione">
             {/* `items-start` e `leading-snug` sulle caselle, come nel dialogo di ripristino: su un
                 telefono le etichette vanno a capo, e con `leading-none` le righe si toccavano e la
                 casella finiva a metà testo. */}

@@ -204,6 +204,7 @@ const CompanySettingsPanel = ({ onDirtyChange }: Props) => {
     return (
         <SettingsSection>
             <SettingsCard
+                id="search-company-data"
                 title="Dati aziendali"
                 description="Dati usati nell'intestazione dei PDF di report e interventi."
             >
@@ -331,6 +332,7 @@ const CompanySettingsPanel = ({ onDirtyChange }: Props) => {
             </SettingsCard>
 
             <SettingsCard
+                id="search-logo"
                 title="Logo"
                 description="Carica un'immagine per sostituire il logo mostrato nell'app e nei report PDF."
                 contentClassName="@container"

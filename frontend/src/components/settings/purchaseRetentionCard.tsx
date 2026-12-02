@@ -43,6 +43,7 @@ const PurchaseRetentionCard = () => {
 
     return (
         <SettingsCard
+            id="search-purchase-history"
             title="Storico «Da acquistare»"
             description="Le voci tolte dalla lista restano nello storico e si cancellano da sole dopo questo numero di giorni."
         >

@@ -254,7 +254,7 @@ const EmailSettingsPanel = ({ onDirtyChange }: Props) => {
                             e ognuno li ridivideva in due colonne: sei campi larghi 164px, con
                             host e indirizzo mittente tagliati. */}
                         <div className="grid gap-3 @5xl:grid-cols-2">
-                            <SettingsGroup title="Server SMTP">
+                            <SettingsGroup id="search-smtp" title="Server SMTP">
                                 <SettingsFieldRow>
                                     <SettingsField>
                                         <Label htmlFor="emailHost">
@@ -390,7 +390,7 @@ const EmailSettingsPanel = ({ onDirtyChange }: Props) => {
                                 </p>
                             </SettingsGroup>
 
-                            <SettingsGroup title="Mittente">
+                            <SettingsGroup id="search-sender" title="Mittente">
                                 <SettingsFieldRow>
                                     <SettingsField>
                                         <Label htmlFor="emailFromName">Nome mittente</Label>
@@ -435,7 +435,7 @@ const EmailSettingsPanel = ({ onDirtyChange }: Props) => {
                             </SettingsGroup>
                         </div>
 
-                        <SettingsGroup title="Avvisi">
+                        <SettingsGroup id="search-alerts" title="Avvisi">
                             <SettingsFieldRow>
                                 <SettingsField>
                                     <Label htmlFor="emailAlertAddress">Email per gli avvisi tecnici</Label>

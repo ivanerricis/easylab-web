@@ -96,6 +96,7 @@ const StatusColorsCard = () => {
 
     return (
         <SettingsCard
+            id="search-status-colors"
             title="Colori di stato"
             description={
                 canEdit

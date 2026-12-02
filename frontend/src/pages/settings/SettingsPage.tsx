@@ -29,6 +29,13 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/components/use-auth";
 import StatusBadge from "@/components/status-badge";
 import { useSettingsSectionBadges, type SettingsSectionBadges } from "./useSettingsSectionBadges";
+import {
+    revealSettingsAnchor,
+    searchSettings,
+    settingsSearchEntries,
+    type SettingsSearchEntry,
+} from "./settingsSearch";
+import SettingsSearchBox from "./settingsSearchBox";
 
 // Una sezione alla volta, caricata quando la si apre: chi entra in Impostazioni per cambiare
 // il tema non deve scaricare backup, log, utenti e SMTP, e i non amministratori quelle
@@ -357,6 +364,51 @@ const SettingsPage = () => {
         showList();
     };
 
+    // La ricerca: una sola casella di stato, mostrata in cima al menu laterale (da `xl`) o
+    // all'elenco delle sezioni (sotto). Con una ricerca in corso le voci del menu lasciano il posto
+    // ai risultati.
+    const [searchQuery, setSearchQuery] = useState("");
+    const isSearching = searchQuery.trim().length > 0;
+    const sectionLabel = (section: SettingsSectionKey) =>
+        settingsSections.find((item) => item.key === section)?.label ?? section;
+    const searchResults = searchSettings(
+        settingsSearchEntries.filter((entry) => canOpenSection(entry.section)),
+        searchQuery,
+        sectionLabel
+    );
+
+    const openSearchResult = (entry: SettingsSearchEntry<SettingsSectionKey>) => {
+        setSearchQuery("");
+
+        if (entry.section !== activeSection || !hasSectionInUrl) {
+            // Con modifiche in sospeso vale la stessa domanda del menu; la voce cercata si perde, la
+            // sezione no.
+            if (isSectionDirty && entry.section !== activeSection) {
+                setPendingLeave({ type: "section", section: entry.section });
+                return;
+            }
+
+            if (hasSectionInUrl) {
+                showSection(entry.section);
+            } else {
+                // Dall'elenco su telefono: un passo nella cronologia, come toccando una sezione.
+                navigate({ search: `?section=${entry.section}` }, { state: { fromSettingsList: true } });
+            }
+        }
+
+        revealSettingsAnchor(entry.anchor);
+    };
+
+    const searchBox = (
+        <SettingsSearchBox
+            query={searchQuery}
+            onQueryChange={setSearchQuery}
+            results={searchResults}
+            sectionLabel={sectionLabel}
+            onSelect={openSearchResult}
+        />
+    );
+
     const handleDiscard = () => {
         const leave = pendingLeave;
         setPendingLeave(null);
@@ -403,45 +455,50 @@ const SettingsPage = () => {
                 // Link e non pulsanti: aprono la sezione aggiungendo un passo alla cronologia, così il
                 // tasto Indietro del telefono riporta qui.
                 <nav aria-label="Elenco delle impostazioni" className="grid gap-4 xl:hidden">
-                    {visibleSettingsGroups.map((group) => (
-                        <div key={group.key} className="grid gap-1.5">
-                            <p className="px-1 text-xs font-bold tracking-wider text-foreground/60 uppercase">
-                                {group.label}
-                            </p>
-                            <ul className="divide-y overflow-hidden rounded-xl border bg-card shadow-sm">
-                                {group.sections.map((section) => {
-                                    const Icon = section.icon;
+                    {searchBox}
+                    {!isSearching &&
+                        visibleSettingsGroups.map((group) => (
+                            <div key={group.key} className="grid gap-1.5">
+                                <p className="px-1 text-xs font-bold tracking-wider text-foreground/60 uppercase">
+                                    {group.label}
+                                </p>
+                                <ul className="divide-y overflow-hidden rounded-xl border bg-card shadow-sm">
+                                    {group.sections.map((section) => {
+                                        const Icon = section.icon;
 
-                                    return (
-                                        <li key={section.key}>
-                                            <Link
-                                                to={{ search: `?section=${section.key}` }}
-                                                state={{ fromSettingsList: true }}
-                                                className="flex items-center gap-3 px-4 py-3 transition-colors outline-none hover:bg-muted focus-visible:bg-muted active:bg-muted"
-                                            >
-                                                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-text">
-                                                    <Icon className="size-5" />
-                                                </span>
-                                                <span className="grid min-w-0 flex-1 gap-0.5">
-                                                    <span className="flex flex-wrap items-center gap-2">
-                                                        <span className="font-semibold">{section.label}</span>
-                                                        <SectionBadge badges={sectionBadges} section={section.key} />
+                                        return (
+                                            <li key={section.key}>
+                                                <Link
+                                                    to={{ search: `?section=${section.key}` }}
+                                                    state={{ fromSettingsList: true }}
+                                                    className="flex items-center gap-3 px-4 py-3 transition-colors outline-none hover:bg-muted focus-visible:bg-muted active:bg-muted"
+                                                >
+                                                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-text">
+                                                        <Icon className="size-5" />
                                                     </span>
-                                                    <span className="text-sm text-muted-foreground">
-                                                        {section.description}
+                                                    <span className="grid min-w-0 flex-1 gap-0.5">
+                                                        <span className="flex flex-wrap items-center gap-2">
+                                                            <span className="font-semibold">{section.label}</span>
+                                                            <SectionBadge
+                                                                badges={sectionBadges}
+                                                                section={section.key}
+                                                            />
+                                                        </span>
+                                                        <span className="text-sm text-muted-foreground">
+                                                            {section.description}
+                                                        </span>
                                                     </span>
-                                                </span>
-                                                <ChevronRight
-                                                    aria-hidden="true"
-                                                    className="size-5 shrink-0 text-muted-foreground"
-                                                />
-                                            </Link>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        </div>
-                    ))}
+                                                    <ChevronRight
+                                                        aria-hidden="true"
+                                                        className="size-5 shrink-0 text-muted-foreground"
+                                                    />
+                                                </Link>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            </div>
+                        ))}
                 </nav>
             )}
 
@@ -452,51 +509,53 @@ const SettingsPage = () => {
                 className="hidden max-h-full w-56 shrink-0 self-start overflow-y-auto rounded-xl border bg-card p-2 shadow-sm xl:block"
             >
                 <div className="grid gap-3">
-                    {visibleSettingsGroups.map((group) => (
-                        <div
-                            key={group.key}
-                            role="group"
-                            aria-labelledby={`settings-group-${group.key}`}
-                            className="not-first:border-t not-first:pt-3"
-                        >
-                            <p
-                                id={`settings-group-${group.key}`}
-                                className="mb-1.5 px-3 text-xs font-bold tracking-wider text-foreground/60 uppercase"
+                    {searchBox}
+                    {!isSearching &&
+                        visibleSettingsGroups.map((group) => (
+                            <div
+                                key={group.key}
+                                role="group"
+                                aria-labelledby={`settings-group-${group.key}`}
+                                className="not-first:border-t not-first:pt-3"
                             >
-                                {group.label}
-                            </p>
-                            <ul className="grid gap-0.5">
-                                {group.sections.map((section) => {
-                                    const Icon = section.icon;
-                                    const isActive = activeSection === section.key;
+                                <p
+                                    id={`settings-group-${group.key}`}
+                                    className="mb-1.5 px-3 text-xs font-bold tracking-wider text-foreground/60 uppercase"
+                                >
+                                    {group.label}
+                                </p>
+                                <ul className="grid gap-0.5">
+                                    {group.sections.map((section) => {
+                                        const Icon = section.icon;
+                                        const isActive = activeSection === section.key;
 
-                                    return (
-                                        <li key={section.key}>
-                                            <button
-                                                type="button"
-                                                title={section.description}
-                                                aria-current={isActive ? "page" : undefined}
-                                                onClick={() => setActiveSection(section.key)}
-                                                className={cn(
-                                                    "relative flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
-                                                    isActive &&
-                                                        "bg-foreground/10 font-semibold text-foreground before:absolute before:top-2 before:bottom-2 before:left-0 before:w-1 before:rounded-full before:bg-primary hover:bg-foreground/10 hover:text-foreground"
-                                                )}
-                                            >
-                                                <Icon className="size-4 shrink-0" />
-                                                {section.label}
-                                                <SectionBadge
-                                                    badges={sectionBadges}
-                                                    section={section.key}
-                                                    className="ml-auto"
-                                                />
-                                            </button>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        </div>
-                    ))}
+                                        return (
+                                            <li key={section.key}>
+                                                <button
+                                                    type="button"
+                                                    title={section.description}
+                                                    aria-current={isActive ? "page" : undefined}
+                                                    onClick={() => setActiveSection(section.key)}
+                                                    className={cn(
+                                                        "relative flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
+                                                        isActive &&
+                                                            "bg-foreground/10 font-semibold text-foreground before:absolute before:top-2 before:bottom-2 before:left-0 before:w-1 before:rounded-full before:bg-primary hover:bg-foreground/10 hover:text-foreground"
+                                                    )}
+                                                >
+                                                    <Icon className="size-4 shrink-0" />
+                                                    {section.label}
+                                                    <SectionBadge
+                                                        badges={sectionBadges}
+                                                        section={section.key}
+                                                        className="ml-auto"
+                                                    />
+                                                </button>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            </div>
+                        ))}
                 </div>
             </nav>
 

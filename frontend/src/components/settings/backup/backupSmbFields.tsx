@@ -16,7 +16,7 @@ const BackupSmbFields = ({ panel }: { panel: BackupPanel }) => {
     const isPasswordRequired = isRequired && !smbPasswordSet;
 
     return (
-        <SettingsGroup title="Destinazione di rete (NAS)">
+        <SettingsGroup id="search-backup-nas" title="Destinazione di rete (NAS)">
             {/* `items-start` e `leading-snug`: vedi le caselle di `BackupScheduleFields`. */}
             <div className="flex items-start gap-3">
                 <Checkbox

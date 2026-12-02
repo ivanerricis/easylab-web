@@ -44,8 +44,19 @@ const toSegmentOptions = <Key extends string>(items: readonly { key: Key; label:
  * sezione Tema erano nove card da scorrere. Sotto i 512px di sezione (`@lg`, la sezione è un
  * `@container` in SettingsPage) il controllo va sotto l'etichetta e prende tutta la larghezza.
  */
-const SettingRow = ({ label, description, children }: { label: string; description: string; children: ReactNode }) => (
-    <div className="grid gap-2 py-3 not-first:border-t @lg:grid-cols-[minmax(0,1fr)_auto] @lg:items-center @lg:gap-6 [p+&]:border-t-0">
+const SettingRow = ({
+    id,
+    label,
+    description,
+    children,
+}: {
+    /** L'ancora a cui porta la ricerca delle impostazioni (`settingsSearch.ts`). */
+    id: string;
+    label: string;
+    description: string;
+    children: ReactNode;
+}) => (
+    <div id={id} className="grid scroll-mt-4 gap-2 py-3 @lg:grid-cols-[minmax(0,1fr)_auto] @lg:items-center @lg:gap-6">
         <div className="grid gap-0.5">
             <span className="text-sm font-semibold">{label}</span>
             <span className="text-xs text-muted-foreground">{description}</span>
@@ -121,7 +132,11 @@ const ThemeSettingsSection = () => {
                 <div>
                     <RowGroupTitle>Generale</RowGroupTitle>
                     <div className="divide-y">
-                        <SettingRow label="Modalità" description="Chiara, scura o come il sistema operativo.">
+                        <SettingRow
+                            id="search-mode"
+                            label="Modalità"
+                            description="Chiara, scura o come il sistema operativo."
+                        >
                             <SegmentedControl
                                 id="theme-mode"
                                 aria-label="Modalità"
@@ -132,6 +147,7 @@ const ThemeSettingsSection = () => {
                             />
                         </SettingRow>
                         <SettingRow
+                            id="search-accent"
                             label="Colore principale"
                             description={`${selectedAccent?.label ?? "Predefinito"}: pulsanti, barra laterale e accenti.`}
                         >
@@ -169,7 +185,11 @@ const ThemeSettingsSection = () => {
                                 })}
                             </div>
                         </SettingRow>
-                        <SettingRow label="Angoli" description="Quanto sono arrotondati card, pulsanti e campi.">
+                        <SettingRow
+                            id="search-radius"
+                            label="Angoli"
+                            description="Quanto sono arrotondati card, pulsanti e campi."
+                        >
                             <SegmentedControl
                                 id="theme-radius"
                                 aria-label="Angoli"
@@ -180,6 +200,7 @@ const ThemeSettingsSection = () => {
                             />
                         </SettingRow>
                         <SettingRow
+                            id="search-font-size"
                             label="Dimensione testo"
                             description="Scala il testo e gli elementi di tutta l'app."
                         >
@@ -200,6 +221,7 @@ const ThemeSettingsSection = () => {
                     <div className="divide-y">
                         {/* La descrizione è quella del livello scelto: "Cella ID" da solo non si capisce. */}
                         <SettingRow
+                            id="search-row-intensity"
                             label="Colore delle righe"
                             description={selectedIntensity?.description ?? "Quanto sono marcati i colori di stato."}
                         >
@@ -212,7 +234,7 @@ const ThemeSettingsSection = () => {
                                 onChange={(value) => handleSelect("rowIntensity", value)}
                             />
                         </SettingRow>
-                        <SettingRow label="Densità" description="Quanto sono ravvicinate le righe.">
+                        <SettingRow id="search-density" label="Densità" description="Quanto sono ravvicinate le righe.">
                             <SegmentedControl
                                 id="theme-density"
                                 aria-label="Densità"
@@ -248,6 +270,7 @@ const ThemeSettingsSection = () => {
             {/* Non è aspetto, ma è una preferenza di questo browser come le altre della sezione, e
                 non tocca nessun altro utente. Fuori dalla card Aspetto: il suo ripristino non la tocca. */}
             <SettingsCard
+                id="search-shortcuts"
                 title="Scorciatoie da tastiera"
                 description="Tasti singoli come / per cercare e n per creare. Premi ? per l'elenco completo."
                 keepDescriptionOnMobile

@@ -13,7 +13,7 @@ import type { BackupPanel } from "./useBackupPanel";
  * pulsante solo. Sta sotto "Salva" perché non è un campo del modulo e non si salva.
  */
 const BackupKeyRow = ({ panel }: { panel: BackupPanel }) => (
-    <div className="grid gap-3 border-t pt-3">
+    <div id="search-backup-key" className="grid scroll-mt-4 gap-3 border-t pt-3">
         <div className="grid gap-3 @lg:grid-cols-[minmax(0,1fr)_auto] @lg:items-center @lg:gap-6">
             <div className="grid gap-0.5">
                 <span className="text-sm font-semibold">Chiave di cifratura</span>

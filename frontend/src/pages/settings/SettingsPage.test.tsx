@@ -308,4 +308,43 @@ describe("SettingsPage: modifiche non salvate", () => {
         expect(badgeApi.getBackupSettings).not.toHaveBeenCalled();
         expect(badgeApi.getSystemStatus).not.toHaveBeenCalled();
     });
+
+    /** La ricerca sta in cima al menu laterale e all'elenco su telefono: qui quella del menu. */
+    const sideSearch = () =>
+        within(screen.getByRole("navigation", { name: "Sezioni delle impostazioni" })).getByRole("searchbox", {
+            name: "Cerca nelle impostazioni",
+        });
+
+    it("la ricerca trova un'impostazione e ne apre la sezione", async () => {
+        renderPage("/settings?section=theme", admin);
+        await screen.findByRole("heading", { name: "Sezione tema" });
+
+        await userEvent.type(sideSearch(), "smtp");
+        const menu = within(screen.getByRole("navigation", { name: "Sezioni delle impostazioni" }));
+        // Con una ricerca in corso le voci del menu lasciano il posto ai risultati.
+        expect(menu.queryByRole("button", { name: /^Log/ })).not.toBeInTheDocument();
+        await userEvent.click(menu.getByRole("button", { name: /Server SMTP/ }));
+
+        expect(await screen.findByRole("heading", { name: "Sezione email" })).toBeInTheDocument();
+        expect(currentLocation().params.section).toBe("email");
+        expect(sideSearch()).toHaveValue("");
+    });
+
+    it("la ricerca ignora gli accenti e Invio apre il primo risultato", async () => {
+        renderPage("/settings?section=company", admin);
+        await screen.findByRole("heading", { name: "Sezione azienda" });
+
+        await userEvent.type(sideSearch(), "densita{Enter}");
+
+        expect(await screen.findByRole("heading", { name: "Sezione tema" })).toBeInTheDocument();
+    });
+
+    it("a chi non è amministratore la ricerca non mostra le sezioni che non può aprire", async () => {
+        renderPage("/settings?section=theme", user);
+        await screen.findByRole("heading", { name: "Sezione tema" });
+
+        await userEvent.type(sideSearch(), "smtp");
+
+        expect(screen.getAllByText("Nessuna impostazione trovata.").length).toBeGreaterThan(0);
+    });
 });

@@ -341,6 +341,7 @@ const UsersSettingsSection = () => {
         <SettingsSection>
             {/* "Account" e non "Utenti": era il nome della sezione, ripetuto subito sotto. */}
             <SettingsCard
+                id="search-accounts"
                 title="Account"
                 action={
                     <>

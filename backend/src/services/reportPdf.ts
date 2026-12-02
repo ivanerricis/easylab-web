@@ -444,20 +444,39 @@ const buildAmountCell = (report: ReportPrintData) => ({
     margin: [0, 8, 0, 8],
 });
 
+/**
+ * La spunta di "avvisato": disegnata e non scritta, perche' il Roboto dei PDF non ha il carattere
+ * ✓ e al suo posto uscirebbe una casella vuota.
+ */
+const alertedCheckSvg = `
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="${primaryColor}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4.5 12.5l5 5 10-11" />
+</svg>`;
+
+/**
+ * Larghezza utile (senza padding) di ciascuna delle due caselle, uguale per entrambe. Erano due
+ * meta' del 31% della riga, ~85 pt ciascuna contro ~50 di altezza: rettangoli larghi, che
+ * toglievano posto a "IMPORTO". Ora sono strette quanto la scritta piu' lunga, "COMPLETATO"
+ * (67,4 pt a 10,5 pt), e quello che avanza va all'importo.
+ */
+const WORK_ALERT_BOX_WIDTH = 70;
+
 // Il riquadro in basso a sinistra tiene due voci: "completato" resta da spuntare a
-// mano, "avvisato" arriva dal report. Sono una tabella sola a due colonne, non due riquadri
-// affiancati, cosi' barra di sezione e riga sotto condividono altezza e bordi — come fa
-// gia' "PAGAMENTO" con le sue due caselle.
+// mano, "avvisato" arriva dal report e si segna con una spunta. Sono una tabella sola a due
+// colonne, non due riquadri affiancati, cosi' barra di sezione e riga sotto condividono altezza
+// e bordi — come fa gia' "PAGAMENTO" con le sue tre caselle.
 const buildWorkAndAlertBox = (report: ReportPrintData, rowPadding: number) => ({
     table: {
-        widths: ["*", "*"],
+        widths: [WORK_ALERT_BOX_WIDTH, WORK_ALERT_BOX_WIDTH],
         heights: (row: number) => (row === 0 ? "auto" : 42),
-        // "COMPLETATO" e non "LAVORO ESEGUITO": a 10,5 pt quest'ultimo misura 91,3 pt
-        // contro i ~79 di mezza casella, andrebbe a capo e la barra su due righe alzerebbe
-        // questo riquadro rispetto a quelle di "IMPORTO" e "PAGAMENTO".
         body: [
             [sectionBarCell("COMPLETATO"), sectionBarCell("AVVISATO")],
-            [buildFilledCell(""), buildFilledCell(report.alerted ? formatYesNo(report.alerted) : "")],
+            [
+                buildFilledCell(""),
+                report.alerted
+                    ? { svg: alertedCheckSvg, width: 26, height: 26, alignment: "center", margin: [0, 8, 0, 8] }
+                    : buildFilledCell(""),
+            ],
         ],
     },
     layout: reportTableLayout(rowPadding),
@@ -466,11 +485,11 @@ const buildWorkAndAlertBox = (report: ReportPrintData, rowPadding: number) => ({
 const buildNotesAndPaymentSection = (report: ReportPrintData, rowPadding: number) => ({
     columns: [
         {
-            width: "31%",
+            width: "auto",
             ...buildWorkAndAlertBox(report, rowPadding),
         },
         {
-            width: "21%",
+            width: "*",
             ...boxedTable("IMPORTO", buildAmountCell(report), rowPadding),
         },
         {

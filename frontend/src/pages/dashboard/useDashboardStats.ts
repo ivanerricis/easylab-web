@@ -4,6 +4,7 @@ import { getApiErrorMessage, getInterventionStats, getReportStats } from "@/lib/
 import type { InterventionStatsDto } from "@/lib/api/interventions";
 import type { ReportStatsDto } from "@/lib/api/reports";
 import { getMonthKey, shiftMonthKey } from "@/lib/monthKey";
+import { useLatestRequest } from "@/hooks/useLatestRequest";
 import { getRevenueComparison } from "./revenueComparison";
 
 /**
@@ -55,15 +56,12 @@ export const useDashboardStats = () => {
     // L'ultimo mese i cui dati sono arrivati davvero: se il caricamento di un altro fallisce,
     // l'etichetta torna qui, sui numeri che sono ancora a schermo.
     const loadedMonthRef = useRef<string | null>(null);
-    // Come in `usePaginatedRows` e `useCalendarInterventions`: vale solo la risposta più recente.
-    // Sfogliando i mesi in fretta partiva una richiesta per mese, e quella di un mese già
-    // superato poteva arrivare per ultima e scrivere i suoi incassi sotto l'etichetta dell'altro.
-    const latestReportStatsRequestIdRef = useRef(0);
-    const latestInterventionStatsRequestIdRef = useRef(0);
-    const reportStatsAbortRef = useRef<AbortController | null>(null);
-
-    // All'uscita dalla dashboard non resta in volo una richiesta di incassi.
-    useEffect(() => () => reportStatsAbortRef.current?.abort(), []);
+    // Vale solo la risposta più recente (`useLatestRequest`): sfogliando i mesi in fretta partiva
+    // una richiesta per mese, e quella di un mese già superato poteva arrivare per ultima e
+    // scrivere i suoi incassi sotto l'etichetta dell'altro. All'uscita dalla dashboard la
+    // richiesta in volo viene annullata, senza avviso d'errore.
+    const startReportStatsRequest = useLatestRequest();
+    const startInterventionStatsRequest = useLatestRequest();
 
     /**
      * Gli incassi (e i contatori dei report) di un mese. Il mese si chiede qui, non con un
@@ -74,43 +72,42 @@ export const useDashboardStats = () => {
      * basterebbe a scartarne la risposta, ma così il server non calcola un mese che nessuno
      * guarderà più.
      */
-    const loadReportStats = useCallback(async (month: string) => {
-        const requestId = latestReportStatsRequestIdRef.current + 1;
-        latestReportStatsRequestIdRef.current = requestId;
-        reportStatsAbortRef.current?.abort();
-        const controller = new AbortController();
-        reportStatsAbortRef.current = controller;
-        setState((previous) => ({ ...previous, isReportStatsLoading: true }));
+    const loadReportStats = useCallback(
+        async (month: string) => {
+            const request = startReportStatsRequest();
+            setState((previous) => ({ ...previous, isReportStatsLoading: true }));
 
-        try {
-            const stats = await getReportStats(month, controller.signal);
+            try {
+                const stats = await getReportStats(month, request.signal);
 
-            if (requestId !== latestReportStatsRequestIdRef.current) {
-                return;
+                if (!request.isCurrent()) {
+                    return;
+                }
+
+                loadedMonthRef.current = month;
+                setState((previous) => ({ ...previous, reportStats: stats, loadedMonth: month }));
+            } catch (error) {
+                if (!request.isCurrent()) {
+                    return;
+                }
+
+                toast.error(getApiErrorMessage(error, "Impossibile caricare i dati dashboard"));
+
+                // L'etichetta torna al mese dei numeri a schermo. Senza un mese caricato resta
+                // quella scelta, e i numeri sono "—".
+                const loadedMonth = loadedMonthRef.current;
+                if (loadedMonth) {
+                    selectedMonthRef.current = loadedMonth;
+                    setState((previous) => ({ ...previous, selectedMonth: loadedMonth }));
+                }
+            } finally {
+                if (request.isCurrent()) {
+                    setState((previous) => ({ ...previous, isReportStatsLoading: false }));
+                }
             }
-
-            loadedMonthRef.current = month;
-            setState((previous) => ({ ...previous, reportStats: stats, loadedMonth: month }));
-        } catch (error) {
-            if (requestId !== latestReportStatsRequestIdRef.current) {
-                return;
-            }
-
-            toast.error(getApiErrorMessage(error, "Impossibile caricare i dati dashboard"));
-
-            // L'etichetta torna al mese dei numeri a schermo. Senza un mese caricato resta
-            // quella scelta, e i numeri sono "—".
-            const loadedMonth = loadedMonthRef.current;
-            if (loadedMonth) {
-                selectedMonthRef.current = loadedMonth;
-                setState((previous) => ({ ...previous, selectedMonth: loadedMonth }));
-            }
-        } finally {
-            if (requestId === latestReportStatsRequestIdRef.current) {
-                setState((previous) => ({ ...previous, isReportStatsLoading: false }));
-            }
-        }
-    }, []);
+        },
+        [startReportStatsRequest]
+    );
 
     /**
      * I contatori degli interventi non dipendono dal mese: prima si richiedevano a ogni freccia
@@ -118,26 +115,25 @@ export const useDashboardStats = () => {
      * intervento, cioè quando possono essere cambiati.
      */
     const reloadInterventionStats = useCallback(async () => {
-        const requestId = latestInterventionStatsRequestIdRef.current + 1;
-        latestInterventionStatsRequestIdRef.current = requestId;
+        const request = startInterventionStatsRequest();
         setState((previous) => ({ ...previous, isInterventionStatsLoading: true }));
 
         try {
-            const stats = await getInterventionStats();
+            const stats = await getInterventionStats(request.signal);
 
-            if (requestId === latestInterventionStatsRequestIdRef.current) {
+            if (request.isCurrent()) {
                 setState((previous) => ({ ...previous, interventionStats: stats }));
             }
         } catch (error) {
-            if (requestId === latestInterventionStatsRequestIdRef.current) {
+            if (request.isCurrent()) {
                 toast.error(getApiErrorMessage(error, "Impossibile caricare i dati dashboard"));
             }
         } finally {
-            if (requestId === latestInterventionStatsRequestIdRef.current) {
+            if (request.isCurrent()) {
                 setState((previous) => ({ ...previous, isInterventionStatsLoading: false }));
             }
         }
-    }, []);
+    }, [startInterventionStatsRequest]);
 
     /**
      * Ricarica gli incassi del mese scelto *adesso*, letto dal ref: dopo la creazione di un report

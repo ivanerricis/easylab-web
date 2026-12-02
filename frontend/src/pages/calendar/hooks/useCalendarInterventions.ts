@@ -1,7 +1,8 @@
 import { getApiErrorMessage, listInterventions } from "@/lib/api";
 import { formatInterventionType } from "@/lib/interventions";
 import type { InterventionDto } from "@/types/dtos";
-import { startTransition, useCallback, useEffect, useRef, useState } from "react";
+import { useLatestRequest } from "@/hooks/useLatestRequest";
+import { startTransition, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 export type InterventionCalendarEvent = {
@@ -63,26 +64,16 @@ export const useCalendarInterventions = (range: CalendarRange | null) => {
     const [isLoading, setIsLoading] = useState(false);
     const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
 
-    // Come in usePaginatedRows: un reload richiesto dopo una modifica può risolversi
-    // prima di quello che ha superato, quindi vale solo la risposta più recente.
-    const latestRequestIdRef = useRef(0);
-
-    // E, sempre come lì, la richiesta superata viene anche annullata invece che solo
-    // ignorata: sfogliando i mesi in fretta ne partiva una per mese attraversato, e il
-    // server le completava tutte.
-    const inFlightRef = useRef<AbortController | null>(null);
+    // Un reload dopo una modifica può risolversi prima di quello che ha superato, e sfogliando
+    // i mesi in fretta ne partiva una per mese attraversato: vedi `useLatestRequest`.
+    const startRequest = useLatestRequest();
 
     const loadEvents = useCallback(async () => {
         if (!range) {
             return;
         }
 
-        const requestId = latestRequestIdRef.current + 1;
-        latestRequestIdRef.current = requestId;
-
-        inFlightRef.current?.abort();
-        const controller = new AbortController();
-        inFlightRef.current = controller;
+        const request = startRequest();
 
         setIsLoading(true);
 
@@ -91,10 +82,10 @@ export const useCalendarInterventions = (range: CalendarRange | null) => {
                 scheduledFrom: range.from,
                 scheduledTo: range.to,
                 pageSize: 1000,
-                signal: controller.signal,
+                signal: request.signal,
             });
 
-            if (requestId !== latestRequestIdRef.current) {
+            if (!request.isCurrent()) {
                 return;
             }
 
@@ -110,33 +101,24 @@ export const useCalendarInterventions = (range: CalendarRange | null) => {
 
             setEvents(interventions.items.map(toCalendarEvent));
         } catch (error) {
-            // La richiesta annullata allo smontaggio è ancora la più recente: senza questo
-            // controllo l'annullamento passerebbe per un errore di rete.
-            if (controller.signal.aborted || requestId !== latestRequestIdRef.current) {
+            if (!request.isCurrent()) {
                 return;
             }
 
             toast.error(getApiErrorMessage(error, "Impossibile caricare gli interventi"));
         } finally {
-            if (!controller.signal.aborted && requestId === latestRequestIdRef.current) {
+            if (request.isCurrent()) {
                 setIsLoading(false);
                 setHasLoadedOnce(true);
             }
         }
-    }, [range]);
+    }, [range, startRequest]);
 
     useEffect(() => {
         startTransition(() => {
             void loadEvents();
         });
     }, [loadEvents]);
-
-    useEffect(
-        () => () => {
-            inFlightRef.current?.abort();
-        },
-        []
-    );
 
     return {
         events,

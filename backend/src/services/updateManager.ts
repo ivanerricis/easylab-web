@@ -28,7 +28,7 @@ const validPhases: UpdatePhase[] = ["verify", "code", "build", "cleanup"];
 
 // Dove sta arrivando la ricostruzione dei container, ricavato da scripts/update-server.sh
 // dalle righe di BuildKit ("#12 [backend 5/9] RUN ..."). Approssimato: i servizi si
-// costruiscono in parallelo, quindi ï¿½ l'ultima riga che si ï¿½ mossa, e i totali sono per stadio.
+// costruiscono in parallelo, quindi è l'ultima riga che si è mossa, e i totali sono per stadio.
 // Opzionale in status.json: lo script vecchio, che fa sempre per primo la transizione, non lo scrive.
 export type UpdateBuildProgress = {
     service: string;

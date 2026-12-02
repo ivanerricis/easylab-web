@@ -24,7 +24,7 @@ import { loadPrintableLogo } from "../services/logoManager";
 import { getAppTimeZone, getLabConfig } from "../config/lab";
 import { formatDayLabel, formatPhoneLabel } from "./formatting";
 import { idParamsSchema, listQuerySchema, sendListResponse } from "./crudRouter";
-import { validate } from "./validation";
+import { getIdParam, validate } from "./validation";
 import { toCsv } from "../services/csv";
 import { exportRowLimit } from "../db/queries/pagination";
 import { interventionStatuses, interventionTypes, type InterventionStatus, type InterventionType } from "../db/schema";
@@ -412,7 +412,7 @@ const loadInterventionPrintContext = async (id: number) => {
 };
 
 interventionsRouter.get("/:id/print", validate({ params: idParamsSchema }), async (req, res) => {
-    const { id } = req.params as unknown as { id: number };
+    const id = getIdParam(req);
 
     const context = await loadInterventionPrintContext(id);
 
@@ -429,7 +429,7 @@ interventionsRouter.get("/:id/print", validate({ params: idParamsSchema }), asyn
 });
 
 interventionsRouter.post("/:id/send-email", validate({ params: idParamsSchema }), async (req, res) => {
-    const { id } = req.params as unknown as { id: number };
+    const id = getIdParam(req);
 
     // Vedi services/emailSendRateLimit.ts. La rotta sta dietro `requireAuth`, quindi l'utente
     // c'è sempre; il ripiego tiene comunque in un unico contatore le chiamate senza utente.
@@ -510,7 +510,7 @@ const toInterventionDetailDto = ({
 
 /** L'intervento con i nomi di cliente e collaboratore: vedi `getInterventionDetailById`. */
 interventionsRouter.get("/:id", validate({ params: idParamsSchema }), async (req, res) => {
-    const { id } = req.params as unknown as { id: number };
+    const id = getIdParam(req);
     const [intervention] = await getInterventionDetailById(id);
 
     if (!intervention) {
@@ -599,7 +599,7 @@ interventionsRouter.put(
     auditAs("modificato intervento"),
     validate({ params: idParamsSchema, body: interventionUpdateBodySchema }),
     async (req, res) => {
-        const { id } = req.params as unknown as { id: number };
+        const id = getIdParam(req);
         const existingRows = await getInterventionById(id);
 
         if (existingRows.length === 0) {
@@ -711,7 +711,7 @@ interventionsRouter.delete(
     auditAs("eliminato intervento"),
     validate({ params: idParamsSchema }),
     async (req, res) => {
-        const { id } = req.params as unknown as { id: number };
+        const id = getIdParam(req);
         const deletedIntervention = await deleteInterventionById(id);
 
         if (deletedIntervention.length === 0) {

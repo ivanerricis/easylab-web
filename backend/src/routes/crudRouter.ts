@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from "express";
 import { z, type ZodType } from "zod";
-import { validate } from "./validation";
+import { getIdParam, validate } from "./validation";
 import { maxPageSize } from "../db/queries/pagination";
 import { auditAs, setAuditSubject } from "../middleware/auditContext";
 
@@ -114,7 +114,7 @@ export const createCrudRouter = <TRow, TCreate, TUpdate, TList extends ListParam
     extraRoutes?.(router);
 
     router.get("/:id", validate({ params: idParamsSchema }), async (req, res) => {
-        const { id } = req.params as unknown as { id: number };
+        const id = getIdParam(req);
         const rows = await queries.getById(id);
 
         if (rows.length === 0) {
@@ -137,7 +137,7 @@ export const createCrudRouter = <TRow, TCreate, TUpdate, TList extends ListParam
         auditAs(`modificato ${audit.noun}`),
         validate({ params: idParamsSchema, body: updateBodySchema }),
         async (req, res) => {
-            const { id } = req.params as unknown as { id: number };
+            const id = getIdParam(req);
             const updated = await queries.update(id, req.body as TUpdate);
 
             if (updated.length === 0) {
@@ -155,7 +155,7 @@ export const createCrudRouter = <TRow, TCreate, TUpdate, TList extends ListParam
         auditAs(`eliminato ${audit.noun}`),
         validate({ params: idParamsSchema }),
         async (req, res) => {
-            const { id } = req.params as unknown as { id: number };
+            const id = getIdParam(req);
             const deleted = await queries.remove(id);
 
             if (deleted.length === 0) {

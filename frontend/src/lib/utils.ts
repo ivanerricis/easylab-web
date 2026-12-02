@@ -33,6 +33,8 @@ const dateTimeFormatter = new Intl.DateTimeFormat("it-IT", {
     minute: "2-digit",
 });
 const dateFormatter = new Intl.DateTimeFormat("it-IT", { day: "2-digit", month: "2-digit", year: "numeric" });
+/** Solo l'ora, "10:30": lo usano la cella data-ora delle tabelle e il riquadro degli aggiornamenti. */
+export const timeFormatter = new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit" });
 /**
  * `useGrouping: "always"`: in it-IT il separatore delle migliaia, per default, compare solo da
  * cinque cifre in su ("1234,00 €" ma "12.345,00 €"), e in una colonna di importi 1.600,00 e

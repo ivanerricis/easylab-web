@@ -111,6 +111,9 @@ const euroFormatter = new Intl.NumberFormat("it-IT", {
     currency: "EUR",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
+    // it-IT non mette il punto delle migliaia a quattro cifre ("1600,00 €"): la pagina e il PDF
+    // dei contratti scrivono "1.600,00 €", quindi lo si chiede sempre.
+    useGrouping: "always",
 });
 
 export const formatEuro = (value: number) => euroFormatter.format(value);

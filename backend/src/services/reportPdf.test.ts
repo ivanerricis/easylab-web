@@ -135,6 +135,7 @@ const formatEuroLikeTheService = (value: number) =>
         currency: "EUR",
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
+        useGrouping: "always",
     }).format(value);
 
 /** Rigenera il PDF e restituisce SOLO la definizione finale (l'ultima chiamata a createPdf). */

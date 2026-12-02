@@ -1,4 +1,5 @@
 import type { ContractType } from "../db/schema";
+import { formatDay } from "./interventionEmail";
 import { collectLabContacts, escapeHtml, renderLabEmailHtml, type LabContacts } from "./labEmailLayout";
 
 /**
@@ -21,11 +22,6 @@ const contractNameByType: Record<ContractType, string> = {
     assistance: "contratto di assistenza",
     rental: "contratto di noleggio",
 };
-
-// Per esteso, perché sta dentro una frase; il giorno non ha fuso (vedi `interventionEmail.ts`).
-const dayFormatter = new Intl.DateTimeFormat("it-IT", { dateStyle: "long", timeZone: "UTC" });
-
-const formatDay = (day: string) => dayFormatter.format(new Date(`${day}T00:00:00Z`));
 
 const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 

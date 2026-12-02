@@ -19,7 +19,7 @@ import { createCrudRouter, idParamsSchema } from "./crudRouter";
 import { createCustomerContractsPdfBuffer } from "../services/contractPdf";
 import { registerSummaryPrintRoutes } from "./summaryPrint";
 import { phoneNumberSchema } from "./phone";
-import { validate } from "./validation";
+import { getIdParam, validate } from "./validation";
 
 const customerExportQuerySchema = z.object({
     search: z.string().trim().max(255).optional(),
@@ -115,7 +115,7 @@ const customersRouter = createCrudRouter({
         // Il resoconto di tutti i contratti del cliente, senza periodo: sono pochi, e uno scaduto
         // o una bozza serve vederli accanto a quelli attivi.
         router.get("/:id/contracts/print", validate({ params: idParamsSchema }), async (req, res) => {
-            const { id } = req.params as unknown as { id: number };
+            const id = getIdParam(req);
             const context = await loadCustomerPrintContext(id);
 
             if (!context) {

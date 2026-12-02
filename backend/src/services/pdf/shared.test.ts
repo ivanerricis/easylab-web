@@ -12,12 +12,21 @@ import {
     buildCustomerSummaryHeader,
     buildCustomerSummaryInfoSection,
     dualFieldRow,
+    formatEuro,
     loadLogoDataUrl,
     sectionBarCell,
     sectionBarRow,
     wrapPdfDocument,
     type CustomerSummaryHeaderData,
 } from "./shared";
+
+describe("formatEuro", () => {
+    it("mette il punto delle migliaia anche a quattro cifre, come la pagina", () => {
+        // Senza `useGrouping: "always"` it-IT stampa "1600,00 €".
+        expect(formatEuro(1600)).toBe("1.600,00 €");
+        expect(formatEuro(45.5)).toBe("45,50 €");
+    });
+});
 
 describe("wrapPdfDocument", () => {
     it("senza opzioni non aggiunge né watermark né footer", () => {

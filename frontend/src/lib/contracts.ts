@@ -88,8 +88,10 @@ export const formatContractTerm = (months: number) => (months === 1 ? "1 mese" :
 /** Il periodo di fatturazione di un noleggio: "ogni mese", "ogni 3 mesi". */
 export const formatBillingPeriod = (months: number) => (months === 1 ? "ogni mese" : `ogni ${months} mesi`);
 
+const formatHourNumber = (hours: number) => hours.toLocaleString("it-IT", { maximumFractionDigits: 2 });
+
 /** Le ore all'italiana: "3,5 h", senza decimali inutili ("10 h") e con al massimo due cifre. */
-export const formatHours = (hours: number) => `${hours.toLocaleString("it-IT", { maximumFractionDigits: 2 })} h`;
+export const formatHours = (hours: number) => `${formatHourNumber(hours)} h`;
 
 type PackageTerms = { priceCents: number; period: AssistancePeriod; includedHours: number };
 
@@ -99,9 +101,7 @@ export const formatPackagePrice = ({ priceCents, period }: Pick<PackageTerms, "p
 
 /** Le ore incluse con il loro periodo: "20 ore al mese", "80 ore in 12 mesi". */
 export const formatPackageHours = ({ includedHours, period }: Pick<PackageTerms, "includedHours" | "period">) =>
-    `${includedHours.toLocaleString("it-IT", { maximumFractionDigits: 2 })} ore ${
-        period === "month" ? "al mese" : `in ${supportTermMonths} mesi`
-    }`;
+    `${formatHourNumber(includedHours)} ore ${period === "month" ? "al mese" : `in ${supportTermMonths} mesi`}`;
 
 /** La priorità d'intervento: la 1 è la più alta ("1 (massima)"), le altre solo il numero. */
 export const formatPackagePriority = (priority: number) => (priority === 1 ? "1 (massima)" : String(priority));

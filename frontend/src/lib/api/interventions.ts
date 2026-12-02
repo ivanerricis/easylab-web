@@ -171,4 +171,5 @@ export type InterventionStatsDto = {
     toInvoiceCount: number;
 };
 
-export const getInterventionStats = async () => (await api.get<InterventionStatsDto>("/interventions/stats")).data;
+export const getInterventionStats = async (signal?: AbortSignal) =>
+    (await api.get<InterventionStatsDto>("/interventions/stats", { signal })).data;

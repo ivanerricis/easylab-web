@@ -11,6 +11,7 @@ import {
 import type { AssistanceAlertKind, InterventionType } from "../db/schema";
 import { getLabConfig } from "../config/lab";
 import { getPackageInfo, type AssistancePackage, type AssistancePeriod } from "./assistancePackages";
+import { formatHourNumber, formatMonthLabel } from "./contractLabels";
 import { isEmailConfigured, sendEmail } from "./emailManager";
 import { recordNotification } from "./notificationManager";
 
@@ -68,11 +69,6 @@ const reachedKinds = (usedHours: number, includedHours: number): AssistanceAlert
     return kinds;
 };
 
-// Per esteso ("ottobre 2026"): sta dentro una frase. Il mese non ha fuso, come i giorni.
-const monthFormatter = new Intl.DateTimeFormat("it-IT", { month: "long", year: "numeric", timeZone: "UTC" });
-const formatMonth = (month: string) => monthFormatter.format(new Date(`${month}-01T00:00:00Z`));
-const formatHours = (hours: number) => hours.toLocaleString("it-IT", { maximumFractionDigits: 2 });
-
 type AlertContent = { subject: string; text: string; title: string; message: string };
 
 const buildAlertContent = (input: {
@@ -89,9 +85,9 @@ const buildAlertContent = (input: {
 }): AlertContent => {
     const { name, period } = getPackageInfo(input.package);
     const perContract = period === "contract";
-    const monthLabel = formatMonth(input.month);
-    const used = formatHours(input.usedHours);
-    const included = formatHours(input.includedHours);
+    const monthLabel = formatMonthLabel(input.month);
+    const used = formatHourNumber(input.usedHours);
+    const included = formatHourNumber(input.includedHours);
     const pack = `${name} da ${included} ore ${perContract ? "in 12 mesi" : "al mese"}`;
     const exhausted = input.kind === "exhausted";
     const devices = input.deviceNames.join(", ");
@@ -130,6 +126,10 @@ const buildAlertContent = (input: {
  * come notifica (stessa chiave = un solo avviso per contratto, periodo e soglia). Non lancia mai:
  * una notifica non riuscita non deve far fallire l'intervento che l'ha provocata. Sono email di
  * sistema, quindi non passano dal limite orario degli invii manuali (`emailSendRateLimit`).
+ *
+ * L'invio parte senza essere atteso, come l'avviso del disco (`systemStatus.alertLowDisk`): il
+ * salvataggio dell'intervento aspettava la risposta del server SMTP, e con il server spento i
+ * timeout di `emailManager` tenevano la richiesta appesa fino a circa 35 secondi.
  */
 const notifyThreshold = async (input: {
     kind: AssistanceAlertKind;
@@ -153,27 +153,28 @@ const notifyThreshold = async (input: {
             customerName: context.customerName ?? "",
             deviceNames: context.deviceNames,
         });
-        let failure: string;
+        const recordInApp = (failure: string) =>
+            recordNotification({
+                dedupeKey: `contract-hours-${input.contractId}-${input.month}-${input.kind}`,
+                severity: "warning",
+                title: content.title,
+                message: `${content.message} Email al fornitore ${context.providerName} non inviata: ${failure}.`,
+                link: `/contracts/${input.contractId}`,
+            });
 
         if (await isEmailConfigured()) {
-            try {
-                await sendEmail({ to: context.providerEmail, subject: content.subject, text: content.text });
-                return;
-            } catch (error) {
-                console.error("Impossibile inviare l'avviso delle ore di assistenza:", error);
-                failure = "invio non riuscito";
-            }
-        } else {
-            failure = "invio email non configurato";
+            void sendEmail({ to: context.providerEmail, subject: content.subject, text: content.text })
+                .catch((error: unknown) => {
+                    console.error("Impossibile inviare l'avviso delle ore di assistenza:", error);
+                    return recordInApp("invio non riuscito");
+                })
+                .catch((error: unknown) => {
+                    console.error("Impossibile notificare le ore di assistenza:", error);
+                });
+            return;
         }
 
-        await recordNotification({
-            dedupeKey: `contract-hours-${input.contractId}-${input.month}-${input.kind}`,
-            severity: "warning",
-            title: content.title,
-            message: `${content.message} Email al fornitore ${context.providerName} non inviata: ${failure}.`,
-            link: `/contracts/${input.contractId}`,
-        });
+        await recordInApp("invio email non configurato");
     } catch (error) {
         console.error("Impossibile notificare le ore di assistenza:", error);
     }

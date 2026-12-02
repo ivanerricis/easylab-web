@@ -2,6 +2,7 @@ import { startTransition, useCallback, useEffect, useRef, useState, type Depende
 import { toast } from "sonner";
 import { getApiErrorMessage } from "@/lib/api";
 import type { PaginatedResponse } from "@/lib/api/client";
+import { useLatestRequest } from "@/hooks/useLatestRequest";
 
 type UsePaginatedRowsOptions<TRow> = {
     /**
@@ -66,41 +67,18 @@ export const usePaginatedRows = <TRow>({
         onPageOutOfRangeRef.current = onPageOutOfRange;
     });
 
-    // Identifica la richiesta più recente: le risposte che arrivano dopo essere
-    // state superate da una richiesta più nuova vengono scartate, altrimenti una
-    // risposta lenta sovrascriverebbe la tabella con dati non più validi
-    // (visibile digitando in fretta nella ricerca).
-    const latestRequestIdRef = useRef(0);
-
-    /**
-     * Annulla per davvero la richiesta superata, invece di limitarsi a scartarne la
-     * risposta.
-     *
-     * La guardia sull'id qui sopra basta alla correttezza, ma non ferma il lavoro già
-     * avviato: digitando "mario" partivano cinque ricerche e il server le eseguiva tutte
-     * fino in fondo, comprese le quattro di cui nessuno avrebbe letto il risultato — e una
-     * ricerca libera sui report è, oggi, la query più cara dell'applicazione. Con l'abort
-     * la connessione viene chiusa e Postgres interrompe la query in corso.
-     *
-     * Viene annullata anche la richiesta ancora in volo allo smontaggio del componente:
-     * cambiare pagina mentre una lista sta caricando è il caso più comune di tutti.
-     */
-    const inFlightRef = useRef<AbortController | null>(null);
+    // Vale solo la richiesta più recente, e quella superata viene annullata: vedi `useLatestRequest`.
+    const startRequest = useLatestRequest();
 
     const reload = useCallback(async () => {
-        const requestId = latestRequestIdRef.current + 1;
-        latestRequestIdRef.current = requestId;
-
-        inFlightRef.current?.abort();
-        const controller = new AbortController();
-        inFlightRef.current = controller;
+        const request = startRequest();
 
         setIsLoading(true);
 
         try {
-            const response = await fetchRowsRef.current(controller.signal);
+            const response = await fetchRowsRef.current(request.signal);
 
-            if (requestId !== latestRequestIdRef.current) {
+            if (!request.isCurrent()) {
                 return;
             }
 
@@ -119,23 +97,19 @@ export const usePaginatedRows = <TRow>({
                 onPageOutOfRangeRef.current?.(response.totalPages);
             }
         } catch (error) {
-            // `signal.aborted` va controllato a parte e non basta l'id: la richiesta
-            // annullata allo smontaggio *è* ancora la più recente, quindi senza questo
-            // ramo l'annullamento verrebbe scambiato per un errore di rete e mostrerebbe
-            // un avviso rosso a chi ha semplicemente cambiato pagina.
-            if (controller.signal.aborted || requestId !== latestRequestIdRef.current) {
+            if (!request.isCurrent()) {
                 return;
             }
 
             setLoadError(errorMessageRef.current);
             toast.error(getApiErrorMessage(error, errorMessageRef.current));
         } finally {
-            if (!controller.signal.aborted && requestId === latestRequestIdRef.current) {
+            if (request.isCurrent()) {
                 setIsLoading(false);
                 setHasLoadedOnce(true);
             }
         }
-    }, []);
+    }, [startRequest]);
 
     useEffect(() => {
         startTransition(() => {
@@ -144,13 +118,6 @@ export const usePaginatedRows = <TRow>({
         // Le dipendenze sono fornite dal chiamante tramite queryKey.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, queryKey);
-
-    useEffect(
-        () => () => {
-            inFlightRef.current?.abort();
-        },
-        []
-    );
 
     return {
         rows,

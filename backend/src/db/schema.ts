@@ -94,6 +94,11 @@ export const reportTable = pgTable(
         index("report_issue_description_trgm_idx").using("gin", sql`${table.issueDescription} gin_trgm_ops`),
         index("report_service_description_trgm_idx").using("gin", sql`${table.serviceDescription} gin_trgm_ops`),
         index("report_created_at_idx").on(table.created_at),
+        // La lista dei report si apre sugli aperti, più recenti in cima: i chiusi crescono per
+        // sempre, gli aperti restano pochi. Parziale, così lista e conteggio leggono solo quelli.
+        index("report_open_created_at_idx")
+            .on(table.created_at.desc())
+            .where(sql`NOT ${table.closed}`),
         // Le due regole di dominio del report, prima scritte due volte ciascuna (una volta nello
         // zod dello schema di creazione o in un `if` a mano, una volta in un altro `if` a mano
         // sulla PUT, con la riga unione di corpo parziale e riga esistente). Un vincolo di riga
@@ -748,6 +753,11 @@ export const interventionTable = pgTable(
         index("intervention_status_idx").on(table.status),
         index("intervention_description_trgm_idx").using("gin", sql`${table.description} gin_trgm_ops`),
         index("intervention_created_at_idx").on(table.created_at),
+        // La card «Da fatturare» e il filtro `billing=to_invoice`: la stessa condizione di
+        // `toInvoiceCondition` (db/queries/intervention.ts), che altrimenti legge tutta la tabella.
+        index("intervention_to_invoice_idx")
+            .on(table.id)
+            .where(sql`${table.paid} AND ${table.toInvoice} AND NOT ${table.invoiced}`),
         // I valori ammessi di tipo e stato erano solo un tipo TypeScript: una scrittura diretta
         // poteva salvarne uno qualunque. Il CHECK li fa rispettare dal database
         // (0040_intervention_enum_english); `errorHandler.ts` traduce la violazione.

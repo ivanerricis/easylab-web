@@ -68,7 +68,7 @@ import {
 import { formatInterventionType } from "../services/interventionLabels";
 import { formatDateLabel, formatDayLabel, formatPhoneLabel } from "./formatting";
 import { idParamsSchema, listQuerySchema, sendListResponse } from "./crudRouter";
-import { validate } from "./validation";
+import { getIdParam, validate } from "./validation";
 
 const contractsRouter = Router();
 
@@ -385,7 +385,7 @@ const loadContractPrintData = async (id: number): Promise<ContractPrintData | nu
 };
 
 contractsRouter.get("/:id/print", validate({ params: idParamsSchema }), async (req, res) => {
-    const { id } = req.params as unknown as { id: number };
+    const id = getIdParam(req);
     const data = await loadContractPrintData(id);
 
     if (!data) {
@@ -404,7 +404,7 @@ contractsRouter.get("/:id/print", validate({ params: idParamsSchema }), async (r
 });
 
 contractsRouter.get("/:id/signed-contract", validate({ params: idParamsSchema }), async (req, res) => {
-    const { id } = req.params as unknown as { id: number };
+    const id = getIdParam(req);
     const content = (await getSignedContract(id)) ? await readSignedContractFile(id) : null;
 
     if (!content) {
@@ -423,7 +423,7 @@ contractsRouter.post(
     validate({ params: idParamsSchema }),
     signedContractUpload.single("file"),
     async (req, res) => {
-        const { id } = req.params as unknown as { id: number };
+        const id = getIdParam(req);
 
         if (!req.file) {
             res.status(400).json({ message: "Nessun file caricato" });
@@ -466,7 +466,7 @@ contractsRouter.delete(
     auditAs("eliminato contratto firmato"),
     validate({ params: idParamsSchema }),
     async (req, res) => {
-        const { id } = req.params as unknown as { id: number };
+        const id = getIdParam(req);
         const deleted = await deleteSignedContract(id);
 
         if (deleted.length === 0) {
@@ -486,7 +486,7 @@ contractsRouter.post(
     auditAs("inviato contratto firmato al cliente"),
     validate({ params: idParamsSchema }),
     async (req, res) => {
-        const { id } = req.params as unknown as { id: number };
+        const id = getIdParam(req);
 
         // Lo stesso contatore delle email degli interventi: vedi services/emailSendRateLimit.ts.
         if (!consumeEmailSendSlot(String(req.user?.id ?? "senza-utente"))) {
@@ -560,7 +560,7 @@ contractsRouter.post(
 );
 
 contractsRouter.get("/:id", validate({ params: idParamsSchema }), async (req, res) => {
-    const { id } = req.params as unknown as { id: number };
+    const id = getIdParam(req);
     const timeZone = await getAppTimeZone();
     const [contract] = await getContractById(id, timeZone);
 
@@ -620,7 +620,7 @@ contractsRouter.put(
     auditAs("modificato contratto"),
     validate({ params: idParamsSchema, body: contractUpdateBodySchema }),
     async (req, res) => {
-        const { id } = req.params as unknown as { id: number };
+        const id = getIdParam(req);
         const { assistance, deviceIds, ...data } = req.body as z.infer<typeof contractUpdateBodySchema>;
         const timeZone = await getAppTimeZone();
         const [current] = await getContractById(id, timeZone);
@@ -722,7 +722,7 @@ contractsRouter.delete(
     auditAs("eliminato contratto"),
     validate({ params: idParamsSchema }),
     async (req, res) => {
-        const { id } = req.params as unknown as { id: number };
+        const id = getIdParam(req);
         const deleted = await deleteContractById(id);
 
         if (deleted.length === 0) {

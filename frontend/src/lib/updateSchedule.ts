@@ -1,4 +1,4 @@
-import { formatDateISO } from "@/lib/utils";
+import { formatDateISO, timeFormatter } from "@/lib/utils";
 
 /**
  * Orario suggerito per un aggiornamento programmato: le 03:00. Non le 02:00, che è l'orario
@@ -34,7 +34,6 @@ export const toScheduleFields = (iso: string) => {
 
 const weekdayFormatter = new Intl.DateTimeFormat("it-IT", { weekday: "long" });
 const dayMonthFormatter = new Intl.DateTimeFormat("it-IT", { day: "2-digit", month: "2-digit" });
-const timeFormatter = new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit" });
 
 /** "giovedì 14/11 alle 03:00": per il riquadro e il banner. */
 export const formatScheduledMoment = (iso: string) => {

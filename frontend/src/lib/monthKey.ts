@@ -44,6 +44,10 @@ export const shiftMonthKey = (monthKey: string, deltaMonths: number) => {
     return getMonthKey(date);
 };
 
+// Creati una volta sola: il grafico degli incassi ne chiedeva due nuovi per ogni barra.
+const monthLabelFormatter = new Intl.DateTimeFormat("it-IT", { month: "long", year: "numeric" });
+const monthShortFormatter = new Intl.DateTimeFormat("it-IT", { month: "short" });
+
 /** "settembre 2026". Una chiave non valida torna com'è, invece di un "Invalid Date". */
 export const getMonthLabel = (monthKey: string) => {
     const parsed = parseMonthKey(monthKey);
@@ -52,19 +56,14 @@ export const getMonthLabel = (monthKey: string) => {
         return monthKey;
     }
 
-    return new Intl.DateTimeFormat("it-IT", {
-        month: "long",
-        year: "numeric",
-    }).format(new Date(parsed.year, parsed.month - 1, 1));
+    return monthLabelFormatter.format(new Date(parsed.year, parsed.month - 1, 1));
 };
 
 /** "set", sotto le barre del grafico degli incassi. */
 export const getMonthShortLabel = (monthKey: string) => {
     const [yearPart, monthPart] = monthKey.split("-");
 
-    return new Intl.DateTimeFormat("it-IT", { month: "short" }).format(
-        new Date(Number(yearPart), Number(monthPart) - 1, 1)
-    );
+    return monthShortFormatter.format(new Date(Number(yearPart), Number(monthPart) - 1, 1));
 };
 
 /**

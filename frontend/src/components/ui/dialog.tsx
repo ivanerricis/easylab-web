@@ -50,12 +50,17 @@ function DialogContent({
     // Qui si ricorda l'elemento che aveva il focus all'apertura e ci si torna, se esiste ancora.
     // Si legge in `onOpenAutoFocus`, che Radix chiama prima di spostare il focus nel dialogo, e
     // non al render: questo componente si disegna anche a dialogo chiuso, e al primo render il
-    // focus era ancora sul `body`. Se l'elemento nel frattempo è sparito (una voce di un menu
-    // che si è chiuso) resta il comportamento di Radix.
+    // focus era ancora sul `body`. Se il focus è su una voce di menu (il dialogo l'ha aperto il
+    // menu ⋯ di una riga) ci si ricorda del pulsante che ha aperto il menu: la voce sparisce con
+    // il menu, e da quando i menu non sono più modali (vedi `DropdownMenu`) il focus all'apertura
+    // del dialogo è ancora lì. Radix lega il menu al suo pulsante con `aria-labelledby`. Se
+    // l'elemento nel frattempo è sparito resta il comportamento di Radix.
     const returnFocusRef = React.useRef<Element | null>(null);
 
     const handleOpenAutoFocus = (event: Event) => {
-        returnFocusRef.current = document.activeElement;
+        const active = document.activeElement;
+        const menuTriggerId = active?.closest('[role="menu"]')?.getAttribute("aria-labelledby");
+        returnFocusRef.current = (menuTriggerId && document.getElementById(menuTriggerId)) || active;
         onOpenAutoFocus?.(event);
     };
 

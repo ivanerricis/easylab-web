@@ -1,7 +1,7 @@
 import { startTransition, useEffect, useState } from "react";
 import type { ChangeEvent } from "react";
 import { toast } from "sonner";
-import { RotateCcw, Save } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,6 +11,7 @@ import { fieldErrorId, fieldProps } from "@/lib/formField";
 import { phoneNumberError } from "@/lib/phone";
 import {
     SettingsActions,
+    SettingsUnsavedBar,
     SettingsCard,
     SettingsField,
     SettingsFieldRow,
@@ -96,28 +97,29 @@ type Props = {
 
 const CompanySettingsPanel = ({ onDirtyChange }: Props) => {
     // Il DTO dell'azienda ha gli stessi campi del modulo: nessuna conversione.
-    const { formValues, setFormValues, isDirty, isLoading, isSaving, errors, setErrors, handleSave } = useSettingsForm({
-        load: getCompanySettings,
-        save: (values) =>
-            updateCompanySettings({
-                name: values.name.trim(),
-                email: values.email.trim(),
-                address: values.address.trim(),
-                phone: values.phone.trim(),
-                // Mai null qui: la validazione ha già respinto un fuso vuoto o sconosciuto.
-                timeZone: selectedTimeZoneOf(values) ?? values.timeZone,
-            }),
-        toForm: (settings) => settings,
-        defaultValues: defaultForm,
-        validate: validateCompanyForm,
-        fieldOrder: companyFieldOrder,
-        onDirtyChange,
-        messages: {
-            loadError: "Impossibile caricare i dati dell'azienda",
-            saveError: "Impossibile salvare i dati dell'azienda",
-            saved: "Dati azienda salvati",
-        },
-    });
+    const { formValues, setFormValues, isDirty, discardChanges, isLoading, isSaving, errors, setErrors, handleSave } =
+        useSettingsForm({
+            load: getCompanySettings,
+            save: (values) =>
+                updateCompanySettings({
+                    name: values.name.trim(),
+                    email: values.email.trim(),
+                    address: values.address.trim(),
+                    phone: values.phone.trim(),
+                    // Mai null qui: la validazione ha già respinto un fuso vuoto o sconosciuto.
+                    timeZone: selectedTimeZoneOf(values) ?? values.timeZone,
+                }),
+            toForm: (settings) => settings,
+            defaultValues: defaultForm,
+            validate: validateCompanyForm,
+            fieldOrder: companyFieldOrder,
+            onDirtyChange,
+            messages: {
+                loadError: "Impossibile caricare i dati dell'azienda",
+                saveError: "Impossibile salvare i dati dell'azienda",
+                saved: "Dati azienda salvati",
+            },
+        });
     // L'errore del logo sta a parte: non c'entra con "Salva", che non deve cancellarlo.
     const [logoError, setLogoError] = useState<string>();
 
@@ -324,17 +326,6 @@ const CompanySettingsPanel = ({ onDirtyChange }: Props) => {
                                 date su PDF ed email, orario dei backup automatici.
                             </p>
                         </SettingsGroup>
-
-                        <SettingsActions>
-                            <Button
-                                type="button"
-                                disabled={isSaving || isLoading || !isDirty}
-                                onClick={() => void handleSave()}
-                            >
-                                <Save className="size-4" />
-                                {isSaving ? "Salvataggio..." : "Salva"}
-                            </Button>
-                        </SettingsActions>
                     </>
                 )}
             </SettingsCard>
@@ -418,6 +409,12 @@ const CompanySettingsPanel = ({ onDirtyChange }: Props) => {
                     </div>
                 )}
             </SettingsCard>
+            <SettingsUnsavedBar
+                isDirty={isDirty}
+                isSaving={isSaving}
+                onSave={() => void handleSave()}
+                onDiscard={discardChanges}
+            />
         </SettingsSection>
     );
 };

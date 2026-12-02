@@ -503,7 +503,9 @@ const SettingsPage = () => {
             {/* Niente bordo né sfondo attorno alla sezione: le card delle impostazioni stanno
                 direttamente sulla pagina, come le DetailSection delle schede. Prima erano una
                 scatola (sezione) nella scatola (card) nella scatola (riquadro). */}
-            <section className={cn("@container min-w-0 flex-1 overflow-y-auto", !hasSectionInUrl && "max-xl:hidden")}>
+            <section
+                className={cn("@container min-w-0 flex-1 xl:overflow-y-auto", !hasSectionInUrl && "max-xl:hidden")}
+            >
                 <Suspense fallback={<SettingsSectionSkeleton />}>{sectionContent[activeSection]}</Suspense>
             </section>
 

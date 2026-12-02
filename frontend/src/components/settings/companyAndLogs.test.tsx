@@ -108,16 +108,18 @@ describe("CompanySettingsPanel", () => {
 
     it("salva i dati ripuliti e torna pulito", async () => {
         await renderPanel();
-        const save = screen.getByRole("button", { name: "Salva" });
-        expect(save).toBeDisabled();
+        // "Salva" sta nella barra delle modifiche, che compare solo con qualcosa da salvare.
+        expect(screen.queryByRole("button", { name: "Salva" })).not.toBeInTheDocument();
 
         await userEvent.type(screen.getByLabelText(/^Nome/), "  ");
-        await userEvent.click(save);
+        await userEvent.click(screen.getByRole("button", { name: "Salva" }));
 
         await waitFor(() => {
             expect(api.updateCompanySettings).toHaveBeenCalledWith(company);
         });
-        expect(save).toBeDisabled();
+        await waitFor(() => {
+            expect(screen.queryByRole("region", { name: "Modifiche non salvate" })).not.toBeInTheDocument();
+        });
     });
 
     /** La pagina Impostazioni lo usa per chiedere prima di lasciare la sezione. */

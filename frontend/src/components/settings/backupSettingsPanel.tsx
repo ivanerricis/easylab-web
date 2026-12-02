@@ -1,4 +1,4 @@
-import { SettingsSection } from "@/components/settings/settingsUi";
+import { SettingsSection, SettingsUnsavedBar } from "@/components/settings/settingsUi";
 import BackupConfigurationCard from "./backup/backupConfigurationCard";
 import BackupKeyDialog from "./backup/backupKeyDialog";
 import BackupRestoreCard from "./backup/backupRestoreCard";
@@ -28,6 +28,13 @@ const BackupSettingsPanel = ({ onDirtyChange }: Props) => {
             <BackupRestoreCard panel={panel} />
             <BackupRestoreDialog panel={panel} />
             <BackupKeyDialog panel={panel} />
+            <SettingsUnsavedBar
+                isDirty={panel.isDirty}
+                isSaving={panel.isSaving}
+                disabled={panel.isRunningBackup}
+                onSave={() => void panel.handleSave()}
+                onDiscard={panel.discardChanges}
+            />
         </SettingsSection>
     );
 };

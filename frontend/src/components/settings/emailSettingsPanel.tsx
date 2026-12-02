@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { Eye, EyeOff, Save, Send } from "lucide-react";
+import { Eye, EyeOff, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { FieldError, RequiredMark } from "@/components/form-field";
 import {
     SettingsActions,
+    SettingsUnsavedBar,
     SettingsCard,
     SettingsField,
     SettingsFieldRow,
@@ -125,6 +126,7 @@ const EmailSettingsPanel = ({ onDirtyChange }: Props) => {
         formValues,
         setFormValues,
         isDirty,
+        discardChanges,
         isLoading,
         isSaving,
         errors,
@@ -474,18 +476,16 @@ const EmailSettingsPanel = ({ onDirtyChange }: Props) => {
                                 <Send className="size-4" />
                                 {isTesting ? "Invio email di test..." : "Testa connessione"}
                             </Button>
-                            <Button
-                                type="button"
-                                disabled={isSaving || isLoading || !isDirty}
-                                onClick={() => void handleSave()}
-                            >
-                                <Save className="size-4" />
-                                {isSaving ? "Salvataggio..." : "Salva"}
-                            </Button>
                         </SettingsActions>
                     </>
                 )}
             </SettingsCard>
+            <SettingsUnsavedBar
+                isDirty={isDirty}
+                isSaving={isSaving}
+                onSave={() => void handleSave()}
+                onDiscard={discardChanges}
+            />
         </SettingsSection>
     );
 };

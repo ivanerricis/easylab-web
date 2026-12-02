@@ -135,6 +135,12 @@ export const useSettingsForm = <TDto, TForm extends object, TField extends strin
         }
     };
 
+    /** Riporta il modulo all'ultimo stato salvato: il pulsante "Annulla" della barra delle modifiche. */
+    const discardChanges = () => {
+        setFormValues(savedValues);
+        setErrors({});
+    };
+
     return {
         /** L'ultima risposta del server, `null` finché non ne è arrivata una. */
         data,
@@ -143,6 +149,7 @@ export const useSettingsForm = <TDto, TForm extends object, TField extends strin
         setFormValues,
         savedValues,
         isDirty,
+        discardChanges,
         isLoading,
         isSaving,
         errors,

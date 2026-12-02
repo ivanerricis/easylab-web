@@ -27,6 +27,8 @@ import {
 import { SettingsSectionSkeleton } from "./settings-skeleton";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/components/use-auth";
+import StatusBadge from "@/components/status-badge";
+import { useSettingsSectionBadges, type SettingsSectionBadges } from "./useSettingsSectionBadges";
 
 // Una sezione alla volta, caricata quando la si apre: chi entra in Impostazioni per cambiare
 // il tema non deve scaricare backup, log, utenti e SMTP, e i non amministratori quelle
@@ -189,6 +191,25 @@ const getInternalLinkTarget = (event: MouseEvent) => {
     return url.origin === window.location.origin ? `${url.pathname}${url.search}${url.hash}` : null;
 };
 
+/** L'etichetta di stato di una voce del menu, se la sezione ne ha una (vedi `useSettingsSectionBadges`). */
+const SectionBadge = ({
+    badges,
+    section,
+    className,
+}: {
+    badges: SettingsSectionBadges;
+    section: SettingsSectionKey;
+    className?: string;
+}) => {
+    const badge = (badges as Partial<Record<SettingsSectionKey, SettingsSectionBadges["backup"]>>)[section];
+
+    return badge ? (
+        <StatusBadge color={badge.color} className={className}>
+            {badge.label}
+        </StatusBadge>
+    ) : null;
+};
+
 const SettingsPage = () => {
     useDocumentTitle("Impostazioni");
     const { user } = useAuth();
@@ -208,6 +229,8 @@ const SettingsPage = () => {
         .filter((group) => group.sections.length > 0);
     const navigate = useNavigate();
     const location = useLocation();
+    // Ricaricati a ogni cambio di sezione e al ritorno all'elenco: vedi `useSettingsSectionBadges`.
+    const sectionBadges = useSettingsSectionBadges(Boolean(user?.isAdmin), hasSectionInUrl ? activeSection : "");
 
     // Azienda, Email e Backup si salvano con un pulsante: finché il modulo è diverso da quanto
     // salvato, la sezione lo dice qui. Prima quello stato serviva solo ad abilitare "Salva", e
@@ -400,7 +423,10 @@ const SettingsPage = () => {
                                                     <Icon className="size-5" />
                                                 </span>
                                                 <span className="grid min-w-0 flex-1 gap-0.5">
-                                                    <span className="font-semibold">{section.label}</span>
+                                                    <span className="flex flex-wrap items-center gap-2">
+                                                        <span className="font-semibold">{section.label}</span>
+                                                        <SectionBadge badges={sectionBadges} section={section.key} />
+                                                    </span>
                                                     <span className="text-sm text-muted-foreground">
                                                         {section.description}
                                                     </span>
@@ -459,6 +485,11 @@ const SettingsPage = () => {
                                             >
                                                 <Icon className="size-4 shrink-0" />
                                                 {section.label}
+                                                <SectionBadge
+                                                    badges={sectionBadges}
+                                                    section={section.key}
+                                                    className="ml-auto"
+                                                />
                                             </button>
                                         </li>
                                     );

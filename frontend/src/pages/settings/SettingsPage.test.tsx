@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Le sezioni hanno i loro test: qui ciascuna è un titolo, per vedere quale compare.
 vi.mock("@/components/settings/themeSettingsSection", () => ({ default: () => <h2>Sezione tema</h2> }));
@@ -23,6 +23,22 @@ vi.mock("@/components/settings/backupSettingsPanel", () => ({ default: () => <h2
 vi.mock("@/components/settings/systemSettingsPanel", () => ({ default: () => <h2>Sezione sistema</h2> }));
 vi.mock("@/components/settings/updateSettingsPanel", () => ({ default: () => <h2>Sezione aggiornamenti</h2> }));
 vi.mock("@/components/settings/logsSettingsPanel", () => ({ default: () => <h2>Sezione log</h2> }));
+
+// Le etichette di stato del menu (`useSettingsSectionBadges`): di serie nessuna.
+const badgeApi = vi.hoisted(() => ({
+    getBackupSettings: vi.fn(),
+    getSystemStatus: vi.fn(),
+    getUpdateInfo: vi.fn(),
+}));
+vi.mock("@/lib/api/settings", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/lib/api/settings")>()),
+    getBackupSettings: badgeApi.getBackupSettings,
+    getSystemStatus: badgeApi.getSystemStatus,
+}));
+vi.mock("@/lib/api/system", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/lib/api/system")>()),
+    getUpdateInfo: badgeApi.getUpdateInfo,
+}));
 
 import { Link } from "react-router-dom";
 import { AuthProviderContext, initialAuthProviderState } from "@/components/auth-provider-context";
@@ -61,6 +77,12 @@ const sectionButtons = () =>
         .map((button) => button.textContent);
 
 describe("SettingsPage", () => {
+    beforeEach(() => {
+        badgeApi.getBackupSettings.mockResolvedValue({ lastRunStatus: "success" });
+        badgeApi.getSystemStatus.mockResolvedValue({ disks: [] });
+        badgeApi.getUpdateInfo.mockResolvedValue({ updateAvailable: false, remoteVersion: null });
+    });
+
     it("apre il tema di default", async () => {
         renderPage("/settings", user);
 
@@ -259,5 +281,31 @@ describe("SettingsPage: modifiche non salvate", () => {
         await userEvent.click(screen.getByRole("button", { name: "Chiudi senza salvare" }));
 
         expect(currentLocation().params.section).toBeUndefined();
+    });
+
+    it("mostra nel menu backup fallito, disco quasi pieno e versione nuova", async () => {
+        badgeApi.getBackupSettings.mockResolvedValue({ lastRunStatus: "failed" });
+        badgeApi.getSystemStatus.mockResolvedValue({
+            disks: [
+                { key: "data", low: true, usedBytes: 92, totalBytes: 100 },
+                { key: "backups", low: false, usedBytes: 10, totalBytes: 100 },
+            ],
+        });
+        badgeApi.getUpdateInfo.mockResolvedValue({ updateAvailable: true, remoteVersion: "v1.3.3" });
+        renderPage("/settings?section=theme", admin);
+
+        const menu = within(screen.getByRole("navigation", { name: "Sezioni delle impostazioni" }));
+        expect(await menu.findByRole("button", { name: /Backup.*Fallito/ })).toBeInTheDocument();
+        expect(menu.getByRole("button", { name: /Sistema.*Disco 92%/ })).toBeInTheDocument();
+        expect(menu.getByRole("button", { name: /Aggiornamenti.*v1\.3\.3/ })).toBeInTheDocument();
+    });
+
+    it("a chi non è amministratore non chiede lo stato di backup e disco", async () => {
+        renderPage("/settings", user);
+        await screen.findByRole("heading", { name: "Sezione tema" });
+
+        expect(badgeApi.getUpdateInfo).toHaveBeenCalled();
+        expect(badgeApi.getBackupSettings).not.toHaveBeenCalled();
+        expect(badgeApi.getSystemStatus).not.toHaveBeenCalled();
     });
 });

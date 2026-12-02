@@ -4,8 +4,17 @@ import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import { cn } from "@/lib/utils";
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
 
-function DropdownMenu({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
-    return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
+/**
+ * Non modale di serie (`modal = false`). In modalità modale Radix, all'apertura, mette
+ * `pointer-events: none` sul body, `aria-hidden` su tutto il resto della pagina e blocca lo
+ * scorrimento: tre modifiche che toccano l'intera pagina, che il posizionamento del menu e il focus
+ * sulla prima voce costringevano subito a ricalcolare, due volte. Erano 80-130 ms di blocco fra il
+ * clic e il menu (quasi un secondo con la CPU rallentata 4 volte). Senza modale il menu compare
+ * subito, si chiude comunque con un clic fuori o con Esc, e un clic su un altro pulsante che apre
+ * un menu apre direttamente quello. Chi vuole il comportamento modale passa `modal`.
+ */
+function DropdownMenu({ modal = false, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
+    return <DropdownMenuPrimitive.Root modal={modal} data-slot="dropdown-menu" {...props} />;
 }
 
 function DropdownMenuPortal({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Portal>) {

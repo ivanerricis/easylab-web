@@ -1,5 +1,9 @@
 import * as React from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
+// Le stesse copie che usa Radix (versione fissa in `package.json`, uguale a quella che
+// `@radix-ui/react-dialog` dichiara): la pila dei `FocusScope` e i contatori di `hideOthers` sono
+// a livello di modulo, e con due copie i dialoghi annidati e le `Select` non si passerebbero più il
+// focus a vicenda.
 import { FocusScope } from "@radix-ui/react-focus-scope";
 import { hideOthers } from "aria-hidden";
 

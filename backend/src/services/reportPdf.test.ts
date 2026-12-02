@@ -238,19 +238,21 @@ describe("createReportPdfBuffer", () => {
         expect(serialized).toContain(formatEuroLikeTheService(45.5));
     });
 
-    it("valorizza il riquadro AVVISATO solo quando il report lo segnala, senza toccare le altre spunte", async () => {
-        // dataBackup e charger restano false in entrambi i casi: l'unico "Sì" possibile
-        // nel documento e' quello del riquadro AVVISATO, che compare una sola volta
-        // (non e' duplicato come le altre sezioni stampate due volte sul foglio).
-        // Accentato (`formatYesNo` di reportLabels.ts): prima questo file scriveva "Si" senza
-        // accento, unico fra i generatori di PDF/CSV del progetto a farlo (vedi Q3 nel CHANGELOG).
+    it("segna il riquadro AVVISATO con una spunta solo quando il report lo segnala", async () => {
+        // La spunta e' un SVG (il Roboto dei PDF non ha il carattere ✓) e compare una sola volta:
+        // il riquadro AVVISATO non e' duplicato come le altre sezioni stampate due volte sul foglio.
+        // Prima ci si scriveva "Sì": ora nel documento non ce n'e' nessuno, con o senza avviso
+        // (dataBackup e charger restano false in entrambi i casi).
         const nonAvvisato = JSON.stringify(await captureFinalReportDoc(buildReport({ alerted: false })));
         const avvisato = JSON.stringify(await captureFinalReportDoc(buildReport({ alerted: true })));
 
+        const countCheck = (json: string) => (json.match(/M4\.5 12\.5l5 5 10-11/g) ?? []).length;
         const countSi = (json: string) => (json.match(/"text":"Sì"/g) ?? []).length;
 
+        expect(countCheck(nonAvvisato)).toBe(0);
+        expect(countCheck(avvisato)).toBe(1);
         expect(countSi(nonAvvisato)).toBe(0);
-        expect(countSi(avvisato)).toBe(1);
+        expect(countSi(avvisato)).toBe(0);
     });
 });
 

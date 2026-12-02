@@ -67,9 +67,8 @@ describe("StatusColorsCard", () => {
 
         expect(updateStatusColorSettings).toHaveBeenCalledWith({ "intervention.toInvoice": "violet" });
         await waitFor(() => expect(within(group("Da fatturare")).getByRole("radio", { name: "Viola" })).toBeChecked());
-        // La legenda sotto il gruppo Interventi prende il colore dalla stessa scelta.
-        const legend = screen.getAllByRole("list", { name: "Legenda dei colori" })[0];
-        expect(within(legend).getByText("Da fatturare").querySelector("span")?.className).toContain("bg-status-violet");
+        // La riga d'esempio della voce prende il colore dalla stessa scelta.
+        expect(group("Da fatturare").closest("tr")).toHaveAttribute("data-status-color", "violet");
     });
 
     it("se il salvataggio fallisce torna al colore di prima e lo dice", async () => {

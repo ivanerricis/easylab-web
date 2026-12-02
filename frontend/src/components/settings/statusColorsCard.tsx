@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Check, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
-import { SettingsCard, SettingsGroup } from "@/components/settings/settingsUi";
-import StatusLegend from "@/components/status-legend";
+import { SettingsCard } from "@/components/settings/settingsUi";
 import { useStatusColors } from "@/components/status-colors-context";
 import { useAuth } from "@/components/use-auth";
 import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { updateStatusColorSettings } from "@/lib/api/settings";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import {
@@ -64,8 +64,8 @@ const SwatchPicker = ({
 
 /**
  * I colori di stato di interventi, report e contratti. Li sceglie l'amministratore e valgono per
- * tutti; gli altri utenti vedono la scelta ma non la cambiano. Ogni modifica si salva subito: la
- * legenda sotto ogni gruppo è la stessa che compare sopra le tabelle, quindi è anche l'anteprima.
+ * tutti; gli altri utenti vedono la scelta ma non la cambiano. Ogni modifica si salva subito, e
+ * la riga d'esempio di ogni voce cambia colore insieme alle tabelle.
  */
 const StatusColorsCard = () => {
     const { user } = useAuth();
@@ -99,7 +99,7 @@ const StatusColorsCard = () => {
             title="Colori di stato"
             description={
                 canEdit
-                    ? "Il colore di ogni stato di interventi, report e contratti, per tutti gli utenti."
+                    ? "Il colore delle righe di interventi, report e contratti, per tutti gli utenti."
                     : "I colori degli stati, scelti dall'amministratore. Qui si possono solo vedere."
             }
             action={
@@ -116,27 +116,37 @@ const StatusColorsCard = () => {
                 ) : undefined
             }
         >
+            {/* Ogni voce è una riga vera delle tabelle (stessi `data-status-color` e
+                `data-status-cell`): si vede subito come apparirà, anche con il livello scelto in
+                "Colore delle righe". Prima c'erano solo i pallini e, sotto, una legenda: per gli
+                interventi non si capiva quale riga stesse cambiando. */}
             <div className="grid gap-4">
                 {groups.map((group) => (
-                    <SettingsGroup key={group.title} title={group.title}>
-                        <div className="grid gap-3">
-                            {group.legend.map((item) => (
-                                <div
-                                    key={item.key}
-                                    className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
-                                >
-                                    <span className="text-sm">{item.label}</span>
-                                    <SwatchPicker
-                                        label={item.label}
-                                        value={colors[item.key]}
-                                        disabled={!canEdit || isSaving}
-                                        onChange={(color) => handleChange(item.key, color)}
-                                    />
-                                </div>
-                            ))}
-                        </div>
-                        <StatusLegend items={group.legend} className="mt-3 border-t pt-3" />
-                    </SettingsGroup>
+                    <div key={group.title} className="grid gap-2">
+                        <p className="text-sm font-semibold">{group.title}</p>
+                        <Table aria-label={`Colori di stato: ${group.title}`} className="bg-card">
+                            <TableBody>
+                                {group.legend.map((item, index) => (
+                                    <TableRow key={item.key} data-status-color={colors[item.key]}>
+                                        <TableCell className="w-12 align-middle" data-status-cell="">
+                                            {index + 1}
+                                        </TableCell>
+                                        <TableCell className="whitespace-normal">
+                                            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                                                <span>{item.label}</span>
+                                                <SwatchPicker
+                                                    label={item.label}
+                                                    value={colors[item.key]}
+                                                    disabled={!canEdit || isSaving}
+                                                    onChange={(color) => handleChange(item.key, color)}
+                                                />
+                                            </div>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </div>
                 ))}
             </div>
         </SettingsCard>

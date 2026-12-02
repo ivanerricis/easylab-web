@@ -18,31 +18,15 @@ const renderSection = () =>
         </ThemeProvider>
     );
 
-/** Il riquadro con quel titolo: etichette come "Normale" compaiono in più riquadri. */
-const card = (title: string) => {
-    const element = screen.getByText(title).closest<HTMLElement>('[data-slot="card"]');
+/**
+ * La voce di una scelta: ogni scelta è un gruppo di radio (`SegmentedControl`, o i pallini del
+ * colore principale) con il nome della riga. Etichette come "Normale" compaiono in più gruppi.
+ */
+const option = (group: string, label: string) =>
+    within(screen.getByRole("radiogroup", { name: group })).getByRole("radio", { name: label });
 
-    if (!element) {
-        throw new Error(`Riquadro "${title}" non trovato`);
-    }
-
-    return within(element);
-};
-
-// Dal testo esatto dell'etichetta al suo pulsante: il nome accessibile unisce etichetta,
-// descrizione e anteprima ("AaMedio…") senza spazi, quindi non si presta a una ricerca per nome.
-const option = (cardTitle: string, label: string) => {
-    const button = card(cardTitle).getByText(label, { exact: true }).closest("button");
-
-    if (!button) {
-        throw new Error(`Voce "${label}" non trovata in "${cardTitle}"`);
-    }
-
-    return button;
-};
-
-/** La voce attiva è l'unica con il bordo evidenziato. */
-const isHighlighted = (button: HTMLElement) => button.className.includes("border-primary ");
+/** La voce attiva è l'unica con `aria-checked`. */
+const isHighlighted = (radio: HTMLElement) => radio.getAttribute("aria-checked") === "true";
 
 beforeEach(() => {
     localStorage.clear();
@@ -59,9 +43,9 @@ describe("ThemeSettingsSection", () => {
 
         expect(isHighlighted(option("Modalità", "Sistema"))).toBe(true);
         expect(isHighlighted(option("Colore principale", "Predefinito"))).toBe(true);
-        expect(isHighlighted(option("Raggio degli angoli", "Normale"))).toBe(true);
-        expect(isHighlighted(option("Righe delle tabelle", "Cella ID"))).toBe(true);
-        expect(isHighlighted(option("Densità tabelle", "Normale"))).toBe(true);
+        expect(isHighlighted(option("Angoli", "Normale"))).toBe(true);
+        expect(isHighlighted(option("Colore delle righe", "Cella ID"))).toBe(true);
+        expect(isHighlighted(option("Densità", "Normale"))).toBe(true);
         expect(isHighlighted(option("Dimensione testo", "Medio"))).toBe(true);
     });
 
@@ -78,9 +62,9 @@ describe("ThemeSettingsSection", () => {
         expect(isHighlighted(option("Modalità", "Scuro"))).toBe(true);
         expect(isHighlighted(option("Colore principale", "Bosco"))).toBe(true);
         expect(isHighlighted(option("Colore principale", "Predefinito"))).toBe(false);
-        expect(isHighlighted(option("Raggio degli angoli", "Arrotondato"))).toBe(true);
-        expect(isHighlighted(option("Righe delle tabelle", "Tenue"))).toBe(true);
-        expect(isHighlighted(option("Densità tabelle", "Compatta"))).toBe(true);
+        expect(isHighlighted(option("Angoli", "Arrotondato"))).toBe(true);
+        expect(isHighlighted(option("Colore delle righe", "Tenue"))).toBe(true);
+        expect(isHighlighted(option("Densità", "Compatta"))).toBe(true);
         expect(isHighlighted(option("Dimensione testo", "Grande"))).toBe(true);
         expect(root.style.getPropertyValue("--primary")).toBe("#2F855A");
     });
@@ -125,11 +109,11 @@ describe("ThemeSettingsSection", () => {
     it("il raggio degli angoli cambia la variabile --radius", async () => {
         renderSection();
 
-        await userEvent.click(option("Raggio degli angoli", "Squadrato"));
+        await userEvent.click(option("Angoli", "Squadrato"));
         expect(root.style.getPropertyValue("--radius")).toBe("0.125rem");
         expect(localStorage.getItem("easylab-web-corner-radius")).toBe("square");
 
-        await userEvent.click(option("Raggio degli angoli", "Normale"));
+        await userEvent.click(option("Angoli", "Normale"));
         expect(root.style.getPropertyValue("--radius")).toBe("");
         expect(localStorage.getItem("easylab-web-corner-radius")).toBeNull();
     });
@@ -137,11 +121,11 @@ describe("ThemeSettingsSection", () => {
     it("l'intensità delle righe marca la radice e l'anteprima mostra i quattro colori", async () => {
         renderSection();
 
-        await userEvent.click(option("Righe delle tabelle", "Intensa"));
+        await userEvent.click(option("Colore delle righe", "Intensa"));
 
         expect(root.getAttribute("data-table-row-intensity")).toBe("strong");
         expect(localStorage.getItem("easylab-web-table-row-intensity")).toBe("strong");
-        const previewRows = card("Righe delle tabelle").getAllByRole("row");
+        const previewRows = within(screen.getByRole("table", { name: "Anteprima delle righe" })).getAllByRole("row");
         expect(previewRows.map((row) => row.getAttribute("data-status-color"))).toEqual([
             "red",
             "blue",
@@ -155,7 +139,7 @@ describe("ThemeSettingsSection", () => {
     it("densità e dimensione del testo passano da attributi sulla radice", async () => {
         renderSection();
 
-        await userEvent.click(option("Densità tabelle", "Comoda"));
+        await userEvent.click(option("Densità", "Comoda"));
         await userEvent.click(option("Dimensione testo", "Piccolo"));
 
         expect(root.getAttribute("data-table-density")).toBe("comfortable");
@@ -163,7 +147,7 @@ describe("ThemeSettingsSection", () => {
         expect(localStorage.getItem("easylab-web-table-density")).toBe("comfortable");
         expect(localStorage.getItem("easylab-web-font-size")).toBe("sm");
 
-        await userEvent.click(option("Densità tabelle", "Normale"));
+        await userEvent.click(option("Densità", "Normale"));
         await userEvent.click(option("Dimensione testo", "Medio"));
 
         expect(root.hasAttribute("data-table-density")).toBe(false);
@@ -175,17 +159,17 @@ describe("ThemeSettingsSection", () => {
         renderSection();
 
         await userEvent.click(option("Colore principale", "Mattone"));
-        await userEvent.click(option("Raggio degli angoli", "Squadrato"));
-        await userEvent.click(option("Righe delle tabelle", "Intensa"));
-        await userEvent.click(option("Densità tabelle", "Comoda"));
+        await userEvent.click(option("Angoli", "Squadrato"));
+        await userEvent.click(option("Colore delle righe", "Intensa"));
+        await userEvent.click(option("Densità", "Comoda"));
         await userEvent.click(option("Dimensione testo", "Piccolo"));
 
         await userEvent.click(screen.getByRole("button", { name: "Ripristina predefiniti" }));
 
         expect(isHighlighted(option("Colore principale", "Predefinito"))).toBe(true);
-        expect(isHighlighted(option("Raggio degli angoli", "Normale"))).toBe(true);
-        expect(isHighlighted(option("Righe delle tabelle", "Cella ID"))).toBe(true);
-        expect(isHighlighted(option("Densità tabelle", "Normale"))).toBe(true);
+        expect(isHighlighted(option("Angoli", "Normale"))).toBe(true);
+        expect(isHighlighted(option("Colore delle righe", "Cella ID"))).toBe(true);
+        expect(isHighlighted(option("Densità", "Normale"))).toBe(true);
         expect(isHighlighted(option("Dimensione testo", "Medio"))).toBe(true);
         expect(localStorage.getItem("easylab-web-theme-accent")).toBeNull();
         expect(localStorage.getItem("easylab-web-corner-radius")).toBeNull();

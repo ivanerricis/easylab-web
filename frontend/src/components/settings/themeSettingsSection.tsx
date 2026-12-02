@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
-import { Computer, Moon, RotateCcw, Sun } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Check, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import StatusColorsCard from "@/components/settings/statusColorsCard";
-import { SettingsCard, SettingsGroup, SettingsSection } from "@/components/settings/settingsUi";
+import SegmentedControl from "@/components/segmented-control";
+import { SettingsCard, SettingsSection } from "@/components/settings/settingsUi";
 import { useStatusColors } from "@/components/status-colors-context";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { useTheme } from "@/components/use-theme";
@@ -22,92 +23,45 @@ import {
     tableRowIntensities,
     themeAccentPresets,
     type AppearancePreferenceName,
-    type FontSizeKey,
-    type TableDensityKey,
-    type TableRowIntensityKey,
 } from "@/lib/theme";
 import { cn, modifierKey } from "@/lib/utils";
-
-type ModeOption = {
-    value: "light" | "dark" | "system";
-    label: string;
-    description: string;
-    icon: typeof Sun;
-};
 
 // Le righe d'anteprima riusano la legenda dei colori degli interventi (`lib/statusLegends.ts`)
 // invece di riscriverli: una modifica a etichette o colori scelti si vede anche qui.
 
-const modeOptions: ModeOption[] = [
-    { value: "light", label: "Chiaro", description: "Interfaccia luminosa e pulita.", icon: Sun },
-    { value: "dark", label: "Scuro", description: "Interfaccia più riposante.", icon: Moon },
-    { value: "system", label: "Sistema", description: "Segue le impostazioni del sistema.", icon: Computer },
-];
+const modeOptions = [
+    { value: "light", label: "Chiaro" },
+    { value: "dark", label: "Scuro" },
+    { value: "system", label: "Sistema" },
+] as const;
 
-// Stessa resa dei pulsanti di navigazione della pagina Impostazioni: riquadro con icona,
-// titolo e descrizione, bordo evidenziato quando la voce è quella attiva.
-const optionButtonClasses = (isActive: boolean) =>
-    cn(
-        "h-auto items-start justify-start gap-2 rounded-xl border p-3 text-left whitespace-normal",
-        isActive && "border-primary bg-primary/10 dark:border-primary dark:bg-primary/10"
-    );
+const toSegmentOptions = <Key extends string>(items: readonly { key: Key; label: string }[]) =>
+    items.map((item) => ({ value: item.key, label: item.label }));
 
-// In poco spazio ogni riquadro mostra solo icona e titolo: la riga più chiara che spiega la
-// scelta (es. "Interfaccia luminosa e pulita.") si vede già dall'icona e dall'etichetta, ed è
-// lei a far crescere ogni pulsante più del necessario sui telefoni.
-//
-// Le soglie di questa sezione (`@md`, `@lg`, `@2xl`) sono del contenitore, non della finestra:
-// la pagina Impostazioni fa della sezione un `@container`. Con i breakpoint di finestra, fra
-// 640 e ~1280px con la barra laterale aperta le griglie andavano a tre colonne in 250–400px e
-// le etichette si leggevano "Chiar", "Scur". A tre colonne si passa da 512px di sezione.
-const optionDescriptionClasses = "hidden text-xs font-normal text-muted-foreground @md:block";
-
-// Le barrette prendono i colori dalle variabili del livello: l'attributo qui sopra le
-// isola dall'intensità attiva, così ogni pulsante mostra davvero il proprio livello.
-const IntensityPreview = ({ intensityKey }: { intensityKey: TableRowIntensityKey }) => (
-    <span
-        data-table-row-intensity={intensityKey}
-        className="mt-0.5 flex shrink-0 flex-col gap-px overflow-hidden rounded-sm border border-border"
-    >
-        {(["red", "blue", "yellow", "green"] as const).map((color) => (
-            <span
-                key={color}
-                className="h-1.5 w-4"
-                style={{
-                    background: `linear-gradient(to right, var(--table-row-id-${color}, transparent) 5px, var(--table-row-${color}) 5px)`,
-                }}
-            />
-        ))}
-    </span>
+/**
+ * Una scelta su una riga: etichetta e spiegazione a sinistra, il controllo a destra. Prima ogni
+ * scelta era una card con tre o quattro riquadri grandi (icona, titolo, descrizione), e la
+ * sezione Tema erano nove card da scorrere. Sotto i 512px di sezione (`@lg`, la sezione è un
+ * `@container` in SettingsPage) il controllo va sotto l'etichetta e prende tutta la larghezza.
+ */
+const SettingRow = ({ label, description, children }: { label: string; description: string; children: ReactNode }) => (
+    <div className="grid gap-2 py-3 not-first:border-t @lg:grid-cols-[minmax(0,1fr)_auto] @lg:items-center @lg:gap-6 [p+&]:border-t-0">
+        <div className="grid gap-0.5">
+            <span className="text-sm font-semibold">{label}</span>
+            <span className="text-xs text-muted-foreground">{description}</span>
+        </div>
+        {children}
+    </div>
 );
 
-const densityPreviewGaps: Record<TableDensityKey, string> = {
-    compact: "gap-0.5",
-    default: "gap-1",
-    comfortable: "gap-1.5",
-};
-
-const DensityPreview = ({ densityKey }: { densityKey: TableDensityKey }) => (
-    <span className={cn("mt-0.5 flex shrink-0 flex-col overflow-hidden rounded-sm", densityPreviewGaps[densityKey])}>
-        <span className="h-1.5 w-4 rounded-[1px] bg-muted-foreground/40" />
-        <span className="h-1.5 w-4 rounded-[1px] bg-muted-foreground/40" />
-        <span className="h-1.5 w-4 rounded-[1px] bg-muted-foreground/40" />
-    </span>
+/** Il titoletto di un gruppo di righe, come quelli dei gruppi nel menu delle Impostazioni. */
+const RowGroupTitle = ({ children }: { children: ReactNode }) => (
+    <p className="pt-1 text-xs font-bold tracking-wider text-foreground/60 uppercase">{children}</p>
 );
 
-const RadiusPreview = ({ radius }: { radius: string }) => (
-    <span className="mt-0.5 size-4 shrink-0 border-2 border-muted-foreground/40" style={{ borderRadius: radius }} />
-);
-
-const fontSizePreviewClasses: Record<FontSizeKey, string> = {
-    sm: "text-xs",
-    default: "text-sm",
-    lg: "text-base",
-};
-
-const FontSizePreview = ({ fontSizeKey }: { fontSizeKey: FontSizeKey }) => (
-    <span className={cn("mt-0.5 shrink-0 leading-none font-semibold", fontSizePreviewClasses[fontSizeKey])}>Aa</span>
-);
+// Le opzioni di un gruppo sono larghe quanto la più lunga (`SegmentedControl` è una griglia a
+// colonne uguali); su telefono il gruppo occupa tutta la riga.
+const segmentClasses = "w-full @lg:w-auto";
 
 const ThemeSettingsSection = () => {
     const { theme, setTheme } = useTheme();
@@ -147,171 +101,152 @@ const ThemeSettingsSection = () => {
         toast.success("Aspetto ripristinato ai valori predefiniti");
     };
 
+    const selectedAccent = themeAccentPresets.find((preset) => preset.key === selected.accent);
+    const selectedIntensity = tableRowIntensities.find((intensity) => intensity.key === selected.rowIntensity);
+
     return (
         <SettingsSection>
+            {/* Le sei scelte d'aspetto in una card sola, a righe. Il ripristino sta nell'intestazione
+                della card che azzera, e la descrizione dice che la modalità resta com'è. */}
             <SettingsCard
-                title="Modalità"
-                description="Scegli se seguire il sistema oppure forzare il tema chiaro o scuro."
+                title="Aspetto"
+                description="Valgono solo per questo browser. «Ripristina predefiniti» non cambia la modalità chiara o scura."
+                action={
+                    <Button type="button" variant="outline" onClick={handleResetDefaults}>
+                        <RotateCcw className="size-4" />
+                        Ripristina predefiniti
+                    </Button>
+                }
             >
-                <div className="grid gap-2 @lg:grid-cols-3">
-                    {modeOptions.map((option) => {
-                        const Icon = option.icon;
-
-                        return (
-                            <Button
-                                key={option.value}
-                                type="button"
-                                variant="outline"
-                                className={optionButtonClasses(theme === option.value)}
-                                onClick={() => setTheme(option.value)}
-                            >
-                                <Icon className="mt-0.5 size-4 shrink-0" />
-                                <span className="grid gap-0.5">
-                                    <span className="text-sm font-semibold">{option.label}</span>
-                                    <span className={optionDescriptionClasses}>{option.description}</span>
-                                </span>
-                            </Button>
-                        );
-                    })}
-                </div>
-            </SettingsCard>
-
-            <SettingsCard
-                title="Colore principale"
-                description="Palette usata per pulsanti, sidebar e accenti dell'applicazione."
-            >
-                <div className="grid grid-cols-2 gap-2 @2xl:grid-cols-3">
-                    {themeAccentPresets.map((preset) => (
-                        <Button
-                            key={preset.key}
-                            type="button"
-                            variant="outline"
-                            className={optionButtonClasses(selected.accent === preset.key)}
-                            onClick={() => handleSelect("accent", preset.key)}
-                        >
-                            <span
-                                className="mt-0.5 size-4 shrink-0 rounded-full border border-border"
-                                style={{ backgroundColor: preset.primary }}
+                <div>
+                    <RowGroupTitle>Generale</RowGroupTitle>
+                    <div className="divide-y">
+                        <SettingRow label="Modalità" description="Chiara, scura o come il sistema operativo.">
+                            <SegmentedControl
+                                id="theme-mode"
+                                aria-label="Modalità"
+                                className={segmentClasses}
+                                value={theme}
+                                options={modeOptions}
+                                onChange={setTheme}
                             />
-                            <span className="grid gap-0.5">
-                                <span className="text-sm font-semibold">{preset.label}</span>
-                                <span className={optionDescriptionClasses}>{preset.description}</span>
-                            </span>
-                        </Button>
-                    ))}
-                </div>
-            </SettingsCard>
-
-            <SettingsCard
-                title="Raggio degli angoli"
-                description="Quanto sono arrotondati i bordi di card, pulsanti e campi."
-            >
-                <div className="grid gap-2 @lg:grid-cols-3">
-                    {cornerRadiusPresets.map((preset) => (
-                        <Button
-                            key={preset.key}
-                            type="button"
-                            variant="outline"
-                            className={optionButtonClasses(selected.radius === preset.key)}
-                            onClick={() => handleSelect("radius", preset.key)}
+                        </SettingRow>
+                        <SettingRow
+                            label="Colore principale"
+                            description={`${selectedAccent?.label ?? "Predefinito"}: pulsanti, barra laterale e accenti.`}
                         >
-                            <RadiusPreview radius={preset.radius} />
-                            <span className="grid gap-0.5">
-                                <span className="text-sm font-semibold">{preset.label}</span>
-                                <span className={optionDescriptionClasses}>{preset.description}</span>
-                            </span>
-                        </Button>
-                    ))}
-                </div>
-            </SettingsCard>
+                            <div role="radiogroup" aria-label="Colore principale" className="flex flex-wrap gap-1.5">
+                                {themeAccentPresets.map((preset) => {
+                                    const isSelected = selected.accent === preset.key;
 
-            <SettingsCard
-                title="Righe delle tabelle"
-                description="Quanto sono marcati i colori di stato nelle tabelle di interventi e report."
-            >
-                <div className="grid gap-2 @lg:grid-cols-3">
-                    {tableRowIntensities.map((intensity) => (
-                        <Button
-                            key={intensity.key}
-                            type="button"
-                            variant="outline"
-                            className={optionButtonClasses(selected.rowIntensity === intensity.key)}
-                            onClick={() => handleSelect("rowIntensity", intensity.key)}
+                                    return (
+                                        <button
+                                            key={preset.key}
+                                            type="button"
+                                            role="radio"
+                                            aria-checked={isSelected}
+                                            aria-label={preset.label}
+                                            title={`${preset.label} - ${preset.description}`}
+                                            onClick={() => handleSelect("accent", preset.key)}
+                                            className={cn(
+                                                "flex size-7 cursor-pointer items-center justify-center rounded-full ring-offset-2 ring-offset-card transition-shadow outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                                isSelected
+                                                    ? "ring-2 ring-foreground"
+                                                    : "hover:ring-2 hover:ring-foreground/40"
+                                            )}
+                                            style={{ backgroundColor: preset.primary }}
+                                        >
+                                            {isSelected ? (
+                                                <Check
+                                                    aria-hidden="true"
+                                                    className="size-4"
+                                                    style={{ color: preset.primaryForeground }}
+                                                    strokeWidth={3}
+                                                />
+                                            ) : null}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </SettingRow>
+                        <SettingRow label="Angoli" description="Quanto sono arrotondati card, pulsanti e campi.">
+                            <SegmentedControl
+                                id="theme-radius"
+                                aria-label="Angoli"
+                                className={segmentClasses}
+                                value={selected.radius}
+                                options={toSegmentOptions(cornerRadiusPresets)}
+                                onChange={(value) => handleSelect("radius", value)}
+                            />
+                        </SettingRow>
+                        <SettingRow
+                            label="Dimensione testo"
+                            description="Scala il testo e gli elementi di tutta l'app."
                         >
-                            <IntensityPreview intensityKey={intensity.key} />
-                            <span className="grid gap-0.5">
-                                <span className="text-sm font-semibold">{intensity.label}</span>
-                                <span className={optionDescriptionClasses}>{intensity.description}</span>
-                            </span>
-                        </Button>
-                    ))}
+                            <SegmentedControl
+                                id="theme-font-size"
+                                aria-label="Dimensione testo"
+                                className={segmentClasses}
+                                value={selected.fontSize}
+                                options={toSegmentOptions(fontSizes)}
+                                onChange={(value) => handleSelect("fontSize", value)}
+                            />
+                        </SettingRow>
+                    </div>
                 </div>
 
-                <SettingsGroup title="Anteprima" description="Le righe qui sotto usano il livello selezionato.">
-                    <Table className="bg-card">
-                        <TableBody>
-                            {interventionLegend.map((previewRow, index) => (
-                                <TableRow key={previewRow.key} data-status-color={statusColors[previewRow.key]}>
-                                    {/* Due celle, come in una tabella vera: nello stile "Cella ID" si colora
-                                        solo la prima, e con una cella sola si colorerebbe tutta la riga. */}
-                                    <TableCell className="w-16" data-status-cell="">
-                                        {index + 1}
-                                    </TableCell>
-                                    <TableCell>{previewRow.label}</TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </SettingsGroup>
+                <div className="border-t pt-3">
+                    <RowGroupTitle>Tabelle</RowGroupTitle>
+                    <div className="divide-y">
+                        {/* La descrizione è quella del livello scelto: "Cella ID" da solo non si capisce. */}
+                        <SettingRow
+                            label="Colore delle righe"
+                            description={selectedIntensity?.description ?? "Quanto sono marcati i colori di stato."}
+                        >
+                            <SegmentedControl
+                                id="theme-row-intensity"
+                                aria-label="Colore delle righe"
+                                className={segmentClasses}
+                                value={selected.rowIntensity}
+                                options={toSegmentOptions(tableRowIntensities)}
+                                onChange={(value) => handleSelect("rowIntensity", value)}
+                            />
+                        </SettingRow>
+                        <SettingRow label="Densità" description="Quanto sono ravvicinate le righe.">
+                            <SegmentedControl
+                                id="theme-density"
+                                aria-label="Densità"
+                                className={segmentClasses}
+                                value={selected.density}
+                                options={toSegmentOptions(tableDensities)}
+                                onChange={(value) => handleSelect("density", value)}
+                            />
+                        </SettingRow>
+                    </div>
+                    <div className="grid gap-2 border-t pt-3">
+                        <span className="text-xs text-muted-foreground">Anteprima</span>
+                        <Table aria-label="Anteprima delle righe" className="bg-card">
+                            <TableBody>
+                                {interventionLegend.map((previewRow, index) => (
+                                    <TableRow key={previewRow.key} data-status-color={statusColors[previewRow.key]}>
+                                        {/* Due celle, come in una tabella vera: nello stile "Cella ID" si colora
+                                            solo la prima, e con una cella sola si colorerebbe tutta la riga. */}
+                                        <TableCell className="w-16" data-status-cell="">
+                                            {index + 1}
+                                        </TableCell>
+                                        <TableCell>{previewRow.label}</TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </div>
+                </div>
             </SettingsCard>
 
             <StatusColorsCard />
 
-            <SettingsCard
-                title="Densità tabelle"
-                description="Quanto sono ravvicinate le righe nelle tabelle dell'app."
-            >
-                <div className="grid gap-2 @lg:grid-cols-3">
-                    {tableDensities.map((density) => (
-                        <Button
-                            key={density.key}
-                            type="button"
-                            variant="outline"
-                            className={optionButtonClasses(selected.density === density.key)}
-                            onClick={() => handleSelect("density", density.key)}
-                        >
-                            <DensityPreview densityKey={density.key} />
-                            <span className="grid gap-0.5">
-                                <span className="text-sm font-semibold">{density.label}</span>
-                                <span className={optionDescriptionClasses}>{density.description}</span>
-                            </span>
-                        </Button>
-                    ))}
-                </div>
-            </SettingsCard>
-
-            <SettingsCard title="Dimensione testo" description="Scala il testo e gli elementi di tutta l'applicazione.">
-                <div className="grid gap-2 @lg:grid-cols-3">
-                    {fontSizes.map((fontSize) => (
-                        <Button
-                            key={fontSize.key}
-                            type="button"
-                            variant="outline"
-                            className={optionButtonClasses(selected.fontSize === fontSize.key)}
-                            onClick={() => handleSelect("fontSize", fontSize.key)}
-                        >
-                            <FontSizePreview fontSizeKey={fontSize.key} />
-                            <span className="grid gap-0.5">
-                                <span className="text-sm font-semibold">{fontSize.label}</span>
-                                <span className={optionDescriptionClasses}>{fontSize.description}</span>
-                            </span>
-                        </Button>
-                    ))}
-                </div>
-            </SettingsCard>
-
             {/* Non è aspetto, ma è una preferenza di questo browser come le altre della sezione, e
-                non tocca nessun altro utente. Fuori da "Valori predefiniti": quello azzera l'aspetto. */}
+                non tocca nessun altro utente. Fuori dalla card Aspetto: il suo ripristino non la tocca. */}
             <SettingsCard
                 title="Scorciatoie da tastiera"
                 description="Tasti singoli come / per cercare e n per creare. Premi ? per l'elenco completo."
@@ -330,24 +265,6 @@ const ThemeSettingsSection = () => {
                 <p className="text-sm text-muted-foreground">
                     Spegnile se scattano per sbaglio, per esempio con un lettore di schermo o con i comandi vocali.{" "}
                     {modifierKey}+K per la ricerca e i tasti delle finestre restano sempre attivi.
-                </p>
-            </SettingsCard>
-
-            {/* Il ripristino ha una card sua, in fondo, dopo le cinque personalizzazioni che
-                azzera: prima era un pulsante piccolo da solo sopra le card, che sembrava
-                riguardare anche la modalità (che invece non tocca). */}
-            <SettingsCard
-                title="Valori predefiniti"
-                action={
-                    <Button type="button" variant="outline" onClick={handleResetDefaults}>
-                        <RotateCcw className="size-4" />
-                        Ripristina predefiniti
-                    </Button>
-                }
-            >
-                <p className="text-sm text-muted-foreground">
-                    Riporta colore, angoli, righe e densità delle tabelle e dimensione del testo ai valori iniziali. La
-                    modalità chiara o scura resta quella scelta.
                 </p>
             </SettingsCard>
         </SettingsSection>

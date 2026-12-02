@@ -454,13 +454,12 @@ const alertedCheckSvg = `
 </svg>`;
 
 /**
- * Larghezza utile (senza padding) delle due caselle. Erano due meta' del 31% della riga, ~85 pt
- * ciascuna contro ~50 di altezza: rettangoli larghi, che toglievano posto a "IMPORTO". Ora sono
- * strette quanto serve: "COMPLETATO" quanto la sua scritta (67,4 pt a 10,5 pt), "AVVISATO" quasi
- * quadrata, e quello che avanza va all'importo.
+ * Larghezza utile (senza padding) di ciascuna delle due caselle, uguale per entrambe. Erano due
+ * meta' del 31% della riga, ~85 pt ciascuna contro ~50 di altezza: rettangoli larghi, che
+ * toglievano posto a "IMPORTO". Ora sono strette quanto la scritta piu' lunga, "COMPLETATO"
+ * (67,4 pt a 10,5 pt), e quello che avanza va all'importo.
  */
-const WORK_BOX_WIDTH = 70;
-const ALERT_BOX_WIDTH = 52;
+const WORK_ALERT_BOX_WIDTH = 70;
 
 // Il riquadro in basso a sinistra tiene due voci: "completato" resta da spuntare a
 // mano, "avvisato" arriva dal report e si segna con una spunta. Sono una tabella sola a due
@@ -468,7 +467,7 @@ const ALERT_BOX_WIDTH = 52;
 // e bordi — come fa gia' "PAGAMENTO" con le sue tre caselle.
 const buildWorkAndAlertBox = (report: ReportPrintData, rowPadding: number) => ({
     table: {
-        widths: [WORK_BOX_WIDTH, ALERT_BOX_WIDTH],
+        widths: [WORK_ALERT_BOX_WIDTH, WORK_ALERT_BOX_WIDTH],
         heights: (row: number) => (row === 0 ? "auto" : 42),
         body: [
             [sectionBarCell("COMPLETATO"), sectionBarCell("AVVISATO")],

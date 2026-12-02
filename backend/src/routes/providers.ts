@@ -16,7 +16,7 @@ import { createCustomerContractsPdfBuffer } from "../services/contractPdf";
 import { createCrudRouter, idParamsSchema } from "./crudRouter";
 import { formatDayLabel } from "./formatting";
 import { phoneNumberSchema } from "./phone";
-import { validate } from "./validation";
+import { getIdParam, validate } from "./validation";
 
 // Il logo arriva già ridotto dal browser (PNG o JPEG come data URL): il tetto (90.000 caratteri) sta sotto i 100 kB del corpo JSON di express.
 const logoDataUrlSchema = z
@@ -62,7 +62,7 @@ const providersRouter = createCrudRouter({
         // (`/customers/:id/contracts/print`): stesso PDF, con il fornitore in testa e il cliente
         // nella colonna dell'altra parte.
         router.get("/:id/contracts/print", validate({ params: idParamsSchema }), async (req, res) => {
-            const { id } = req.params as unknown as { id: number };
+            const id = getIdParam(req);
             const [provider] = await getProviderById(id);
 
             if (!provider) {

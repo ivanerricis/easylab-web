@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components -- i pezzi delle celle e le loro costanti stanno insieme, come `ui/*` */
 import type { ReactNode } from "react";
 import { paymentMethodLabels } from "@/lib/reports";
-import { formatDate, formatEuro } from "@/lib/utils";
+import { formatDate, formatEuro, timeFormatter } from "@/lib/utils";
 import type { PaymentMethod } from "@/types/dtos";
 
 /**
@@ -56,8 +56,6 @@ export const PaymentMethodLabel = ({ method }: { method: PaymentMethod }) =>
             {paymentMethodLabels[method]}
         </span>
     );
-
-const timeFormatter = new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit" });
 
 /** La data e, dopo, l'ora attenuata: «28/09/2026 10:30». Un valore assente o illeggibile dà «—». */
 export const DateTimeValue = ({ value }: { value: string | Date | null | undefined }) => {

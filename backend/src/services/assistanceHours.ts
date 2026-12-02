@@ -11,6 +11,7 @@ import {
 import type { AssistanceAlertKind, InterventionType } from "../db/schema";
 import { getLabConfig } from "../config/lab";
 import { getPackageInfo, type AssistancePackage, type AssistancePeriod } from "./assistancePackages";
+import { formatHourNumber, formatMonthLabel } from "./contractLabels";
 import { isEmailConfigured, sendEmail } from "./emailManager";
 import { recordNotification } from "./notificationManager";
 
@@ -86,11 +87,6 @@ const reachedKinds = (usedHours: number, includedHours: number): AssistanceAlert
     return kinds;
 };
 
-// Per esteso ("ottobre 2026"): sta dentro una frase. Il mese non ha fuso, come i giorni.
-const monthFormatter = new Intl.DateTimeFormat("it-IT", { month: "long", year: "numeric", timeZone: "UTC" });
-const formatMonth = (month: string) => monthFormatter.format(new Date(`${month}-01T00:00:00Z`));
-const formatHours = (hours: number) => hours.toLocaleString("it-IT", { maximumFractionDigits: 2 });
-
 type AlertContent = { subject: string; text: string; title: string; message: string };
 
 const buildAlertContent = (input: {
@@ -107,9 +103,9 @@ const buildAlertContent = (input: {
 }): AlertContent => {
     const { name, period } = getPackageInfo(input.package);
     const perContract = period === "contract";
-    const monthLabel = formatMonth(input.month);
-    const used = formatHours(input.usedHours);
-    const included = formatHours(input.includedHours);
+    const monthLabel = formatMonthLabel(input.month);
+    const used = formatHourNumber(input.usedHours);
+    const included = formatHourNumber(input.includedHours);
     const pack = `${name} da ${included} ore ${perContract ? "in 12 mesi" : "al mese"}`;
     const exhausted = input.kind === "exhausted";
     const devices = input.deviceNames.join(", ");

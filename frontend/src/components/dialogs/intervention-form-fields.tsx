@@ -30,8 +30,8 @@ import { formatDeviceLine } from "@/lib/customerDevices";
 import { formatPersonName } from "@/lib/people";
 import { cn } from "@/lib/utils";
 import type { CollaboratorDto, ContractDto, InterventionType, LinkedDeviceDto, PaymentMethod } from "@/types/dtos";
-import { Banknote, CreditCard, ReceiptText } from "lucide-react";
 import { useState } from "react";
+import { Banknote, CreditCard, ReceiptText } from "lucide-react";
 
 /**
  * I campi dell'intervento, uguali nei dialoghi di creazione e di modifica: prima ciascuno aveva
@@ -239,6 +239,8 @@ const InterventionPriceField = ({ values, errors, onChange }: FieldsProps) => (
     </FormField>
 );
 
+// In una riga sola (`segmented`), con l'icona accanto alla scritta: sopra, come in `stacked`, le
+// voci erano alte il doppio.
 const cashOption: SelectorOption<PaymentMethod> = { value: "cash", label: "Contanti", icon: Banknote };
 const cardOption: SelectorOption<PaymentMethod> = { value: "card", label: "Carta", icon: CreditCard };
 
@@ -246,7 +248,9 @@ const cardOption: SelectorOption<PaymentMethod> = { value: "card", label: "Carta
 const paidWithOptions = [cashOption, cardOption];
 /** Da fatturare e Fatturato possono anche non essere stati incassati: si paga con la fattura. */
 const invoicePaymentOptions: SelectorOption<PaymentMethod>[] = [
-    { value: "non_paid", label: "Con la fattura", icon: ReceiptText },
+    // "Fattura" e non "Con la fattura" come nel dettaglio e nel PDF: tre voci in una riga del
+    // riquadro stretto, e la scritta lunga andava a capo.
+    { value: "non_paid", label: "Fattura", icon: ReceiptText },
     cashOption,
     cardOption,
 ];
@@ -274,7 +278,7 @@ const InterventionPaymentField = ({ values, errors, onChange }: FieldsProps) => 
                 onValueChange={(paymentMethod) => onChange({ paymentMethod })}
                 options={isPaid ? paidWithOptions : invoicePaymentOptions}
                 ariaLabel={isPaid ? "Pagato con" : "Pagamento"}
-                orientation="stacked"
+                orientation="segmented"
                 invalid={errors.paymentMethod != null}
                 describedBy={errors.paymentMethod ? "paymentMethod-error" : undefined}
             />
@@ -284,7 +288,8 @@ const InterventionPaymentField = ({ values, errors, onChange }: FieldsProps) => 
 
 /** Numero e data della fattura emessa: obbligatori con lo stato Fatturato. */
 const InterventionInvoiceFields = ({ values, errors, onChange }: FieldsProps) => (
-    <>
+    // Affiancati: uno sotto l'altro allungavano il riquadro di una riga intera.
+    <div className="grid grid-cols-2 items-start gap-3">
         <FormField
             labelSize="sm"
             id="invoiceNumber"
@@ -315,7 +320,7 @@ const InterventionInvoiceFields = ({ values, errors, onChange }: FieldsProps) =>
                 onValueChange={(invoiceDate) => onChange({ invoiceDate })}
             />
         </FormField>
-    </>
+    </div>
 );
 
 /**
@@ -337,7 +342,10 @@ const InterventionStatePanel = (props: FieldsProps & { className?: string }) => 
     };
 
     return (
-        <div className={cn("grid items-start gap-4", className)}>
+        // Sempre alto quanto il caso più alto (Fatturato con carta: stato, pagamento, prezzo, numero e
+        // data): i campi qui sotto compaiono e spariscono con lo stato, e senza riservare lo spazio il
+        // dialogo si allungava e si stringeva a ogni scelta. `content-start`: le righe restano in cima.
+        <div className={cn("grid min-h-[31rem] content-start items-start gap-4", className)}>
             <FormField labelSize="sm" id="state" label="Stato" className="gap-1">
                 <InterventionStateSelector
                     id="state"
@@ -411,7 +419,7 @@ export const InterventionDetailsSection = ({
                 sé la riga si allunga, e senza le celle vicine si stiravano con lei spingendo in giù
                 etichetta e campo.
             */}
-            <div className="grid items-start gap-4 lg:grid-cols-2">
+            <div className="grid items-start gap-x-4 gap-y-3 lg:grid-cols-2">
                 <InterventionTypeField {...common} />
                 <InterventionDateField {...common} />
 

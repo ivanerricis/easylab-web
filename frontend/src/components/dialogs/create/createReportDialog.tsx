@@ -369,7 +369,6 @@ const CreateReportDialog = ({ open, onOpenChange, onSubmit, initialCustomer = nu
                 onOpenChange={onOpenChange}
                 isDirty={isDirty}
                 title="Nuovo report"
-                description="Inserisci i dati del report e conferma per salvare."
                 // Sotto `sm`, dove si procede a passi, il dialogo è ancorato in alto e ha
                 // un'altezza fissa: quella del passo più alto (44rem), o lo schermo meno 1rem per
                 // lato sui telefoni più bassi. Con l'altezza data dal contenuto ogni passo era alto

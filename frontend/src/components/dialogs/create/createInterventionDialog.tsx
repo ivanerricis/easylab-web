@@ -394,7 +394,7 @@ const CreateInterventionDialog = ({ open, onOpenChange, onSubmit, initialDate, i
 
     const anagraficaSection = (
         <FormSection title="Anagrafica">
-            <div className="grid items-start gap-4">
+            <div className="grid items-start gap-3">
                 {/* `gap-1` fra etichetta e campo, come il collaboratore accanto e
                         tutti i campi dei dialoghi: senza, il campo del cliente stava
                         4px più in alto di quello del collaboratore sulla stessa riga. */}
@@ -453,13 +453,12 @@ const CreateInterventionDialog = ({ open, onOpenChange, onSubmit, initialDate, i
                 onOpenChange={onOpenChange}
                 isDirty={isDirty}
                 title="Nuovo intervento"
-                description="Inserisci i dati dell'intervento e conferma per salvare."
                 // Sotto `sm`, dove si procede a passi, il dialogo è ancorato in alto e ha
                 // un'altezza fissa: quella del passo più alto (44rem), o lo schermo meno 1rem per
                 // lato sui telefoni più bassi. Con l'altezza data dal contenuto ogni passo era alto
                 // diversamente (284–516px di campi) e "Avanti" cambiava posto fra un tocco e
                 // l'altro; così i campi scorrono dentro e i pulsanti restano fermi in fondo.
-                contentClassName="max-sm:top-4 max-sm:h-[min(44rem,calc(100dvh-2rem))] max-sm:translate-y-0 sm:max-w-2xl lg:max-w-5xl xl:max-w-6xl"
+                contentClassName="max-sm:top-4 max-sm:h-[min(44rem,calc(100dvh-2rem))] max-sm:translate-y-0 sm:max-w-2xl lg:max-w-6xl xl:max-w-7xl"
                 confirmLabel={
                     isLastStep
                         ? isSubmitting
@@ -499,8 +498,9 @@ const CreateInterventionDialog = ({ open, onOpenChange, onSubmit, initialDate, i
                             // Da lg in su due colonne, come la modifica del report: a sinistra i dati del
                             // lavoro, a destra stato e pagamento (vedi `InterventionProgressSection`).
                             // Sotto lg il riquadro va sotto, a tutta larghezza.
-                            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-                                <div className="grid gap-4">
+                            // `gap-3` fra i riquadri, come in modifica: con `gap-4` il modulo superava lo schermo.
+                            <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                                <div className="grid gap-3">
                                     {anagraficaSection}
                                     <InterventionDetailsSection
                                         values={formValues}

@@ -236,7 +236,7 @@ const EditInterventionDialog = ({
             onOpenChange={onOpenChange}
             isDirty={isDirty}
             title={interventionId ? `Modifica intervento #${interventionId}` : "Modifica intervento"}
-            contentClassName="sm:max-w-2xl lg:max-w-5xl xl:max-w-6xl"
+            contentClassName="sm:max-w-2xl lg:max-w-6xl xl:max-w-7xl"
             confirmLabel={isSubmitting ? "Salvataggio..." : "Salva"}
             confirmIcon={Save}
             cancelLabel="Annulla"
@@ -245,7 +245,8 @@ const EditInterventionDialog = ({
             cancelDisabled={isSubmitting || isLoading}
             confirmDisabled={isSubmitting || isLoading}
             content={
-                <div className="grid gap-4 pb-4">
+                // Niente `pb-4` qui: il corpo di `CustomDialog` ha già il suo, e i due si sommavano.
+                <div className="grid gap-4">
                     {isLoading || loadedInterventionId !== interventionId ? (
                         <div className="rounded-md border border-dashed border-primary/20 bg-muted/30 px-4 py-8 text-center text-muted-foreground">
                             Caricamento dati dell'intervento...
@@ -257,15 +258,16 @@ const EditInterventionDialog = ({
                         // di Radix che restavano alla posizione che avevano dentro il contenitore).
                         // Da lg in su due colonne, come `EditReportDialog`: a sinistra i dati del
                         // lavoro, a destra stato e pagamento; sotto lg si impilano.
-                        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-                            <div className="grid gap-4">
+                        // `gap-3` fra i riquadri: con `gap-4` il modulo superava lo schermo a 1440×900 con un contratto.
+                        <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                            <div className="grid gap-3">
                                 <FormSection title="Anagrafica">
                                     {/*
                                         `items-start` in tutte le griglie di campi: quando un campo
                                         mostra l'errore sotto di sé la riga si allunga, e senza le celle
                                         vicine si stiravano con lei spingendo in giù etichetta e campo.
                                     */}
-                                    <div className="grid items-start gap-4">
+                                    <div className="grid items-start gap-3">
                                         <FormField labelSize="sm" id="customerName" label="Cliente" className="gap-1">
                                             <Select disabled value={customerName}>
                                                 <SelectTrigger id="customerName" className="w-full">

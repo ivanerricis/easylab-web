@@ -159,15 +159,15 @@ describe("CreateInterventionDialog", () => {
         await userEvent.click(paidWith.getByRole("radio", { name: "Carta" }));
         expect(screen.getByLabelText(/^Prezzo/)).toBeInTheDocument();
 
-        // Da fatturare: c'è anche «Con la fattura», e il prezzo sparisce finché non si incassa.
+        // Da fatturare: c'è anche «Fattura», e il prezzo sparisce finché non si incassa.
         await chooseState("Da fatturare");
         const payment = within(screen.getByRole("radiogroup", { name: "Pagamento" }));
         expect(payment.getAllByRole("radio").map((radio) => radio.textContent)).toEqual([
-            "Con la fattura",
+            "Fattura",
             "Contanti",
             "Carta",
         ]);
-        await userEvent.click(payment.getByRole("radio", { name: "Con la fattura" }));
+        await userEvent.click(payment.getByRole("radio", { name: "Fattura" }));
         expect(screen.queryByLabelText(/^Prezzo/)).not.toBeInTheDocument();
         expect(screen.queryByLabelText(/Numero fattura/)).not.toBeInTheDocument();
 

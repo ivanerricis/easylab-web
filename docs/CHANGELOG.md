@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-03 — Dialoghi più compatti, intervento ad altezza fissa](changelog/2026-12.md#2026-12-03-dialoghi-piu-compatti-intervento-ad-altezza-fissa)
 - [2026-12-03 — Interventi: un solo stato di chiusura al posto di cinque campi](changelog/2026-12.md#2026-12-03-interventi-un-solo-stato-di-chiusura-al-posto-di-cinque-campi)
 - [2026-12-03 — Logo dei fornitori: caricamento bloccato in produzione](changelog/2026-12.md#2026-12-03-logo-dei-fornitori-caricamento-bloccato-in-produzione)
 - [2026-12-02 — Dialoghi che si aprono subito: modali senza toccare il body](changelog/2026-12.md#2026-12-02-dialoghi-che-si-aprono-subito-modali-senza-toccare-il-body)

@@ -506,7 +506,7 @@ const SettingsPage = () => {
                 dal flex, per chi non è amministratore (due voci) era una card con ~600px vuoti. */}
             <nav
                 aria-label="Sezioni delle impostazioni"
-                className="hidden max-h-full w-56 shrink-0 self-start overflow-y-auto rounded-xl border bg-card p-2 shadow-sm xl:block"
+                className="hidden max-h-full w-60 shrink-0 self-start overflow-x-hidden overflow-y-auto rounded-xl border bg-card p-2 shadow-sm xl:block"
             >
                 <div className="grid gap-3">
                     {searchBox}
@@ -543,11 +543,11 @@ const SettingsPage = () => {
                                                     )}
                                                 >
                                                     <Icon className="size-4 shrink-0" />
-                                                    {section.label}
+                                                    <span className="min-w-0 truncate">{section.label}</span>
                                                     <SectionBadge
                                                         badges={sectionBadges}
                                                         section={section.key}
-                                                        className="ml-auto"
+                                                        className="ml-auto shrink-0"
                                                     />
                                                 </button>
                                             </li>

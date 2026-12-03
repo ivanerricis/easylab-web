@@ -252,11 +252,11 @@ describe("modulo del contratto", () => {
         });
     });
 
-    it("il Supporto vuole 12 mesi, un pacchetto mensile no", () => {
+    it("un pacchetto di assistenza vuole 12 mesi, il noleggio no", () => {
         const support = { isSupportPackage: true };
 
         expect(validateContractForm({ ...filled, package: "support_base", termMonths: "6" }, support).termMonths).toBe(
-            "Il pacchetto Supporto dura sempre 12 mesi"
+            "Il pacchetto di assistenza dura sempre 12 mesi"
         );
         expect(validateContractForm({ ...filled, package: "support_base", termMonths: "12" }, support)).toEqual({});
         expect(validateContractForm({ ...filled, termMonths: "6" })).toEqual({});

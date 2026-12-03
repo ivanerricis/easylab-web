@@ -581,7 +581,8 @@ export const assistanceTable = pgTable(
         contractType: varchar("contract_type", { length: 20 }).notNull().default("assistance"),
         package: varchar("package", { length: 20 }).$type<AssistancePackage>().notNull(),
         /**
-         * Ore del pacchetto (al mese, senza riporto, o per tutto il contratto per i Supporto) e
+         * Ore del pacchetto (per tutto il contratto di 12 mesi; fino al 2026-12-03 Remota e Ready le
+         * contavano al mese) e
          * prezzo IVA esclusa in centesimi: una copia (snapshot) del listino presa alla creazione e a
          * ogni cambio di pacchetto, la scrive il server. Nessun CHECK le lega al pacchetto, così un
          * listino futuro non rende invalidi i contratti già firmati.

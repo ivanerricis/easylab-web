@@ -158,7 +158,8 @@ describe("checkAssistanceThresholds", () => {
         await addIntervention(contract, { hours: 16 });
         await checkAssistanceThresholds(contract.id, "2026-10");
 
-        expect(await alertRows(contract.id)).toMatchObject([{ kind: "warning", month: "2026-10-01" }]);
+        // Dal 2026-12-03 anche Remota e Ready contano sull'anno di contratto: la chiave è l'inizio.
+        expect(await alertRows(contract.id)).toMatchObject([{ kind: "warning", month: "2026-01-01" }]);
         expect(sendEmail).toHaveBeenCalledTimes(1);
 
         const mail = vi.mocked(sendEmail).mock.calls[0][0];
@@ -166,8 +167,8 @@ describe("checkAssistanceThresholds", () => {
         const [provider] = await db.select().from(providerTable).where(eq(providerTable.id, contract.providerId));
 
         expect(mail.to).toBe(provider.email);
-        expect(mail.subject).toMatch(/^Ore di assistenza quasi esaurite a ottobre 2026 - Cliente/);
-        expect(mail.text).toContain("Assistenza Remota Pack 20 da 20 ore al mese");
+        expect(mail.subject).toMatch(/^Ore di assistenza quasi esaurite nel contratto - Cliente/);
+        expect(mail.text).toContain("Assistenza Remota Pack 20 da 20 ore in 12 mesi");
         expect(mail.text).toContain("Server NAS");
         expect(mail.text).toContain("16 ore su 20");
         expect(mail.text).toContain("EasyLab");
@@ -181,7 +182,7 @@ describe("checkAssistanceThresholds", () => {
         await checkAssistanceThresholds(contract.id, "2026-10");
 
         expect(sendEmail).toHaveBeenCalledTimes(1);
-        expect(vi.mocked(sendEmail).mock.calls[0][0].subject).toContain("esaurite a ottobre 2026");
+        expect(vi.mocked(sendEmail).mock.calls[0][0].subject).toContain("esaurite nel contratto");
         expect(vi.mocked(sendEmail).mock.calls[0][0].subject).not.toContain("quasi");
     });
 
@@ -217,17 +218,17 @@ describe("checkAssistanceThresholds", () => {
         expect((await alertRows(contract.id)).map((row) => row.kind).sort()).toEqual(["exhausted", "warning"]);
     });
 
-    it("il mese dopo si riparte: gli avvisi di ottobre non coprono novembre", async () => {
+    it("il mese dopo non si riparte: le ore di Remota e Ready valgono per tutto l'anno di contratto", async () => {
         const contract = await createContract();
 
         await addIntervention(contract, { hours: 16, interventionDate: "2026-10-10" });
         await checkAssistanceThresholds(contract.id, "2026-10");
-        await addIntervention(contract, { hours: 16, interventionDate: "2026-11-10" });
+        // Fino al 2026-12-03 novembre ripartiva da zero e mandava un secondo avviso all'80%.
+        await addIntervention(contract, { hours: 1, interventionDate: "2026-11-10" });
         await checkAssistanceThresholds(contract.id, "2026-11");
 
-        expect(sendEmail).toHaveBeenCalledTimes(2);
-        expect(vi.mocked(sendEmail).mock.calls[1][0].subject).toContain("novembre 2026");
-        expect(await alertRows(contract.id)).toHaveLength(2);
+        expect(sendEmail).toHaveBeenCalledTimes(1);
+        expect((await alertRows(contract.id)).map((row) => row.month)).toEqual(["2026-01-01"]);
     });
 
     it("con due controlli in parallelo oltre l'80% l'avviso parte una volta sola", async () => {
@@ -422,7 +423,7 @@ describe("checkAssistanceThresholds", () => {
         await vi.waitFor(() => expect(recordNotification).toHaveBeenCalledTimes(1));
         expect(recordNotification).toHaveBeenCalledWith(
             expect.objectContaining({
-                dedupeKey: `contract-hours-${contract.id}-2026-10-warning`,
+                dedupeKey: `contract-hours-${contract.id}-2026-01-warning`,
                 severity: "warning",
                 link: `/contracts/${contract.id}`,
                 title: expect.stringContaining("80%"),
@@ -442,7 +443,7 @@ describe("checkAssistanceThresholds", () => {
         expect(sendEmail).not.toHaveBeenCalled();
         expect(recordNotification).toHaveBeenCalledWith(
             expect.objectContaining({
-                dedupeKey: `contract-hours-${contract.id}-2026-10-exhausted`,
+                dedupeKey: `contract-hours-${contract.id}-2026-01-exhausted`,
                 message: expect.stringContaining("non configurato"),
             })
         );
@@ -484,7 +485,7 @@ describe("recheckAssistanceHours", () => {
 });
 
 describe("getContractHoursSummary", () => {
-    it("un pacchetto mensile conta il mese corrente", async () => {
+    it("un Pronti Via somma tutto il contratto, come il Supporto (dal 2026-12-03)", async () => {
         const contract = await createContract();
 
         await addIntervention(contract, { interventionDate: "2026-09-10", hours: 3 });
@@ -493,11 +494,11 @@ describe("getContractHoursSummary", () => {
         const { hours, monthlyHours } = await getContractHoursSummary(contract.id, "ready_20", 20, "2026-10");
 
         expect(hours).toEqual({
-            period: "month",
-            month: "2026-10",
-            usedHours: 4,
+            period: "contract",
+            month: null,
+            usedHours: 7,
             includedHours: 20,
-            remainingHours: 16,
+            remainingHours: 13,
         });
         expect(monthlyHours).toEqual([
             { month: "2026-10", usedHours: 4 },

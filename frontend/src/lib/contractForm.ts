@@ -45,7 +45,7 @@ const isValidMonths = (value: string) =>
 
 const monthsError = `Indica un numero di mesi da 1 a ${maxContractMonths}`;
 
-/** Un pacchetto Supporto dura sempre 12 mesi: il server lo impone, il modulo lo anticipa. */
+/** Un pacchetto di assistenza dura sempre 12 mesi: il server lo impone, il modulo lo anticipa. */
 const isSupportTermValid = (termMonths: string) => Number(termMonths) === supportTermMonths;
 
 export const emptyContractFormState = (startDate: string, customer = ""): ContractFormState => ({
@@ -87,7 +87,7 @@ export const validateContractForm = (
     if (!isValidMonths(values.termMonths)) {
         errors.termMonths = monthsError;
     } else if (values.type === "assistance" && isSupportPackage && !isSupportTermValid(values.termMonths)) {
-        errors.termMonths = "Il pacchetto Supporto dura sempre 12 mesi";
+        errors.termMonths = "Il pacchetto di assistenza dura sempre 12 mesi";
     }
 
     if (values.type === "rental" && !isValidMonths(values.billingMonths)) {

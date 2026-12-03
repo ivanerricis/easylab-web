@@ -131,7 +131,7 @@ const dto = {
         name: "Pronti Via 20",
         includedHours: 20,
         priceCents: 50000,
-        period: "month",
+        period: "contract",
         priority: 3,
         typology: "Teleassistenza, on site e in laboratorio: hardware, software, formazione",
     },
@@ -266,7 +266,8 @@ describe("contracts router", () => {
                 name: "Assistenza Remota Pack 20",
                 includedHours: 20,
                 priceCents: 40000,
-                period: "month",
+                // Dal 2026-12-03 anche Remota e Ready valgono per tutto il contratto (un anno).
+                period: "contract",
                 priority: 4,
                 typology: "Teleassistenza, solo software",
             });
@@ -411,10 +412,10 @@ describe("contracts router", () => {
                 endDateLabel: "1 ott 2027",
                 note: null,
                 assistance: {
-                    period: "month",
+                    period: "contract",
                     packageName: "Pronti Via 20",
-                    includedHoursLabel: "20 ore al mese",
-                    priceLabel: "500,00 € al mese + IVA",
+                    includedHoursLabel: "20 ore in 12 mesi",
+                    priceLabel: "500,00 € + IVA",
                     priorityLabel: "3",
                     typology: "Teleassistenza, on site e in laboratorio: hardware, software, formazione",
                     coveredInterventionTypes: [
@@ -423,9 +424,15 @@ describe("contracts router", () => {
                         "Intervento in laboratorio",
                     ],
                 },
+                // Ore sull'intero contratto: niente percentuale del mese, il totale cumulato.
                 monthlyHours: [
-                    { monthLabel: "ottobre 2026", usedHoursLabel: "12,5 h", usageLabel: "63%", cumulativeLabel: null },
-                    { monthLabel: "settembre 2026", usedHoursLabel: "3 h", usageLabel: "15%", cumulativeLabel: null },
+                    {
+                        monthLabel: "ottobre 2026",
+                        usedHoursLabel: "12,5 h",
+                        usageLabel: null,
+                        cumulativeLabel: "15,5 h",
+                    },
+                    { monthLabel: "settembre 2026", usedHoursLabel: "3 h", usageLabel: null, cumulativeLabel: "3 h" },
                 ],
             });
         });
@@ -551,34 +558,21 @@ describe("contracts router", () => {
             );
         });
 
-        it.each(["support_base", "support_plus"])("un %s con durata diversa da 12 mesi è rifiutato", async (key) => {
-            const response = await request(buildApp())
-                .post("/api/contracts")
-                .send({ ...assistanceBody, termMonths: 24, assistance: { package: key } });
+        it.each(["remote_20", "ready_60", "support_base", "support_plus"])(
+            "un %s con durata diversa da 12 mesi è rifiutato",
+            async (key) => {
+                const response = await request(buildApp())
+                    .post("/api/contracts")
+                    .send({ ...assistanceBody, termMonths: 24, assistance: { package: key } });
 
-            expect(response.status).toBe(400);
-            expect(response.body).toEqual({
-                message: "Il pacchetto Supporto dura sempre 12 mesi",
-                field: "termMonths",
-            });
-            expect(createContract).not.toHaveBeenCalled();
-        });
-
-        it("un pacchetto mensile accetta qualunque durata", async () => {
-            vi.mocked(createContract).mockResolvedValue({ id: 7 } as never);
-            vi.mocked(getContractById).mockResolvedValue([flatRow] as never);
-
-            const response = await request(buildApp())
-                .post("/api/contracts")
-                .send({ ...assistanceBody, termMonths: 7, assistance: { package: "remote_40" } });
-
-            expect(response.status).toBe(201);
-            expect(createContract).toHaveBeenCalledWith(
-                expect.anything(),
-                { package: "remote_40", includedHours: 40, priceCents: 72000 },
-                undefined
-            );
-        });
+                expect(response.status).toBe(400);
+                expect(response.body).toEqual({
+                    message: "Il pacchetto di assistenza dura sempre 12 mesi",
+                    field: "termMonths",
+                });
+                expect(createContract).not.toHaveBeenCalled();
+            }
+        );
 
         it("crea un noleggio senza dati di assistenza", async () => {
             vi.mocked(createContract).mockResolvedValue({ id: 8 } as never);
@@ -738,7 +732,7 @@ describe("contracts router", () => {
 
             expect(response.status).toBe(400);
             expect(response.body).toEqual({
-                message: "Il pacchetto Supporto dura sempre 12 mesi",
+                message: "Il pacchetto di assistenza dura sempre 12 mesi",
                 field: "termMonths",
             });
             expect(updateContractById).not.toHaveBeenCalled();
@@ -751,7 +745,10 @@ describe("contracts router", () => {
             const refused = await request(buildApp()).put("/api/contracts/7").send({ termMonths: 6 });
 
             expect(refused.status).toBe(400);
-            expect(refused.body).toEqual({ message: "Il pacchetto Supporto dura sempre 12 mesi", field: "termMonths" });
+            expect(refused.body).toEqual({
+                message: "Il pacchetto di assistenza dura sempre 12 mesi",
+                field: "termMonths",
+            });
             expect(updateContractById).not.toHaveBeenCalled();
 
             const accepted = await request(buildApp()).put("/api/contracts/7").send({ termMonths: 12 });
@@ -768,21 +765,16 @@ describe("contracts router", () => {
             expect(resetAssistanceAlerts).toHaveBeenCalledWith(7, expect.stringMatching(/^\d{4}-\d{2}$/));
         });
 
-        it("da Supporto a un pacchetto mensile la durata può cambiare", async () => {
+        it("passare da Supporto a Remota tiene i 12 mesi: un'altra durata è rifiutata", async () => {
             vi.mocked(getContractById).mockResolvedValue([supportRow] as never);
-            vi.mocked(updateContractById).mockResolvedValue({ id: 7 } as never);
 
             const response = await request(buildApp())
                 .put("/api/contracts/7")
                 .send({ termMonths: 6, assistance: { package: "remote_20" } });
 
-            expect(response.status).toBe(200);
-            expect(updateContractById).toHaveBeenCalledWith(
-                7,
-                { termMonths: 6 },
-                { package: "remote_20", includedHours: 20, priceCents: 40000 },
-                undefined
-            );
+            expect(response.status).toBe(400);
+            expect(response.body.field).toBe("termMonths");
+            expect(updateContractById).not.toHaveBeenCalled();
         });
 
         it("accetta il tipo se è lo stesso, e non lo riscrive", async () => {

@@ -100,7 +100,7 @@ const cleanUploadedFileName = (originalName: string) => {
 
     return (cleaned || "contratto-firmato.pdf").slice(0, 255);
 };
-const supportTermMessage = "Il pacchetto Supporto dura sempre 12 mesi";
+const supportTermMessage = "Il pacchetto di assistenza dura sempre 12 mesi";
 const deviceNotOfCustomerMessage = "Uno o più dispositivi non esistono o non sono del cliente del contratto";
 
 const dateRegex = /^\d{4}-\d{2}-\d{2}$/;

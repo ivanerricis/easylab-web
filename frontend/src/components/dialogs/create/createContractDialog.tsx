@@ -276,7 +276,8 @@ const CreateContractDialog = ({
     };
 
     const selectedPackage = packages.find((item) => item.key === formValues.package) ?? null;
-    // Il Supporto dura sempre 12 mesi: si imposta e si blocca la durata (tornando a un pacchetto mensile si sblocca).
+    // Un pacchetto di assistenza dura sempre 12 mesi (dal 2026-12-03 anche Remota e Ready, non più
+    // mensili): si imposta e si blocca la durata. Il nome resta `isSupportPackage` perché valeva solo per i Supporto.
     const isSupportPackage = formValues.type === "assistance" && selectedPackage?.period === "contract";
 
     const handlePackageChange = (key: AssistancePackage) =>
@@ -644,7 +645,7 @@ const CreateContractDialog = ({
             onChange={(termMonths) => handleChange({ termMonths })}
             error={errors.termMonths}
             disabled={isSupportPackage}
-            description={isSupportPackage ? "Il Supporto dura sempre 12 mesi" : undefined}
+            description={isSupportPackage ? "Il pacchetto di assistenza dura sempre 12 mesi" : undefined}
         />
     );
 

@@ -26,7 +26,10 @@ export type AssistancePackageInfo = {
     coveredInterventionTypes: readonly InterventionType[];
 };
 
-/** La durata fissa, in mesi, dei pacchetti Supporto. */
+/**
+ * La durata fissa, in mesi, di ogni pacchetto. Era solo dei Supporto: dal 2026-12-03 anche Remota e
+ * Ready valgono un anno di contratto, con le stesse ore e lo stesso prezzo che prima erano al mese.
+ */
 export const supportTermMonths = 12;
 
 const remoteTypes: readonly InterventionType[] = ["remote"];
@@ -41,7 +44,7 @@ export const assistancePackages: readonly AssistancePackageInfo[] = [
         name: "Assistenza Remota Pack 20",
         includedHours: 20,
         priceCents: 40000,
-        period: "month",
+        period: "contract",
         priority: 4,
         typology: remoteTypology,
         coveredInterventionTypes: remoteTypes,
@@ -51,7 +54,7 @@ export const assistancePackages: readonly AssistancePackageInfo[] = [
         name: "Assistenza Remota Pack 40",
         includedHours: 40,
         priceCents: 72000,
-        period: "month",
+        period: "contract",
         priority: 4,
         typology: remoteTypology,
         coveredInterventionTypes: remoteTypes,
@@ -61,7 +64,7 @@ export const assistancePackages: readonly AssistancePackageInfo[] = [
         name: "Pronti Via 20",
         includedHours: 20,
         priceCents: 50000,
-        period: "month",
+        period: "contract",
         priority: 3,
         typology: fullTypology,
         coveredInterventionTypes: fullTypes,
@@ -71,7 +74,7 @@ export const assistancePackages: readonly AssistancePackageInfo[] = [
         name: "Pronti Via 40",
         includedHours: 40,
         priceCents: 90000,
-        period: "month",
+        period: "contract",
         priority: 3,
         typology: fullTypology,
         coveredInterventionTypes: fullTypes,
@@ -81,7 +84,7 @@ export const assistancePackages: readonly AssistancePackageInfo[] = [
         name: "Pronti Via 60",
         includedHours: 60,
         priceCents: 123000,
-        period: "month",
+        period: "contract",
         priority: 3,
         typology: fullTypology,
         coveredInterventionTypes: fullTypes,

@@ -105,7 +105,7 @@ describe("createCustomerContractsPdfBuffer", () => {
             "Attivo",
             "Acme Srl",
             "Server NAS – Server – S/N SN-1",
-            "Pronti Via 20 - 20 ore al mese - 500,00 € al mese + IVA",
+            "Pronti Via 20 - 20 ore in 12 mesi - 500,00 € + IVA",
             "1 ott 2026",
             "1 ott 2027",
         ]);

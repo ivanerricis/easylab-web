@@ -25,6 +25,7 @@ data porta alla voce da qui.
 ## Dicembre 2026
 
 - [2026-12-03 — Interventi: un solo stato di chiusura al posto di cinque campi](changelog/2026-12.md#2026-12-03-interventi-un-solo-stato-di-chiusura-al-posto-di-cinque-campi)
+- [2026-12-03 — Logo dei fornitori: caricamento bloccato in produzione](changelog/2026-12.md#2026-12-03-logo-dei-fornitori-caricamento-bloccato-in-produzione)
 - [2026-12-02 — Dialoghi che si aprono subito: modali senza toccare il body](changelog/2026-12.md#2026-12-02-dialoghi-che-si-aprono-subito-modali-senza-toccare-il-body)
 - [2026-12-02 — Ricevuta del report: «Avvisato» con la spunta, più spazio all'importo](changelog/2026-12.md#2026-12-02-ricevuta-del-report-avvisato-con-la-spunta-piu-spazio-allimporto)
 - [2026-12-02 — Interventi: pagato oppure da fatturare, con contanti e carta](changelog/2026-12.md#2026-12-02-interventi-pagato-oppure-da-fatturare-con-contanti-e-carta)

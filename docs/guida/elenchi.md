@@ -14,7 +14,7 @@ Per portarti subito nella casella premi ++slash++. Per svuotarla premi ++esc++.
 
 Accanto alla ricerca trovi i filtri di quella pagina:
 
-- il **filtro di stato**: nei report «Tutti i report», «Report aperti» (quello iniziale) e «Report chiusi»; negli interventi gli stati «Programmato» e «Completato»;
+- il **filtro di stato**: nei report «Tutti i report», «Report aperti» (quello iniziale) e «Report chiusi»; negli interventi i sei stati («Aperto», «Pagato», «Da fatturare», «Fatturato», «Non dovuto», «Completato (contratto)»);
 - l'**ordinamento**: per esempio «Più recenti», «Meno recenti», «Cliente (A-Z)»;
 - le due date **Dal** e **Al** per guardare solo un periodo.
 
@@ -40,7 +40,7 @@ Per **allargare o stringere** una colonna passa il mouse sull'intestazione: a de
 - Le tabelle sono leggere: intestazione bianca con un bordo colorato intorno, solo linee orizzontali sottili e la riga sotto il mouse che si evidenzia. I **prezzi** sono allineati a destra, un valore **vuoto** si vede come «—» in grigio, **Sì** e **No** restano parole, il **metodo di pagamento** è una piccola etichetta e nelle date l'**ora** è in grigio dopo il giorno.
 - Il **colore dell'ID** a sinistra di ogni riga dice lo stato, e sotto la tabella una **legenda** lo ricorda. I colori qui sotto sono quelli di serie: l'amministratore può cambiarli in [Impostazioni → Tema](impostazioni.md#colori-di-stato). Nei report: **rosso** = aperto, **verde** = chiuso. Nei contratti: **verde** = attivo, **giallo** = bozza, **rosso** = scaduto o annullato. Negli interventi il colore dipende anche da pagamento e fattura: **rosso** = programmato o da incassare, **blu** = pagato senza fattura, **giallo** = pagato da fatturare, **verde** = pagato e fatturato (vedi [Interventi](interventi.md)).
 - Il **nome del cliente** è un collegamento: cliccandolo si apre la sua scheda.
-- **Sul telefono** l'elenco diventa una serie di schede. Il colore è la striscia a sinistra e il riquadro in alto a destra dice cosa significa (negli interventi: **Programmato**, **Da incassare**, **Pagato**, **Da fatturare** o **Fatturato**), quindi la legenda non c'è. Il telefono del cliente si tocca per chiamare, e **Creato il** sta sotto **Altri dettagli**. In fondo, invece delle pagine, c'è **Carica altri**, che aggiunge le schede successive sotto quelle già viste; tornando indietro da una scheda le ritrovi tutte, al punto in cui eri.
+- **Sul telefono** l'elenco diventa una serie di schede. Il colore è la striscia a sinistra e il riquadro in alto a destra dice cosa significa (negli interventi: **Aperto**, **Pagato**, **Da fatturare**, **Fatturato**, **Non dovuto** o **Contratto**), quindi la legenda non c'è. Il telefono del cliente si tocca per chiamare, e **Creato il** sta sotto **Altri dettagli**. In fondo, invece delle pagine, c'è **Carica altri**, che aggiunge le schede successive sotto quelle già viste; tornando indietro da una scheda le ritrovi tutte, al punto in cui eri.
 - Nei report, passando il mouse sul **difetto** compare la descrizione del problema.
 
 ## Le azioni di riga

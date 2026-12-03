@@ -419,4 +419,11 @@ const CustomDialog = ({
     );
 };
 
+/**
+ * La larghezza dei dialoghi con nomi di persone o aziende (cliente, collaboratore, tecnico,
+ * fornitore, dispositivo del cliente, acquisto). Con quella di serie (`sm:max-w-md`, 28rem) un
+ * nome come «Studio Impresa Digitale Società Cooperativa a r.l.» non stava nel campo e scorreva.
+ */
+export const wideFormDialogClassName = "sm:max-w-2xl";
+
 export default CustomDialog;

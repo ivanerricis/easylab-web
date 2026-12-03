@@ -1,4 +1,4 @@
-import CustomDialog from "@/components/dialogs/customDialog";
+import CustomDialog, { wideFormDialogClassName } from "@/components/dialogs/customDialog";
 import FormField from "@/components/form-field";
 import InputWithAdd from "@/components/inputWithAdd";
 import { Input } from "@/components/ui/input";
@@ -150,6 +150,7 @@ const EditPurchaseDialog = ({ open, onOpenChange, item, onSaved }: Props) => {
     return (
         <CustomDialog
             open={open}
+            contentClassName={wideFormDialogClassName}
             onOpenChange={onOpenChange}
             isDirty={hasFormChanged(values, initialValues)}
             title="Modifica voce"

@@ -1,4 +1,4 @@
-import CustomDialog from "@/components/dialogs/customDialog";
+import CustomDialog, { wideFormDialogClassName } from "@/components/dialogs/customDialog";
 import FormField from "@/components/form-field";
 import { fieldProps, hasFormChanged, reportFieldErrors } from "@/lib/formField";
 import { Input } from "@/components/ui/input";
@@ -122,6 +122,7 @@ const CreateCustomerDialog = ({ open, onOpenChange, onSubmit, mode = "create", i
     return (
         <CustomDialog
             open={open}
+            contentClassName={wideFormDialogClassName}
             onOpenChange={onOpenChange}
             isDirty={isDirty}
             title={mode === "edit" ? "Modifica cliente" : "Nuovo cliente"}

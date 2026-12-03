@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useRef } from "react";
 import { Outlet, useLocation } from "react-router-dom";
+import { pageKeyOf } from "@/lib/pageKey";
 import AppErrorBoundary from "@/components/app-error-boundary";
 import DelayedFallback from "@/components/delayed-fallback";
 import PageLoadingSkeleton from "@/components/page-loading-skeleton";
@@ -113,7 +114,8 @@ const useRouteChangeFocus = (pathname: string) => {
 export const MainLayout = () => {
     const { scheduledAt } = useUpdateWatcher();
     const { pathname } = useLocation();
-    const { mainRef, announcerRef } = useRouteChangeFocus(pathname);
+    const pageKey = pageKeyOf(pathname);
+    const { mainRef, announcerRef } = useRouteChangeFocus(pageKey);
 
     return (
         // Qui e non in App.tsx: i tooltip dell'app stanno dentro il layout, e il provider in
@@ -178,7 +180,7 @@ export const MainLayout = () => {
                             pagina dalla barra laterale il confine riparte da zero, invece di restare
                             sull'errore della pagina di prima. Quello in App.tsx resta per i crash del
                             layout stesso. */}
-                        <AppErrorBoundary key={pathname}>
+                        <AppErrorBoundary key={pageKey}>
                             <Suspense
                                 fallback={
                                     <DelayedFallback>

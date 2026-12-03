@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-03 — Guida all'uso: stati degli interventi e schermate rifatte](changelog/2026-12.md#2026-12-03-guida-alluso-stati-degli-interventi-e-schermate-rifatte)
 - [2026-12-03 — Scheda cliente: i tab non ricaricano la pagina, dialoghi più larghi per i nomi](changelog/2026-12.md#2026-12-03-scheda-cliente-i-tab-non-ricaricano-la-pagina-dialoghi-piu-larghi-per-i-nomi)
 - [2026-12-03 — Menu delle impostazioni senza barra di scorrimento orizzontale](changelog/2026-12.md#2026-12-03-menu-delle-impostazioni-senza-barra-di-scorrimento-orizzontale)
 - [2026-12-03 — Pacchetti di assistenza: ore e prezzo per anno](changelog/2026-12.md#2026-12-03-pacchetti-di-assistenza-ore-e-prezzo-per-anno)

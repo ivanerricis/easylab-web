@@ -44,7 +44,7 @@ Premi **Crea nuovo intervento** nell'elenco o **Nuovo intervento** nella dashboa
 - Per la consegna di materiale c'è invece **Materiali da consegnare/consegnati**: elenca cosa porti.
 - **Note**: annotazioni libere (accordi col cliente, promemoria, materiale da riportare).
 
-![Un intervento in sede: orari, problema e assistenza effettuata](img/intervention-new-onsite.png)
+![Un intervento in sede chiuso come Pagato con carta: orari, problema, assistenza effettuata e prezzo](img/intervention-new-onsite.png)
 
 **Stato e pagamento**
 

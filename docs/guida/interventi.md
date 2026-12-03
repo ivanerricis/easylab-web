@@ -55,9 +55,12 @@ Un solo controllo, **Stato**, con le voci della tabella qui sopra. Sotto compaio
 | **Aperto** | Niente. |
 | **Pagato** | **Pagato con**: **Contanti** o **Carta**, e il **Prezzo**. |
 | **Da fatturare** | **Pagamento**: **Fattura** (si paga con la fattura), **Contanti** o **Carta**. Con contanti o carta anche il **Prezzo**: capita che il cliente paghi sul posto ma voglia la fattura. |
-| **Fatturato** | Come Da fatturare, più **Numero fattura** e **Data fattura** (la data propone oggi). Lo stesso numero non si può usare due volte nello stesso anno. |
+| **Fatturato** | Come Da fatturare, più **Numero fattura** e **Data fattura** (la data propone oggi). |
 | **Non dovuto** | Niente. |
 | **Completato (contratto)** | Niente: il lavoro è coperto dal contratto. |
+
+!!! tip "Una fattura per più interventi"
+    Se fai una sola fattura per più interventi dello stesso cliente, scrivi lo **stesso numero e la stessa data di fattura** su ognuno di loro: per l'app sono la stessa fattura. Gli interventi possono essere di giorni diversi. Lo stesso numero nello stesso anno non si può usare per un altro cliente, né con un'altra data di fattura: la finestra lo segnala al salvataggio.
 
 Il **Prezzo**, quando c'è, deve essere maggiore di zero. Passando da uno stato all'altro i valori già scritti restano nella finestra finché non salvi: al salvataggio si tiene solo ciò che lo stato prevede.
 

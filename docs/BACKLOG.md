@@ -11,6 +11,7 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
 ## Indice
 
 **Interfaccia**
+- [Fatture come oggetto a sé](#fatture-come-oggetto-a-se): tabella delle fatture e pagina «Fatture», dopo il numero condiviso del 2026-12-03.
 - Rimandati dal PDF dei contratti (CHANGELOG del 2026-11-03):
   - **Invio per email del preventivo o del contratto da firmare.** Dal 2026-11-12 si invia al cliente
     il contratto firmato caricato a mano (CHANGELOG del 2026-11-12); il PDF generato, da far firmare,
@@ -312,6 +313,14 @@ scelta.*
   (fatti nello stesso giorno, vedi CHANGELOG: "Rimuovi tutte" nelle notifiche, logo e nome
   nella pagina di accesso, confronto di "Incassi mese" sugli stessi giorni, e le due pulizie
   lasciate dalla revisione.)
+
+## Fatture come oggetto a sé
+
+*Dal 2026-12-03 (CHANGELOG) una fattura copre più interventi scrivendo lo stesso numero e la stessa data su ognuno, solo per lo stesso cliente. Deciso con l'utente: partire così e fare questo passo più avanti.*
+
+- **Tabella `invoice`** (numero, data, cliente, note) con `intervention.invoice_id`. La migrazione crea una fattura per ogni gruppo di interventi con lo stesso numero e lo stesso anno: il controllo del 2026-12-03 garantisce che ogni gruppo ha un cliente e una data soli.
+- **Pagina «Fatture»**: elenco con numero, data, cliente, numero di interventi e totale; dalla fattura si collegano e scollegano gli interventi.
+- Da decidere: se anche i report possono stare su una fattura, e cosa succede a stampa e CSV degli interventi.
 
 ## Rimandati dall'audit del codice del 2026-12-02
 

@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
     createIntervention,
     deleteInterventionById,
+    findInvoiceConflict,
     getInterventionById,
     getInterventionDetailById,
     getInterventionStats,
@@ -286,6 +287,47 @@ const settlementFields = (row: {
         price: paymentMethod === "non_paid" ? null : row.price,
         invoiceNumber: invoiced ? row.invoiceNumber || null : null,
         invoiceDate: invoiced ? row.invoiceDate || null : null,
+    };
+};
+
+/**
+ * Lo stesso numero di fattura su più interventi è la stessa fattura: va bene solo se sono dello
+ * stesso cliente e con la stessa data di fattura. Vedi `findInvoiceConflict`.
+ */
+const validateSharedInvoice = async (row: {
+    id: number | null;
+    customerId: number;
+    settlement: InterventionSettlement | null;
+    invoiceNumber: string | null;
+    invoiceDate: string | null;
+}): Promise<InterventionValidationFailure | null> => {
+    if (row.settlement !== "invoiced" || !row.invoiceNumber || !row.invoiceDate) {
+        return null;
+    }
+
+    const conflict = await findInvoiceConflict({
+        excludeId: row.id,
+        customerId: row.customerId,
+        invoiceNumber: row.invoiceNumber,
+        invoiceDate: row.invoiceDate,
+    });
+
+    if (!conflict) {
+        return null;
+    }
+
+    const year = row.invoiceDate.slice(0, 4);
+
+    if (conflict.customerId !== row.customerId) {
+        return {
+            field: "invoiceNumber",
+            message: `La fattura N. ${row.invoiceNumber} del ${year} è già di un altro cliente (${conflict.customerName})`,
+        };
+    }
+
+    return {
+        field: "invoiceDate",
+        message: `La fattura N. ${row.invoiceNumber} ha la data ${formatDayLabel(conflict.invoiceDate ?? row.invoiceDate)} sugli altri interventi`,
     };
 };
 
@@ -673,6 +715,13 @@ interventionsRouter.post(
             }
         }
 
+        const invoiceFailure = await validateSharedInvoice({ id: null, ...normalizedIntervention });
+
+        if (invoiceFailure) {
+            res.status(400).json({ message: invoiceFailure.message, field: invoiceFailure.field });
+            return;
+        }
+
         const deviceFailure = await validateDeviceLink(
             normalizedIntervention.contractId,
             normalizedIntervention.customerDeviceId
@@ -745,6 +794,17 @@ interventionsRouter.put(
 
         if (validationFailure) {
             res.status(400).json({ message: validationFailure.message, field: validationFailure.field });
+            return;
+        }
+
+        const invoiceFailure = await validateSharedInvoice({
+            id,
+            customerId: nextCustomerId,
+            ...nextSettlementFields,
+        });
+
+        if (invoiceFailure) {
+            res.status(400).json({ message: invoiceFailure.message, field: invoiceFailure.field });
             return;
         }
 

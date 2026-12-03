@@ -13,6 +13,7 @@ vi.mock("../db/queries/intervention", () => ({
     updateInterventionById: vi.fn(),
     deleteInterventionById: vi.fn(),
     getInterventionStats: vi.fn(),
+    findInvoiceConflict: vi.fn(),
 }));
 
 // Il collegamento al contratto legge il contratto dal query layer; il ricalcolo degli avvisi
@@ -55,6 +56,7 @@ vi.mock("../services/logoManager", () => ({
 import {
     createIntervention,
     deleteInterventionById,
+    findInvoiceConflict,
     getInterventionById,
     getInterventionDetailById,
     getInterventionStats,
@@ -142,6 +144,8 @@ const storedIntervention = {
 describe("interventions router", () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        // clearAllMocks non toglie le risposte impostate: senza, un conflitto finto resterebbe.
+        vi.mocked(findInvoiceConflict).mockResolvedValue(null);
     });
 
     describe("GET /", () => {
@@ -666,6 +670,60 @@ describe("interventions router", () => {
             );
         });
 
+        it("lo stesso numero di fattura va bene se non ci sono altri clienti o altre date (0055)", async () => {
+            vi.mocked(createIntervention).mockResolvedValue([storedIntervention] as never);
+            vi.mocked(findInvoiceConflict).mockResolvedValue(null);
+
+            const response = await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...closedDelivery, settlement: "invoiced", invoiceNumber: "12", invoiceDate: "2026-12-03" });
+
+            expect(response.status).toBe(201);
+            expect(findInvoiceConflict).toHaveBeenCalledWith({
+                excludeId: null,
+                customerId: closedDelivery.customerId,
+                invoiceNumber: "12",
+                invoiceDate: "2026-12-03",
+            });
+        });
+
+        it("rifiuta un numero di fattura già di un altro cliente (0055)", async () => {
+            vi.mocked(findInvoiceConflict).mockResolvedValue({
+                id: 9,
+                customerId: 999,
+                customerName: "Mario Rossi",
+                invoiceDate: "2026-12-03",
+            });
+
+            const response = await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...closedDelivery, settlement: "invoiced", invoiceNumber: "12", invoiceDate: "2026-12-03" });
+
+            expect(response.status).toBe(400);
+            expect(response.body).toEqual({
+                field: "invoiceNumber",
+                message: "La fattura N. 12 del 2026 è già di un altro cliente (Mario Rossi)",
+            });
+            expect(createIntervention).not.toHaveBeenCalled();
+        });
+
+        it("rifiuta la stessa fattura con un'altra data (0055)", async () => {
+            vi.mocked(findInvoiceConflict).mockResolvedValue({
+                id: 9,
+                customerId: closedDelivery.customerId,
+                customerName: "Mario Rossi",
+                invoiceDate: "2026-12-03",
+            });
+
+            const response = await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...closedDelivery, settlement: "invoiced", invoiceNumber: "12", invoiceDate: "2026-12-04" });
+
+            expect(response.status).toBe(400);
+            expect(response.body.field).toBe("invoiceDate");
+            expect(response.body.message).toContain("3 dic 2026");
+        });
+
         it("lo stato non si scrive più dal corpo: si manda la chiusura", async () => {
             const response = await request(buildApp())
                 .post("/api/interventions")
@@ -946,6 +1004,9 @@ describe("interventions router", () => {
             expect(updateInterventionById).toHaveBeenCalledWith(
                 1,
                 expect.objectContaining({ settlement: "invoiced", invoiceNumber: "12", invoiceDate: "2026-12-03" })
+            );
+            expect(findInvoiceConflict).toHaveBeenCalledWith(
+                expect.objectContaining({ excludeId: 1, customerId: storedIntervention.customerId })
             );
         });
 

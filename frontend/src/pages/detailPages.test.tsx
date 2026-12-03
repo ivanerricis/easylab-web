@@ -349,10 +349,10 @@ describe("InterventionPage", () => {
         problem: "VPN non si collega",
         note: "Chiamare dopo le 15",
         status: "scheduled",
-        paid: false,
+        settlement: "to_invoice",
         paymentMethod: "non_paid",
-        toInvoice: true,
-        invoiced: false,
+        invoiceNumber: null,
+        invoiceDate: null,
         interventionDate: "2026-09-10",
         startTime: "09:00:00",
         endTime: null,
@@ -388,10 +388,12 @@ describe("InterventionPage", () => {
         // Senza nome del collaboratore la pagina lo dice, invece di restare vuota.
         expect(detailValue("Collaboratore")).toBe("Collaboratore sconosciuto");
         expect(api.listCollaborators).not.toHaveBeenCalled();
-        expect(screen.getByText("Programmato")).toBeInTheDocument();
+        expect(screen.getAllByText("Da fatturare").length).toBeGreaterThan(0);
         expect(screen.getByText("Intervento da remoto")).toBeInTheDocument();
-        expect(detailValue("Chiusura")).toBe("Da fatturare");
-        expect(detailValue("Fatturato")).toBe("No");
+        // Da fatturare senza incasso: "Con la fattura", niente prezzo né numero di fattura.
+        expect(detailValue("Pagamento")).toBe("Con la fattura");
+        expect(screen.queryByText("Prezzo")).not.toBeInTheDocument();
+        expect(screen.queryByText("Fattura")).not.toBeInTheDocument();
     });
 
     it("non mostra il problema per una consegna", async () => {
@@ -405,7 +407,11 @@ describe("InterventionPage", () => {
         editValues = {
             interventionId: 9,
             type: "remote",
-            status: "completed",
+            settlement: "not_due",
+            paymentMethod: "non_paid",
+            price: null,
+            invoiceNumber: null,
+            invoiceDate: null,
             description: "Riconfigurato il client",
             problem: "VPN non si collega",
             note: "Tutto a posto",
@@ -422,7 +428,7 @@ describe("InterventionPage", () => {
         await waitFor(() => {
             expect(api.updateIntervention).toHaveBeenCalledWith(
                 9,
-                expect.objectContaining({ note: "Tutto a posto", status: "completed" })
+                expect.objectContaining({ note: "Tutto a posto", settlement: "not_due" })
             );
         });
         await waitFor(() => {

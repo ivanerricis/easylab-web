@@ -160,7 +160,7 @@ describe("DashboardPage", () => {
         for (const [label, value] of [
             ["Report aperti", "12"],
             ["Report chiusi", "30"],
-            ["Interventi programmati", "4"],
+            ["Interventi aperti", "4"],
             ["Interventi da fatturare", "2"],
             ["Interventi completati", "7"],
         ]) {
@@ -185,7 +185,7 @@ describe("DashboardPage", () => {
         await userEvent.click(screen.getByRole("button", { name: /Interventi da fatturare/ }));
 
         expect(navigate).toHaveBeenCalledWith("/reports?visibility=closed");
-        expect(navigate).toHaveBeenCalledWith("/interventions?billing=to_invoice");
+        expect(navigate).toHaveBeenCalledWith("/interventions?status=to_invoice");
     });
 
     it("i contatori si attivano anche da tastiera", async () => {

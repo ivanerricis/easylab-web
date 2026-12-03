@@ -660,6 +660,12 @@ export const interventionTypes = ["material_delivery", "customer_site", "remote"
 export const interventionStatuses = ["scheduled", "completed"] as const;
 export type InterventionType = (typeof interventionTypes)[number];
 export type InterventionStatus = (typeof interventionStatuses)[number];
+/**
+ * Come si chiude un intervento (0054): pagato sul posto, da fatturare, fatturato, non dovuto,
+ * oppure coperto dal contratto. Un intervento aperto non ha chiusura (NULL).
+ */
+export const interventionSettlements = ["paid", "to_invoice", "invoiced", "not_due", "contract"] as const;
+export type InterventionSettlement = (typeof interventionSettlements)[number];
 
 export const interventionTable = pgTable(
     "intervention",
@@ -683,32 +689,26 @@ export const interventionTable = pgTable(
         /** Facoltativo: alcuni interventi (es. consegne materiale) non hanno un prezzo da segnare. */
         price: integer("price"),
         /**
-         * Pagato sul posto, in contanti o con carta: vero esattamente quando `paymentMethod` non è
-         * `non_paid` (`intervention_paid_method_check`). Resta come colonna a sé perché lo leggono
-         * filtri, esportazioni e conteggi; si scrive solo insieme a `paymentMethod`.
-         */
-        paid: boolean("paid").notNull().default(false),
-        /**
-         * Come nei report: `non_paid`, `cash`, `card`. Fino alla 0053 c'era solo `paid`, che per il
-         * laboratorio voleva dire contanti: la migrazione ha messo `cash` su tutti i pagati.
+         * Come si è pagato: `cash` o `card` sul posto, oppure `non_paid`, che con la fattura vuol dire
+         * "paga con la fattura" e altrimenti che non c'è nulla da incassare. Contanti e carta si
+         * possono avere anche su un intervento da fatturare o fatturato (paga con carta ma vuole la
+         * fattura): dalla 0054 pagamento e fattura non si escludono più.
          */
         paymentMethod: varchar("payment_method", { length: 20 })
             .$type<ReportPaymentMethod>()
             .notNull()
             .default("non_paid"),
         /**
-         * L'altro modo di chiudere un intervento: si fattura invece di incassare sul posto. Per il
-         * laboratorio pagato e da fatturare si escludono (aziende e comuni si fatturano e pagano
-         * dopo): `intervention_paid_or_invoice_check`. La gran parte del lavoro non si fattura,
-         * quindi il default è `false`.
+         * Com'è stato chiuso l'intervento: NULL esattamente quando è aperto (`status` = `scheduled`,
+         * `intervention_settlement_status_check`), che vuol dire non ancora fatto oppure fatto ma
+         * non ancora saldato. Dalla 0054 sostituisce `paid`, `to_invoice` e `invoiced`: un solo
+         * valore per colore della riga, invece di tre booleani con quattro vincoli a tenerli coerenti.
          */
-        toInvoice: boolean("to_invoice").notNull().default(false),
-        /**
-         * Se la fattura è già stata emessa. Si può segnare solo per gli interventi da fatturare
-         * (`intervention_invoiced_check`). Da fatturare e non ancora fatturato è il caso "da
-         * emettere", la riga gialla.
-         */
-        invoiced: boolean("invoiced").notNull().default(false),
+        settlement: varchar("settlement", { length: 20 }).$type<InterventionSettlement>(),
+        /** Numero della fattura emessa: c'è esattamente quando `settlement` è `invoiced`. Unico nell'anno di `invoiceDate`. */
+        invoiceNumber: varchar("invoice_number", { length: 30 }),
+        /** Data della fattura emessa: c'è esattamente quando `settlement` è `invoiced`. */
+        invoiceDate: date("invoice_date"),
         status: varchar("status", { length: 20 }).$type<InterventionStatus>().notNull().default("scheduled"),
         // Obbligatoria a ogni scrittura da `validateInterventionRow` (routes/interventions.ts),
         // per ogni tipo e stato, senza eccezioni: dichiararlo qui rende impossibile che una
@@ -768,17 +768,51 @@ export const interventionTable = pgTable(
         // `toInvoiceCondition` (db/queries/intervention.ts), che altrimenti legge tutta la tabella.
         index("intervention_to_invoice_idx")
             .on(table.id)
-            .where(sql`${table.toInvoice} AND NOT ${table.invoiced} AND ${table.status} <> 'scheduled'`),
+            .where(sql`${table.settlement} = 'to_invoice'`),
+        // Il numero di fattura è unico nell'anno della fattura: la numerazione riparte ogni anno.
+        uniqueIndex("intervention_invoice_number_year_idx").on(
+            table.invoiceNumber,
+            sql`date_part('year', ${table.invoiceDate})`
+        ),
         // I valori ammessi di tipo e stato erano solo un tipo TypeScript: una scrittura diretta
         // poteva salvarne uno qualunque. Il CHECK li fa rispettare dal database
         // (0040_intervention_enum_english); `errorHandler.ts` traduce la violazione.
         check("intervention_type_check", sql`${table.type} IN ('material_delivery', 'customer_site', 'remote', 'lab')`),
-        check("intervention_invoiced_check", sql`NOT ${table.invoiced} OR ${table.toInvoice}`),
         check("intervention_payment_method_check", sql`${table.paymentMethod} IN ('non_paid', 'cash', 'card')`),
-        check("intervention_paid_method_check", sql`${table.paid} = (${table.paymentMethod} <> 'non_paid')`),
-        // Pagato sul posto oppure da fatturare, non tutti e due: la rotta lo dice con un messaggio
-        // (`validateInterventionRow`), il database lo fa rispettare a ogni scrittura.
-        check("intervention_paid_or_invoice_check", sql`NOT (${table.paid} AND ${table.toInvoice})`),
         check("intervention_status_check", sql`${table.status} IN ('scheduled', 'completed')`),
+        // Le regole della chiusura (0054). La rotta le dice con un messaggio
+        // (`validateInterventionRow`), il database le fa rispettare a ogni scrittura.
+        check(
+            "intervention_settlement_check",
+            sql`${table.settlement} IN ('paid', 'to_invoice', 'invoiced', 'not_due', 'contract')`
+        ),
+        // Aperto vuol dire senza chiusura, e chiuso vuol dire con una chiusura.
+        check(
+            "intervention_settlement_status_check",
+            sql`(${table.status} = 'scheduled') = (${table.settlement} IS NULL)`
+        ),
+        // Pagato vuol dire contanti o carta; aperto, non dovuto e contratto non hanno un pagamento.
+        // Un CASE e non una catena di OR: con `settlement` NULL un confronto vale NULL, e un CHECK
+        // che vale NULL passa, quindi un aperto con la carta sarebbe entrato.
+        check(
+            "intervention_settlement_payment_check",
+            sql`CASE coalesce(${table.settlement}, 'open')
+                WHEN 'paid' THEN ${table.paymentMethod} <> 'non_paid'
+                WHEN 'to_invoice' THEN true
+                WHEN 'invoiced' THEN true
+                ELSE ${table.paymentMethod} = 'non_paid'
+            END`
+        ),
+        // «Completato (contratto)» c'è solo con un contratto, e un intervento chiuso con contratto si chiude così.
+        check(
+            "intervention_settlement_contract_check",
+            sql`${table.settlement} IS NULL OR (${table.settlement} = 'contract') = (${table.contractId} IS NOT NULL)`
+        ),
+        // Numero e data della fattura ci sono esattamente sugli interventi fatturati.
+        check(
+            "intervention_invoice_fields_check",
+            sql`(${table.settlement} IS NOT DISTINCT FROM 'invoiced') = (${table.invoiceNumber} IS NOT NULL AND ${table.invoiceDate} IS NOT NULL)
+                AND (${table.invoiceNumber} IS NULL) = (${table.invoiceDate} IS NULL)`
+        ),
     ]
 );

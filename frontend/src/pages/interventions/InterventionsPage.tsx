@@ -19,8 +19,8 @@ import {
     type InterventionTypeFilter,
 } from "./components/types";
 import { fromLegacyInterventionValue } from "@/lib/interventions";
+import { allInterventionStates } from "@/lib/interventionStates";
 import { interventionLegend } from "@/lib/statusLegends";
-import { Button } from "@/components/ui/button";
 import { useInterventionsRows } from "./hooks/useInterventionsRows";
 import {
     listUrlParams,
@@ -36,7 +36,7 @@ import { lazyWithPrefetch, useHasBeenOpen, usePrefetchWhenIdle } from "@/lib/laz
 import { entityPaths } from "@/lib/entityPaths";
 import { useCreateInterventionFlow } from "@/hooks/useCreateEntityFlow";
 
-const statusFilters: InterventionStatusFilter[] = ["all", "scheduled", "completed"];
+const statusFilters: InterventionStatusFilter[] = ["all", ...allInterventionStates, "completed"];
 /**
  * I dialoghi di creazione e modifica si scaricano solo quando servono, non con la pagina (vedi
  * `lazyWithPrefetch`): quello di creazione già al passaggio del mouse o al focus su "Crea
@@ -51,7 +51,6 @@ const prefetchInterventionDialogs = () => {
 };
 
 const typeFilters: InterventionTypeFilter[] = ["all", "material_delivery", "customer_site", "remote", "lab"];
-const billingFilters = ["all", "to_invoice"] as const;
 const sortOptionValues = interventionSortOptions.map((option) => option.value);
 
 const InterventionsPage = () => {
@@ -62,11 +61,12 @@ const InterventionsPage = () => {
     const hasOpenedCreateDialog = useHasBeenOpen(isCreateDialogOpen);
     // Filtri, ordinamento, ricerca e pagina stanno nell'indirizzo: vedi `useListUrlState`.
     // "status" è il nome che usa già la dashboard nei suoi collegamenti.
-    const statusFilter = readEnumParam(searchParams, "status", statusFilters, "all", fromLegacyInterventionValue);
+    const statusParam = readEnumParam(searchParams, "status", statusFilters, "all", fromLegacyInterventionValue);
     const typeFilter = readEnumParam(searchParams, "type", typeFilters, "all", fromLegacyInterventionValue);
-    // `?billing=to_invoice` è il collegamento della card "Da fatturare" della dashboard: pagati, da
-    // fatturare e non ancora fatturati. Non ha un menu fra i filtri, ma un avviso con "Mostra tutti".
-    const billingFilter = readEnumParam(searchParams, "billing", billingFilters, "all");
+    // `?billing=to_invoice` era il collegamento della card "Da fatturare" della dashboard prima della
+    // 0054: i link salvati valgono ancora come `?status=to_invoice` (lo stato nell'indirizzo vince).
+    const legacyBilling = searchParams.get("billing") === "to_invoice";
+    const statusFilter: InterventionStatusFilter = statusParam === "all" && legacyBilling ? "to_invoice" : statusParam;
     const sortOption = readEnumParam(
         searchParams,
         listUrlParams.sort,
@@ -105,7 +105,6 @@ const InterventionsPage = () => {
         statusFilter,
         typeFilter,
         sortOption,
-        billing: billingFilter === "to_invoice" ? "to_invoice" : undefined,
         dateFrom,
         dateTo,
         currentPage: fetchPage,
@@ -141,7 +140,8 @@ const InterventionsPage = () => {
     };
 
     const handleStatusFilterChange = (value: InterventionStatusFilter) => {
-        updateParams({ status: value === "all" ? null : value });
+        // Il vecchio `billing` va tolto insieme: altrimenti "Tutti gli stati" lo rileggerebbe come da fatturare.
+        updateParams({ status: value === "all" ? null : value, billing: null });
     };
 
     return (
@@ -203,15 +203,6 @@ const InterventionsPage = () => {
                     isRefreshing={isLoading}
                 />
 
-                {billingFilter === "to_invoice" ? (
-                    <p role="status" className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
-                        Solo gli interventi pagati da fatturare e non ancora fatturati.
-                        <Button variant="link" className="h-auto p-0" onClick={() => updateParams({ billing: null })}>
-                            Mostra tutti
-                        </Button>
-                    </p>
-                ) : null}
-
                 <div className="flex min-h-0 flex-1 flex-col gap-4">
                     <div className="min-h-0 flex-1 overflow-y-auto">
                         <InterventionsTable
@@ -228,11 +219,7 @@ const InterventionsPage = () => {
                             onRetry={() => void loadInterventions()}
                             searchText={committedSearchText}
                             hasActiveFilters={
-                                statusFilter !== "all" ||
-                                typeFilter !== "all" ||
-                                billingFilter !== "all" ||
-                                dateFrom != null ||
-                                dateTo != null
+                                statusFilter !== "all" || typeFilter !== "all" || dateFrom != null || dateTo != null
                             }
                             onOpenIntervention={handleOpenIntervention}
                             getRowActions={getRowActions}

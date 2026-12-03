@@ -10,15 +10,16 @@ import { hasFormChanged, reportFieldErrors } from "@/lib/formField";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getApiErrorMessage, getIntervention, listCollaborators } from "@/lib/api";
 import {
+    applyInterventionPatch,
     emptyInterventionFormState,
+    interventionToFormState,
     interventionFieldOrder,
     toInterventionSubmitFields,
     validateInterventionForm,
     type InterventionFieldErrors,
     type InterventionFormState,
 } from "@/lib/interventionForm";
-import type { CollaboratorDto, InterventionStatus, InterventionType, PaymentMethod } from "@/types/dtos";
-import { getInterventionSettlement, settlementToFields } from "@/lib/interventions";
+import type { CollaboratorDto, InterventionSettlement, InterventionType, PaymentMethod } from "@/types/dtos";
 import { useInterventionDeviceChoice } from "@/hooks/useInterventionDeviceChoice";
 import { useLinkableContracts } from "@/hooks/useLinkableContracts";
 import { startTransition, useEffect, useEffectEvent, useState } from "react";
@@ -28,18 +29,19 @@ import { Save } from "lucide-react";
 export type EditInterventionSubmitValues = {
     interventionId: number;
     type: InterventionType;
-    status: InterventionStatus;
-    /** `null` quando l'intervento è solo scheduled: il lavoro non è ancora stato svolto. */
+    /** `null` = aperto; altrimenti la chiusura scelta (il server ricava lo stato da qui). */
+    settlement: InterventionSettlement | null;
+    /** `null` quando l'intervento è ancora aperto: il lavoro non è ancora stato svolto. */
     description: string | null;
     problem: string | null;
     note: string | null;
-    /** Facoltativo per qualunque tipo di intervento. */
+    /** Solo con contanti o carta; altrimenti `null`. */
     price: number | null;
-    /** A differenza dei report: solo pagato/non pagato, senza distinguere contanti/carta. */
+    /** Come si è pagato; `non_paid` per «Con la fattura» e dove il pagamento non conta. */
     paymentMethod: PaymentMethod;
-    /** Indipendente dal pagamento: dice se va emessa fattura. Di default no. */
-    toInvoice: boolean;
-    invoiced: boolean;
+    /** Numero e data (YYYY-MM-DD) della fattura: solo con Fatturato. */
+    invoiceNumber: string | null;
+    invoiceDate: string | null;
     collaboratorId: number;
     /**
      * Il contratto di assistenza. Assente se non è stato toccato: il PUT è parziale, e un vecchio
@@ -113,13 +115,13 @@ const EditInterventionDialog = ({
 
     useEffect(() => {
         if (!isSelectedContractValid) {
-            startTransition(() => setFormValues((prev) => ({ ...prev, contractId: "" })));
+            startTransition(() => setFormValues((prev) => applyInterventionPatch(prev, { contractId: "" })));
         }
     }, [isSelectedContractValid]);
 
     /** Applica i campi cambiati e toglie l'errore a quelli toccati. */
     const handleChange = (patch: Partial<InterventionFormState>) => {
-        setFormValues((prev) => ({ ...prev, ...patch }));
+        setFormValues((prev) => applyInterventionPatch(prev, patch));
         setErrors((prev) => {
             const next = { ...prev };
             for (const field of Object.keys(patch)) {
@@ -166,26 +168,7 @@ const EditInterventionDialog = ({
                 setCollaborators(collaboratorsData);
                 setCustomerId(intervention.customerId);
                 setSavedContractId(intervention.contractId ?? null);
-                const loadedFormValues: InterventionFormState = {
-                    type: intervention.type,
-                    status: intervention.status,
-                    description: intervention.description ?? "",
-                    problem: intervention.problem ?? "",
-                    note: intervention.note ?? "",
-                    price: intervention.price != null ? String(intervention.price) : "",
-                    // Una riga di prima della 0053 pagata e anche da fatturare si apre come «Da
-                    // fatturare»: salvandola il pagamento torna «non pagato» (vedi
-                    // `getInterventionSettlement`).
-                    ...settlementToFields(getInterventionSettlement(intervention)),
-                    invoiced: intervention.invoiced,
-                    collaboratorId: String(intervention.collaboratorId),
-                    contractId: intervention.contractId != null ? String(intervention.contractId) : "",
-                    customerDeviceId:
-                        intervention.customerDeviceId != null ? String(intervention.customerDeviceId) : "",
-                    interventionDate: intervention.interventionDate,
-                    startTime: intervention.startTime?.slice(0, 5) ?? "",
-                    endTime: intervention.endTime?.slice(0, 5) ?? "",
-                };
+                const loadedFormValues = interventionToFormState(intervention);
                 setFormValues(loadedFormValues);
                 setSavedFormValues(loadedFormValues);
                 setLoadedInterventionId(intervention.id);

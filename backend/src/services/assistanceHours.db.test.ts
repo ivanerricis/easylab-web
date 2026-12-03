@@ -268,14 +268,14 @@ describe("checkAssistanceThresholds", () => {
         // L'intervento torna "programmato": le ore non contano più.
         await db
             .update(interventionTable)
-            .set({ status: "scheduled" })
+            .set({ status: "scheduled", settlement: null })
             .where(eq(interventionTable.id, intervention.id));
         await checkAssistanceThresholds(contract.id, "2026-10");
         expect(await alertRows(contract.id)).toHaveLength(0);
 
         await db
             .update(interventionTable)
-            .set({ status: "completed" })
+            .set({ status: "completed", settlement: "contract" })
             .where(eq(interventionTable.id, intervention.id));
         await checkAssistanceThresholds(contract.id, "2026-10");
 

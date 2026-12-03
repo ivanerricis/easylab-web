@@ -10,7 +10,7 @@
 
 // Ri-esportati e non ridichiarati: le due liste vivono una sola volta in `schema.ts` (vedi lì
 // il perché), insieme alla colonna che le usa come `$type`. Prima erano riscritte identiche qui.
-import type { InterventionType, InterventionStatus } from "../db/schema";
+import type { InterventionSettlement, InterventionType, InterventionStatus, ReportPaymentMethod } from "../db/schema";
 export type { InterventionType, InterventionStatus } from "../db/schema";
 
 export const formatInterventionType = (value: InterventionType) => {
@@ -30,8 +30,44 @@ export const formatInterventionType = (value: InterventionType) => {
 };
 
 const interventionStatusLabels: Record<InterventionStatus, string> = {
-    scheduled: "Programmato",
+    // Il valore resta `scheduled`, ma vuol dire "aperto": non ancora fatto oppure non ancora saldato (0054).
+    scheduled: "Aperto",
     completed: "Completato",
 };
 
 export const formatInterventionStatus = (value: InterventionStatus) => interventionStatusLabels[value] ?? value;
+
+const interventionSettlementLabels: Record<InterventionSettlement, string> = {
+    paid: "Pagato",
+    to_invoice: "Da fatturare",
+    invoiced: "Fatturato",
+    not_due: "Non dovuto",
+    contract: "Completato (contratto)",
+};
+
+/** La chiusura, o "Aperto" per un intervento che non ne ha ancora una. */
+export const formatInterventionSettlement = (value: InterventionSettlement | null) =>
+    value == null ? "Aperto" : (interventionSettlementLabels[value] ?? value);
+
+/**
+ * Come si è pagato, solo dove conta: un pagato dice contanti o carta, un da fatturare o fatturato
+ * anche "Con la fattura" quando non si è incassato sul posto. Negli altri casi è vuoto.
+ */
+export const formatInterventionPayment = (
+    settlement: InterventionSettlement | null,
+    paymentMethod: ReportPaymentMethod
+) => {
+    if (settlement !== "paid" && settlement !== "to_invoice" && settlement !== "invoiced") {
+        return "";
+    }
+
+    if (paymentMethod === "cash") {
+        return "Contanti";
+    }
+
+    if (paymentMethod === "card") {
+        return "Carta";
+    }
+
+    return "Con la fattura";
+};

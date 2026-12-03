@@ -5,7 +5,8 @@ import RefreshButton from "@/components/refresh-button";
 import SearchInput from "@/components/search-input";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { ReactNode } from "react";
-import { interventionTypeOptions, interventionStatusOptions } from "@/lib/interventions";
+import { interventionTypeOptions } from "@/lib/interventions";
+import { allInterventionStates, interventionStateLabels } from "@/lib/interventionStates";
 import { ArrowUpDown, ListFilter, Tag } from "lucide-react";
 import {
     interventionSortOptions,
@@ -34,6 +35,15 @@ type InterventionsFiltersProps = {
     columnsMenu?: ReactNode;
 };
 
+/** Le sei voci del filtro "Stato", nell'ordine della legenda. */
+const statusOptions = allInterventionStates.map((state) => ({ value: state, label: interventionStateLabels[state] }));
+
+/**
+ * "Completati" della dashboard porta a `?status=completed` (tutti i chiusi, qualunque chiusura): non è
+ * fra le sei voci, ma compare nel menu quando è il valore attivo, così il filtro non resta senza testo.
+ */
+const closedOption = { value: "completed" as const, label: "Tutti i chiusi" };
+
 const InterventionsFilters = ({
     searchText,
     onSearchTextChange,
@@ -61,7 +71,7 @@ const InterventionsFilters = ({
         <FilterSelect
             value={statusFilter}
             onValueChange={onStatusFilterChange}
-            options={interventionStatusOptions}
+            options={statusFilter === "completed" ? [...statusOptions, closedOption] : statusOptions}
             allOption={{ value: "all", label: "Tutti gli stati" }}
             label="Filtra per stato"
             icon={ListFilter}

@@ -13,10 +13,10 @@ const intervention: InterventionDto = {
     type: "customer_site",
     description: "Sostituito l'alimentatore",
     status: "scheduled",
-    paid: false,
+    settlement: null,
     paymentMethod: "non_paid" as const,
-    toInvoice: false,
-    invoiced: false,
+    invoiceNumber: null,
+    invoiceDate: null,
     interventionDate: "2026-09-14",
     startTime: "13:00:00",
     endTime: "14:30:00",
@@ -80,7 +80,7 @@ describe("colonne degli interventi del collaboratore", () => {
     it("lo stato si legge in parole", () => {
         renderCell(collaboratorInterventionColumns, "status", intervention);
 
-        expect(cell()).toHaveTextContent("Programmato");
+        expect(cell()).toHaveTextContent("Aperto");
     });
 });
 

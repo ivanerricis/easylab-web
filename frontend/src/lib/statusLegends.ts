@@ -14,10 +14,12 @@ export type StatusLegendItem = { key: StatusKey; label: string };
  * nella sua legenda: uno nuovo senza spiegazione fa fallire il test.
  */
 export const interventionLegend: StatusLegendItem[] = [
-    { key: "intervention.unpaid", label: "Programmato o da incassare" },
+    { key: "intervention.unpaid", label: "Aperto" },
     { key: "intervention.paidNoInvoice", label: "Pagato (contanti o carta)" },
     { key: "intervention.toInvoice", label: "Da fatturare" },
     { key: "intervention.invoiced", label: "Fatturato" },
+    { key: "intervention.notDue", label: "Non dovuto" },
+    { key: "intervention.contract", label: "Completato (contratto)" },
 ];
 
 export const reportLegend: StatusLegendItem[] = [

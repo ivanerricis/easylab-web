@@ -4,11 +4,15 @@ import { createIntervention, type InterventionCreateInput } from "@/lib/api";
 import { resolveCustomerId } from "@/lib/customerLookup";
 import { invalidEuroAmountMessage, parseEuroAmount } from "@/lib/euroAmount";
 import {
-    getInterventionValidationError,
-    isAssistanceInterventionType,
-    type InterventionField,
-} from "@/lib/interventions";
-import type { InterventionStatus, InterventionType, PaymentMethod } from "@/types/dtos";
+    interventionStateLabels,
+    interventionStateOf,
+    settlementOfState,
+    stateHasPayment,
+    stateHasPrice,
+    type InterventionState,
+} from "@/lib/interventionStates";
+import { isAssistanceInterventionType, type InterventionField } from "@/lib/interventions";
+import type { InterventionSettlement, InterventionType, PaymentMethod } from "@/types/dtos";
 
 /**
  * I campi dell'intervento come li tiene il modulo (testo, come arrivano dai controlli), comuni ai
@@ -19,16 +23,21 @@ import type { InterventionStatus, InterventionType, PaymentMethod } from "@/type
  */
 export type InterventionFormState = {
     type: InterventionType;
-    status: InterventionStatus;
+    /**
+     * Lo stato scelto nel riquadro "Stato": aperto o la chiusura (vedi `InterventionState`). Cambiandolo
+     * i valori degli altri campi restano: è il server, al salvataggio, a togliere ciò che lo stato non prevede.
+     */
+    state: InterventionState;
     description: string;
     problem: string;
     note: string;
+    /** Il prezzo, che conta solo con contanti o carta (vedi `stateHasPrice`). */
     price: string;
-    /** Pagato sul posto; con `toInvoice` forma la chiusura scelta in `SettlementSelector`. */
+    /** Come si è pagato: conta con Pagato, Da fatturare e Fatturato. `non_paid` = "con la fattura". */
     paymentMethod: PaymentMethod;
-    toInvoice: boolean;
-    /** Fattura già emessa: si può segnare solo con `toInvoice`. */
-    invoiced: boolean;
+    /** Numero e data della fattura emessa: solo con lo stato Fatturato. La data è YYYY-MM-DD. */
+    invoiceNumber: string;
+    invoiceDate: string;
     collaboratorId: string;
     /** Il contratto di assistenza scelto (id come testo, come `collaboratorId`); vuoto = nessuno. */
     contractId: string;
@@ -40,19 +49,19 @@ export type InterventionFormState = {
 };
 
 export type InterventionFieldErrors = Partial<
-    Record<"collaboratorId" | "price" | "invoiced" | InterventionField, string>
+    Record<"collaboratorId" | "price" | "paymentMethod" | "invoiceNumber" | "invoiceDate" | InterventionField, string>
 >;
 
 export const emptyInterventionFormState = (interventionDate: string): InterventionFormState => ({
     type: "material_delivery",
-    status: "scheduled",
+    state: "open",
     description: "",
     problem: "",
     note: "",
     price: "",
     paymentMethod: "non_paid",
-    toInvoice: false,
-    invoiced: false,
+    invoiceNumber: "",
+    invoiceDate: "",
     collaboratorId: "",
     contractId: "",
     customerDeviceId: "",
@@ -69,15 +78,153 @@ export const interventionFieldOrder = [
     "endTime",
     "problem",
     "description",
+    "paymentMethod",
     "price",
-    "invoiced",
+    "invoiceNumber",
+    "invoiceDate",
 ] as const;
 
-/** Il messaggio del campo "Fatturato" quando è segnato ma l'intervento non è da fatturare. */
-const invoicedWithoutToInvoiceMessage = "Togli prima «Fatturato»: un intervento fatturato deve restare da fatturare.";
-
-/** Il prezzo è facoltativo: vuoto vale "nessun prezzo" (`null`), un testo illeggibile `NaN`. */
+/** Il prezzo: vuoto vale "nessun prezzo" (`null`), un testo illeggibile `NaN`. */
 const parsePrice = parseEuroAmount;
+
+/** Il numero di fattura massimo accettato dal server (`invoiceNumber` in `routes/interventions.ts`). */
+export const invoiceNumberMaxLength = 30;
+
+/** Con uno stato diverso da Aperto orari e "Assistenza effettuata" sono obbligatori (era `status === "completed"`). */
+export const isInterventionClosed = (state: InterventionState) => state !== "open";
+
+/** Dell'intervento salvato (`getIntervention`) serve solo ciò che il modulo mostra. */
+type SavedIntervention = {
+    type: InterventionType;
+    settlement: InterventionSettlement | null;
+    description: string | null;
+    problem: string | null;
+    note: string | null;
+    price: number | null;
+    paymentMethod: PaymentMethod;
+    invoiceNumber: string | null;
+    invoiceDate: string | null;
+    collaboratorId: number;
+    contractId: number | null;
+    customerDeviceId: number | null;
+    interventionDate: string;
+    startTime: string | null;
+    endTime: string | null;
+};
+
+/** Il modulo di un intervento salvato, come si apre in modifica. */
+export const interventionToFormState = (intervention: SavedIntervention): InterventionFormState => ({
+    type: intervention.type,
+    state: interventionStateOf(intervention),
+    description: intervention.description ?? "",
+    problem: intervention.problem ?? "",
+    note: intervention.note ?? "",
+    price: intervention.price != null ? String(intervention.price) : "",
+    paymentMethod: intervention.paymentMethod,
+    invoiceNumber: intervention.invoiceNumber ?? "",
+    invoiceDate: intervention.invoiceDate ?? "",
+    collaboratorId: String(intervention.collaboratorId),
+    contractId: intervention.contractId != null ? String(intervention.contractId) : "",
+    customerDeviceId: intervention.customerDeviceId != null ? String(intervention.customerDeviceId) : "",
+    interventionDate: intervention.interventionDate,
+    startTime: intervention.startTime?.slice(0, 5) ?? "",
+    endTime: intervention.endTime?.slice(0, 5) ?? "",
+});
+
+/**
+ * Applica una modifica al modulo tenendo coerenti stato e contratto, che il server vuole accoppiati
+ * (con un contratto l'intervento è Aperto o «Completato (contratto)», senza non esiste «contratto»):
+ * - collegando un contratto da «Non dovuto» si passa a «contratto» senza chiedere niente; da Aperto
+ *   si resta Aperto. Da Pagato/Da fatturare/Fatturato non si arriva qui: il campo contratto chiede
+ *   prima conferma (vedi `contractLinkWarning`) e manda lo stato «contract» insieme al contratto;
+ * - togliendo il contratto da «contratto» si torna Aperto;
+ * - un tipo senza contratto (consegna di materiale) lo toglie, e con lui lo stato.
+ * Uno `state` esplicito nella modifica ha sempre la precedenza.
+ */
+export const applyInterventionPatch = <T extends InterventionFormState>(
+    values: T,
+    patch: Partial<InterventionFormState>
+): T => {
+    // `T` può avere campi in più (il cliente, nella creazione): passano così come sono.
+    const next: T = { ...values, ...patch };
+
+    if (!isAssistanceInterventionType(next.type) && next.contractId !== "") {
+        next.contractId = "";
+        next.customerDeviceId = "";
+    }
+
+    if (patch.state === undefined) {
+        if (values.contractId === "" && next.contractId !== "" && next.state === "not_due") {
+            next.state = "contract";
+        } else if (values.contractId !== "" && next.contractId === "" && next.state === "contract") {
+            next.state = "open";
+        }
+    }
+
+    return next;
+};
+
+/**
+ * L'avviso da mostrare scegliendo un contratto per un intervento già chiuso con pagamento o fattura:
+ * il collegamento li toglie, quindi prima si chiede conferma. `null` se si può collegare subito.
+ */
+export const contractLinkWarning = (state: InterventionState) =>
+    stateHasPayment(state)
+        ? `Questo intervento è chiuso come «${interventionStateLabels[state]}». Collegandolo al contratto pagamento e fattura vengono tolti e diventa «${interventionStateLabels.contract}».`
+        : null;
+
+type InterventionValidationError = { field: InterventionField; message: string };
+
+/**
+ * Primo errore per i campi comuni ai dialoghi di creazione e modifica (descrizione, data, problema,
+ * orari), o `null`. Come `getInterventionValidationError` di `lib/interventions`, ma a obbligare
+ * orari e assistenza effettuata è lo stato (qualunque chiusura), non più `status`. Il server
+ * riapplica gli stessi controlli: questo serve a dirlo prima, accanto al campo giusto.
+ */
+const getInterventionValidationError = (values: InterventionFormState): InterventionValidationError | null => {
+    const closed = isInterventionClosed(values.state);
+    const isAssistance = isAssistanceInterventionType(values.type);
+
+    if (closed && values.description.trim() === "") {
+        return {
+            field: "description",
+            message:
+                values.type === "material_delivery"
+                    ? "Indica i materiali da consegnare"
+                    : "Indica il tipo di assistenza effettuata",
+        };
+    }
+
+    if (values.interventionDate.trim() === "") {
+        return {
+            field: "interventionDate",
+            message: isAssistance ? "Seleziona la data dell'intervento" : "Seleziona la data di consegna",
+        };
+    }
+
+    if (!isAssistance) {
+        return null;
+    }
+
+    if (values.problem.trim() === "") {
+        return { field: "problem", message: "Indica il problema riscontrato" };
+    }
+
+    if (closed && (values.startTime.trim() === "" || values.endTime.trim() === "")) {
+        return {
+            field: values.startTime.trim() === "" ? "startTime" : "endTime",
+            message: "Indica l'ora di inizio e di fine assistenza",
+        };
+    }
+
+    // Vale anche quando non sono obbligatori: se gli orari sono stati indicati, devono
+    // avere senso fra loro.
+    if (values.startTime !== "" && values.endTime !== "" && values.startTime >= values.endTime) {
+        return { field: "endTime", message: "L'ora di fine deve essere successiva all'ora di inizio" };
+    }
+
+    return null;
+};
 
 /**
  * Tutti gli errori dei campi dell'intervento in un colpo solo, ciascuno accanto al proprio campo.
@@ -91,20 +238,37 @@ export const validateInterventionForm = (values: InterventionFormState): Interve
         errors.collaboratorId = "Seleziona un collaboratore";
     }
 
-    const price = parsePrice(values.price);
+    const { state, paymentMethod } = values;
 
-    // Un prezzo illeggibile ha il suo messaggio: prima "12,50" in un campo numerico arrivava
-    // vuoto e si salvava come nessun prezzo, senza che nessuno se ne accorgesse.
-    if (price != null && !Number.isFinite(price)) {
-        errors.price = invalidEuroAmountMessage;
-    } else if (price != null && price < 0) {
-        errors.price = "Il prezzo deve essere maggiore o uguale a zero";
+    // Come il server (`validateInterventionRow`): uno stato con pagamento chiede come si è pagato, e
+    // con contanti o carta il prezzo, maggiore di zero. Il prezzo di un intervento senza prezzo
+    // non si controlla: il server lo toglie.
+    if (state === "paid" && paymentMethod === "non_paid") {
+        errors.paymentMethod = "Indica se è stato pagato in contanti o con carta";
     }
 
-    // Come il 400 del server: fatturato presuppone da fatturare. Niente correzione in silenzio:
-    // va tolto "Fatturato" prima di togliere "Da fatturare".
-    if (values.invoiced && !values.toInvoice) {
-        errors.invoiced = invoicedWithoutToInvoiceMessage;
+    if (stateHasPrice(state, paymentMethod)) {
+        const price = parsePrice(values.price);
+
+        // Un prezzo illeggibile ha il suo messaggio: prima "12,50" in un campo numerico arrivava
+        // vuoto e si salvava come nessun prezzo, senza che nessuno se ne accorgesse.
+        if (price != null && !Number.isFinite(price)) {
+            errors.price = invalidEuroAmountMessage;
+        } else if (price == null || price <= 0) {
+            errors.price = "Se il pagamento è in contanti o con carta, il prezzo deve essere maggiore di 0";
+        }
+    }
+
+    if (state === "invoiced") {
+        if (values.invoiceNumber.trim() === "") {
+            errors.invoiceNumber = "Il numero della fattura è obbligatorio";
+        } else if (values.invoiceNumber.trim().length > invoiceNumberMaxLength) {
+            errors.invoiceNumber = `Il numero della fattura può avere al massimo ${invoiceNumberMaxLength} caratteri`;
+        }
+
+        if (values.invoiceDate.trim() === "") {
+            errors.invoiceDate = "La data della fattura è obbligatoria";
+        }
     }
 
     const validationError = getInterventionValidationError(values);
@@ -122,25 +286,29 @@ export const validateInterventionForm = (values: InterventionFormState): Interve
  */
 export const toInterventionSubmitFields = (values: InterventionFormState) => {
     const isAssistance = isAssistanceInterventionType(values.type);
+    const contractId = isAssistance && values.contractId !== "" ? Number(values.contractId) : null;
+    // «Completato (contratto)» senza contratto non esiste (il server risponde 400): succede solo se il
+    // contratto è stato tolto da fuori dal modulo, e allora l'intervento torna aperto.
+    const state = values.state === "contract" && contractId == null ? "open" : values.state;
+    const hasPayment = stateHasPayment(state);
 
     return {
         type: values.type,
-        status: values.status,
+        settlement: settlementOfState(state),
         description: values.description.trim() || null,
         problem: isAssistance ? values.problem.trim() : null,
         note: values.note.trim() || null,
-        price: parsePrice(values.price),
-        paymentMethod: values.paymentMethod,
-        toInvoice: values.toInvoice,
-        invoiced: values.invoiced,
+        // Si manda solo ciò che lo stato prevede: il server lo toglierebbe comunque, ma così il
+        // payload dice la stessa cosa del modulo salvato.
+        price: stateHasPrice(state, values.paymentMethod) ? parsePrice(values.price) : null,
+        paymentMethod: hasPayment ? values.paymentMethod : ("non_paid" as PaymentMethod),
+        invoiceNumber: state === "invoiced" ? values.invoiceNumber.trim() || null : null,
+        invoiceDate: state === "invoiced" ? values.invoiceDate || null : null,
         collaboratorId: Number(values.collaboratorId),
         // La consegna di materiale non consuma mai ore: il contratto non le si applica.
-        contractId: isAssistance && values.contractId !== "" ? Number(values.contractId) : null,
+        contractId,
         // Il dispositivo è uno di quelli del contratto: senza contratto non c'è.
-        customerDeviceId:
-            isAssistance && values.contractId !== "" && values.customerDeviceId !== ""
-                ? Number(values.customerDeviceId)
-                : null,
+        customerDeviceId: contractId != null && values.customerDeviceId !== "" ? Number(values.customerDeviceId) : null,
         interventionDate: values.interventionDate,
         startTime: isAssistance ? values.startTime || null : null,
         endTime: isAssistance ? values.endTime || null : null,
@@ -161,14 +329,14 @@ export const toInterventionCreatePayload = (
     customerId: number
 ): InterventionCreateInput => ({
     type: values.type,
-    status: values.status,
+    settlement: values.settlement,
     description: values.description,
     problem: values.problem,
     note: values.note,
     price: values.price,
     paymentMethod: values.paymentMethod,
-    toInvoice: values.toInvoice,
-    invoiced: values.invoiced,
+    invoiceNumber: values.invoiceNumber,
+    invoiceDate: values.invoiceDate,
     customerId,
     collaboratorId: values.collaboratorId,
     contractId: values.contractId,
@@ -198,14 +366,14 @@ export const toInterventionUpdatePayload = (
     values: EditInterventionSubmitValues
 ): Partial<InterventionCreateInput> => ({
     type: values.type,
-    status: values.status,
+    settlement: values.settlement,
     description: values.description,
     problem: values.problem,
     note: values.note,
     price: values.price,
     paymentMethod: values.paymentMethod,
-    toInvoice: values.toInvoice,
-    invoiced: values.invoiced,
+    invoiceNumber: values.invoiceNumber,
+    invoiceDate: values.invoiceDate,
     collaboratorId: values.collaboratorId,
     // Assente = invariato: un vecchio intervento il cui contratto è nel frattempo scaduto non deve
     // essere ricontrollato dal server a ogni modifica di altro.

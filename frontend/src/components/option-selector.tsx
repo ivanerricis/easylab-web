@@ -126,7 +126,10 @@ const OptionSelector = <TValue extends string | number | boolean>({
                         onClick={() => onValueChange(option.value)}
                         className={cn(
                             "flex cursor-pointer border-2 focus-outline transition outline-none",
-                            isSegmented ? "h-10 items-center justify-center rounded-lg px-3 text-base" : "rounded-xl",
+                            // `gap-1.5`: con l'icona (il pagamento dell'intervento) icona e scritta stanno affiancate.
+                            isSegmented
+                                ? "h-10 items-center justify-center gap-1.5 rounded-lg px-3 text-base"
+                                : "rounded-xl",
                             // Le voci di `segmented` sono due metà di un solo controllo: bordi che si
                             // toccano (quello condiviso è sovrapposto di 2 px) e angoli tondi solo
                             // all'esterno. Con lo spazio fra i bottoni, due gruppi affiancati (il Sì/No

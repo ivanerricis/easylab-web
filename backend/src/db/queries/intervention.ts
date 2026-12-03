@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, getTableColumns, inArray, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { union } from "drizzle-orm/pg-core";
 import { db } from "../index";
 import {
@@ -6,6 +6,7 @@ import {
     customerDeviceTable,
     customerTable,
     interventionTable,
+    type InterventionSettlement,
     type InterventionStatus,
     type InterventionType,
 } from "../schema";
@@ -21,7 +22,11 @@ type ListInterventionsParams = {
     page?: number;
     pageSize?: number;
     search?: string;
-    status?: "all" | InterventionStatus;
+    /**
+     * Il filtro "Stato" della tabella: `open` sono gli aperti (senza chiusura), una chiusura sono
+     * gli interventi chiusi così (0054). `scheduled` e `completed` restano per i link salvati prima.
+     */
+    status?: InterventionStatusFilter;
     type?: "all" | InterventionType;
     dateFrom?: string;
     dateTo?: string;
@@ -86,17 +91,30 @@ const matchingInterventionIds = (search: string) => {
 };
 
 /**
- * Da emettere fattura: completato, segnato da fatturare e non ancora fatturato. È la riga gialla
- * della tabella (`getInterventionRowColor`, dove il programmato resta rosso); la usano sia il filtro
- * `billing=to_invoice` della lista sia il conteggio della dashboard, così la card e l'elenco su cui
- * porta non possono dire due numeri diversi. Fino alla 0053 chiedeva anche "pagato": ma chi si
- * fattura paga dopo, e la card non contava nessuno degli interventi da fatturare.
+ * Da emettere fattura: chiuso come "da fatturare". È la riga gialla della tabella
+ * (`getInterventionRowColor`); la usano sia il filtro `billing=to_invoice` della lista sia il
+ * conteggio della dashboard, così la card e l'elenco su cui porta non possono dire due numeri
+ * diversi. Dalla 0054 è un solo valore di `settlement`, che c'è solo sugli interventi chiusi.
  */
-const toInvoiceCondition = and(
-    eq(interventionTable.toInvoice, true),
-    eq(interventionTable.invoiced, false),
-    ne(interventionTable.status, "scheduled")
-);
+const toInvoiceCondition = eq(interventionTable.settlement, "to_invoice");
+
+export type InterventionStatusFilter = "all" | "open" | InterventionStatus | InterventionSettlement;
+
+const statusFilterCondition = (status: InterventionStatusFilter) => {
+    if (status === "all") {
+        return undefined;
+    }
+
+    if (status === "open" || status === "scheduled") {
+        return isNull(interventionTable.settlement);
+    }
+
+    if (status === "completed") {
+        return isNotNull(interventionTable.settlement);
+    }
+
+    return eq(interventionTable.settlement, status);
+};
 
 export const listInterventions = async ({
     page,
@@ -122,7 +140,7 @@ export const listInterventions = async ({
     const searchCondition = trimmedSearch
         ? inArray(interventionTable.id, matchingInterventionIds(trimmedSearch))
         : undefined;
-    const statusCondition = status !== "all" ? eq(interventionTable.status, status) : undefined;
+    const statusCondition = statusFilterCondition(status);
     const typeCondition = type !== "all" ? eq(interventionTable.type, type) : undefined;
     const dateCondition = onLocalDays(interventionTable.created_at, { from: dateFrom, to: dateTo }, timeZone);
     const scheduledDateCondition = scheduledDate ? eq(interventionTable.interventionDate, scheduledDate) : undefined;
@@ -197,10 +215,10 @@ export const listInterventions = async ({
             problem: includeFullText ? interventionTable.problem : sql<string | null>`null`,
             note: includeFullText ? interventionTable.note : sql<string | null>`null`,
             price: interventionTable.price,
-            paid: interventionTable.paid,
             paymentMethod: interventionTable.paymentMethod,
-            toInvoice: interventionTable.toInvoice,
-            invoiced: interventionTable.invoiced,
+            settlement: interventionTable.settlement,
+            invoiceNumber: interventionTable.invoiceNumber,
+            invoiceDate: interventionTable.invoiceDate,
             status: interventionTable.status,
             interventionDate: interventionTable.interventionDate,
             startTime: interventionTable.startTime,

@@ -1,4 +1,4 @@
-import { formatInterventionStatus, formatInterventionType } from "@/lib/interventions";
+import { formatInterventionState, formatInterventionType } from "@/lib/interventions";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
 import type { InterventionCalendarEvent } from "./hooks/useCalendarInterventions";
@@ -19,6 +19,6 @@ export const getEventAccessibleLabel = (event: InterventionCalendarEvent) => {
         intervention.customer,
         formatInterventionType(intervention.type),
         `${day} ${time}`,
-        formatInterventionStatus(intervention.status),
+        formatInterventionState(intervention),
     ].join(", ");
 };

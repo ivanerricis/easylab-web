@@ -229,10 +229,10 @@ cls("intervention", "Intervention", C2, 490, [
     "+ problem: text",
     "+ note: text",
     "+ price: int",
-    "+ paid: boolean [1]  {= payment_method <> non_paid}",
     "+ payment_method: PaymentMethod [1]",
-    "+ to_invoice: boolean [1]",
-    "+ invoiced: boolean [1]  {solo se to_invoice}",
+    "+ settlement: InterventionSettlement [0..1]",
+    "+ invoice_number: string [0..1]  {unico per anno}",
+    "+ invoice_date: date [0..1]",
     "+ status: InterventionStatus [1]",
     "+ intervention_date: date [1]",
     "+ start_time: time",
@@ -243,9 +243,10 @@ cls("intervention", "Intervention", C2, 490, [
     "+ collaborator_id: int FK [1]",
     "+ contract_id: int FK",
     "+ customer_device_id: int FK",
-], new_rows=(7, 9, 18, 19))
+], new_rows=(6, 7, 8, 9, 18, 19))
 enum("inttype", "InterventionType", C3, 490, ["material_delivery", "customer_site", "remote", "lab"])
 enum("intstatus", "InterventionStatus", C3, 660, ["scheduled", "completed"])
+enum("intsettle", "InterventionSettlement", C3, 780, ["{NULL = aperto, sse status = scheduled}", "paid  {payment_method <> non_paid}", "to_invoice", "invoiced  {sse invoice_number e invoice_date}", "not_due  {payment_method = non_paid}", "contract  {sse contract_id; non_paid}"])
 
 # --- Contratti (nuovo) ---
 cls("provider", "Provider", C0, 800, [

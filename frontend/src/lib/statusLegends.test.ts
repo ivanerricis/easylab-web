@@ -4,27 +4,19 @@ import { getInterventionRowColor } from "@/lib/interventions";
 import { reportStatusColor } from "@/lib/reports";
 import { defaultStatusColors, isStatusKey, statusKeys } from "@/lib/statusColors";
 import { contractLegend, interventionLegend, reportLegend } from "@/lib/statusLegends";
-import type { InterventionStatus } from "@/types/dtos";
+import { allInterventionStates } from "@/lib/interventionStates";
 
 const legendKeys = (legend: { key: string }[]) => legend.map((item) => item.key);
 
 describe("legende dei colori", () => {
     it("la legenda degli interventi spiega ogni significato che getInterventionRowColor può restituire", () => {
-        const statuses: InterventionStatus[] = ["scheduled", "completed"];
-        const booleans = [false, true];
-        const returned = new Set<string>();
+        const returned = new Set(
+            allInterventionStates.map((state) =>
+                getInterventionRowColor({ settlement: state === "open" ? null : state })
+            )
+        );
 
-        for (const status of statuses) {
-            for (const paid of booleans) {
-                for (const toInvoice of booleans) {
-                    for (const invoiced of booleans) {
-                        returned.add(getInterventionRowColor({ status, paid, toInvoice, invoiced }));
-                    }
-                }
-            }
-        }
-
-        expect(returned.size).toBe(4);
+        expect(returned.size).toBe(6);
         expect([...returned].sort()).toEqual(legendKeys(interventionLegend).sort());
     });
 

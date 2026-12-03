@@ -1,6 +1,6 @@
 import { listInterventions } from "@/lib/api";
 import { entityPaths } from "@/lib/entityPaths";
-import { formatInterventionStatus, formatInterventionTime, getTodayDateString } from "@/lib/interventions";
+import { formatInterventionState, formatInterventionTime, getTodayDateString } from "@/lib/interventions";
 import type { AppNotification, NotificationSource } from "./types";
 import type { InterventionDto } from "@/types/dtos";
 
@@ -23,7 +23,7 @@ export const interventionsNotificationSource: NotificationSource = {
             // La data nell'id fa ricomparire domani un intervento chiuso oggi.
             id: `intervention-${today}-${intervention.id}`,
             title: intervention.customer,
-            description: formatInterventionStatus(intervention.status),
+            description: formatInterventionState(intervention),
             meta: intervention.startTime ? formatInterventionTime(intervention.startTime) : undefined,
             href: entityPaths.intervention(intervention.id),
             resolved: intervention.status === "completed",

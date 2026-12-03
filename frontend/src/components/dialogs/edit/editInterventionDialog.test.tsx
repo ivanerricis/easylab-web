@@ -25,13 +25,13 @@ import { renderWithProviders } from "@/test/render";
 
 const baseIntervention = {
     type: "customer_site" as const,
-    status: "scheduled" as const,
+    settlement: null,
     description: null,
     problem: "Non si accende",
     price: null,
-    paid: false,
     paymentMethod: "non_paid" as const,
-    toInvoice: false,
+    invoiceNumber: null,
+    invoiceDate: null,
     collaboratorId: 1,
     interventionDate: "2026-09-20",
     startTime: null,
@@ -130,5 +130,44 @@ describe("EditInterventionDialog: risposta superata", () => {
         });
 
         expect(screen.getByLabelText("Note")).toHaveValue("Nota del secondo intervento");
+    });
+});
+
+describe("EditInterventionDialog: stato dell'intervento salvato", () => {
+    it("un intervento fatturato si apre con stato, pagamento, numero e data della fattura", async () => {
+        api.getIntervention.mockResolvedValue({
+            ...intervention(1, ""),
+            settlement: "invoiced",
+            description: "Sostituito cavo",
+            startTime: "09:00:00",
+            endTime: "10:00:00",
+            price: 80,
+            paymentMethod: "cash",
+            invoiceNumber: "12",
+            invoiceDate: "2026-09-21",
+        });
+
+        renderDialog();
+
+        await waitFor(() => {
+            expect(screen.queryByText(loadingText)).not.toBeInTheDocument();
+        });
+        expect(screen.getByRole("radio", { name: "Fatturato" })).toHaveAttribute("aria-checked", "true");
+        expect(screen.getByRole("radio", { name: "Contanti" })).toHaveAttribute("aria-checked", "true");
+        expect(screen.getByLabelText(/Numero fattura/)).toHaveValue("12");
+        expect(screen.getByLabelText(/Prezzo/)).toHaveValue("80");
+    });
+
+    it("un intervento aperto non mostra pagamento, prezzo né fattura", async () => {
+        api.getIntervention.mockResolvedValue(intervention(1, ""));
+
+        renderDialog();
+
+        await waitFor(() => {
+            expect(screen.queryByText(loadingText)).not.toBeInTheDocument();
+        });
+        expect(screen.getByRole("radio", { name: "Aperto" })).toHaveAttribute("aria-checked", "true");
+        expect(screen.queryByLabelText(/Prezzo/)).not.toBeInTheDocument();
+        expect(screen.queryByLabelText(/Numero fattura/)).not.toBeInTheDocument();
     });
 });

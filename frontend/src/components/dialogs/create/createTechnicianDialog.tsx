@@ -107,11 +107,6 @@ const CreateTechnicianDialog = ({ open, onOpenChange, onSubmit, mode = "create",
             onOpenChange={onOpenChange}
             isDirty={isDirty}
             title={mode === "edit" ? "Modifica tecnico esterno" : "Nuovo tecnico esterno"}
-            description={
-                mode === "edit"
-                    ? "Aggiorna i dati del tecnico e conferma per salvare."
-                    : "Inserisci i dati del tecnico e conferma per salvare."
-            }
             confirmLabel={isSubmitting ? "Salvataggio..." : "Salva"}
             confirmIcon={Save}
             cancelLabel="Annulla"

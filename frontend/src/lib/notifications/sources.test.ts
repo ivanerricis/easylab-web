@@ -19,6 +19,8 @@ const buildIntervention = (id: number, startTime: string | null, status = "sched
     customer: `Cliente ${id}`,
     startTime,
     status,
+    // Un chiuso porta anche una chiusura (0054): qui, pagato.
+    settlement: status === "completed" ? "paid" : null,
 });
 
 beforeEach(() => {
@@ -82,11 +84,11 @@ describe("interventionsNotificationSource", () => {
         expect(completed).toMatchObject({
             id: "intervention-2026-09-11-5",
             href: "/interventions/5",
-            description: "Completato",
+            description: "Pagato",
             resolved: true,
         });
         expect(scheduled.resolved).toBe(false);
-        expect(scheduled.description).toBe("Programmato");
+        expect(scheduled.description).toBe("Aperto");
     });
 });
 

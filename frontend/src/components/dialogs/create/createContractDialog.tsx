@@ -761,11 +761,6 @@ const CreateContractDialog = ({
                 onOpenChange={onOpenChange}
                 isDirty={isDirty}
                 title={isEdit && initialValues ? `Modifica contratto #${initialValues.id}` : "Nuovo contratto"}
-                description={
-                    isEdit
-                        ? "Aggiorna i dati del contratto e conferma per salvare."
-                        : "Inserisci i dati del contratto e conferma per salvare."
-                }
                 // Sotto `sm`, dove si procede a passi, il dialogo è ancorato in alto e ha un'altezza fissa
                 // (come l'intervento): i campi scorrono dentro e i pulsanti restano fermi in fondo.
                 // Da `sm` in su è largo quanto serve alle sezioni affiancate (vedi sotto).

@@ -55,7 +55,7 @@ describe("hook delle righe delle pagine", () => {
         const { result } = renderHook(() =>
             useInterventionsRows({
                 searchText: "",
-                statusFilter: "scheduled",
+                statusFilter: "open",
                 typeFilter: "material_delivery",
                 sortOption: "interventionDate:desc",
                 dateFrom: "2026-09-01",
@@ -72,7 +72,7 @@ describe("hook delle righe delle pagine", () => {
             page: 1,
             pageSize: 10,
             search: "",
-            status: "scheduled",
+            status: "open",
             type: "material_delivery",
             sortBy: "interventionDate",
             sortOrder: "desc",

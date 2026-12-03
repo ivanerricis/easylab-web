@@ -11,11 +11,16 @@ import {
     wrapPdfDocument,
 } from "./pdf/shared";
 import {
+    formatInterventionPayment,
     formatInterventionStatus,
     formatInterventionType,
     type InterventionStatus,
     type InterventionType,
 } from "./interventionLabels";
+import type { InterventionSettlement, ReportPaymentMethod } from "../db/schema";
+
+/** `YYYY-MM-DD` come `DD/MM/YYYY`, senza passare da `Date` e dal fuso orario. */
+const formatIsoDay = (day: string) => day.split("-").reverse().join("/");
 
 export type InterventionPrintData = {
     id: number;
@@ -37,10 +42,12 @@ export type InterventionPrintData = {
     note: string | null;
     /** Facoltativo: quando manca non compare in stampa, invece di mostrare 0 €. */
     price: number | null;
-    /** Segnato "da fatturare": in stampa compare solo quando è vero. */
-    toInvoice: boolean;
-    /** Fattura già emessa: in stampa compare solo insieme a "Da fatturare". */
-    invoiced: boolean;
+    /** La chiusura (0054): in stampa compaiono solo pagamento e fattura, non le voci interne. */
+    settlement: InterventionSettlement | null;
+    paymentMethod: ReportPaymentMethod;
+    /** Numero e data della fattura emessa: ci sono solo su un intervento fatturato. */
+    invoiceNumber: string | null;
+    invoiceDate: string | null;
     /** Il dispositivo su cui si è intervenuto ("Nome – Tipo – S/N xxx"): la riga compare solo se c'è. */
     deviceLine?: string | null;
     /** Obbligatoria dalla migration 0037_intervention_date_not_null: mai più null. */
@@ -143,12 +150,10 @@ const buildCustomerSection = (intervention: InterventionPrintData) => ({
 });
 
 /**
- * Prezzo, "Da fatturare" e "Fatturato" si dispongono a coppie, una riga ogni due campi. Il
- * prezzo è facoltativo per ogni tipo di
- * intervento e compare solo quando è stato indicato, invece di mostrare uno 0 € che nessuno ha
- * mai chiesto. "Da fatturare" compare solo quando è segnato: un "No" su ogni foglio sarebbe
- * rumore. "Fatturato" (Sì/No) compare solo insieme a "Da fatturare", l'unico caso in cui si può
- * segnare. Un campo rimasto solo prende tutta la riga.
+ * Prezzo, pagamento e fattura si dispongono a coppie, una riga ogni due campi. Ciascuno compare
+ * solo quando c'è: il prezzo solo se pagato in contanti o carta, il pagamento solo se l'intervento
+ * è pagato o si fattura, la fattura solo se da emettere o emessa (0054). Le voci interne della
+ * chiusura ("Non dovuto", "Completato (contratto)") non finiscono nel foglio per il cliente. Un campo rimasto solo prende tutta la riga.
  */
 const buildPriceRows = (intervention: InterventionPrintData) => {
     const fields: [string, string][] = [];
@@ -157,12 +162,18 @@ const buildPriceRows = (intervention: InterventionPrintData) => {
         fields.push(["Prezzo", formatEuro(intervention.price)]);
     }
 
-    if (intervention.toInvoice) {
-        fields.push(["Da fatturare", "Sì"]);
+    const payment = formatInterventionPayment(intervention.settlement, intervention.paymentMethod);
+
+    if (payment) {
+        fields.push(["Pagamento", payment]);
     }
 
-    if (intervention.toInvoice) {
-        fields.push(["Fatturato", intervention.invoiced ? "Sì" : "No"]);
+    if (intervention.settlement === "to_invoice") {
+        fields.push(["Fattura", "Da emettere"]);
+    }
+
+    if (intervention.settlement === "invoiced" && intervention.invoiceNumber && intervention.invoiceDate) {
+        fields.push(["Fattura", `N. ${intervention.invoiceNumber} del ${formatIsoDay(intervention.invoiceDate)}`]);
     }
 
     const rows = [];

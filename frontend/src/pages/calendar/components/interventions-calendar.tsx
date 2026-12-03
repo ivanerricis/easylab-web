@@ -69,14 +69,16 @@ const localizer = dateFnsLocalizer({
 
 /**
  * Più urgente = numero più basso. Nella cella di un giorno affollato il "+N altri" nasconde le
- * ultime righe: con questo ordine restano in vista i rossi (programmati o da incassare) e i gialli
- * (da fatturare), e vanno dietro i blu e i verdi, che non chiedono più nulla.
+ * ultime righe: con questo ordine restano in vista i rossi (aperti) e i gialli (da fatturare), e vanno
+ * dietro blu, verdi, grigi e viola, che non chiedono più nulla.
  */
 const colorPriority: Record<string, number> = {
     "intervention.unpaid": 0,
     "intervention.toInvoice": 1,
     "intervention.paidNoInvoice": 2,
     "intervention.invoiced": 3,
+    "intervention.notDue": 4,
+    "intervention.contract": 5,
 };
 
 /**
@@ -144,19 +146,22 @@ const colorOrder: StatusKey[] = [
     "intervention.toInvoice",
     "intervention.paidNoInvoice",
     "intervention.invoiced",
+    "intervention.notDue",
+    "intervention.contract",
 ];
 
 const colorCountLabel: Partial<Record<StatusKey, (count: number) => string>> = {
-    "intervention.unpaid": (count) =>
-        `${count} ${count === 1 ? "programmato o da incassare" : "programmati o da incassare"}`,
+    "intervention.unpaid": (count) => `${count} ${count === 1 ? "aperto" : "aperti"}`,
+    "intervention.paidNoInvoice": (count) => `${count} ${count === 1 ? "pagato" : "pagati"}`,
     "intervention.toInvoice": (count) => `${count} da fatturare`,
-    "intervention.paidNoInvoice": (count) => `${count} ${count === 1 ? "pagato" : "pagati"} senza fattura`,
-    "intervention.invoiced": (count) => `${count} ${count === 1 ? "pagato e fatturato" : "pagati e fatturati"}`,
+    "intervention.invoiced": (count) => `${count} ${count === 1 ? "fatturato" : "fatturati"}`,
+    "intervention.notDue": (count) => `${count} ${count === 1 ? "non dovuto" : "non dovuti"}`,
+    "intervention.contract": (count) => `${count} in contratto`,
 };
 
 /**
  * Il "+N altri" con il conto per colore, ognuno col colore che ha l'intervento nella griglia:
- * prima nascondeva tutto dietro un numero, e un programmato non si distingueva da un completato. Il testo per gli screen reader dice gli stessi numeri a parole.
+ * prima nascondeva tutto dietro un numero, e un aperto non si distingueva da un chiuso. Il testo per gli screen reader dice gli stessi numeri a parole.
  */
 const ShowMoreLabel = ({ total, remainingEvents }: { total: number; remainingEvents: InterventionCalendarEvent[] }) => {
     const { colors } = useStatusColors();

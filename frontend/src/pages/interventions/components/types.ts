@@ -1,8 +1,11 @@
-import type { InterventionStatus, InterventionType } from "@/types/dtos";
+import type { InterventionState } from "@/lib/interventionStates";
+import type { InterventionType } from "@/types/dtos";
 
-// Derivati dai tipi del DTO invece di ripeterne i valori: uno stato o un tipo nuovo entra nei
+// Derivati dai tipi invece di ripeterne i valori: uno stato o un tipo nuovo entra nei
 // filtri da sé, e uno rinominato fa fallire la compilazione qui invece di restare un filtro morto.
-export type InterventionStatusFilter = "all" | InterventionStatus;
+// "completed" non è fra le voci del menu: è il collegamento della card "Completati" della dashboard
+// (tutti i chiusi, qualunque chiusura), che il server capisce ancora.
+export type InterventionStatusFilter = "all" | InterventionState | "completed";
 
 export type InterventionTypeFilter = "all" | InterventionType;
 
@@ -25,6 +28,6 @@ export const interventionSortOptions: { value: InterventionSortOption; label: st
     { value: "interventionDate:desc", label: "Data intervento decrescente" },
     { value: "customer:asc", label: "Cliente (A-Z)" },
     { value: "customer:desc", label: "Cliente (Z-A)" },
-    { value: "status:desc", label: "Stato (prima i programmati)" },
-    { value: "status:asc", label: "Stato (prima i completati)" },
+    { value: "status:desc", label: "Stato (prima gli aperti)" },
+    { value: "status:asc", label: "Stato (prima i chiusi)" },
 ];

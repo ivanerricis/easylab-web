@@ -103,19 +103,25 @@ export type InterventionType = "material_delivery" | "customer_site" | "remote" 
 
 export type InterventionStatus = "scheduled" | "completed";
 
+/**
+ * Come si è chiuso un intervento (0054): pagato sul posto, da fatturare, fatturato, non dovuto o
+ * coperto dal contratto. Un intervento aperto non ha chiusura (`null`).
+ */
+export type InterventionSettlement = "paid" | "to_invoice" | "invoiced" | "not_due" | "contract";
+
 export type InterventionDto = {
     id: number;
     type: InterventionType;
     /** Assente finché l'intervento è solo scheduled: il lavoro non è ancora stato svolto. */
     description: string | null;
     status: InterventionStatus;
-    /** Pagato sul posto: vero quando `paymentMethod` è contanti o carta. Vedi `getInterventionRowColor`. */
-    paid: boolean;
-    /** Come nei report: non pagato, contanti o carta. */
+    /** Come si è pagato: contanti, carta, oppure `non_paid` ("con la fattura" se da fatturare). */
     paymentMethod: PaymentMethod;
-    toInvoice: boolean;
-    /** Fattura già emessa: vero solo se `toInvoice` lo è. */
-    invoiced: boolean;
+    /** La chiusura: `null` vuol dire aperto. Vedi `getInterventionRowColor`. */
+    settlement: InterventionSettlement | null;
+    /** Numero e data (YYYY-MM-DD) della fattura: ci sono solo su un intervento fatturato. */
+    invoiceNumber: string | null;
+    invoiceDate: string | null;
     interventionDate: string;
     startTime: string | null;
     endTime: string | null;

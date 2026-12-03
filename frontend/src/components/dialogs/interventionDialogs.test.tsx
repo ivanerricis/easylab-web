@@ -53,12 +53,15 @@ const setTime = (label: RegExp, value: string) => {
     fireEvent.blur(field);
 };
 
-/** Il riquadro tinto di destra: stato, prezzo, pagamento e fatturazione (vedi `InterventionProgressSection`). */
+/** Il riquadro tinto di destra: stato e, secondo lo stato, pagamento, prezzo e fattura (vedi `InterventionProgressSection`). */
 const progressPanel = () => {
     const panel = screen.getByRole("heading", { name: "Stato e pagamento" }).closest("section");
     expect(panel).not.toBeNull();
     return within(panel as HTMLElement);
 };
+
+/** Sceglie una voce della lista "Stato": sono radio, non più una tendina. */
+const chooseState = (name: string) => userEvent.click(screen.getByRole("radio", { name }));
 
 const save = () => userEvent.click(screen.getByRole("button", { name: "Salva" }));
 
@@ -115,62 +118,105 @@ describe("CreateInterventionDialog", () => {
         await renderDialog();
 
         expect(screen.getByRole("combobox", { name: "Tipo intervento" })).toHaveTextContent("Consegna materiale");
-        expect(screen.getByRole("combobox", { name: "Stato" })).toHaveTextContent("Programmato");
+        expect(screen.getByRole("radio", { name: "Aperto" })).toBeChecked();
         expect(screen.getByRole("button", { name: /Data consegna/ })).toHaveTextContent("11/09/2026");
         // Una consegna non ha orari né problema.
         expect(screen.queryByLabelText(/^Ora inizio/)).not.toBeInTheDocument();
         expect(screen.queryByLabelText("Problema")).not.toBeInTheDocument();
     });
 
-    it('da desktop tiene stato, prezzo, pagamento e fatturazione nel riquadro "Stato e pagamento"', async () => {
+    it('da desktop tiene lo stato nel riquadro "Stato e pagamento", con le sole voci senza contratto', async () => {
         await renderDialog();
 
         const panel = progressPanel();
-        expect(panel.getByRole("combobox", { name: "Stato" })).toBeInTheDocument();
-        expect(panel.getByLabelText(/^Prezzo/)).toBeInTheDocument();
-        expect(panel.getByRole("radiogroup", { name: "Chiusura" })).toBeInTheDocument();
-        expect(panel.getByRole("radiogroup", { name: "Fatturato" })).toBeInTheDocument();
+        const group = within(panel.getByRole("radiogroup", { name: "Stato" }));
+        expect(group.getAllByRole("radio").map((radio) => radio.textContent)).toEqual([
+            "Aperto",
+            "Pagato",
+            "Da fatturare",
+            "Fatturato",
+            "Non dovuto",
+        ]);
+        // Aperto non ha né pagamento né prezzo né fattura.
+        expect(panel.queryByLabelText(/^Prezzo/)).not.toBeInTheDocument();
+        expect(panel.queryByRole("radiogroup", { name: "Pagamento" })).not.toBeInTheDocument();
+        expect(panel.queryByLabelText(/Numero fattura/)).not.toBeInTheDocument();
         // Il resto sta nell'altra colonna: il riquadro non ha né il tipo né il collaboratore.
         expect(panel.queryByRole("combobox", { name: "Tipo intervento" })).not.toBeInTheDocument();
         expect(panel.queryByRole("combobox", { name: /^Collaboratore/ })).not.toBeInTheDocument();
-        // Chiusura (pagato o da fatturare, una scelta sola) e Fatturato: prima erano tre gruppi.
-        expect(screen.getAllByRole("radiogroup")).toHaveLength(2);
     });
 
-    it('tiene "Fatturato" spento finché l\'intervento non è da fatturare', async () => {
+    it("sotto lo stato mostra solo i campi che servono", async () => {
+        await renderDialog({ initialDate: "2026-10-05" });
+
+        // Pagato: «Pagato con» solo contanti o carta, e il prezzo compare quando si sceglie.
+        await chooseState("Pagato");
+        const paidWith = within(screen.getByRole("radiogroup", { name: "Pagato con" }));
+        expect(paidWith.getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["Contanti", "Carta"]);
+        expect(paidWith.getByRole("radio", { name: "Contanti" })).not.toBeChecked();
+        expect(paidWith.getByRole("radio", { name: "Carta" })).not.toBeChecked();
+        expect(screen.queryByLabelText(/^Prezzo/)).not.toBeInTheDocument();
+        await userEvent.click(paidWith.getByRole("radio", { name: "Carta" }));
+        expect(screen.getByLabelText(/^Prezzo/)).toBeInTheDocument();
+
+        // Da fatturare: c'è anche «Fattura», e il prezzo sparisce finché non si incassa.
+        await chooseState("Da fatturare");
+        const payment = within(screen.getByRole("radiogroup", { name: "Pagamento" }));
+        expect(payment.getAllByRole("radio").map((radio) => radio.textContent)).toEqual([
+            "Fattura",
+            "Contanti",
+            "Carta",
+        ]);
+        await userEvent.click(payment.getByRole("radio", { name: "Fattura" }));
+        expect(screen.queryByLabelText(/^Prezzo/)).not.toBeInTheDocument();
+        expect(screen.queryByLabelText(/Numero fattura/)).not.toBeInTheDocument();
+
+        // Fatturato: numero e data, con la data di oggi già proposta.
+        await chooseState("Fatturato");
+        expect(screen.getByLabelText(/Numero fattura/)).toHaveValue("");
+        expect(screen.getByRole("button", { name: /Data fattura/ })).not.toHaveTextContent("Seleziona");
+
+        // Non dovuto: nient'altro.
+        await chooseState("Non dovuto");
+        expect(screen.queryByRole("radiogroup", { name: "Pagamento" })).not.toBeInTheDocument();
+        expect(screen.queryByLabelText(/Numero fattura/)).not.toBeInTheDocument();
+    });
+
+    it("Pagato senza contanti né carta non salva e segnala il campo", async () => {
         const onSubmit = await renderDialog({ initialDate: "2026-10-05" });
-        const invoiced = within(screen.getByRole("radiogroup", { name: "Fatturato" }));
-
-        expect(invoiced.getByRole("radio", { name: "Fatturato" })).toBeDisabled();
-        expect(invoiced.getByRole("radio", { name: "Non fatturato" })).toBeChecked();
-
-        await userEvent.click(progressPanel().getByRole("radio", { name: "Da fatturare" }));
-        expect(invoiced.getByRole("radio", { name: "Fatturato" })).toBeEnabled();
-        await userEvent.click(invoiced.getByRole("radio", { name: "Fatturato" }));
-        expect(invoiced.getByRole("radio", { name: "Fatturato" })).toBeChecked();
-
-        // Togliendo "da fatturare" "fatturato" NON si azzera: resta attivo, il modulo segnala l'errore
-        // e non salva, finché non si toglie prima "Fatturato".
-        await userEvent.click(progressPanel().getByRole("radio", { name: "Non pagato" }));
-        expect(invoiced.getByRole("radio", { name: "Fatturato" })).toBeChecked();
-        expect(invoiced.getByRole("radio", { name: "Fatturato" })).toBeEnabled();
 
         await fillCustomerAndCollaborator();
+        await chooseState("Pagato");
+        await userEvent.type(screen.getByLabelText(/^Materiali da consegnare/), "Consegnato");
         await save();
 
-        expect(screen.getByRole("alert")).toHaveTextContent(
-            "Togli prima «Fatturato»: un intervento fatturato deve restare da fatturare."
-        );
+        expect(screen.getByRole("alert")).toHaveTextContent("Indica se è stato pagato in contanti o con carta");
+        expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it("Fatturato chiede numero e data, e manda la chiusura senza status", async () => {
+        const onSubmit = await renderDialog({ initialDate: "2026-10-05" });
+
+        await fillCustomerAndCollaborator();
+        await userEvent.type(screen.getByLabelText(/^Materiali da consegnare/), "Consegnato");
+        await chooseState("Fatturato");
+        await chooseState("Da fatturare");
+        await chooseState("Fatturato");
+        // Cambiando stato i valori restano: la data proposta è ancora lì, il numero manca.
+        await save();
+
+        expect(screen.getByRole("alert")).toHaveTextContent("Il numero della fattura è obbligatorio");
         expect(onSubmit).not.toHaveBeenCalled();
 
-        // Toglie "Fatturato": l'errore sparisce, il controllo si spegne e si salva.
-        await userEvent.click(invoiced.getByRole("radio", { name: "Non fatturato" }));
-        expect(invoiced.getByRole("radio", { name: "Fatturato" })).toBeDisabled();
+        await userEvent.type(screen.getByLabelText(/Numero fattura/), "12");
         await save();
 
         await waitFor(() => {
-            expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ toInvoice: false, invoiced: false }));
+            expect(onSubmit).toHaveBeenCalledWith(
+                expect.objectContaining({ settlement: "invoiced", paymentMethod: "non_paid", invoiceNumber: "12" })
+            );
         });
+        expect(onSubmit.mock.calls[0][0]).not.toHaveProperty("status");
     });
 
     it("usa la data dello slot cliccato nel calendario", async () => {
@@ -201,14 +247,14 @@ describe("CreateInterventionDialog", () => {
         await waitFor(() => {
             expect(onSubmit).toHaveBeenCalledWith({
                 type: "material_delivery",
-                status: "scheduled",
+                settlement: null,
                 description: null,
                 problem: null,
                 note: null,
                 price: null,
                 paymentMethod: "non_paid",
-                toInvoice: false,
-                invoiced: false,
+                invoiceNumber: null,
+                invoiceDate: null,
                 customer: "Mario Rossi - 333",
                 customerId: 30,
                 collaboratorId: 40,
@@ -257,10 +303,13 @@ describe("CreateInterventionDialog", () => {
         });
     });
 
-    it("il prezzo è facoltativo ma, se indicato, viaggia come numero", async () => {
+    it("il prezzo, con contanti o carta, viaggia come numero", async () => {
         const onSubmit = await renderDialog({ initialDate: "2026-10-05" });
 
         await fillCustomerAndCollaborator();
+        await userEvent.type(screen.getByLabelText(/^Materiali da consegnare/), "Consegnato");
+        await chooseState("Pagato");
+        await userEvent.click(screen.getByRole("radio", { name: "Contanti" }));
         await userEvent.type(screen.getByLabelText(/^Prezzo/), "45");
         await save();
 
@@ -269,13 +318,19 @@ describe("CreateInterventionDialog", () => {
         });
     });
 
-    it("rifiuta un prezzo negativo", async () => {
+    it("rifiuta un prezzo mancante o non positivo con contanti o carta", async () => {
         const onSubmit = await renderDialog({ initialDate: "2026-10-05" });
 
         await fillCustomerAndCollaborator();
-        await userEvent.type(screen.getByLabelText(/^Prezzo/), "-5");
+        await userEvent.type(screen.getByLabelText(/^Materiali da consegnare/), "Consegnato");
+        await chooseState("Pagato");
+        await userEvent.click(screen.getByRole("radio", { name: "Carta" }));
+        await userEvent.type(screen.getByLabelText(/^Prezzo/), "0");
         await save();
 
+        expect(screen.getByRole("alert")).toHaveTextContent(
+            "Se il pagamento è in contanti o con carta, il prezzo deve essere maggiore di 0"
+        );
         expect(screen.getByLabelText(/^Prezzo/)).toHaveFocus();
         expect(onSubmit).not.toHaveBeenCalled();
     });
@@ -286,7 +341,7 @@ describe("CreateInterventionDialog", () => {
 
         await fillCustomerAndCollaborator();
         await chooseOption("Tipo intervento", "Intervento in sede");
-        await chooseOption("Stato", "Completato");
+        await chooseState("Non dovuto");
         await userEvent.type(screen.getByLabelText(/^Problema/), "Stampante bloccata");
         setTime(/^Ora inizio/, "11:00");
         setTime(/^Ora fine/, "10:00");
@@ -308,7 +363,7 @@ describe("CreateInterventionDialog", () => {
             expect(onSubmit).toHaveBeenCalledWith(
                 expect.objectContaining({
                     type: "customer_site",
-                    status: "completed",
+                    settlement: "not_due",
                     problem: "Stampante bloccata",
                     description: "Sbloccato il rullo",
                     startTime: "11:00",
@@ -318,7 +373,7 @@ describe("CreateInterventionDialog", () => {
         });
     });
 
-    it("mette l'asterisco a orari e assistenza solo a intervento completato", async () => {
+    it("mette l'asterisco a orari e assistenza solo quando l'intervento non è aperto", async () => {
         await renderDialog();
 
         await chooseOption("Tipo intervento", "Intervento da remoto");
@@ -327,12 +382,12 @@ describe("CreateInterventionDialog", () => {
         expect(screen.getByLabelText(/^Ora inizio/)).toHaveAccessibleName("Ora inizio");
         expect(screen.getByLabelText(/^Assistenza effettuata/)).toHaveAccessibleName("Assistenza effettuata");
 
-        await chooseOption("Stato", "Programmato");
+        await chooseState("Aperto");
 
         expect(screen.getByLabelText(/^Ora inizio/)).toHaveAccessibleName("Ora inizio");
         expect(screen.getByLabelText(/^Assistenza effettuata/)).toHaveAccessibleName("Assistenza effettuata");
 
-        await chooseOption("Stato", "Completato");
+        await chooseState("Non dovuto");
 
         expect(screen.getByLabelText(/^Ora inizio/)).toHaveAccessibleName("Ora inizio(obbligatorio)");
         expect(screen.getByLabelText(/^Assistenza effettuata/)).toHaveAccessibleName(
@@ -461,11 +516,13 @@ describe("CreateInterventionDialog", () => {
             // verifica sul server (quel percorso ha i suoi test, sotto).
             expect(await screen.findByRole("combobox", { name: "Tipo intervento" })).toBeInTheDocument();
             expect(screen.getByLabelText(/^Note/)).toBeInTheDocument();
-            expect(screen.getByRole("combobox", { name: "Stato" })).toBeInTheDocument();
-            expect(screen.getByRole("radiogroup", { name: "Chiusura" })).toBeInTheDocument();
+            expect(screen.getByRole("radiogroup", { name: "Stato" })).toBeInTheDocument();
             // Su telefono stato e pagamento stanno nella sezione, non nel riquadro di destra.
             expect(screen.queryByRole("heading", { name: "Stato e pagamento" })).not.toBeInTheDocument();
 
+            await userEvent.type(screen.getByLabelText(/^Materiali da consegnare/), "Consegnato");
+            await chooseState("Pagato");
+            await userEvent.click(screen.getByRole("radio", { name: "Contanti" }));
             await userEvent.type(screen.getByLabelText(/^Prezzo/), "45");
             await userEvent.click(screen.getByRole("button", { name: "Salva" }));
 
@@ -477,6 +534,8 @@ describe("CreateInterventionDialog", () => {
                 customerId: 30,
                 collaboratorId: 40,
                 interventionDate: "2026-10-05",
+                settlement: "paid",
+                paymentMethod: "cash",
                 price: 45,
             });
         });
@@ -534,12 +593,11 @@ describe("EditInterventionDialog", () => {
         description: "Sostituito cavo",
         problem: "Rete assente",
         note: null,
-        price: null,
-        paid: true,
+        price: 80,
+        settlement: "to_invoice",
         paymentMethod: "cash",
-        toInvoice: true,
-        invoiced: false,
-        status: "completed",
+        invoiceNumber: null,
+        invoiceDate: null,
         interventionDate: "2026-09-10",
         startTime: "09:00:00",
         endTime: "10:15:00",
@@ -578,16 +636,14 @@ describe("EditInterventionDialog", () => {
         expect(screen.getByRole("combobox", { name: /^Collaboratore/ })).toHaveTextContent("Luca Bianchi");
     });
 
-    it('tiene stato, prezzo, pagamento e fatturazione nel riquadro "Stato e pagamento"', async () => {
+    it('si apre con lo stato salvato nel riquadro "Stato e pagamento"', async () => {
         await renderDialog();
 
         const panel = progressPanel();
-        expect(panel.getByRole("combobox", { name: "Stato" })).toHaveTextContent("Completato");
-        expect(panel.getByLabelText(/^Prezzo/)).toBeInTheDocument();
-        // L'intervento di prova era pagato e anche da fatturare (prima della 0053 si poteva): si
-        // apre come «Da fatturare», e il pagamento non è più segnato.
         expect(panel.getByRole("radio", { name: "Da fatturare" })).toBeChecked();
-        expect(panel.getByRole("radio", { name: "Contanti" })).not.toBeChecked();
+        expect(panel.getByRole("radio", { name: "Contanti" })).toBeChecked();
+        expect(panel.getByLabelText(/^Prezzo/)).toHaveValue("80");
+        expect(panel.queryByLabelText(/Numero fattura/)).not.toBeInTheDocument();
         expect(panel.queryByLabelText(/^Problema/)).not.toBeInTheDocument();
     });
 
@@ -601,14 +657,14 @@ describe("EditInterventionDialog", () => {
             expect(onSubmit).toHaveBeenCalledWith({
                 interventionId: 9,
                 type: "customer_site",
-                status: "completed",
+                settlement: "to_invoice",
                 description: "Sostituito cavo",
                 problem: "Rete assente",
                 note: "Richiamare lunedì",
-                price: null,
-                paymentMethod: "non_paid",
-                toInvoice: true,
-                invoiced: false,
+                price: 80,
+                paymentMethod: "cash",
+                invoiceNumber: null,
+                invoiceDate: null,
                 collaboratorId: 40,
                 interventionDate: "2026-09-10",
                 startTime: "09:00",
@@ -627,12 +683,14 @@ describe("EditInterventionDialog", () => {
         expect(screen.getByRole("alert")).toHaveTextContent("Indica il tipo di assistenza effettuata");
         expect(onSubmit).not.toHaveBeenCalled();
 
-        // Riportato a programmato, l'assistenza torna facoltativa.
-        await chooseOption("Stato", "Programmato");
+        // Riportato ad aperto, l'assistenza torna facoltativa, e pagamento e prezzo non partono più.
+        await chooseState("Aperto");
         await save();
 
         await waitFor(() => {
-            expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ status: "scheduled", description: null }));
+            expect(onSubmit).toHaveBeenCalledWith(
+                expect.objectContaining({ settlement: null, description: null, paymentMethod: "non_paid", price: null })
+            );
         });
     });
 
@@ -830,11 +888,10 @@ describe("contratto di assistenza negli interventi", () => {
             problem: "Rete",
             note: null,
             price: null,
-            paid: false,
+            settlement: "contract",
             paymentMethod: "non_paid",
-            toInvoice: false,
-            invoiced: false,
-            status: "completed",
+            invoiceNumber: null,
+            invoiceDate: null,
             interventionDate: "2026-10-05",
             startTime: "09:00:00",
             endTime: "10:00:00",
@@ -877,11 +934,10 @@ describe("contratto di assistenza negli interventi", () => {
             problem: "Rete",
             note: null,
             price: null,
-            paid: false,
+            settlement: "not_due",
             paymentMethod: "non_paid",
-            toInvoice: false,
-            invoiced: false,
-            status: "completed",
+            invoiceNumber: null,
+            invoiceDate: null,
             interventionDate: "2026-10-05",
             startTime: "09:00:00",
             endTime: "10:00:00",

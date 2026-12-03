@@ -19,7 +19,12 @@ import { sendEmail } from "../services/emailManager";
 import { consumeEmailSendSlot } from "../services/emailSendRateLimit";
 import { buildInterventionEmail } from "../services/interventionEmail";
 import { createInterventionPdfBuffer } from "../services/interventionPdf";
-import { formatInterventionStatus, formatInterventionType } from "../services/interventionLabels";
+import {
+    formatInterventionPayment,
+    formatInterventionSettlement,
+    formatInterventionStatus,
+    formatInterventionType,
+} from "../services/interventionLabels";
 import { loadPrintableLogo } from "../services/logoManager";
 import { getAppTimeZone, getLabConfig } from "../config/lab";
 import { formatDayLabel, formatPhoneLabel } from "./formatting";
@@ -28,14 +33,15 @@ import { getIdParam, validate } from "./validation";
 import { toCsv } from "../services/csv";
 import { exportRowLimit } from "../db/queries/pagination";
 import {
+    interventionSettlements,
     interventionStatuses,
     interventionTypes,
     reportPaymentMethods,
+    type InterventionSettlement,
     type InterventionStatus,
     type InterventionType,
     type ReportPaymentMethod,
 } from "../db/schema";
-import { formatReportPaymentMethod } from "../services/reportLabels";
 
 const interventionsRouter = Router();
 
@@ -55,7 +61,9 @@ const interventionSortFields = ["createdAt", "interventionDate", "customer", "st
 // Come in `reports.ts`: i campi comuni a ogni lista arrivano da `listQuerySchema`, qui si
 // aggiungono solo i filtri specifici degli interventi.
 const interventionListQuerySchema = listQuerySchema.extend({
-    status: z.enum(["all", ...interventionStatuses]).optional(),
+    // Il filtro "Stato" della tabella: aperti, oppure una chiusura (0054). `scheduled` e
+    // `completed` restano validi per i link salvati prima.
+    status: z.enum(["all", "open", ...interventionStatuses, ...interventionSettlements]).optional(),
     type: z.enum(["all", ...interventionTypes]).optional(),
     dateFrom: z.string().regex(dateRegex).optional(),
     dateTo: z.string().regex(dateRegex).optional(),
@@ -90,16 +98,14 @@ const interventionBodySchema = z
         note: z.string().trim().max(4000).nullable().optional(),
         // Facoltativo: alcuni interventi (es. consegne materiale) non hanno un prezzo da segnare.
         price: z.coerce.number().int().min(0).nullable().optional(),
-        // Come nei report: non pagato, contanti o carta. `paid` non si scrive più dal corpo: lo ricava
-        // il server da qui, e il database li tiene legati (`intervention_paid_method_check`).
+        // Come si è pagato: contanti, carta, oppure `non_paid` ("con la fattura" se da fatturare).
         paymentMethod: z.enum(reportPaymentMethods).optional(),
-        // L'altro modo di chiudere l'intervento: si fattura invece di incassare sul posto. Con un
-        // pagamento in contanti o carta non si può (regola in `validateInterventionRow`).
-        toInvoice: z.boolean().optional(),
-        // Fattura già emessa: si può segnare solo se l'intervento è da fatturare (la regola è
-        // in `validateInterventionRow`, il database la ripete con `intervention_invoiced_check`).
-        invoiced: z.boolean().optional(),
-        status: z.enum(interventionStatuses).optional(),
+        // La chiusura (0054): NULL vuol dire aperto. Lo stato non si scrive più dal corpo: lo ricava
+        // il server da qui (`statusOf`), e il database li tiene legati.
+        settlement: z.enum(interventionSettlements).nullable().optional(),
+        // Numero e data della fattura: contano solo per un intervento fatturato.
+        invoiceNumber: z.string().trim().max(30).nullable().optional(),
+        invoiceDate: z.string().regex(dateRegex).nullable().optional(),
         customerId: z.coerce.number().int().positive(),
         collaboratorId: z.coerce.number().int().positive(),
         // Il contratto di assistenza a cui imputare le ore: facoltativo. Le regole sul
@@ -129,9 +135,12 @@ const isCompletedStatus = (status?: InterventionStatus) => status === "completed
 type InterventionValidationRow = {
     type: InterventionType;
     status?: InterventionStatus;
+    settlement?: InterventionSettlement | null;
     paymentMethod?: ReportPaymentMethod;
-    toInvoice?: boolean;
-    invoiced?: boolean;
+    price?: number | null;
+    invoiceNumber?: string | null;
+    invoiceDate?: string | null;
+    contractId?: number | null;
     interventionDate?: string | null;
     description?: string | null;
     problem?: string | null;
@@ -142,8 +151,11 @@ type InterventionValidationRow = {
 type InterventionValidationFailure = {
     field:
         | "interventionDate"
+        | "settlement"
         | "paymentMethod"
-        | "invoiced"
+        | "price"
+        | "invoiceNumber"
+        | "invoiceDate"
         | "description"
         | "problem"
         | "startTime"
@@ -169,20 +181,47 @@ const validateInterventionRow = (row: InterventionValidationRow): InterventionVa
         return { field: "interventionDate", message: "La data dell'intervento è obbligatoria" };
     }
 
-    // Pagato sul posto e da fatturare sono i due modi di chiudere un intervento, non due passi: chi
-    // si fattura paga dopo, con la fattura. Insieme erano possibili prima della 0053 (due scelte
-    // separate nel modulo), e una riga così va sistemata scegliendone uno.
-    if (row.toInvoice && row.paymentMethod != null && row.paymentMethod !== "non_paid") {
+    const settlement = row.settlement ?? null;
+    const hasContract = row.contractId != null;
+
+    // Con un contratto l'intervento si chiude solo come "Completato (contratto)", e senza contratto
+    // quella chiusura non c'è. Il modulo avvisa prima di togliere un pagamento collegando un contratto.
+    if (hasContract && settlement != null && settlement !== "contract") {
         return {
-            field: "paymentMethod",
-            message: "Un intervento si paga sul posto oppure si fattura: scegli uno dei due",
+            field: "settlement",
+            message: "Un intervento con contratto si chiude come «Completato (contratto)»",
         };
     }
 
-    // Si controlla sulla riga risultante: anche togliere "da fatturare" a un intervento già
-    // fatturato è un errore, va tolto prima "fatturato" (non si corregge da soli, in silenzio).
-    if (row.invoiced && !row.toInvoice) {
-        return { field: "invoiced", message: "Un intervento si può segnare come fatturato solo se è da fatturare" };
+    if (!hasContract && settlement === "contract") {
+        return {
+            field: "settlement",
+            message: "«Completato (contratto)» si può scegliere solo con un contratto collegato",
+        };
+    }
+
+    if (settlement === "paid" && (row.paymentMethod == null || row.paymentMethod === "non_paid")) {
+        return { field: "paymentMethod", message: "Indica se è stato pagato in contanti o con carta" };
+    }
+
+    // Il prezzo conta solo quando si è incassato sul posto: lì è obbligatorio, come nei report.
+    if (
+        (settlement === "paid" || settlement === "to_invoice" || settlement === "invoiced") &&
+        (row.paymentMethod === "cash" || row.paymentMethod === "card") &&
+        !(row.price != null && row.price > 0)
+    ) {
+        return {
+            field: "price",
+            message: "Se il pagamento è in contanti o con carta, il prezzo deve essere maggiore di 0",
+        };
+    }
+
+    if (settlement === "invoiced" && !row.invoiceNumber) {
+        return { field: "invoiceNumber", message: "Il numero della fattura è obbligatorio" };
+    }
+
+    if (settlement === "invoiced" && !row.invoiceDate) {
+        return { field: "invoiceDate", message: "La data della fattura è obbligatoria" };
     }
 
     const completed = isCompletedStatus(row.status);
@@ -220,6 +259,34 @@ const validateInterventionRow = (row: InterventionValidationRow): InterventionVa
     }
 
     return null;
+};
+
+/**
+ * I campi della chiusura come vanno scritti, ricavati dalla chiusura scelta: lo stato segue la
+ * chiusura (aperto senza, completato con), e ciò che lo stato scelto non prevede si toglie al
+ * salvataggio. Il prezzo resta solo con un pagamento in contanti o carta, numero e data della
+ * fattura solo su un fatturato, il metodo di pagamento solo se si è pagato o si fattura.
+ */
+const settlementFields = (row: {
+    settlement: InterventionSettlement | null;
+    paymentMethod: ReportPaymentMethod;
+    price: number | null;
+    invoiceNumber: string | null;
+    invoiceDate: string | null;
+}) => {
+    const { settlement } = row;
+    const keepsPayment = settlement === "paid" || settlement === "to_invoice" || settlement === "invoiced";
+    const paymentMethod: ReportPaymentMethod = keepsPayment ? row.paymentMethod : "non_paid";
+    const invoiced = settlement === "invoiced";
+
+    return {
+        status: (settlement == null ? "scheduled" : "completed") as InterventionStatus,
+        settlement,
+        paymentMethod,
+        price: paymentMethod === "non_paid" ? null : row.price,
+        invoiceNumber: invoiced ? row.invoiceNumber || null : null,
+        invoiceDate: invoiced ? row.invoiceDate || null : null,
+    };
 };
 
 /** Il contratto com'è letto da `getContractById`, ridotto a ciò che il collegamento controlla. */
@@ -363,13 +430,16 @@ interventionsRouter.get("/export.csv", validate({ query: interventionExportQuery
             { header: "Descrizione", value: (intervention) => intervention.description },
             { header: "Note", value: (intervention) => intervention.note },
             { header: "Prezzo", value: (intervention) => intervention.price },
-            { header: "Pagato", value: (intervention) => intervention.paid },
             {
-                header: "Metodo di pagamento",
-                value: (intervention) => formatReportPaymentMethod(intervention.paymentMethod),
+                header: "Chiusura",
+                value: (intervention) => formatInterventionSettlement(intervention.settlement),
             },
-            { header: "Da fatturare", value: (intervention) => intervention.toInvoice },
-            { header: "Fatturato", value: (intervention) => intervention.invoiced },
+            {
+                header: "Pagamento",
+                value: (intervention) => formatInterventionPayment(intervention.settlement, intervention.paymentMethod),
+            },
+            { header: "Numero fattura", value: (intervention) => intervention.invoiceNumber, asText: true },
+            { header: "Data fattura", value: (intervention) => intervention.invoiceDate },
             { header: "Creato il", value: (intervention) => intervention.createdAt },
         ],
         { timeZone }
@@ -427,8 +497,10 @@ const loadInterventionPrintContext = async (id: number) => {
             problem: intervention.problem,
             note: intervention.note,
             price: intervention.price,
-            toInvoice: intervention.toInvoice,
-            invoiced: intervention.invoiced,
+            settlement: intervention.settlement,
+            paymentMethod: intervention.paymentMethod,
+            invoiceNumber: intervention.invoiceNumber,
+            invoiceDate: intervention.invoiceDate,
             deviceLine: customerDevice ? formatDeviceLine(customerDevice) : null,
             interventionDateLabel: formatDayLabel(intervention.interventionDate),
             startTime: intervention.startTime,
@@ -568,12 +640,13 @@ interventionsRouter.post(
             description: req.body.description || null,
             problem: isOnSite ? (req.body.problem ?? null) : null,
             note: req.body.note || null,
-            price: req.body.price ?? null,
-            paymentMethod: req.body.paymentMethod ?? "non_paid",
-            paid: (req.body.paymentMethod ?? "non_paid") !== "non_paid",
-            toInvoice: req.body.toInvoice ?? false,
-            invoiced: req.body.invoiced ?? false,
-            status: req.body.status ?? "scheduled",
+            ...settlementFields({
+                settlement: req.body.settlement ?? null,
+                paymentMethod: req.body.paymentMethod ?? "non_paid",
+                price: req.body.price ?? null,
+                invoiceNumber: req.body.invoiceNumber ?? null,
+                invoiceDate: req.body.invoiceDate ?? null,
+            }),
             customerId: req.body.customerId,
             collaboratorId: req.body.collaboratorId,
             contractId: req.body.contractId ?? null,
@@ -586,7 +659,7 @@ interventionsRouter.post(
         const validationFailure = validateInterventionRow(normalizedIntervention);
 
         if (validationFailure) {
-            res.status(400).json({ message: validationFailure.message });
+            res.status(400).json({ message: validationFailure.message, field: validationFailure.field });
             return;
         }
 
@@ -642,10 +715,13 @@ interventionsRouter.put(
         const nextStartTime = "startTime" in req.body ? (req.body.startTime ?? null) : existing.startTime;
         const nextEndTime = "endTime" in req.body ? (req.body.endTime ?? null) : existing.endTime;
         const nextProblem = "problem" in req.body ? (req.body.problem ?? null) : existing.problem;
-        const nextStatus: InterventionStatus = req.body.status ?? existing.status;
-        const nextPaymentMethod: ReportPaymentMethod = req.body.paymentMethod ?? existing.paymentMethod;
-        const nextToInvoice = req.body.toInvoice ?? existing.toInvoice;
-        const nextInvoiced = req.body.invoiced ?? existing.invoiced;
+        const nextSettlementFields = settlementFields({
+            settlement: "settlement" in req.body ? (req.body.settlement ?? null) : existing.settlement,
+            paymentMethod: req.body.paymentMethod ?? existing.paymentMethod,
+            price: "price" in req.body ? (req.body.price ?? null) : existing.price,
+            invoiceNumber: "invoiceNumber" in req.body ? (req.body.invoiceNumber ?? null) : existing.invoiceNumber,
+            invoiceDate: "invoiceDate" in req.body ? (req.body.invoiceDate ?? null) : existing.invoiceDate,
+        });
         const nextDescription = "description" in req.body ? req.body.description || null : existing.description;
         const nextNote = "note" in req.body ? req.body.note || null : existing.note;
         const nextContractId = "contractId" in req.body ? (req.body.contractId ?? null) : existing.contractId;
@@ -658,10 +734,8 @@ interventionsRouter.put(
         // regole di dominio della POST, sulla riga risultante di questa PUT.
         const validationFailure = validateInterventionRow({
             type: nextType,
-            status: nextStatus,
-            paymentMethod: nextPaymentMethod,
-            toInvoice: nextToInvoice,
-            invoiced: nextInvoiced,
+            ...nextSettlementFields,
+            contractId: nextContractId,
             interventionDate: nextInterventionDate,
             description: nextDescription,
             problem: nextProblem,
@@ -670,7 +744,7 @@ interventionsRouter.put(
         });
 
         if (validationFailure) {
-            res.status(400).json({ message: validationFailure.message });
+            res.status(400).json({ message: validationFailure.message, field: validationFailure.field });
             return;
         }
 
@@ -709,8 +783,7 @@ interventionsRouter.put(
 
         const updatedIntervention = await updateInterventionById(id, {
             ...req.body,
-            // `paid` segue sempre il metodo: si riscrive solo se il corpo lo cambia.
-            ...(req.body.paymentMethod ? { paid: req.body.paymentMethod !== "non_paid" } : {}),
+            ...nextSettlementFields,
             customerDeviceId: nextCustomerDeviceId,
             interventionDate: nextInterventionDate,
             description: nextDescription,

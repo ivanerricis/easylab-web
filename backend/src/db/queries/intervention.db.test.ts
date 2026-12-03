@@ -282,7 +282,7 @@ describe("listInterventions: righe e join", () => {
             status: "completed",
             description: "Configurata la stampante",
             price: 40,
-            paid: true,
+            settlement: "paid",
             paymentMethod: "card",
             interventionDate: "2026-06-10",
             startTime: "09:00",
@@ -300,10 +300,10 @@ describe("listInterventions: righe e join", () => {
                     description: "Configurata la stampante",
                     note: null,
                     price: 40,
-                    paid: true,
                     paymentMethod: "card",
-                    toInvoice: false,
-                    invoiced: false,
+                    settlement: "paid",
+                    invoiceNumber: null,
+                    invoiceDate: null,
                     interventionDate: "2026-06-10",
                     startTime: "09:00:00",
                     endTime: "10:30:00",
@@ -355,78 +355,127 @@ describe("getInterventionStats", () => {
 
     /**
      * Il caso di produzione (dicembre 2026): 103 interventi da fatturare, nessuno pagato, e la card
-     * li contava zero perché chiedeva anche "pagato". Chi si fattura paga dopo.
+     * li contava zero perché chiedeva anche "pagato". Chi si fattura paga dopo, o paga con carta e
+     * vuole comunque la fattura (0054).
      */
-    it("toInvoiceCount conta i completati da fatturare e non ancora fatturati, pagati o no", async () => {
-        await insertIntervention({ status: "completed", toInvoice: true });
-        await insertIntervention({ status: "completed", toInvoice: true });
+    it("toInvoiceCount conta i da fatturare, pagati o no", async () => {
+        await insertIntervention({ settlement: "to_invoice" });
+        await insertIntervention({ settlement: "to_invoice", paymentMethod: "card", price: 50 });
         // Fatturato: non va più emessa la fattura.
-        await insertIntervention({ status: "completed", toInvoice: true, invoiced: true });
-        // Ancora programmato: la tabella lo mostra rosso, la card non lo conta.
-        await insertIntervention({ status: "scheduled", toInvoice: true });
+        await insertIntervention({ settlement: "invoiced", invoiceNumber: "1", invoiceDate: "2026-12-01" });
+        // Ancora aperto.
+        await insertIntervention();
         // Pagato sul posto, senza fattura.
-        await insertIntervention({ status: "completed", paid: true, paymentMethod: "card" });
+        await insertIntervention({ settlement: "paid", paymentMethod: "card" });
 
         expect((await getInterventionStats()).toInvoiceCount).toBe(2);
     });
 });
 
 describe("listInterventions: filtro billing=to_invoice", () => {
-    it("restituisce i completati da fatturare e non fatturati, le stesse righe della card", async () => {
-        const target = await insertIntervention({ status: "completed", toInvoice: true, invoiced: false });
-        await insertIntervention({ status: "completed", toInvoice: true, invoiced: true });
-        await insertIntervention({ status: "scheduled", toInvoice: true });
-        await insertIntervention({ status: "completed", paid: true });
+    it("restituisce i da fatturare, le stesse righe della card", async () => {
+        const target = await insertIntervention({ settlement: "to_invoice" });
+        await insertIntervention({ settlement: "invoiced", invoiceNumber: "7", invoiceDate: "2026-12-01" });
+        await insertIntervention();
+        await insertIntervention({ settlement: "paid" });
 
         expect(await findIds({ billing: "to_invoice" })).toEqual([target.id]);
         expect(await findIds({})).toHaveLength(4);
     });
 
-    it("restituisce anche il campo invoiced di ogni riga", async () => {
-        const invoiced = await insertIntervention({ toInvoice: true, invoiced: true });
+    it("restituisce anche chiusura e fattura di ogni riga", async () => {
+        const invoiced = await insertIntervention({
+            settlement: "invoiced",
+            invoiceNumber: "12",
+            invoiceDate: "2026-12-03",
+        });
 
-        expect((await list({})).items).toMatchObject([{ id: invoiced.id, invoiced: true }]);
+        expect((await list({})).items).toMatchObject([
+            { id: invoiced.id, settlement: "invoiced", invoiceNumber: "12", invoiceDate: "2026-12-03" },
+        ]);
+    });
+});
+
+describe("listInterventions: filtro per stato (0054)", () => {
+    it("filtra gli aperti, una chiusura, o tutti i chiusi per i vecchi link", async () => {
+        const open = await insertIntervention();
+        const paid = await insertIntervention({ settlement: "paid" });
+        const notDue = await insertIntervention({ settlement: "not_due" });
+
+        expect(await findIds({ status: "open" })).toEqual([open.id]);
+        expect(await findIds({ status: "scheduled" })).toEqual([open.id]);
+        expect(await findIds({ status: "paid" })).toEqual([paid.id]);
+        expect((await findIds({ status: "completed" })).sort()).toEqual([paid.id, notDue.id].sort());
     });
 });
 
 describe("vincoli CHECK su tipo e stato", () => {
     it("rifiuta lo stato in lavorazione, tolto dalla migrazione 0050", async () => {
-        await expect(insertIntervention({ status: "in_progress" as never })).rejects.toMatchObject({
+        await expect(insertIntervention({ status: "in_progress" as never, settlement: "paid" })).rejects.toMatchObject({
             cause: { code: "23514", constraint: "intervention_status_check" },
         });
     });
 
-    it("tiene legati pagato e metodo di pagamento (0053)", async () => {
-        await expect(insertIntervention({ paid: true, paymentMethod: "non_paid" })).rejects.toMatchObject({
-            cause: { code: "23514", constraint: "intervention_paid_method_check" },
+    it("tiene legati chiusura e stato (0054)", async () => {
+        await expect(insertIntervention({ status: "completed", settlement: null })).rejects.toMatchObject({
+            cause: { code: "23514", constraint: "intervention_settlement_status_check" },
         });
-        await expect(insertIntervention({ paid: false, paymentMethod: "card" })).rejects.toMatchObject({
-            cause: { code: "23514", constraint: "intervention_paid_method_check" },
+        await expect(insertIntervention({ status: "scheduled", settlement: "not_due" })).rejects.toMatchObject({
+            cause: { code: "23514", constraint: "intervention_settlement_status_check" },
         });
-        await expect(insertIntervention({ paid: true, paymentMethod: "cheque" as never })).rejects.toMatchObject({
+        await expect(insertIntervention({ settlement: "unpaid" as never })).rejects.toMatchObject({
             cause: { code: "23514" },
         });
-        expect(await insertIntervention({ paid: true, paymentMethod: "card" })).toMatchObject({
-            paid: true,
+    });
+
+    it("tiene legati chiusura e metodo di pagamento (0054)", async () => {
+        await expect(insertIntervention({ settlement: "paid", paymentMethod: "non_paid" })).rejects.toMatchObject({
+            cause: { code: "23514", constraint: "intervention_settlement_payment_check" },
+        });
+        await expect(insertIntervention({ paymentMethod: "card" })).rejects.toMatchObject({
+            cause: { code: "23514", constraint: "intervention_settlement_payment_check" },
+        });
+        await expect(insertIntervention({ settlement: "not_due", paymentMethod: "cash" })).rejects.toMatchObject({
+            cause: { code: "23514", constraint: "intervention_settlement_payment_check" },
+        });
+        await expect(
+            insertIntervention({ settlement: "paid", paymentMethod: "cheque" as never })
+        ).rejects.toMatchObject({
+            cause: { code: "23514" },
+        });
+        // Pagato con carta e da fatturare insieme: dalla 0054 si può.
+        expect(await insertIntervention({ settlement: "to_invoice", paymentMethod: "card" })).toMatchObject({
+            settlement: "to_invoice",
             paymentMethod: "card",
         });
     });
 
-    it("rifiuta un intervento pagato e anche da fatturare (0053)", async () => {
-        await expect(insertIntervention({ paid: true, paymentMethod: "cash", toInvoice: true })).rejects.toMatchObject({
-            cause: { code: "23514", constraint: "intervention_paid_or_invoice_check" },
+    it("chiude come contratto esattamente gli interventi con contratto (0054)", async () => {
+        await expect(insertIntervention({ settlement: "contract" })).rejects.toMatchObject({
+            cause: { code: "23514", constraint: "intervention_settlement_contract_check" },
         });
     });
 
-    it("rifiuta un intervento fatturato ma non da fatturare", async () => {
-        await expect(insertIntervention({ toInvoice: false, invoiced: true })).rejects.toMatchObject({
-            cause: { code: "23514", constraint: "intervention_invoiced_check" },
+    it("vuole numero e data fattura esattamente sui fatturati (0054)", async () => {
+        await expect(insertIntervention({ settlement: "invoiced" })).rejects.toMatchObject({
+            cause: { code: "23514", constraint: "intervention_invoice_fields_check" },
         });
+        await expect(
+            insertIntervention({ settlement: "to_invoice", invoiceNumber: "3", invoiceDate: "2026-12-01" })
+        ).rejects.toMatchObject({ cause: { code: "23514", constraint: "intervention_invoice_fields_check" } });
+        await expect(
+            insertIntervention({ settlement: "invoiced", invoiceNumber: "3", invoiceDate: null })
+        ).rejects.toMatchObject({ cause: { code: "23514", constraint: "intervention_invoice_fields_check" } });
     });
 
-    it("accetta fatturato solo se da fatturare, e nasce non fatturato", async () => {
-        expect((await insertIntervention()).invoiced).toBe(false);
-        expect((await insertIntervention({ toInvoice: true, invoiced: true })).invoiced).toBe(true);
+    it("rifiuta lo stesso numero di fattura nello stesso anno, lo accetta in un altro (0054)", async () => {
+        await insertIntervention({ settlement: "invoiced", invoiceNumber: "5", invoiceDate: "2026-01-10" });
+        await expect(
+            insertIntervention({ settlement: "invoiced", invoiceNumber: "5", invoiceDate: "2026-11-20" })
+        ).rejects.toMatchObject({ cause: { code: "23505", constraint: "intervention_invoice_number_year_idx" } });
+        expect(
+            await insertIntervention({ settlement: "invoiced", invoiceNumber: "5", invoiceDate: "2027-01-05" })
+        ).toMatchObject({ invoiceNumber: "5" });
     });
 
     // I vecchi valori italiani (prima della migrazione 0040) non devono più poter entrare.
@@ -437,7 +486,7 @@ describe("vincoli CHECK su tipo e stato", () => {
     });
 
     it("rifiuta uno stato nel vecchio valore italiano", async () => {
-        await expect(insertIntervention({ status: "completato" as never })).rejects.toMatchObject({
+        await expect(insertIntervention({ status: "completato" as never, settlement: "paid" })).rejects.toMatchObject({
             cause: { code: "23514", constraint: "intervention_status_check" },
         });
     });

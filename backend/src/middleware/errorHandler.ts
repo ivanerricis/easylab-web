@@ -143,6 +143,7 @@ const UNIQUE_MESSAGES: Record<string, string> = {
     provider_email_unique: "Esiste già un fornitore con questa email.",
     provider_phone_number_unique: "Esiste già un fornitore con questo numero di telefono.",
     customer_device_customer_serial_lower_idx: "Questo cliente ha già un dispositivo con questo numero di serie.",
+    intervention_invoice_number_year_idx: "Esiste già una fattura con questo numero nello stesso anno.",
 };
 
 const GENERIC_UNIQUE_MESSAGE = "Esiste già un elemento con questi dati.";
@@ -158,7 +159,12 @@ const CHECK_MESSAGES: Record<string, string> = {
     report_closed_collaborator_check: "Per chiudere un report è necessario indicare un collaboratore",
     intervention_type_check: "Tipo di intervento non valido",
     intervention_status_check: "Stato dell'intervento non valido",
-    intervention_invoiced_check: "Un intervento si può segnare come fatturato solo se è da fatturare",
+    intervention_settlement_check: "Stato di chiusura dell'intervento non valido",
+    intervention_settlement_status_check: "Un intervento chiuso deve avere uno stato di chiusura",
+    intervention_settlement_payment_check: "Il pagamento non è coerente con lo stato dell'intervento",
+    intervention_settlement_contract_check:
+        "Un intervento con contratto si chiude come «Completato (contratto)», e solo lui",
+    intervention_invoice_fields_check: "Numero e data della fattura si indicano solo per un intervento fatturato",
     contract_type_check: "Tipo di contratto non valido",
     contract_status_check: "Stato del contratto non valido",
     contract_term_check: "Durata del contratto non valida",

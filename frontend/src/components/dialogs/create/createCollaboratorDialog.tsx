@@ -97,11 +97,6 @@ const CreateCollaboratorDialog = ({ open, onOpenChange, onSubmit, mode = "create
             onOpenChange={onOpenChange}
             isDirty={isDirty}
             title={mode === "edit" ? "Modifica collaboratore" : "Nuovo collaboratore"}
-            description={
-                mode === "edit"
-                    ? "Aggiorna i dati del collaboratore e conferma per salvare."
-                    : "Inserisci i dati del collaboratore e conferma per salvare."
-            }
             confirmLabel={isSubmitting ? "Salvataggio..." : "Salva"}
             confirmIcon={Save}
             cancelLabel="Annulla"

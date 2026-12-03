@@ -111,7 +111,12 @@ const intervention = {
 
 const formValues = {
     type: "customer_site",
-    status: "scheduled",
+    // Aperto: nessuna chiusura, quindi niente pagamento, prezzo né fattura. Lo stato non si manda più.
+    settlement: null,
+    paymentMethod: "non_paid",
+    price: null,
+    invoiceNumber: null,
+    invoiceDate: null,
     description: null,
     problem: "Rete assente",
     note: "Citofonare al secondo piano",
@@ -145,31 +150,30 @@ describe("InterventionsPage", () => {
         expect(listInterventions).toHaveBeenCalledWith(expect.objectContaining({ status: "completed" }));
     });
 
-    it("?billing=to_invoice chiede solo i da fatturare e lo dice, con il modo di toglierlo", async () => {
-        await renderPage("/interventions?billing=to_invoice");
-
-        expect(listInterventions).toHaveBeenCalledWith(expect.objectContaining({ billing: "to_invoice" }));
-        expect(screen.getByText(/Solo gli interventi pagati da fatturare/)).toBeInTheDocument();
-
-        await userEvent.click(screen.getByRole("button", { name: "Mostra tutti" }));
-
-        await waitFor(() => {
-            expect(listInterventions).toHaveBeenLastCalledWith(expect.objectContaining({ billing: undefined }));
-        });
-    });
-
     it("mostra sempre la legenda dei colori sopra la paginazione", async () => {
         await renderPage();
 
         expect(screen.getByRole("list", { name: "Legenda dei colori" })).toHaveTextContent("Fatturato");
     });
 
-    it("un link salvato con i vecchi valori italiani filtra come prima (in lavorazione: i programmati)", async () => {
+    it("un link salvato con i vecchi valori italiani filtra come prima (in lavorazione: gli aperti)", async () => {
         await renderPage("/interventions?status=in_lavorazione&type=intervento_sede");
 
         expect(listInterventions).toHaveBeenCalledWith(
-            expect.objectContaining({ status: "scheduled", type: "customer_site" })
+            expect.objectContaining({ status: "open", type: "customer_site" })
         );
+    });
+
+    it("il vecchio collegamento ?billing=to_invoice vale come lo stato Da fatturare", async () => {
+        await renderPage("/interventions?billing=to_invoice");
+
+        expect(listInterventions).toHaveBeenCalledWith(expect.objectContaining({ status: "to_invoice" }));
+    });
+
+    it("lo stato nell'indirizzo arriva al server così com'è", async () => {
+        await renderPage("/interventions?status=not_due");
+
+        expect(listInterventions).toHaveBeenCalledWith(expect.objectContaining({ status: "not_due" }));
     });
 
     it("senza filtro nell'indirizzo chiede tutti gli stati", async () => {
@@ -379,15 +383,15 @@ describe("InterventionsPage", () => {
             await userEvent.click(await screen.findByRole("option", { name: option }));
         };
 
-        await choose("Filtra per stato", "Completato");
+        await choose("Filtra per stato", "Pagato");
         await waitFor(() => {
-            expect(listInterventions).toHaveBeenLastCalledWith(expect.objectContaining({ status: "completed" }));
+            expect(listInterventions).toHaveBeenLastCalledWith(expect.objectContaining({ status: "paid" }));
         });
 
         await choose("Filtra per tipo", "Intervento da remoto");
         await waitFor(() => {
             expect(listInterventions).toHaveBeenLastCalledWith(
-                expect.objectContaining({ status: "completed", type: "remote" })
+                expect.objectContaining({ status: "paid", type: "remote" })
             );
         });
 

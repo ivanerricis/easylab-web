@@ -16,21 +16,12 @@ describe("colori di stato", () => {
     it("le funzioni di colore restituiscono significati, e i predefiniti sono i colori di oggi", () => {
         const color = (key: string | undefined) => resolveStatusColor(defaultStatusColors, key);
 
-        expect(
-            color(getInterventionRowColor({ status: "scheduled", paid: true, toInvoice: false, invoiced: false }))
-        ).toBe("red");
-        expect(
-            color(getInterventionRowColor({ status: "completed", paid: false, toInvoice: false, invoiced: false }))
-        ).toBe("red");
-        expect(
-            color(getInterventionRowColor({ status: "completed", paid: true, toInvoice: false, invoiced: false }))
-        ).toBe("blue");
-        expect(
-            color(getInterventionRowColor({ status: "completed", paid: false, toInvoice: true, invoiced: false }))
-        ).toBe("yellow");
-        expect(
-            color(getInterventionRowColor({ status: "completed", paid: false, toInvoice: true, invoiced: true }))
-        ).toBe("green");
+        expect(color(getInterventionRowColor({ settlement: null }))).toBe("red");
+        expect(color(getInterventionRowColor({ settlement: "paid" }))).toBe("blue");
+        expect(color(getInterventionRowColor({ settlement: "to_invoice" }))).toBe("yellow");
+        expect(color(getInterventionRowColor({ settlement: "invoiced" }))).toBe("green");
+        expect(color(getInterventionRowColor({ settlement: "not_due" }))).toBe("grey");
+        expect(color(getInterventionRowColor({ settlement: "contract" }))).toBe("violet");
         expect(color(reportStatusColor(false))).toBe("red");
         expect(color(reportStatusColor(true))).toBe("green");
         expect(color(contractStatusColor("active"))).toBe("green");

@@ -6,8 +6,6 @@ import {
     formatInterventionTime,
     formatInterventionType,
     getInterventionRowColor,
-    getInterventionSettlement,
-    settlementToFields,
     getInterventionValidationError,
     getTodayDateString,
     interventionDateLabel,
@@ -47,17 +45,18 @@ describe("valori italiani dei vecchi link", () => {
         ["consegna_materiale", "material_delivery"],
         ["intervento_sede", "customer_site"],
         ["intervento_remoto", "remote"],
-        ["programmato", "scheduled"],
-        // Lo stato in lavorazione non esiste più: i vecchi link portano ai programmati.
-        ["in_lavorazione", "scheduled"],
-        ["in_progress", "scheduled"],
+        ["programmato", "open"],
+        // Lo stato in lavorazione non esiste più: i vecchi link portano agli aperti.
+        ["in_lavorazione", "open"],
+        ["in_progress", "open"],
+        ["scheduled", "open"],
         ["completato", "completed"],
     ])("legge %s come %s", (legacy, current) => {
         expect(fromLegacyInterventionValue(legacy)).toBe(current);
     });
 
     it("lascia passare valori nuovi, sconosciuti e assenti", () => {
-        expect(fromLegacyInterventionValue("scheduled")).toBe("scheduled");
+        expect(fromLegacyInterventionValue("paid")).toBe("paid");
         expect(fromLegacyInterventionValue("toString")).toBe("toString");
         expect(fromLegacyInterventionValue(null)).toBeNull();
     });
@@ -66,7 +65,7 @@ describe("valori italiani dei vecchi link", () => {
 describe("etichette degli interventi", () => {
     it("traduce tipo e stato, lasciando passare un valore sconosciuto", () => {
         expect(formatInterventionType("remote")).toBe("Intervento da remoto");
-        expect(formatInterventionStatus("scheduled")).toBe("Programmato");
+        expect(formatInterventionStatus("scheduled")).toBe("Aperto");
         expect(formatInterventionStatus("completed")).toBe("Completato");
         expect(formatInterventionType("sconosciuto" as never)).toBe("sconosciuto");
     });
@@ -180,54 +179,23 @@ describe("getInterventionValidationError", () => {
 });
 
 describe("getInterventionRowColor", () => {
-    const base = { status: "completed", paid: false, toInvoice: false, invoiced: false } as const;
-
-    it("rosso: programmato, qualunque sia la chiusura", () => {
-        expect(getInterventionRowColor({ ...base, status: "scheduled" })).toBe("intervention.unpaid");
-        // Lo stato viene prima: pagato o da fatturare ma ancora programmato resta rosso.
-        expect(getInterventionRowColor({ ...base, status: "scheduled", paid: true })).toBe("intervention.unpaid");
-        expect(getInterventionRowColor({ ...base, status: "scheduled", toInvoice: true, invoiced: true })).toBe(
-            "intervention.unpaid"
-        );
-    });
-
-    it("rosso: completato, né pagato né da fatturare", () => {
-        expect(getInterventionRowColor(base)).toBe("intervention.unpaid");
-    });
-
-    it("blu: pagato sul posto", () => {
-        expect(getInterventionRowColor({ ...base, paid: true })).toBe("intervention.paidNoInvoice");
-    });
-
-    /** Il caso di produzione: chi si fattura paga dopo, e la riga restava rossa finché non era pagata. */
-    it("giallo: da fatturare e non fatturato, anche se non è pagato", () => {
-        expect(getInterventionRowColor({ ...base, toInvoice: true })).toBe("intervention.toInvoice");
-        // Una riga di prima della 0053 pagata e da fatturare: vale la fattura.
-        expect(getInterventionRowColor({ ...base, paid: true, toInvoice: true })).toBe("intervention.toInvoice");
-    });
-
-    it("verde: fatturato", () => {
-        expect(getInterventionRowColor({ ...base, toInvoice: true, invoiced: true })).toBe("intervention.invoiced");
-    });
-});
-
-describe("chiusura dell'intervento", () => {
-    it("la fattura prevale su un pagamento di prima della 0053, e il modulo manda campi coerenti", () => {
-        expect(getInterventionSettlement({ paymentMethod: "card", toInvoice: false })).toBe("card");
-        expect(getInterventionSettlement({ paymentMethod: "cash", toInvoice: true })).toBe("to_invoice");
-        expect(settlementToFields("to_invoice")).toEqual({ paymentMethod: "non_paid", toInvoice: true });
-        expect(settlementToFields("card")).toEqual({ paymentMethod: "card", toInvoice: false });
+    it("un colore per stato, uno a uno", () => {
+        expect(getInterventionRowColor({ settlement: null })).toBe("intervention.unpaid");
+        expect(getInterventionRowColor({ settlement: "paid" })).toBe("intervention.paidNoInvoice");
+        expect(getInterventionRowColor({ settlement: "to_invoice" })).toBe("intervention.toInvoice");
+        expect(getInterventionRowColor({ settlement: "invoiced" })).toBe("intervention.invoiced");
+        expect(getInterventionRowColor({ settlement: "not_due" })).toBe("intervention.notDue");
+        expect(getInterventionRowColor({ settlement: "contract" })).toBe("intervention.contract");
     });
 });
 
 describe("formatInterventionCardStatus", () => {
-    const base = { status: "completed", paid: false, toInvoice: false, invoiced: false } as const;
-
-    it("dice cosa significa il colore della riga, distinguendo i due rossi", () => {
-        expect(formatInterventionCardStatus({ ...base, status: "scheduled", paid: true })).toBe("Programmato");
-        expect(formatInterventionCardStatus(base)).toBe("Da incassare");
-        expect(formatInterventionCardStatus({ ...base, paid: true })).toBe("Pagato");
-        expect(formatInterventionCardStatus({ ...base, toInvoice: true })).toBe("Da fatturare");
-        expect(formatInterventionCardStatus({ ...base, toInvoice: true, invoiced: true })).toBe("Fatturato");
+    it("dice cosa significa il colore della riga, con il contratto abbreviato", () => {
+        expect(formatInterventionCardStatus({ settlement: null })).toBe("Aperto");
+        expect(formatInterventionCardStatus({ settlement: "paid" })).toBe("Pagato");
+        expect(formatInterventionCardStatus({ settlement: "to_invoice" })).toBe("Da fatturare");
+        expect(formatInterventionCardStatus({ settlement: "invoiced" })).toBe("Fatturato");
+        expect(formatInterventionCardStatus({ settlement: "not_due" })).toBe("Non dovuto");
+        expect(formatInterventionCardStatus({ settlement: "contract" })).toBe("Contratto");
     });
 });

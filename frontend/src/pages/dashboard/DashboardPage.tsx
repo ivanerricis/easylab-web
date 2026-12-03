@@ -156,13 +156,13 @@ const DashboardPage = () => {
         navigate(`/reports?visibility=${visibilityFilter}`);
     };
 
-    const goToInterventionsPage = (statusFilter: "scheduled" | "completed") => {
+    const goToInterventionsPage = (statusFilter: "open" | "completed") => {
         navigate(`/interventions?status=${statusFilter}`);
     };
 
-    // Pagati, da fatturare e non ancora fatturati: gli stessi che conta la card (vedi `billing` in `listInterventions`).
+    // Dalla 0054 "da fatturare" è uno stato come gli altri: la card porta al filtro "Stato" già impostato.
     const goToInterventionsToInvoice = () => {
-        navigate("/interventions?billing=to_invoice");
+        navigate("/interventions?status=to_invoice");
     };
 
     return (
@@ -247,13 +247,13 @@ const DashboardPage = () => {
                     />
 
                     <CardDashboard
-                        text="Interventi programmati"
-                        mobileText="Programmati"
+                        text="Interventi aperti"
+                        mobileText="Aperti"
                         icon={CalendarClock}
                         number={formatCount(interventionStats?.scheduledCount)}
                         iconColor="text-destructive"
                         isLoading={isFirstLoad}
-                        onClick={() => goToInterventionsPage("scheduled")}
+                        onClick={() => goToInterventionsPage("open")}
                     />
                     <CardDashboard
                         text="Interventi da fatturare"

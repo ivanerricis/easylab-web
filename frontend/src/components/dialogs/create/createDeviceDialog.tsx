@@ -69,11 +69,6 @@ const CreateDeviceDialog = ({ open, onOpenChange, onSubmit, mode = "create", ini
             onOpenChange={onOpenChange}
             isDirty={isDirty}
             title={mode === "edit" ? "Modifica dispositivo" : "Nuovo dispositivo"}
-            description={
-                mode === "edit"
-                    ? "Aggiorna i dati del dispositivo e conferma per salvare."
-                    : "Inserisci i dati del dispositivo e conferma per salvare."
-            }
             confirmLabel={isSubmitting ? "Salvataggio..." : "Salva"}
             confirmIcon={Save}
             cancelLabel="Annulla"

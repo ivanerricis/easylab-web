@@ -146,11 +146,7 @@ const CreateCustomerDeviceDialog = ({
             onOpenChange={onOpenChange}
             isDirty={isDirty}
             title={mode === "edit" ? "Modifica dispositivo" : "Nuovo dispositivo"}
-            description={
-                customerName
-                    ? `Dispositivo di ${customerName}. Compila i dati e conferma per salvare.`
-                    : "Compila i dati del dispositivo e conferma per salvare."
-            }
+            description={customerName ? `Dispositivo di ${customerName}` : undefined}
             confirmLabel={isSubmitting ? "Salvataggio..." : "Salva"}
             confirmIcon={Save}
             cancelLabel="Annulla"

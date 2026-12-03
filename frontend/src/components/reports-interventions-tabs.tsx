@@ -6,7 +6,8 @@ import TablePagination from "@/components/table-pagination";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ReportsAndInterventionsLists } from "@/hooks/useReportsAndInterventionsOf";
 import { interventionLegend, reportLegend } from "@/lib/statusLegends";
-import { getInterventionRowColor, interventionStatusOptions } from "@/lib/interventions";
+import { getInterventionRowColor } from "@/lib/interventions";
+import { allInterventionStates, interventionStateLabels } from "@/lib/interventionStates";
 import { reportStatusColor, reportVisibilityOptions } from "@/lib/reports";
 import type { InterventionDto, ReportDto } from "@/types/dtos";
 import { ListFilter } from "lucide-react";
@@ -45,6 +46,12 @@ type ReportsInterventionsTabsProps = {
     /** La quarta tab, solo nella scheda del cliente: i suoi dispositivi, senza filtro. */
     devicesTab?: { content: ReactNode };
 };
+
+/** Lo stesso filtro "Stato" dell'elenco interventi (0054), nelle schede di cliente e collaboratore. */
+const interventionStateOptions = allInterventionStates.map((state) => ({
+    value: state,
+    label: interventionStateLabels[state],
+}));
 
 /**
  * Le tab delle schede di cliente e collaboratore (più i contratti, solo per il cliente), con il filtro sulla stessa riga e la tabella
@@ -113,7 +120,7 @@ const ReportsInterventionsTabs = ({
                         variant="inline"
                         value={interventions.filter}
                         onValueChange={interventions.setFilter}
-                        options={interventionStatusOptions}
+                        options={interventionStateOptions}
                         allOption={{ value: "all", label: "Tutti gli interventi" }}
                         label="Filtra gli interventi per stato"
                         icon={ListFilter}

@@ -379,6 +379,13 @@
       "when": 1776974822000,
       "tag": "0053_intervention_payment_method",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1777061222000,
+      "tag": "0054_intervention_settlement",
+      "breakpoints": true
     }
   ]
 }

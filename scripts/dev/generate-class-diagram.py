@@ -231,7 +231,7 @@ cls("intervention", "Intervention", C2, 490, [
     "+ price: int",
     "+ payment_method: PaymentMethod [1]",
     "+ settlement: InterventionSettlement [0..1]",
-    "+ invoice_number: string [0..1]  {unico per anno}",
+    "+ invoice_number: string [0..1]  {stesso cliente}",
     "+ invoice_date: date [0..1]",
     "+ status: InterventionStatus [1]",
     "+ intervention_date: date [1]",

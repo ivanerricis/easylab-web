@@ -706,7 +706,7 @@ export const interventionTable = pgTable(
          * valore per colore della riga, invece di tre booleani con quattro vincoli a tenerli coerenti.
          */
         settlement: varchar("settlement", { length: 20 }).$type<InterventionSettlement>(),
-        /** Numero della fattura emessa: c'è esattamente quando `settlement` è `invoiced`. Unico nell'anno di `invoiceDate`. */
+        /** Numero della fattura emessa: c'è esattamente quando `settlement` è `invoiced`. Più interventi dello stesso cliente possono avere la stessa fattura. */
         invoiceNumber: varchar("invoice_number", { length: 30 }),
         /** Data della fattura emessa: c'è esattamente quando `settlement` è `invoiced`. */
         invoiceDate: date("invoice_date"),
@@ -770,8 +770,10 @@ export const interventionTable = pgTable(
         index("intervention_to_invoice_idx")
             .on(table.id)
             .where(sql`${table.settlement} = 'to_invoice'`),
-        // Il numero di fattura è unico nell'anno della fattura: la numerazione riparte ogni anno.
-        uniqueIndex("intervention_invoice_number_year_idx").on(
+        // Una fattura può coprire più interventi dello stesso cliente (0055): lo stesso numero
+        // nello stesso anno è la stessa fattura. Non è più un indice unico; serve al controllo di
+        // `findInvoiceConflict`, che chiede stesso cliente e stessa data di fattura.
+        index("intervention_invoice_number_year_idx").on(
             table.invoiceNumber,
             sql`date_part('year', ${table.invoiceDate})`
         ),

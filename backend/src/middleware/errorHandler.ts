@@ -143,7 +143,6 @@ const UNIQUE_MESSAGES: Record<string, string> = {
     provider_email_unique: "Esiste già un fornitore con questa email.",
     provider_phone_number_unique: "Esiste già un fornitore con questo numero di telefono.",
     customer_device_customer_serial_lower_idx: "Questo cliente ha già un dispositivo con questo numero di serie.",
-    intervention_invoice_number_year_idx: "Esiste già una fattura con questo numero nello stesso anno.",
 };
 
 const GENERIC_UNIQUE_MESSAGE = "Esiste già un elemento con questi dati.";

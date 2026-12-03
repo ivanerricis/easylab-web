@@ -323,6 +323,46 @@ export const getInterventionDetailById = (id: number) =>
         .leftJoin(customerDeviceTable, eq(customerDeviceTable.id, interventionTable.customerDeviceId))
         .where(eq(interventionTable.id, id));
 
+/**
+ * Un altro intervento con la stessa fattura (stesso numero nello stesso anno) ma di un altro
+ * cliente o con un'altra data di fattura. Una fattura può coprire più interventi (0055), purché
+ * siano dello stesso cliente e la data della fattura sia la stessa: le date degli interventi
+ * possono essere diverse. Così ogni gruppo resta una fattura sola, anche per una futura tabella
+ * delle fatture.
+ */
+export const findInvoiceConflict = async (invoice: {
+    excludeId: number | null;
+    customerId: number;
+    invoiceNumber: string;
+    invoiceDate: string;
+}) => {
+    const [conflict] = await db
+        .select({
+            id: interventionTable.id,
+            customerId: interventionTable.customerId,
+            customerName: personName(customerTable.firstName, customerTable.lastName),
+            invoiceDate: interventionTable.invoiceDate,
+        })
+        .from(interventionTable)
+        .innerJoin(customerTable, eq(customerTable.id, interventionTable.customerId))
+        .where(
+            and(
+                eq(interventionTable.invoiceNumber, invoice.invoiceNumber),
+                sql`date_part('year', ${interventionTable.invoiceDate}) = date_part('year', ${invoice.invoiceDate}::date)`,
+                invoice.excludeId == null ? undefined : sql`${interventionTable.id} <> ${invoice.excludeId}`,
+                or(
+                    sql`${interventionTable.customerId} <> ${invoice.customerId}`,
+                    sql`${interventionTable.invoiceDate} <> ${invoice.invoiceDate}::date`
+                )
+            )
+        )
+        .orderBy(asc(interventionTable.id))
+        .limit(1);
+
+    // Senza righe conflict è undefined, anche se il tipo dell'array non lo dice.
+    return (conflict as typeof conflict | undefined) ?? null;
+};
+
 export const createIntervention = (data: NewIntervention) => db.insert(interventionTable).values(data).returning();
 
 export const updateInterventionById = (id: number, data: UpdateIntervention) =>

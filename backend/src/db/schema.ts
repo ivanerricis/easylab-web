@@ -680,6 +680,25 @@ export const assistanceHoursAlertTable = pgTable(
 );
 
 /**
+ * Gli avvisi di fatturazione dei noleggi già inviati, uno per contratto e scadenza: come per
+ * `assistance_hours_alert`, la chiave primaria impedisce di mandare due volte la stessa email.
+ * La scadenza è la fine di un periodo di fatturazione (fatturazione posticipata), vedi
+ * `services/rentalBilling.ts`.
+ */
+export const rentalBillingAlertTable = pgTable(
+    "rental_billing_alert",
+    {
+        contractId: integer("contract_id")
+            .notNull()
+            .references(() => contractTable.id, { onDelete: "cascade" }),
+        /** Il giorno in cui va emessa la fattura: la fine del periodo di fatturazione. */
+        dueDate: date("due_date").notNull(),
+        notifiedAt: timestamp("notified_at").defaultNow().notNull(),
+    },
+    (table) => [primaryKey({ columns: [table.contractId, table.dueDate] })]
+);
+
+/**
  * Come `reportPaymentMethods` qui sopra: tipo e stato dell'intervento erano riscritti identici
  * in `routes/interventions.ts`, `services/interventionLabels.ts`, `db/queries/intervention.ts`
  * e `routes/summaryPrint.ts`, con un cast `as` a ogni punto in cui la colonna (tipizzata

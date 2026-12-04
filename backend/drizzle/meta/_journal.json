@@ -414,6 +414,13 @@
       "when": 1777234024000,
       "tag": "0058_customer_contact_optional",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1777234025000,
+      "tag": "0059_rental_billing_alert",
+      "breakpoints": true
     }
   ]
 }

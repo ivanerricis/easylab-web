@@ -398,7 +398,11 @@ const EntityTableRowImpl = <TRow,>({
                     data-status-cell={statusColor && column.key === statusCellKey ? "" : undefined}
                     className={cn(
                         truncateClassName(column.key),
-                        column.key === idColumnKey && "tabular-nums",
+                        // Cifre tutte larghe uguali in ogni cella, non solo negli ID: le larghezze
+                        // si misurano sulla prima pagina e poi non cambiano più (vedi
+                        // `useResizableColumns`), e così una data o un'ora delle pagine dopo è
+                        // larga esattamente come quelle misurate, invece di finire coi puntini.
+                        "tabular-nums",
                         column.key === actionsColumnKey && getRowStatusColor
                             ? "bg-card text-foreground"
                             : column.className
@@ -534,8 +538,6 @@ const EntityTable = <TRow,>({
         columnKeys,
         elasticColumnKey: actionsColumnKey,
         canMeasure: rows.length > 0,
-        // Righe nuove, misure da ricontrollare: vedi `growNaturalWidths`.
-        dataVersion: rows,
     });
     useListScrollRestoration({ anchorRef: tableRef, tableKey, isReady: !isInitialLoading && rows.length > 0 });
 

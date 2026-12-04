@@ -1,19 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { growNaturalWidths, resolveWidthsToPersist, useResizableColumns } from "./useResizableColumns";
-
-describe("growNaturalWidths", () => {
-    it("allarga le colonne che ora non bastano e non stringe le altre", () => {
-        expect(growNaturalWidths({ id: 44, customer: 200 }, { id: 58, customer: 150 })).toEqual({
-            id: 58,
-            customer: 200,
-        });
-    });
-
-    it("torna null quando nessuna colonna deve cambiare, così non si ridisegna niente", () => {
-        expect(growNaturalWidths({ id: 58, customer: 200 }, { id: 50, customer: 200 })).toBeNull();
-    });
-});
+import { resolveWidthsToPersist, useResizableColumns } from "./useResizableColumns";
 
 describe("resolveWidthsToPersist", () => {
     const columnKeys = ["id", "customer", "device", "actions"];
@@ -81,11 +68,16 @@ const Harness = ({ canMeasure = true, dataVersion }: { canMeasure?: boolean; dat
         columnKeys,
         elasticColumnKey: "actions",
         canMeasure,
-        dataVersion,
     });
 
     return (
-        <table ref={tableRef} style={tableStyle} data-testid="tabella" data-resizable={isResizable}>
+        <table
+            ref={tableRef}
+            style={tableStyle}
+            data-testid="tabella"
+            data-resizable={isResizable}
+            data-version={String(dataVersion)}
+        >
             <thead>
                 <tr>
                     {columns.map(([key, label]) => {
@@ -234,17 +226,23 @@ describe("useResizableColumns: misura a larghezza piena", () => {
 });
 
 describe("useResizableColumns: cambio dei dati", () => {
-    /** Gli ID a due cifre della prima pagina diventavano "6…" alla seconda. */
-    it("con righe nuove allarga le colonne che non bastano più, senza stringere le altre", () => {
+    /**
+     * In Clienti ogni pagina portava il suo testo più lungo e le colonne si allargavano a ogni
+     * cambio pagina (da 1250 a 1572px in cinque pagine): le misure della prima pagina restano.
+     */
+    it("con righe nuove le colonne restano larghe come sulla prima pagina", () => {
         const { rerender } = render(<Harness dataVersion="pagina-1" />);
         expect(widthOf("id")).toBe(60);
 
-        naturalWidths = { id: 72, customer: 150, device: 140, actions: 180 };
+        naturalWidths = { id: 72, customer: 320, device: 140, actions: 180 };
         rerender(<Harness dataVersion="pagina-2" />);
+        naturalWidths = { id: 72, customer: 400, device: 160, actions: 180 };
+        rerender(<Harness dataVersion="pagina-3" />);
 
-        expect(widthOf("id")).toBe(72);
+        expect(widthOf("id")).toBe(60);
         expect(widthOf("customer")).toBe(200);
-        expect(screen.getByTestId("tabella").style.minWidth).toBe("592px");
+        expect(widthOf("device")).toBe(140);
+        expect(screen.getByTestId("tabella").style.minWidth).toBe("580px");
     });
 
     it("senza righe nuove non rimisura", () => {

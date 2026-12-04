@@ -1,8 +1,10 @@
-import type { CustomerDto } from "@/types/dtos";
+import type { CustomerDto, CustomerKind } from "@/types/dtos";
 import { api, createEntityApi } from "./client";
 import type { EntityListParams } from "./client";
 
 type CustomerCreateInput = {
+    kind: CustomerKind;
+    companyName?: string | null;
     firstName: string;
     lastName?: string | null;
     phoneNumber?: string | null;
@@ -18,13 +20,15 @@ export type CustomerSortBy = "createdAt" | "name";
 export type ListCustomersParams = EntityListParams & {
     sortBy?: CustomerSortBy;
     sortOrder?: "asc" | "desc";
+    /** Solo privati o solo aziende; assente = tutti. */
+    kind?: CustomerKind;
 };
 
 // Le chiamate CRUD vengono tutte da `createEntityApi` (vedi `client.ts`): qui restano i nomi
 // che il resto dell'app già usa, l'ordinamento e le rotte proprie dei clienti (stampe, CSV).
 const customersApi = createEntityApi<CustomerDto, CustomerCreateInput, CustomerUpdateInput, ListCustomersParams>(
     "/customers",
-    { extraListParams: ({ sortBy, sortOrder }) => ({ sortBy, sortOrder }) }
+    { extraListParams: ({ sortBy, sortOrder, kind }) => ({ sortBy, sortOrder, ...(kind ? { kind } : {}) }) }
 );
 
 /**

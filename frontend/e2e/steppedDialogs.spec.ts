@@ -15,7 +15,14 @@ const timestamps = { createdAt: "2026-01-01T00:00:00.000Z", updatedAt: null };
 const customers = [
     { id: 30, firstName: "Mario", lastName: "Rossi", phoneNumber: "333 1234567", ...timestamps },
     { id: 31, firstName: "Anna", lastName: "Bianchi", phoneNumber: "347 7654321", ...timestamps },
-].map((customer) => ({ phoneNumberSecondary: null, email: null, city: null, ...customer }));
+].map((customer) => ({
+    kind: "private",
+    companyName: null,
+    phoneNumberSecondary: null,
+    email: null,
+    city: null,
+    ...customer,
+}));
 
 const devices = [{ id: 1, name: "iPhone 13", ...timestamps }];
 const issues = [{ id: 1, description: "Batteria", ...timestamps }];

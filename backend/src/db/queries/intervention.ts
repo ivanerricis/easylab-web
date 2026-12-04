@@ -12,7 +12,7 @@ import {
 } from "../schema";
 import type { NewIntervention, UpdateIntervention } from "../types";
 import { takeUnpaginated, type UnpaginatedLimit } from "./pagination";
-import { personName, personNameOrDash } from "./personName";
+import { customerName, customerNameOrDash, personName, personNameOrDash } from "./personName";
 import { containsText, parseIdSearch } from "./search";
 import { onLocalDays } from "./timeZone";
 
@@ -75,6 +75,7 @@ const matchingInterventionIds = (search: string) => {
                 or(
                     containsText(customerTable.firstName, pattern),
                     containsText(customerTable.lastName, pattern),
+                    containsText(customerTable.companyName, pattern),
                     containsText(customerTable.phoneNumber, pattern),
                     containsText(customerTable.phoneNumberSecondary, pattern)
                 )
@@ -190,7 +191,7 @@ export const listInterventions = async ({
     ].filter((condition): condition is NonNullable<typeof condition> => condition != null);
     const whereClause = whereConditions.length > 0 ? and(...whereConditions) : undefined;
 
-    const customerSortExpr = personNameOrDash(customerTable.firstName, customerTable.lastName);
+    const customerSortExpr = customerNameOrDash();
     const sortColumn =
         sortBy === "customer"
             ? customerSortExpr
@@ -304,7 +305,7 @@ export const getInterventionDetailById = (id: number) =>
     db
         .select({
             ...getTableColumns(interventionTable),
-            customerName: personName(customerTable.firstName, customerTable.lastName),
+            customerName: customerName(),
             customerPhone: sql<
                 string | null
             >`coalesce(${customerTable.phoneNumber}, ${customerTable.phoneNumberSecondary})`,
@@ -340,7 +341,7 @@ export const findInvoiceConflict = async (invoice: {
         .select({
             id: interventionTable.id,
             customerId: interventionTable.customerId,
-            customerName: personName(customerTable.firstName, customerTable.lastName),
+            customerName: customerName(),
             invoiceDate: interventionTable.invoiceDate,
         })
         .from(interventionTable)

@@ -274,6 +274,8 @@ describe("CreateInterventionDialog", () => {
         const onSubmit = await renderDialog({
             initialCustomer: {
                 id: 77,
+                kind: "private",
+                companyName: null,
                 firstName: "Anna",
                 lastName: "Verdi",
                 phoneNumber: null,
@@ -464,7 +466,7 @@ describe("CreateInterventionDialog", () => {
 
         await userEvent.click(screen.getByRole("button", { name: "Crea nuovo cliente" }));
         const dialog = await screen.findByRole("dialog", { name: "Nuovo cliente" });
-        await userEvent.type(within(dialog).getByLabelText(/^Nome o azienda/), "Luigi");
+        await userEvent.type(within(dialog).getByLabelText(/^Nome/), "Luigi");
         await userEvent.type(within(dialog).getByLabelText("Cognome"), "Verdi");
         await userEvent.type(within(dialog).getByLabelText(/^Telefono 1/), "555 123456");
         await userEvent.click(within(dialog).getByRole("button", { name: "Salva" }));

@@ -45,6 +45,11 @@ const userFields = {
  * cambia solo il tipo TS della colonna (nessun vincolo SQL in più: resta un `varchar`), cosí
  * chi legge `reportTable.paymentMethod` da una query ottiene già l'unione, senza cast.
  */
+// Privato o azienda: l'azienda ha una ragione sociale e un solo referente, che sta nelle colonne
+// nome, cognome e telefono di sempre. Vedi la migration 0056_customer_kind.
+export const customerKinds = ["private", "company"] as const;
+export type CustomerKind = (typeof customerKinds)[number];
+
 export const reportPaymentMethods = ["non_paid", "cash", "card"] as const;
 export type ReportPaymentMethod = (typeof reportPaymentMethods)[number];
 
@@ -122,9 +127,23 @@ export const customerTable = pgTable(
         phoneNumberSecondary: varchar("phone_number_secondary", { length: 20 }),
         email: varchar("email", { length: 255 }),
         city: varchar("city", { length: 255 }),
+        kind: varchar("kind", { length: 20 }).$type<CustomerKind>().notNull().default("private"),
+        companyName: varchar("company_name", { length: 255 }),
         ...timestamps,
     },
     (table) => [
+        // La ragione sociale c'è se e solo se il cliente è un'azienda: la regola sta nel database
+        // perché non dipenda da quale form o rotta ha scritto la riga.
+        check("customer_kind_check", sql`${table.kind} IN ('private', 'company')`),
+        check(
+            "customer_company_name_check",
+            sql`(${table.kind} = 'company') = (${table.companyName} IS NOT NULL AND btrim(${table.companyName}) <> '')`
+        ),
+        index("customer_company_name_trgm_idx").using("gin", sql`${table.companyName} gin_trgm_ops`),
+        index("customer_company_name_unaccent_trgm_idx").using(
+            "gin",
+            sql`immutable_unaccent(${table.companyName}) gin_trgm_ops`
+        ),
         index("customer_first_name_trgm_idx").using("gin", sql`${table.firstName} gin_trgm_ops`),
         index("customer_last_name_trgm_idx").using("gin", sql`${table.lastName} gin_trgm_ops`),
         index("customer_phone_number_trgm_idx").using("gin", sql`${table.phoneNumber} gin_trgm_ops`),

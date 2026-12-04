@@ -16,7 +16,8 @@ export const customerCandidatePageSize = 1000;
  * telefono...), quindi "Mario Rossi - 333 1234567" intero non trova nessuno. Si cerca prima il
  * telefono, che identifica quasi sempre un cliente solo, poi la parola più lunga del nome, che
  * di solito è la più rara; a parità di lunghezza l'ultima, cioè di norma il cognome ("Rossi"
- * restringe più di "Mario"). "N/D" è il segnaposto di `formatCustomerOption` per chi non ha
+ * restringe più di "Mario"). Di un'azienda ("Rossi Srl (Mario Bianchi) - 333") le parentesi non
+ * fanno parte delle parole: il server cerca anche nel nome azienda e nel referente. "N/D" è il segnaposto di `formatCustomerOption` per chi non ha
  * telefono, non un numero.
  */
 export const customerSearchTerms = (rawValue: string): string[] => {
@@ -24,7 +25,7 @@ export const customerSearchTerms = (rawValue: string): string[] => {
     const phone = phonePart?.trim();
     const longestWord = namePart
         .trim()
-        .split(/\s+/)
+        .split(/[\s()]+/)
         .reduce((longest, word) => (word.length >= longest.length ? word : longest), "");
 
     const terms = [phone && phone.toUpperCase() !== "N/D" ? phone : "", longestWord];

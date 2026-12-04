@@ -393,6 +393,13 @@
       "when": 1777147622000,
       "tag": "0055_intervention_shared_invoice",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1777234022000,
+      "tag": "0056_customer_kind",
+      "breakpoints": true
     }
   ]
 }

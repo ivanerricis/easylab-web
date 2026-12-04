@@ -45,6 +45,8 @@ describe("CreateCustomerDialog", () => {
 
         await waitFor(() => {
             expect(onSubmit).toHaveBeenCalledWith({
+                kind: "private",
+                companyName: "",
                 firstName: "Mario",
                 lastName: "Rossi",
                 phoneNumber: "333 1234567",
@@ -55,6 +57,86 @@ describe("CreateCustomerDialog", () => {
         });
         expect(onOpenChange).toHaveBeenCalledWith(false);
         expect(toastSuccess).toHaveBeenCalledWith("Cliente creato con successo");
+    });
+
+    it("per un'azienda chiede il nome azienda e rinomina i campi del referente", async () => {
+        const onSubmit = vi.fn();
+        renderWithProviders(<CreateCustomerDialog open onOpenChange={() => {}} onSubmit={onSubmit} />);
+
+        expect(screen.queryByLabelText(/Nome azienda/)).not.toBeInTheDocument();
+        expect(screen.getByRole("radio", { name: "Privato" })).toBeChecked();
+
+        await userEvent.click(screen.getByRole("radio", { name: "Azienda" }));
+
+        expect(screen.getByLabelText(/Nome azienda/)).toBeInTheDocument();
+        expect(screen.getByLabelText(/Nome referente/)).toBeInTheDocument();
+        expect(screen.getByLabelText("Cognome referente")).toBeInTheDocument();
+        expect(screen.getByLabelText(/Telefono referente/)).toBeInTheDocument();
+
+        await save();
+
+        const alerts = screen.getAllByRole("alert").map((alert) => alert.textContent);
+        expect(alerts).toEqual([
+            "Il nome dell'azienda non può essere vuoto",
+            "Il nome del referente non può essere vuoto",
+            "Il numero di telefono è obbligatorio",
+        ]);
+        expect(screen.getByLabelText(/Nome azienda/)).toHaveFocus();
+        expect(onSubmit).not.toHaveBeenCalled();
+
+        await userEvent.type(screen.getByLabelText(/Nome azienda/), "Rossi Srl");
+        await userEvent.type(screen.getByLabelText(/Nome referente/), "Mario");
+        await userEvent.type(screen.getByLabelText(/Telefono referente/), "333 1234567");
+        await save();
+
+        await waitFor(() => {
+            expect(onSubmit).toHaveBeenCalledWith(
+                expect.objectContaining({ kind: "company", companyName: "Rossi Srl", firstName: "Mario" })
+            );
+        });
+    });
+
+    it("in modifica parte dal tipo del cliente e si può cambiare", async () => {
+        const onSubmit = vi.fn();
+        renderWithProviders(
+            <CreateCustomerDialog
+                open
+                mode="edit"
+                onOpenChange={() => {}}
+                onSubmit={onSubmit}
+                initialValues={{
+                    id: 3,
+                    kind: "company",
+                    companyName: "Rossi Srl",
+                    firstName: "Mario",
+                    lastName: null,
+                    phoneNumber: "333 1234567",
+                    phoneNumberSecondary: null,
+                    email: null,
+                    city: null,
+                    createdAt: "2026-01-01T00:00:00.000Z",
+                    updatedAt: null,
+                }}
+            />
+        );
+
+        await waitFor(() => {
+            expect(screen.getByLabelText(/Nome azienda/)).toHaveValue("Rossi Srl");
+        });
+        expect(screen.getByRole("radio", { name: "Azienda" })).toBeChecked();
+        expect(screen.getByRole("radio", { name: "Azienda" })).toBeEnabled();
+
+        await userEvent.click(screen.getByRole("radio", { name: "Privato" }));
+
+        expect(screen.queryByLabelText(/Nome azienda/)).not.toBeInTheDocument();
+        expect(screen.getByLabelText(/^Nome/)).toHaveValue("Mario");
+        await save();
+
+        // Il dialogo consegna i valori così come sono: è `toCustomerPayload` che toglie il nome
+        // azienda a un privato (vedi lib/customers.test.ts).
+        await waitFor(() => {
+            expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ kind: "private" }));
+        });
     });
 
     /** Un cliente che non si può richiamare è inutile al banco: il primo telefono è
@@ -173,6 +255,8 @@ describe("CreateCustomerDialog", () => {
                 onSubmit={vi.fn()}
                 initialValues={{
                     id: 1,
+                    kind: "private",
+                    companyName: null,
                     firstName: "Mario",
                     lastName: null,
                     phoneNumber: "333",
@@ -311,6 +395,8 @@ describe("CreateIssueDialog", () => {
 describe("modifiche non salvate", () => {
     const customer = {
         id: 7,
+        kind: "private" as const,
+        companyName: null,
         firstName: "Mario",
         lastName: "Rossi",
         phoneNumber: "333",

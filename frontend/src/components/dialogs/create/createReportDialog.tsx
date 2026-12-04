@@ -150,14 +150,7 @@ const CreateReportDialog = ({ open, onOpenChange, onSubmit, initialCustomer = nu
     const pendingFocusRef = useRef<FieldKey | null>(null);
     const isLastStep = !isStepped || step === lastStep;
     const initialCustomerId = initialCustomer?.id ?? null;
-    const initialCustomerOption = initialCustomer
-        ? formatCustomerOption(
-              initialCustomer.firstName,
-              initialCustomer.lastName,
-              initialCustomer.phoneNumber,
-              initialCustomer.phoneNumberSecondary
-          )
-        : "";
+    const initialCustomerOption = initialCustomer ? formatCustomerOption(initialCustomer) : "";
     const initialFormValues = useMemo(
         () => ({ ...emptyFormValues, customer: initialCustomerOption }),
         [initialCustomerOption]
@@ -198,12 +191,7 @@ const CreateReportDialog = ({ open, onOpenChange, onSubmit, initialCustomer = nu
         const customers = await listCustomers({ pageSize: 8, search: query || undefined, signal });
         const options = customers.items.map((customer) => ({
             id: customer.id,
-            label: formatCustomerOption(
-                customer.firstName,
-                customer.lastName,
-                customer.phoneNumber,
-                customer.phoneNumberSecondary
-            ),
+            label: formatCustomerOption(customer),
         }));
 
         setCustomerIdByOption((prev) => ({
@@ -667,12 +655,7 @@ const CreateReportDialog = ({ open, onOpenChange, onSubmit, initialCustomer = nu
                 onSubmit={async (values) => {
                     const createdCustomer = await createCustomer(toCustomerPayload(values));
 
-                    const customerOption = formatCustomerOption(
-                        createdCustomer.firstName,
-                        createdCustomer.lastName,
-                        createdCustomer.phoneNumber,
-                        createdCustomer.phoneNumberSecondary
-                    );
+                    const customerOption = formatCustomerOption(createdCustomer);
                     setCustomerIdByOption((prev) => ({
                         ...prev,
                         [customerOption]: createdCustomer.id,

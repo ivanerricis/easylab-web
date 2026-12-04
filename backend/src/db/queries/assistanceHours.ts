@@ -12,7 +12,7 @@ import {
     type AssistanceAlertKind,
     type InterventionType,
 } from "../schema";
-import { personName } from "./personName";
+import { customerName } from "./personName";
 
 /** Il primo giorno del mese `YYYY-MM`, come lo scrive la colonna `month` degli avvisi. */
 const monthStart = (month: string) => `${month}-01`;
@@ -152,7 +152,7 @@ export const deleteAllAlerts = async (contractId: number) => {
 export const getAlertContext = async (contractId: number) => {
     const [row] = await db
         .select({
-            customerName: personName(customerTable.firstName, customerTable.lastName),
+            customerName: customerName(),
             providerEmail: providerTable.email,
             providerName: providerTable.providerName,
         })

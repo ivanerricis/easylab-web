@@ -210,14 +210,7 @@ const CreateInterventionDialog = ({ open, onOpenChange, onSubmit, initialDate, i
     }, [onlyContractId, selectedContractId, declinedContractIds, keepsPayment]);
 
     const initialCustomerId = initialCustomer?.id ?? null;
-    const initialCustomerOption = initialCustomer
-        ? formatCustomerOption(
-              initialCustomer.firstName,
-              initialCustomer.lastName,
-              initialCustomer.phoneNumber,
-              initialCustomer.phoneNumberSecondary
-          )
-        : "";
+    const initialCustomerOption = initialCustomer ? formatCustomerOption(initialCustomer) : "";
 
     /** Applica i campi cambiati e toglie l'errore a quelli toccati. */
     const handleChange = (patch: Partial<FormValues>) => {
@@ -268,12 +261,7 @@ const CreateInterventionDialog = ({ open, onOpenChange, onSubmit, initialDate, i
         const customers = await listCustomers({ pageSize: 8, search: query || undefined, signal });
         const options = customers.items.map((customer) => ({
             id: customer.id,
-            label: formatCustomerOption(
-                customer.firstName,
-                customer.lastName,
-                customer.phoneNumber,
-                customer.phoneNumberSecondary
-            ),
+            label: formatCustomerOption(customer),
         }));
 
         setCustomerIdByOption((prev) => ({
@@ -529,12 +517,7 @@ const CreateInterventionDialog = ({ open, onOpenChange, onSubmit, initialDate, i
                 onSubmit={async (values) => {
                     const createdCustomer = await createCustomer(toCustomerPayload(values));
 
-                    const customerOption = formatCustomerOption(
-                        createdCustomer.firstName,
-                        createdCustomer.lastName,
-                        createdCustomer.phoneNumber,
-                        createdCustomer.phoneNumberSecondary
-                    );
+                    const customerOption = formatCustomerOption(createdCustomer);
                     setCustomerIdByOption((prev) => ({ ...prev, [customerOption]: createdCustomer.id }));
                     handleChange({ customer: customerOption });
                 }}

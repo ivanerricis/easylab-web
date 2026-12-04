@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-04 — Guida: clienti privati e aziende](changelog/2026-12.md#2026-12-04-guida-clienti-privati-e-aziende)
 - [2026-12-04 — Clienti privati e aziende](changelog/2026-12.md#2026-12-04-clienti-privati-e-aziende)
 - [2026-12-03 — Una fattura per più interventi dello stesso cliente](changelog/2026-12.md#2026-12-03-una-fattura-per-piu-interventi-dello-stesso-cliente)
 - [2026-12-03 — Guida all'uso: stati degli interventi e schermate rifatte](changelog/2026-12.md#2026-12-03-guida-alluso-stati-degli-interventi-e-schermate-rifatte)

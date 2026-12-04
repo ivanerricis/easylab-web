@@ -4,7 +4,7 @@ La pagina **Clienti** è l'anagrafica: ogni persona o azienda che ti porta un di
 
 ![L'elenco dei clienti](img/customers-list.png)
 
-Un cliente è un **privato** oppure un'**azienda**. L'azienda ha il suo nome e **un referente**, la persona da chiamare: nome, cognome e telefono sono i suoi. In tutta l'app (elenchi di report, interventi, contratti e acquisti, scelta del cliente, PDF ed email) un'azienda si legge con il referente tra parentesi, per esempio «Studio Rossi & Figli (Luca Rossi)».
+Un cliente è un **privato** oppure un'**azienda**. L'azienda ha il suo nome e, se vuoi, **un referente**, la persona da chiamare: nome e cognome sono i suoi. Il telefono è sempre obbligatorio. In tutta l'app (elenchi di report, interventi, contratti e acquisti, scelta del cliente, PDF ed email) un'azienda si legge con il referente tra parentesi, per esempio «Studio Rossi & Figli (Luca Rossi)».
 
 L'elenco ha le colonne **Tipo**, **Azienda**, **Nome**, **Cognome**, **Telefono 1**, **Telefono 2**, **Email**, **Località** e la data di creazione. Il filtro del tipo (**Tutti i tipi**, **Privati**, **Aziende**) ti fa vedere solo i privati o solo le aziende. Per cercare, filtrare e ordinare vedi [Elenchi e filtri](elenchi.md). La ricerca trova anche il nome dell'azienda, e gli **accenti non contano**: «Nicolo» trova anche «Nicolò». Ordinando per nome, le aziende stanno in ordine alfabetico per nome dell'azienda insieme ai privati.
 
@@ -18,7 +18,7 @@ Il modo più comodo è dentro un [report](riparazioni.md) o un [intervento](inte
 |---|---|
 | **Tipo** | **Privato** o **Azienda**. Si può cambiare anche dopo, dalla modifica: report, interventi e contratti restano collegati. |
 | **Nome azienda** \* | Solo per le aziende: la ragione sociale. Tornando a «Privato» viene tolta. |
-| **Nome** \* | Per un'azienda è il **Nome referente**. |
+| **Nome** \* | Obbligatorio per un privato. Per un'azienda è il **Nome referente** ed è facoltativo: senza referente l'azienda si legge con il solo nome, per esempio «Bar Sole Snc». |
 | **Cognome** | Facoltativo. Per un'azienda è il **Cognome referente**. |
 | **Telefono 1** \* | Obbligatorio; per un'azienda è il **Telefono referente**. Vale la regola dei numeri di telefono qui sotto. |
 | **Telefono 2** | Un secondo numero, se c'è: puoi lasciarlo vuoto, ma se lo scrivi deve essere valido. |

@@ -123,6 +123,9 @@ export const customerTable = pgTable(
         // contattato per forza), non per collaboratore e tecnico, che condividono `userFields`
         // con la versione facoltativa. Il secondo resta sempre facoltativo. Vedi CHANGELOG
         // 2026-09-23.
+        // Anche il nome è ridefinito: obbligatorio solo per il privato (vedi `customer_first_name_check`),
+        // mentre il referente di un'azienda può non averlo.
+        firstName: varchar("first_name", { length: 255 }),
         phoneNumber: varchar("phone_number", { length: 20 }).notNull(),
         phoneNumberSecondary: varchar("phone_number_secondary", { length: 20 }),
         email: varchar("email", { length: 255 }),
@@ -135,6 +138,10 @@ export const customerTable = pgTable(
         // La ragione sociale c'è se e solo se il cliente è un'azienda: la regola sta nel database
         // perché non dipenda da quale form o rotta ha scritto la riga.
         check("customer_kind_check", sql`${table.kind} IN ('private', 'company')`),
+        check(
+            "customer_first_name_check",
+            sql`${table.kind} = 'company' OR (${table.firstName} IS NOT NULL AND btrim(${table.firstName}) <> '')`
+        ),
         check(
             "customer_company_name_check",
             sql`(${table.kind} = 'company') = (${table.companyName} IS NOT NULL AND btrim(${table.companyName}) <> '')`
@@ -413,6 +420,7 @@ export const assistancePackageKeys = [
     "ready_60",
     "support_base",
     "support_plus",
+    "firewall",
 ] as const;
 export type AssistancePackage = (typeof assistancePackageKeys)[number];
 
@@ -604,9 +612,10 @@ export const assistanceTable = pgTable(
          * contavano al mese) e
          * prezzo IVA esclusa in centesimi: una copia (snapshot) del listino presa alla creazione e a
          * ogni cambio di pacchetto, la scrive il server. Nessun CHECK le lega al pacchetto, così un
-         * listino futuro non rende invalidi i contratti già firmati.
+         * listino futuro non rende invalidi i contratti già firmati. `null` = ore illimitate (pacchetto
+         * firewall): il server ce lo scrive dal listino, nessun CHECK lega il null al pacchetto.
          */
-        includedHours: integer("included_hours").notNull(),
+        includedHours: integer("included_hours"),
         priceCents: integer("price_cents").notNull(),
         ...timestamps,
     },
@@ -619,9 +628,9 @@ export const assistanceTable = pgTable(
         check("assistance_contract_type_check", sql`${table.contractType} = 'assistance'`),
         check(
             "assistance_package_check",
-            sql`${table.package} IN ('remote_20', 'remote_40', 'ready_20', 'ready_40', 'ready_60', 'support_base', 'support_plus')`
+            sql`${table.package} IN ('remote_20', 'remote_40', 'ready_20', 'ready_40', 'ready_60', 'support_base', 'support_plus', 'firewall')`
         ),
-        check("assistance_included_hours_check", sql`${table.includedHours} > 0`),
+        check("assistance_included_hours_check", sql`${table.includedHours} IS NULL OR ${table.includedHours} > 0`),
         check("assistance_price_cents_check", sql`${table.priceCents} > 0`),
     ]
 );

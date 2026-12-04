@@ -76,11 +76,7 @@ describe("CreateCustomerDialog", () => {
         await save();
 
         const alerts = screen.getAllByRole("alert").map((alert) => alert.textContent);
-        expect(alerts).toEqual([
-            "Il nome dell'azienda non può essere vuoto",
-            "Il nome del referente non può essere vuoto",
-            "Il numero di telefono è obbligatorio",
-        ]);
+        expect(alerts).toEqual(["Il nome dell'azienda non può essere vuoto", "Il numero di telefono è obbligatorio"]);
         expect(screen.getByLabelText(/Nome azienda/)).toHaveFocus();
         expect(onSubmit).not.toHaveBeenCalled();
 
@@ -92,6 +88,30 @@ describe("CreateCustomerDialog", () => {
         await waitFor(() => {
             expect(onSubmit).toHaveBeenCalledWith(
                 expect.objectContaining({ kind: "company", companyName: "Rossi Srl", firstName: "Mario" })
+            );
+        });
+    });
+
+    it("un'azienda si salva senza il nome del referente, un privato no", async () => {
+        const onSubmit = vi.fn();
+        renderWithProviders(<CreateCustomerDialog open onOpenChange={() => {}} onSubmit={onSubmit} />);
+
+        await userEvent.type(screen.getByLabelText(/Telefono 1/), "333 1234567");
+        await save();
+
+        expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([
+            "Il nome non può essere vuoto",
+        ]);
+        expect(onSubmit).not.toHaveBeenCalled();
+
+        await userEvent.click(screen.getByRole("radio", { name: "Azienda" }));
+        expect(screen.getByLabelText(/Nome referente/)).not.toBeRequired();
+        await userEvent.type(screen.getByLabelText(/Nome azienda/), "Rossi Srl");
+        await save();
+
+        await waitFor(() => {
+            expect(onSubmit).toHaveBeenCalledWith(
+                expect.objectContaining({ kind: "company", companyName: "Rossi Srl", firstName: "" })
             );
         });
     });

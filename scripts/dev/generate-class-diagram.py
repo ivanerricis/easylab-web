@@ -213,7 +213,9 @@ cls("collaborator", "Collaborator", C2, 240, [
 # --- Clienti e interventi ---
 cls("customer", "Customer", C1, 490, [
     "+ id: int PK",
-    "+ first_name: text [1]",
+    "+ kind: text [1]  {private | company}",
+    "+ company_name: text  {solo e sempre per company}",
+    "+ first_name: text  {obbligatorio per private; referente}",
     "+ last_name: text",
     "+ phone_number: text [1]",
     "+ phone_number_secondary: text",
@@ -322,14 +324,14 @@ cls("assistance", "Assistance", C2, 1160, [
     "+ contract_id: int PK FK [1]",
     "+ contract_type: text [1]  {sempre assistance}",
     "+ package: AssistancePackage [1]",
-    "+ included_hours: int [1]  {copia del listino}",
+    "+ included_hours: int  {copia del listino; null = illimitate}",
     "+ price_cents: int [1]  {copia del listino, IVA esclusa}",
     "+ created_at: datetime [1]",
     "+ updated_at: datetime",
     "+ /used_hours: decimal  {mese o contratto}",
     "+ /remaining_hours: decimal",
 ], color=NEW)
-enum("asstype", "AssistancePackage", C1, 1380, ["remote_20", "remote_40", "ready_20", "ready_40", "ready_60", "support_base", "support_plus"])
+enum("asstype", "AssistancePackage", C1, 1380, ["remote_20", "remote_40", "ready_20", "ready_40", "ready_60", "support_base", "support_plus", "firewall"])
 cls("alert", "AssistanceHoursAlert", C2, 1410, [
     "+ contract_id: int PK FK [1]",
     "+ month: date PK [1]",
@@ -342,20 +344,21 @@ note_id = nid("n")
 note = (
     "&lt;b&gt;Pacchetti di assistenza&lt;/b&gt; (listino nel codice, IVA esclusa)&lt;br&gt;"
     "{package → ore → prezzo → priorità → interventi che le scalano}&lt;br&gt;"
-    "• remote_20 → 20 h/mese → 400 € → 4 → remote&lt;br&gt;"
-    "• remote_40 → 40 h/mese → 720 € → 4 → remote&lt;br&gt;"
-    "• ready_20 → 20 h/mese → 500 € → 3 → remote, customer_site, lab&lt;br&gt;"
-    "• ready_40 → 40 h/mese → 900 € → 3 → idem&lt;br&gt;"
-    "• ready_60 → 60 h/mese → 1.230 € → 3 → idem&lt;br&gt;"
+    "• remote_20 → 20 h nei 12 mesi → 400 € → 4 → remote&lt;br&gt;"
+    "• remote_40 → 40 h nei 12 mesi → 720 € → 4 → remote&lt;br&gt;"
+    "• ready_20 → 20 h nei 12 mesi → 500 € → 3 → remote, customer_site, lab&lt;br&gt;"
+    "• ready_40 → 40 h nei 12 mesi → 900 € → 3 → idem&lt;br&gt;"
+    "• ready_60 → 60 h nei 12 mesi → 1.230 € → 3 → idem&lt;br&gt;"
     "• support_base → 80 h nei 12 mesi → 1.600 € → 2 → idem&lt;br&gt;"
     "• support_plus → 150 h nei 12 mesi → 2.500 € → 1 → idem&lt;br&gt;"
+    "• firewall → ore illimitate → 150 € → 2 → idem&lt;br&gt;"
     "included_hours e price_cents sono una copia del listino, scritta dal&lt;br&gt;"
     "server alla creazione e a ogni cambio di pacchetto (nessun CHECK).&lt;br&gt;&lt;br&gt;"
     "&lt;b&gt;Ore usate&lt;/b&gt;&lt;br&gt;"
     "/used_hours = somma (end_time − start_time) degli interventi&lt;br&gt;"
     "&lt;i&gt;completed&lt;/i&gt; collegati e coperti dal pacchetto:&lt;br&gt;"
-    "• remote e ready: nel mese di calendario, senza riporto&lt;br&gt;"
-    "• support: su tutto il contratto&lt;br&gt;"
+    "• ogni pacchetto: su tutto il contratto (12 mesi)&lt;br&gt;"
+    "• firewall: contate ma senza limite, nessun avviso&lt;br&gt;"
     "/remaining_hours = included_hours − used_hours (anche negativo)&lt;br&gt;&lt;br&gt;"
     "&lt;b&gt;Email al provider&lt;/b&gt;, una volta per periodo ciascuna&lt;br&gt;"
     "(una riga in AssistanceHoursAlert per contratto, periodo e tipo;&lt;br&gt;"

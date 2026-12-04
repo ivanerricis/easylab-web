@@ -11,7 +11,8 @@ export const toCustomerPayload = (values: CustomerSubmitValues) => ({
     kind: values.kind,
     // Il nome azienda esiste solo per le aziende: passando a "Privato" non deve restare un residuo.
     companyName: values.kind === "company" ? trimOrNull(values.companyName) : null,
-    firstName: values.firstName.trim(),
+    // Vuoto vale null: il referente di un'azienda può non avere un nome (per il privato lo impone il form).
+    firstName: trimOrNull(values.firstName),
     lastName: trimOrNull(values.lastName),
     phoneNumber: trimOrNull(values.phoneNumber),
     phoneNumberSecondary: trimOrNull(values.phoneNumberSecondary),

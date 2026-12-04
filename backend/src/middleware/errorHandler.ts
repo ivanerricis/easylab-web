@@ -155,6 +155,7 @@ const GENERIC_NOT_NULL_MESSAGE = "Campo obbligatorio mancante";
 // messaggio italiano che le rotte davano prima.
 const CHECK_MESSAGES: Record<string, string> = {
     customer_kind_check: "Tipo di cliente non valido",
+    customer_first_name_check: "Il nome è obbligatorio per i clienti privati",
     customer_company_name_check:
         "Il nome dell'azienda è obbligatorio per le aziende (e va lasciato vuoto per i privati)",
     report_paid_price_check: "Se il pagamento è in contanti o con carta, il prezzo deve essere maggiore di 0",

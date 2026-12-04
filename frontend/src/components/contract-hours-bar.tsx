@@ -9,7 +9,8 @@ type ContractHoursBarProps = {
     /** Il mese a cui si riferiscono le ore, "AAAA-MM"; `null` per il periodo `contract`. */
     month: string | null;
     usedHours: number;
-    includedHours: number;
+    /** `null` = ore illimitate (il firewall): nessuna barra, nessuna soglia. */
+    includedHours: number | null;
     className?: string;
 };
 
@@ -39,18 +40,23 @@ const textClassName: Record<HoursUsageLevel, string> = {
  * "esattamente 10 ore su 10" da "15 ore su 10".
  */
 const ContractHoursBar = ({ period, month, usedHours, includedHours, className }: ContractHoursBarProps) => {
+    const unlimited = includedHours === null;
     const percent = hoursUsagePercent(usedHours, includedHours);
     const level = hoursUsageLevel(percent);
     const monthLabel = period === "month" && month ? getMonthLabel(month) : null;
     const label = monthLabel ? `Ore di ${monthLabel}` : "Ore del contratto";
     const ariaLabel = monthLabel ? `Ore consumate a ${monthLabel}` : "Ore consumate nel contratto";
 
-    if (percent == null) {
+    // Senza monte ore (illimitate) o con ore incluse a zero non c'è una percentuale: solo le ore usate.
+    // Illimitate: mai una barra a 0/0 né un "oltre il pacchetto", perché non c'è un limite da superare.
+    if (percent == null || includedHours === null) {
         return (
             <div className={cn("grid gap-1", className)}>
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                     <span className="text-sm text-muted-foreground">{label}</span>
-                    <span className="text-sm font-medium">{formatHours(usedHours)} usate</span>
+                    <span className="text-sm font-medium">
+                        {formatHours(usedHours)} usate{unlimited ? " · ore illimitate" : ""}
+                    </span>
                 </div>
             </div>
         );

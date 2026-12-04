@@ -14,8 +14,8 @@ export const personNameOrDash = (firstName: SQLWrapper, lastName: SQLWrapper) =>
     sql<string>`coalesce(${personName(firstName, lastName)}, '-')`;
 
 /** Come `personName`, in JS: per chi ha già la riga in mano e non serve una query. */
-export const personDisplayName = (firstName: string, lastName: string | null | undefined) =>
-    lastName ? `${firstName} ${lastName}` : firstName;
+export const personDisplayName = (firstName: string | null | undefined, lastName: string | null | undefined) =>
+    [firstName, lastName].filter(Boolean).join(" ");
 
 /**
  * Il nome con cui un cliente si mostra ovunque: il privato è "Nome Cognome", l'azienda è
@@ -38,7 +38,7 @@ export const customerNameOrDash = () => sql<string>`coalesce(${customerName()}, 
 export const customerDisplayName = (customer: {
     kind: string;
     companyName: string | null;
-    firstName: string;
+    firstName: string | null;
     lastName: string | null;
 }) => {
     const person = personDisplayName(customer.firstName, customer.lastName).trim();

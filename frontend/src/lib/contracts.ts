@@ -53,6 +53,7 @@ const consumedInterventionTypes: Record<AssistancePackage, readonly Intervention
     ready_60: ["remote", "customer_site", "lab"],
     support_base: ["remote", "customer_site", "lab"],
     support_plus: ["remote", "customer_site", "lab"],
+    firewall: ["remote", "customer_site", "lab"],
 };
 
 export const interventionTypesForAssistance = (pack: AssistancePackage): readonly InterventionType[] =>
@@ -93,15 +94,20 @@ const formatHourNumber = (hours: number) => hours.toLocaleString("it-IT", { maxi
 /** Le ore all'italiana: "3,5 h", senza decimali inutili ("10 h") e con al massimo due cifre. */
 export const formatHours = (hours: number) => `${formatHourNumber(hours)} h`;
 
-type PackageTerms = { priceCents: number; period: AssistancePeriod; includedHours: number };
+type PackageTerms = { priceCents: number; period: AssistancePeriod; includedHours: number | null };
 
 /** Il prezzo IVA esclusa: "400,00 € al mese + IVA" per i pacchetti mensili, "1.600,00 € + IVA" per il Supporto. */
 export const formatPackagePrice = ({ priceCents, period }: Pick<PackageTerms, "priceCents" | "period">) =>
     `${euroFormatter.format(priceCents / 100)}${period === "month" ? " al mese" : ""} + IVA`;
 
-/** Le ore incluse con il loro periodo: "20 ore al mese", "80 ore in 12 mesi". */
+/**
+ * Le ore incluse con il loro periodo: "20 ore al mese", "80 ore in 12 mesi"; "ore illimitate" per il
+ * pacchetto senza monte ore (`null`, il firewall), mai "0 ore".
+ */
 export const formatPackageHours = ({ includedHours, period }: Pick<PackageTerms, "includedHours" | "period">) =>
-    `${formatHourNumber(includedHours)} ore ${period === "month" ? "al mese" : `in ${supportTermMonths} mesi`}`;
+    includedHours === null
+        ? "ore illimitate"
+        : `${formatHourNumber(includedHours)} ore ${period === "month" ? "al mese" : `in ${supportTermMonths} mesi`}`;
 
 /** La priorità d'intervento: la 1 è la più alta ("1 (massima)"), le altre solo il numero. */
 export const formatPackagePriority = (priority: number) => (priority === 1 ? "1 (massima)" : String(priority));
@@ -130,8 +136,8 @@ export const contractStatusColor = (value: ContractEffectiveStatus): StatusKey =
 export const contractPrintName = (status: ContractEffectiveStatus) => (status === "draft" ? "preventivo" : "contratto");
 
 /** Quanto del pacchetto è stato consumato, in percentuale (anche oltre il 100); `null` senza ore incluse. */
-export const hoursUsagePercent = (usedHours: number, includedHours: number) =>
-    includedHours <= 0 ? null : (usedHours / includedHours) * 100;
+export const hoursUsagePercent = (usedHours: number, includedHours: number | null) =>
+    includedHours === null || includedHours <= 0 ? null : (usedHours / includedHours) * 100;
 
 /** Le soglie con cui il backend avvisa il fornitore: lo stesso 80% e 100% che colorano la barra. */
 export type HoursUsageLevel = "ok" | "warning" | "exceeded";

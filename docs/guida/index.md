@@ -21,6 +21,7 @@ Se è la prima volta che entri, leggi nell'ordine:
 | Registrare un dispositivo lasciato in laboratorio | [Report](riparazioni.md) |
 | Programmare o registrare un lavoro (in sede, da remoto, consegna di materiale) | [Interventi](interventi.md) |
 | Trovare un cliente, vedere la sua storia, stamparla | [Clienti](clienti.md) |
+| Seguire un contratto di assistenza o di noleggio e le sue ore | [Contratti](contratti.md) |
 | Aggiungere un dispositivo o un difetto che non c'è nell'elenco | [Dispositivi e difetti](dispositivi-difetti.md) |
 | Sapere chi è un collaboratore o un tecnico esterno | [Collaboratori e tecnici esterni](collaboratori-tecnici.md) |
 | Cercare qualcosa in tutta l'app | [Cerca ovunque](ricerca.md) |

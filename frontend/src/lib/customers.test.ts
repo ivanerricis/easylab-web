@@ -47,6 +47,13 @@ describe("formatCustomerName", () => {
         ).toBe("Rossi Srl");
     });
 
+    it("senza nome del referente resta la sola ragione sociale, o con il solo cognome tra parentesi", () => {
+        const company = { id: 1, kind: "company" as const, companyName: "Rossi Srl", firstName: null };
+
+        expect(formatCustomerName(buildCustomer(company))).toBe("Rossi Srl");
+        expect(formatCustomerName(buildCustomer({ ...company, lastName: "Bianchi" }))).toBe("Rossi Srl (Bianchi)");
+    });
+
     it("ignora un nome azienda rimasto su un privato", () => {
         expect(
             formatCustomerName(buildCustomer({ id: 1, kind: "private", companyName: "Rossi Srl", firstName: "Mario" }))
@@ -70,6 +77,10 @@ describe("toCustomerPayload", () => {
         expect(toCustomerPayload(values)).toEqual(
             expect.objectContaining({ kind: "company", companyName: "Rossi Srl", firstName: "Mario", lastName: null })
         );
+    });
+
+    it("manda null come nome del referente quando è vuoto", () => {
+        expect(toCustomerPayload({ ...values, firstName: "  " })).toEqual(expect.objectContaining({ firstName: null }));
     });
 
     it("passando a privato azzera il nome azienda", () => {

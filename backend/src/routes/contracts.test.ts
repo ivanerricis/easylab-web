@@ -248,6 +248,33 @@ describe("contracts router", () => {
             );
         });
 
+        it("un firewall ha ore illimitate nel DTO: assistance non è null anche con includedHours null", async () => {
+            vi.mocked(getContractById).mockResolvedValue([
+                { ...supportRow, package: "firewall", includedHours: null, priceCents: 15000 },
+            ] as never);
+            vi.mocked(getContractHoursSummary).mockResolvedValue({
+                hours: { period: "contract", month: null, usedHours: 5, includedHours: null, remainingHours: null },
+                monthlyHours: [],
+            } as never);
+
+            const response = await request(buildApp()).get("/api/contracts/7");
+
+            expect(response.body.assistance).toMatchObject({
+                package: "firewall",
+                name: "Assistenza Firewall",
+                includedHours: null,
+                priceCents: 15000,
+                period: "contract",
+            });
+            expect(response.body.hours).toMatchObject({ includedHours: null, remainingHours: null });
+            expect(getContractHoursSummary).toHaveBeenCalledWith(
+                7,
+                "firewall",
+                null,
+                expect.stringMatching(/^\d{4}-\d{2}$/)
+            );
+        });
+
         it("il listino dei pacchetti, nell'ordine, senza i tipi di intervento", async () => {
             const response = await request(buildApp()).get("/api/contracts/packages");
 
@@ -260,6 +287,7 @@ describe("contracts router", () => {
                 "ready_60",
                 "support_base",
                 "support_plus",
+                "firewall",
             ]);
             expect(response.body[0]).toEqual({
                 key: "remote_20",
@@ -278,6 +306,16 @@ describe("contracts router", () => {
                 priceCents: 250000,
                 period: "contract",
                 priority: 1,
+            });
+            // Il firewall non ha ore: `null` = illimitate.
+            expect(response.body[7]).toEqual({
+                key: "firewall",
+                name: "Assistenza Firewall",
+                includedHours: null,
+                priceCents: 15000,
+                period: "contract",
+                priority: 2,
+                typology: "Assistenza firewall: teleassistenza, on site e in laboratorio",
             });
             // Non è letto come l'id di un contratto.
             expect(getContractById).not.toHaveBeenCalled();
@@ -542,6 +580,24 @@ describe("contracts router", () => {
             );
         });
 
+        it("crea un firewall con lo snapshot del listino: ore null (illimitate) e 150 euro", async () => {
+            vi.mocked(createContract).mockResolvedValue({ id: 7 } as never);
+            vi.mocked(getContractById).mockResolvedValue([
+                { ...supportRow, package: "firewall", includedHours: null, priceCents: 15000 },
+            ] as never);
+
+            const response = await request(buildApp())
+                .post("/api/contracts")
+                .send({ ...assistanceBody, assistance: { package: "firewall" } });
+
+            expect(response.status).toBe(201);
+            expect(createContract).toHaveBeenCalledWith(
+                expect.anything(),
+                { package: "firewall", includedHours: null, priceCents: 15000 },
+                undefined
+            );
+        });
+
         it("crea un Supporto di 12 mesi con lo snapshot del listino", async () => {
             vi.mocked(createContract).mockResolvedValue({ id: 7 } as never);
             vi.mocked(getContractById).mockResolvedValue([supportRow] as never);
@@ -558,7 +614,7 @@ describe("contracts router", () => {
             );
         });
 
-        it.each(["remote_20", "ready_60", "support_base", "support_plus"])(
+        it.each(["remote_20", "ready_60", "support_base", "support_plus", "firewall"])(
             "un %s con durata diversa da 12 mesi è rifiutato",
             async (key) => {
                 const response = await request(buildApp())

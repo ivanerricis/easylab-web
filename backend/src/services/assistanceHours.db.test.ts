@@ -405,6 +405,32 @@ describe("checkAssistanceThresholds", () => {
         expect(sendEmail).toHaveBeenCalledTimes(2);
     });
 
+    it("un firewall (ore illimitate) non avvisa mai, per quante ore si usino", async () => {
+        const contract = await createContract(pack("firewall"));
+
+        await addIntervention(contract, { hours: 22, interventionDate: "2026-08-10" });
+        await addIntervention(contract, { hours: 22, interventionDate: "2026-09-10" });
+        await addIntervention(contract, { hours: 22, interventionDate: "2026-10-10" });
+        await checkAssistanceThresholds(contract.id, "2026-10");
+
+        expect(await alertRows(contract.id)).toEqual([]);
+        expect(sendEmail).not.toHaveBeenCalled();
+        expect(recordNotification).not.toHaveBeenCalled();
+    });
+
+    it("passando a un firewall gli avvisi del pacchetto di prima vengono tolti", async () => {
+        const contract = await createContract(pack("ready_20"));
+
+        await addIntervention(contract, { hours: 20 });
+        await checkAssistanceThresholds(contract.id, "2026-10");
+        expect(await alertRows(contract.id)).toHaveLength(2);
+
+        await db.update(assistanceTable).set(pack("firewall")).where(eq(assistanceTable.contractId, contract.id));
+        await resetAssistanceAlerts(contract.id, "2026-10");
+
+        expect(await alertRows(contract.id)).toEqual([]);
+    });
+
     it("un contratto di noleggio o inesistente non fa nulla", async () => {
         await checkAssistanceThresholds(999, "2026-10");
 
@@ -485,6 +511,23 @@ describe("recheckAssistanceHours", () => {
 });
 
 describe("getContractHoursSummary", () => {
+    it("un firewall conta le ore usate sul contratto e non ha ore rimaste: sono illimitate", async () => {
+        const contract = await createContract(pack("firewall"));
+
+        await addIntervention(contract, { interventionDate: "2026-09-10", hours: 3 });
+        await addIntervention(contract, { interventionDate: "2026-10-10", hours: 4, type: "lab" });
+
+        const { hours } = await getContractHoursSummary(contract.id, "firewall", null, "2026-10");
+
+        expect(hours).toEqual({
+            period: "contract",
+            month: null,
+            usedHours: 7,
+            includedHours: null,
+            remainingHours: null,
+        });
+    });
+
     it("un Pronti Via somma tutto il contratto, come il Supporto (dal 2026-12-03)", async () => {
         const contract = await createContract();
 

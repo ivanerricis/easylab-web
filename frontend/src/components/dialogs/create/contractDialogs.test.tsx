@@ -115,6 +115,15 @@ const packagesList: ContractPackageDto[] = [
         priority: 1,
         typology: hardwareTypology,
     },
+    {
+        key: "firewall",
+        name: "Assistenza Firewall",
+        includedHours: null,
+        priceCents: 15000,
+        period: "contract",
+        priority: 2,
+        typology: "Assistenza firewall: teleassistenza, on site e in laboratorio",
+    },
 ];
 
 const clientDevices = [
@@ -545,6 +554,25 @@ describe("CreateContractDialog", () => {
         await waitFor(() => {
             expect(onSubmit).toHaveBeenCalledWith(
                 expect.objectContaining({ termMonths: 12, assistance: { package: "support_plus" } })
+            );
+        });
+    });
+
+    it("con il firewall dice ore illimitate e consegna 12 mesi", async () => {
+        const onSubmit = vi.fn();
+        renderWithProviders(<CreateContractDialog open onOpenChange={() => {}} onSubmit={onSubmit} />);
+
+        await fillParties();
+        await chooseOption("Pacchetto", "Assistenza Firewall");
+
+        expect(screen.getByText(/^ore illimitate · 150,00\s€ \+ IVA$/)).toBeInTheDocument();
+        expect(screen.queryByText(/0 ore/)).not.toBeInTheDocument();
+
+        await save();
+
+        await waitFor(() => {
+            expect(onSubmit).toHaveBeenCalledWith(
+                expect.objectContaining({ termMonths: 12, assistance: { package: "firewall" } })
             );
         });
     });

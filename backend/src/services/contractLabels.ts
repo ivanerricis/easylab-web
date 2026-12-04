@@ -34,9 +34,14 @@ export const formatPackageName = (value: AssistancePackage) => getPackageInfo(va
 /** "10", "7,5": le ore in formato italiano, al massimo due decimali. */
 export const formatHourNumber = (hours: number) => hours.toLocaleString("it-IT", { maximumFractionDigits: 2 });
 
-/** "20 ore al mese" per i pacchetti mensili, "80 ore in 12 mesi" per i Supporto. */
-export const formatIncludedHours = (hours: number, period: "month" | "contract") =>
-    `${formatHourNumber(hours)} ore ${period === "month" ? "al mese" : "in 12 mesi"}`;
+/**
+ * "20 ore al mese" per i pacchetti mensili, "80 ore in 12 mesi" per i Supporto, "ore illimitate"
+ * per i pacchetti senza monte ore (`null`, firewall): niente "0 ore", che sembrerebbe esaurito.
+ */
+export const formatIncludedHours = (hours: number | null, period: "month" | "contract") =>
+    hours === null
+        ? "ore illimitate"
+        : `${formatHourNumber(hours)} ore ${period === "month" ? "al mese" : "in 12 mesi"}`;
 
 // Le migliaia col punto anche a quattro cifre: `toLocaleString("it-IT")` le lascia senza.
 const formatEuros = (cents: number) => {

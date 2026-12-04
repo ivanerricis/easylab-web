@@ -94,10 +94,10 @@ const CreateCustomerDialog = ({ open, onOpenChange, onSubmit, mode = "create", i
             nextErrors.companyName = "Il nome dell'azienda non può essere vuoto";
         }
 
-        if (formValues.firstName.trim() === "") {
-            nextErrors.firstName = isCompany
-                ? "Il nome del referente non può essere vuoto"
-                : "Il nome non può essere vuoto";
+        // Il nome del referente di un'azienda è facoltativo (basta il telefono): solo il privato,
+        // che senza nome non avrebbe nulla da mostrare, lo deve avere.
+        if (!isCompany && formValues.firstName.trim() === "") {
+            nextErrors.firstName = "Il nome non può essere vuoto";
         }
 
         if (formValues.phoneNumber.trim() === "") {
@@ -189,11 +189,11 @@ const CreateCustomerDialog = ({ open, onOpenChange, onSubmit, mode = "create", i
                     <FormField
                         id="firstName"
                         label={isCompany ? "Nome referente" : "Nome"}
-                        required
+                        required={!isCompany}
                         error={errors.firstName}
                     >
                         <Input
-                            {...fieldProps("firstName", { error: errors.firstName, required: true })}
+                            {...fieldProps("firstName", { error: errors.firstName, required: !isCompany })}
                             autoComplete="off"
                             placeholder="Es. Mario"
                             value={formValues.firstName}

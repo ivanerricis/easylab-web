@@ -70,7 +70,7 @@ describe("pacchetti", () => {
     it("dice quali tipi di intervento consuma ogni pacchetto", () => {
         expect(interventionTypesForAssistance("remote_20")).toEqual(["remote"]);
         expect(interventionTypesForAssistance("remote_40")).toEqual(["remote"]);
-        for (const key of ["ready_20", "ready_40", "ready_60", "support_base", "support_plus"] as const) {
+        for (const key of ["ready_20", "ready_40", "ready_60", "support_base", "support_plus", "firewall"] as const) {
             expect(interventionTypesForAssistance(key)).toEqual(["remote", "customer_site", "lab"]);
         }
         for (const key of [
@@ -108,6 +108,8 @@ describe("formattazione", () => {
         expect(norm(formatPackagePrice({ priceCents: 123000, period: "month" }))).toBe("1.230,00 € al mese + IVA");
         expect(formatPackageHours(remote20)).toBe("20 ore al mese");
         expect(formatPackageHours(supportBase)).toBe("80 ore in 12 mesi");
+        // Senza monte ore (firewall): mai "0 ore".
+        expect(formatPackageHours({ includedHours: null, period: "contract" })).toBe("ore illimitate");
         expect(formatPackagePriority(1)).toBe("1 (massima)");
         expect(formatPackagePriority(4)).toBe("4");
     });
@@ -131,6 +133,8 @@ describe("consumo delle ore", () => {
         expect(hoursUsagePercent(5, 10)).toBe(50);
         expect(hoursUsagePercent(15, 10)).toBe(150);
         expect(hoursUsagePercent(5, 0)).toBeNull();
+        // Ore illimitate: nessuna percentuale.
+        expect(hoursUsagePercent(5, null)).toBeNull();
     });
 
     it("usa le soglie di avviso dell'80% e del 100%", () => {

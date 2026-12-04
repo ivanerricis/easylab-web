@@ -140,24 +140,51 @@ describe("ore e prezzo del pacchetto", () => {
         expect(constraint).toBe("assistance_price_cents_check");
     });
 
-    it("ore e prezzo sono obbligatori (niente più ore illimitate)", async () => {
+    it("le ore possono mancare (null = illimitate, il firewall), il prezzo no", async () => {
         const contract = await insertContract({ type: "assistance" });
 
-        for (const missing of [
-            { includedHours: null, priceCents: 50000 },
-            { includedHours: 20, priceCents: null },
-        ]) {
-            const caught = await db
+        await expect(
+            db
                 .insert(assistanceTable)
-                .values({ contractId: contract.id, package: "ready_20", ...missing } as never)
-                .then(
-                    () => undefined,
-                    (error: unknown) => error
-                );
+                .values({ contractId: contract.id, package: "firewall", includedHours: null, priceCents: 15000 })
+        ).resolves.toBeDefined();
 
-            // Un NOT NULL non ha un nome di vincolo da confrontare: si guarda il codice SQLSTATE.
-            expect(codeOf(caught)).toBe("23502");
-        }
+        const other = await insertContract({ type: "assistance" });
+        const caught = await db
+            .insert(assistanceTable)
+            .values({ contractId: other.id, package: "ready_20", includedHours: 20, priceCents: null } as never)
+            .then(
+                () => undefined,
+                (error: unknown) => error
+            );
+
+        // Un NOT NULL non ha un nome di vincolo da confrontare: si guarda il codice SQLSTATE.
+        expect(codeOf(caught)).toBe("23502");
+    });
+
+    it("un firewall senza ore è accettato, ma le ore a zero o negative restano rifiutate anche con il firewall", async () => {
+        const contract = await insertContract({ type: "assistance" });
+
+        const constraint = await violation(() =>
+            db.insert(assistanceTable).values({
+                contractId: contract.id,
+                package: "firewall",
+                includedHours: 0,
+                priceCents: 15000,
+            })
+        );
+
+        expect(constraint).toBe("assistance_included_hours_check");
+    });
+
+    it("nessun CHECK lega il null al pacchetto: il listino è uno snapshot, la coerenza la fa il server", async () => {
+        const contract = await insertContract({ type: "assistance" });
+
+        await expect(
+            db
+                .insert(assistanceTable)
+                .values({ contractId: contract.id, package: "ready_20", includedHours: null, priceCents: 50000 })
+        ).resolves.toBeDefined();
     });
 });
 

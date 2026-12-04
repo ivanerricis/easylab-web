@@ -328,6 +328,25 @@ describe("createContract / updateContractById", () => {
         expect(row).toMatchObject({ status: "draft", package: "ready_60", includedHours: 60, priceCents: 123000 });
     });
 
+    it("un contratto firewall conserva le ore a null (illimitate) e il prezzo, e si rilegge così", async () => {
+        const customer = await insertCustomer();
+        const provider = await insertProvider();
+        const created = await createContract(
+            {
+                type: "assistance",
+                termMonths: 12,
+                startDate: "2026-10-01",
+                customerId: customer.id,
+                providerId: provider.id,
+            },
+            { package: "firewall", includedHours: null, priceCents: 15000 }
+        );
+
+        const [row] = await getContractById(created.id, timeZone);
+
+        expect(row).toMatchObject({ package: "firewall", includedHours: null, priceCents: 15000 });
+    });
+
     it("se la riga di assistenza è rifiutata il contratto non resta (rollback)", async () => {
         const customer = await insertCustomer();
         const provider = await insertProvider();

@@ -158,6 +158,14 @@ describe("createCustomerContractsPdfBuffer", () => {
         expect(rows[1][5]).toBe("Supporto Base - 80 ore in 12 mesi - 1.600,00 € + IVA");
     });
 
+    it("scrive il firewall con ore illimitate e prezzo annuo", async () => {
+        const doc = await capture(
+            buildData([buildItem({ assistance: { package: "firewall", includedHours: null, priceCents: 15000 } })])
+        );
+
+        expect(dataRows(doc)[0][5]).toBe("Assistenza Firewall - ore illimitate - 150,00 € + IVA");
+    });
+
     it("riassume i contratti per stato, solo quelli presenti", async () => {
         const doc = await capture(
             buildData([

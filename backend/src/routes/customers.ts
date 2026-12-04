@@ -167,7 +167,7 @@ const customersRouter = createCrudRouter({
                     customerName: contract.customerName ?? "-",
                     devices: (devicesByContract.get(contract.id) ?? []).map(formatDeviceLine),
                     assistance:
-                        contract.package && contract.includedHours !== null && contract.priceCents !== null
+                        contract.package && contract.priceCents !== null
                             ? {
                                   package: contract.package,
                                   includedHours: contract.includedHours,

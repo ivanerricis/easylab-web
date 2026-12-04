@@ -203,6 +203,14 @@ export const checkAssistanceThresholds = async (contractId: number, requestedMon
     }
 
     const { includedHours } = assistance;
+
+    // Pacchetto senza monte ore (firewall): copre ogni intervento senza limite, quindi non c'è
+    // nessuna soglia da raggiungere. Al cambio di pacchetto gli avvisi vecchi li ha già tolti
+    // `resetAssistanceAlerts`.
+    if (includedHours === null) {
+        return;
+    }
+
     const types = consumingInterventionTypes(assistance.package);
     const perContract = getPackageInfo(assistance.package).period === "contract";
     const month = perContract ? assistance.startDate.slice(0, 7) : requestedMonth;
@@ -291,9 +299,10 @@ export type ContractHours = {
     /** `YYYY-MM` per il periodo mensile, `null` per i pacchetti Supporto (tutto il contratto). */
     month: string | null;
     usedHours: number;
-    includedHours: number;
-    /** Negativo se si è oltre il pacchetto. */
-    remainingHours: number;
+    /** `null` = ore illimitate (firewall). */
+    includedHours: number | null;
+    /** Negativo se si è oltre il pacchetto; `null` se le ore sono illimitate. */
+    remainingHours: number | null;
 };
 
 /**
@@ -303,7 +312,7 @@ export type ContractHours = {
 export const getContractHoursSummary = async (
     contractId: number,
     pack: AssistancePackage,
-    includedHours: number,
+    includedHours: number | null,
     currentMonth: string
 ) => {
     const { period } = getPackageInfo(pack);
@@ -317,7 +326,7 @@ export const getContractHoursSummary = async (
         month: period === "contract" ? null : currentMonth,
         usedHours,
         includedHours,
-        remainingHours: Math.round((includedHours - usedHours) * 100) / 100,
+        remainingHours: includedHours === null ? null : Math.round((includedHours - usedHours) * 100) / 100,
     };
 
     return { hours, monthlyHours };

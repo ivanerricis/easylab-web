@@ -25,17 +25,22 @@ import { useNavigate } from "react-router-dom";
 import { customerColumns } from "./components/customer-columns";
 import CustomersFilters from "./components/customers-filters";
 import CustomersTable from "./components/customers-table";
-import { customerSortOptions, DEFAULT_CUSTOMER_SORT_OPTION, type CustomerSortOption } from "./components/types";
+import {
+    customerSortOptions,
+    DEFAULT_CUSTOMER_SORT_OPTION,
+    type CustomerKindFilter,
+    type CustomerSortOption,
+} from "./components/types";
 import { useCustomersRows } from "./hooks/useCustomersRows";
 import { listUrlParams, readEnumParam, useListUrlState, useUrlSearchText } from "@/hooks/useListUrlState";
 import { useTableRowsPerPage } from "@/hooks/useTableRowsPerPage";
 import { usePageShortcut } from "@/hooks/usePageShortcut";
 import { usePendingAction } from "@/hooks/usePendingAction";
 import { openPrintWindow } from "@/lib/utils";
-import { toCustomerPayload } from "@/lib/customers";
+import { formatCustomerName, toCustomerPayload } from "@/lib/customers";
 import { entityPaths } from "@/lib/entityPaths";
-import { formatPersonName } from "@/lib/people";
 
+const kindFilters: CustomerKindFilter[] = ["all", "private", "company"];
 const sortOptionValues = customerSortOptions.map((option) => option.value);
 
 type CustomerPrintKind = "reports" | "interventions";
@@ -47,6 +52,7 @@ const CustomersPage = () => {
     // Ricerca, ordinamento e pagina stanno nell'indirizzo: vedi `useListUrlState`.
     const { searchParams, updateParams, currentPage, setCurrentPage, resetPage } = useListUrlState();
     const sortOption = readEnumParam(searchParams, listUrlParams.sort, sortOptionValues, DEFAULT_CUSTOMER_SORT_OPTION);
+    const kindFilter = readEnumParam(searchParams, "kind", kindFilters, "all");
     const committedSearchText = searchParams.get(listUrlParams.search) ?? "";
     const [searchText, setSearchText] = useUrlSearchText(committedSearchText, (value) =>
         updateParams({ [listUrlParams.search]: value })
@@ -76,6 +82,7 @@ const CustomersPage = () => {
         loadCustomers,
     } = useCustomersRows({
         searchText: committedSearchText,
+        kindFilter,
         sortOption,
         currentPage: fetchPage,
         pageSize: fetchPageSize,
@@ -90,6 +97,9 @@ const CustomersPage = () => {
 
     const handleSortOptionChange = (value: CustomerSortOption) =>
         updateParams({ [listUrlParams.sort]: value === DEFAULT_CUSTOMER_SORT_OPTION ? null : value });
+
+    const handleKindFilterChange = (value: CustomerKindFilter) =>
+        updateParams({ kind: value === "all" ? null : value });
 
     // Dalle intestazioni arrivano solo le coppie campo/verso che le colonne dichiarano, e sono
     // tutte fra le opzioni del menu: il cast non allarga niente.
@@ -222,7 +232,7 @@ const CustomersPage = () => {
                     title="Elimina cliente"
                     description={
                         deleteAction.pending
-                            ? `Sei sicuro di voler eliminare il cliente ${formatPersonName(deleteAction.pending)}?`
+                            ? `Sei sicuro di voler eliminare il cliente ${formatCustomerName(deleteAction.pending)}?`
                             : "Sei sicuro di voler eliminare questo cliente?"
                     }
                     isDeleting={deleteAction.isRunning}
@@ -233,6 +243,8 @@ const CustomersPage = () => {
             <CustomersFilters
                 searchText={searchText}
                 onSearchTextChange={setSearchText}
+                kindFilter={kindFilter}
+                onKindFilterChange={handleKindFilterChange}
                 sortOption={sortOption}
                 onSortOptionChange={handleSortOptionChange}
                 columnsMenu={

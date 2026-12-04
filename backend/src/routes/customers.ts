@@ -10,12 +10,13 @@ import {
 import { listDevicesOfContracts } from "../db/queries/customerDevice";
 import { formatDeviceLine } from "../services/customerDeviceLabels";
 import { listContracts } from "../db/queries/contract";
-import { personDisplayName } from "../db/queries/personName";
+import { customerDisplayName } from "../db/queries/personName";
+import { customerKinds } from "../db/schema";
 import { getAppTimeZone, getLabConfig } from "../config/lab";
 import { toCsv } from "../services/csv";
 import { exportRowLimit } from "../db/queries/pagination";
 import { formatDayLabel, formatPhoneLabel } from "./formatting";
-import { createCrudRouter, idParamsSchema } from "./crudRouter";
+import { createCrudRouter, idParamsSchema, listQuerySchema } from "./crudRouter";
 import { createCustomerContractsPdfBuffer } from "../services/contractPdf";
 import { registerSummaryPrintRoutes } from "./summaryPrint";
 import { phoneNumberSchema } from "./phone";
@@ -23,6 +24,12 @@ import { getIdParam, validate } from "./validation";
 
 const customerExportQuerySchema = z.object({
     search: z.string().trim().max(255).optional(),
+});
+
+// Il filtro per tipo di cliente: un valore sconosciuto vale "tutti", come `kind` assente, invece
+// di far fallire l'intera lista per un parametro dell'URL.
+const customerListQuerySchema = listQuerySchema.extend({
+    kind: z.enum(customerKinds).optional().catch(undefined),
 });
 
 const customerBodySchemaBase = z.object({
@@ -40,13 +47,29 @@ const customerBodySchemaBase = z.object({
     phoneNumber: phoneNumberSchema,
     phoneNumberSecondary: phoneNumberSchema.nullable().optional(),
     city: z.string().trim().min(1).max(255).nullable().optional(),
+    // Privato o azienda; senza `kind` in creazione vale "private" (il default del database).
+    kind: z.enum(customerKinds),
+    // La ragione sociale: obbligatoria per le aziende, imposta dal CHECK del database. Qui resta
+    // facoltativa perché in una modifica parziale può non essere nel corpo.
+    companyName: z.string().trim().min(1).max(255).nullable().optional(),
 });
 
-const customerCreateBodySchema = customerBodySchemaBase.strict();
+// Un privato non ha ragione sociale: se il form cambia un'azienda in privato, o la lascia piena
+// per distrazione, il server la svuota invece di lasciare al CHECK un errore poco chiaro.
+const clearCompanyNameOfPrivate = <T extends { kind?: string; companyName?: string | null }>(body: T): T =>
+    body.kind === "private" ? { ...body, companyName: null } : body;
 
-const customerUpdateBodySchema = customerBodySchemaBase.partial().refine((value) => Object.keys(value).length > 0, {
-    message: "È necessario specificare almeno un campo",
-});
+const customerCreateBodySchema = customerBodySchemaBase
+    .extend({ kind: z.enum(customerKinds).optional() })
+    .strict()
+    .transform(clearCompanyNameOfPrivate);
+
+const customerUpdateBodySchema = customerBodySchemaBase
+    .partial()
+    .refine((value) => Object.keys(value).length > 0, {
+        message: "È necessario specificare almeno un campo",
+    })
+    .transform(clearCompanyNameOfPrivate);
 
 // Intestazione condivisa dai due resoconti PDF del cliente (report e interventi).
 const loadCustomerPrintContext = async (id: number) => {
@@ -60,7 +83,7 @@ const loadCustomerPrintContext = async (id: number) => {
 
     return {
         customerId: customer.id,
-        customerName: personDisplayName(customer.firstName, customer.lastName),
+        customerName: customerDisplayName(customer),
         customerPhone: formatPhoneLabel(customer.phoneNumber, customer.phoneNumberSecondary),
         customerEmail: customer.email ?? "-",
         ...(await getLabConfig()),
@@ -68,8 +91,9 @@ const loadCustomerPrintContext = async (id: number) => {
 };
 
 const customersRouter = createCrudRouter({
-    audit: { noun: "cliente", describe: (row) => describeSubject(row.id, row.firstName, row.lastName) },
+    audit: { noun: "cliente", describe: (row) => describeSubject(row.id, customerDisplayName(row)) },
     notFoundMessage: "Cliente non trovato",
+    listQuerySchema: customerListQuerySchema,
     createBodySchema: customerCreateBodySchema,
     updateBodySchema: customerUpdateBodySchema,
     queries: {
@@ -92,6 +116,8 @@ const customersRouter = createCrudRouter({
                 customers,
                 [
                     { header: "ID", value: (customer) => customer.id },
+                    { header: "Tipo", value: (customer) => (customer.kind === "company" ? "Azienda" : "Privato") },
+                    { header: "Azienda", value: (customer) => customer.companyName },
                     { header: "Nome", value: (customer) => customer.firstName },
                     { header: "Cognome", value: (customer) => customer.lastName },
                     { header: "Email", value: (customer) => customer.email },

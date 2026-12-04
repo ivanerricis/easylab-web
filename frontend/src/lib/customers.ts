@@ -8,6 +8,9 @@ import { formatPersonName } from "@/lib/people";
  * Lo usano l'elenco clienti e la scheda del cliente, che modificano lo stesso cliente.
  */
 export const toCustomerPayload = (values: CustomerSubmitValues) => ({
+    kind: values.kind,
+    // Il nome azienda esiste solo per le aziende: passando a "Privato" non deve restare un residuo.
+    companyName: values.kind === "company" ? trimOrNull(values.companyName) : null,
     firstName: values.firstName.trim(),
     lastName: trimOrNull(values.lastName),
     phoneNumber: trimOrNull(values.phoneNumber),
@@ -16,22 +19,37 @@ export const toCustomerPayload = (values: CustomerSubmitValues) => ({
     city: trimOrNull(values.city),
 });
 
+type CustomerNameFields = Pick<CustomerDto, "kind" | "companyName" | "firstName" | "lastName">;
+
 /**
- * Come il cliente viene scritto nella casella del dialogo: "Nome Cognome - telefono".
+ * Il nome del cliente: "Nome Cognome" per un privato, "Azienda (Nome Referente)" per un'azienda.
+ * Il server compone la stessa stringa per report, interventi, contratti e acquisti, quindi le due
+ * forme devono restare identiche.
+ */
+export const formatCustomerName = (customer: CustomerNameFields) => {
+    const personName = formatPersonName(customer);
+    const companyName = customer.companyName?.trim();
+
+    if (customer.kind !== "company" || !companyName) {
+        return personName;
+    }
+
+    return personName.trim() === "" ? companyName : `${companyName} (${personName})`;
+};
+
+/**
+ * Come il cliente viene scritto nella casella del dialogo: "Nome - telefono".
  *
  * Stava in tre copie identiche — il dialogo, la pagina Report e la Dashboard — e le tre
  * copie devono per forza restare uguali, perché è la stringa con cui il testo digitato viene
  * poi ricercato fra i clienti. Una sola definizione è l'unico modo per garantirlo.
  */
 export const formatCustomerOption = (
-    firstName: string,
-    lastName: string | null,
-    phoneNumber: string | null,
-    phoneNumberSecondary: string | null
-) => {
-    const fullName = formatPersonName({ firstName, lastName });
-    return `${fullName} - ${phoneNumber?.trim() || phoneNumberSecondary?.trim() || "N/D"}`;
-};
+    customer: CustomerNameFields & Pick<CustomerDto, "phoneNumber" | "phoneNumberSecondary">
+) =>
+    `${formatCustomerName(customer)} - ${
+        customer.phoneNumber?.trim() || customer.phoneNumberSecondary?.trim() || "N/D"
+    }`;
 
 /**
  * Confronto "come lo intende una persona": senza accenti, senza maiuscole e senza spazi
@@ -46,22 +64,12 @@ const normalizeCustomerText = (value: string) =>
         .toLowerCase()
         .replace(/\s+/g, " ");
 
-const getCustomerFullName = (firstName: string, lastName: string | null) => formatPersonName({ firstName, lastName });
-
 export const resolveSelectedCustomer = (customers: CustomerDto[], rawValue: string) => {
     const normalizedRawValue = normalizeCustomerText(rawValue);
     const rawNameOnly = normalizeCustomerText(rawValue.split(" - ")[0] ?? rawValue);
 
     const exactMatches = customers.filter(
-        (customer) =>
-            normalizeCustomerText(
-                formatCustomerOption(
-                    customer.firstName,
-                    customer.lastName,
-                    customer.phoneNumber,
-                    customer.phoneNumberSecondary
-                )
-            ) === normalizedRawValue
+        (customer) => normalizeCustomerText(formatCustomerOption(customer)) === normalizedRawValue
     );
 
     if (exactMatches.length === 1) {
@@ -73,7 +81,7 @@ export const resolveSelectedCustomer = (customers: CustomerDto[], rawValue: stri
     }
 
     const nameMatches = customers.filter(
-        (customer) => normalizeCustomerText(getCustomerFullName(customer.firstName, customer.lastName)) === rawNameOnly
+        (customer) => normalizeCustomerText(formatCustomerName(customer)) === rawNameOnly
     );
 
     if (nameMatches.length === 1) {

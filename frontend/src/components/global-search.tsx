@@ -52,7 +52,7 @@ import {
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { formatPersonName } from "@/lib/people";
+import { formatCustomerName } from "@/lib/customers";
 import { formatReportStatus } from "@/lib/reports";
 
 /** Quanti risultati per gruppo: è una scorciatoia, non un elenco. Per il resto c'è "Vedi tutti". */
@@ -94,7 +94,7 @@ const normalize = (value: string) =>
 
 const shortcutLabel = `${modifierKey} K`;
 
-const customerName = (customer: CustomerDto) => formatPersonName(customer);
+const customerName = (customer: CustomerDto) => formatCustomerName(customer);
 
 /**
  * La ricerca globale: una casella sola per clienti, report, interventi e contratti, più le pagine

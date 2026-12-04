@@ -15,7 +15,7 @@ import {
 } from "../schema";
 import type { NewAssistance, NewContract, UpdateContract } from "../types";
 import { takeUnpaginated } from "./pagination";
-import { personName } from "./personName";
+import { customerName } from "./personName";
 import { linkContractDevices, unlinkContractDevices } from "./customerDevice";
 import { containsText, parseIdSearch } from "./search";
 import { currentLocalDay } from "./timeZone";
@@ -87,7 +87,8 @@ const matchingContractIds = (search: string) => {
                 or(
                     containsText(customerTable.firstName, pattern),
                     containsText(customerTable.lastName, pattern),
-                    containsText(personName(customerTable.firstName, customerTable.lastName), pattern)
+                    containsText(customerTable.companyName, pattern),
+                    containsText(customerName(), pattern)
                 )
             ),
         contractIds()
@@ -115,7 +116,7 @@ const selectContracts = (timeZone: string) => {
             startDate: contractTable.startDate,
             endDate,
             customerId: contractTable.customerId,
-            customerName: personName(customerTable.firstName, customerTable.lastName),
+            customerName: customerName(),
             providerId: contractTable.providerId,
             providerName: providerTable.providerName,
             package: assistanceTable.package,
@@ -162,7 +163,7 @@ export const listContracts = async ({
 
     const sortColumn =
         sortBy === "customer"
-            ? personName(customerTable.firstName, customerTable.lastName)
+            ? customerName()
             : sortBy === "endDate"
               ? endDate
               : sortBy === "startDate"

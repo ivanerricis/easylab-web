@@ -34,8 +34,13 @@ export type ReportDto = {
     updatedAt: string | null;
 };
 
+/** Persona privata o azienda: l'azienda ha un solo referente, nei campi nome/cognome/telefono. */
+export type CustomerKind = "private" | "company";
+
 export type CustomerDto = {
     id: number;
+    kind: CustomerKind;
+    companyName: string | null;
     firstName: string;
     lastName: string | null;
     phoneNumber: string | null;

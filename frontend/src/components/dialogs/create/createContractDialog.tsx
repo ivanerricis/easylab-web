@@ -91,8 +91,7 @@ type Props = {
     initialCustomer?: CustomerDto | null;
 };
 
-const formatInitialCustomer = (customer: CustomerDto) =>
-    formatCustomerOption(customer.firstName, customer.lastName, customer.phoneNumber, customer.phoneNumberSecondary);
+const formatInitialCustomer = (customer: CustomerDto) => formatCustomerOption(customer);
 
 /**
  * Un gruppo di campi con il suo titolo, per le sezioni affiancate del dialogo su desktop. Un

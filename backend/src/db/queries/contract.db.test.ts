@@ -291,6 +291,21 @@ describe("listContracts: la riga", () => {
         });
         expect(rentalRow).toMatchObject({ package: null, includedHours: null, priceCents: null });
     });
+
+    it('il cliente azienda si chiama "Ragione sociale (Nome Cognome)" e si trova per ragione sociale', async () => {
+        const company = await insertCustomer({
+            kind: "company",
+            companyName: "Acme Srl",
+            firstName: "Mario",
+            lastName: "Rossi",
+        });
+        const contract = await insertContract({ customerId: company.id });
+
+        const [row] = await getContractById(contract.id, timeZone);
+
+        expect(row.customerName).toBe("Acme Srl (Mario Rossi)");
+        expect(await findIds({ search: "acme" })).toEqual([contract.id]);
+    });
 });
 
 describe("createContract / updateContractById", () => {

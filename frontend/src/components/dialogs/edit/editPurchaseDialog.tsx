@@ -71,12 +71,7 @@ const EditPurchaseDialog = ({ open, onOpenChange, item, onSaved }: Props) => {
         const customers = await listCustomers({ pageSize: 8, search: query || undefined, signal });
         const options = customers.items.map((customer) => ({
             id: customer.id,
-            label: formatCustomerOption(
-                customer.firstName,
-                customer.lastName,
-                customer.phoneNumber,
-                customer.phoneNumberSecondary
-            ),
+            label: formatCustomerOption(customer),
         }));
 
         setCustomerIdByOption((previous) => ({

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { insertCustomer } from "../../test/db/fixtures";
-import { listCustomers } from "./customer";
+import { createCustomer, listCustomers, updateCustomerById } from "./customer";
+import { customerDisplayName } from "./personName";
 
 /** Gli id trovati, in ordine: il confronto che interessa quasi sempre. */
 const findIds = async (params: Omit<Parameters<typeof listCustomers>[0], "page" | "pageSize">) => {
@@ -214,5 +215,73 @@ describe("listCustomers: ordinamento e paginazione", () => {
 
         expect(Array.isArray(result)).toBe(true);
         expect(result).toHaveLength(2);
+    });
+});
+
+describe("clienti aziende", () => {
+    it("il database rifiuta un'azienda senza ragione sociale e un privato con la ragione sociale", async () => {
+        await expect(insertCustomer({ kind: "company", companyName: null })).rejects.toThrow();
+        await expect(insertCustomer({ kind: "company", companyName: "   " })).rejects.toThrow();
+        await expect(insertCustomer({ kind: "private", companyName: "Acme Srl" })).rejects.toThrow();
+        await expect(insertCustomer({ kind: "ente" as never })).rejects.toThrow();
+    });
+
+    it("il filtro per tipo separa privati e aziende", async () => {
+        const privato = await insertCustomer();
+        const azienda = await insertCustomer({ kind: "company", companyName: "Acme Srl" });
+
+        expect(await findIds({ kind: "company" })).toEqual([azienda.id]);
+        expect(await findIds({ kind: "private" })).toEqual([privato.id]);
+        expect(await findIds({})).toEqual([privato.id, azienda.id]);
+    });
+
+    it("la ricerca trova l'azienda per ragione sociale, anche senza accenti", async () => {
+        const azienda = await insertCustomer({ kind: "company", companyName: "Caffè Perù Snc" });
+        await insertCustomer();
+
+        expect(await search("caffe peru")).toEqual([azienda.id]);
+        expect(await search("Perù Snc")).toEqual([azienda.id]);
+    });
+
+    it("l'ordinamento per nome usa la ragione sociale per le aziende", async () => {
+        const mario = await insertCustomer({ firstName: "Mario" });
+        const zeta = await insertCustomer({ kind: "company", companyName: "Zeta Srl", firstName: "Anna" });
+        const beta = await insertCustomer({ kind: "company", companyName: "Beta Srl", firstName: "Zoe" });
+
+        const result = await listCustomers({ sortBy: "name", sortOrder: "asc" });
+        const ids = (Array.isArray(result) ? result : result.items).map((item) => item.id);
+
+        expect(ids).toEqual([beta.id, mario.id, zeta.id]);
+    });
+
+    it("un'azienda può diventare privato svuotando la ragione sociale", async () => {
+        const azienda = await insertCustomer({ kind: "company", companyName: "Acme Srl" });
+
+        const [updated] = await updateCustomerById(azienda.id, { kind: "private", companyName: null });
+
+        expect(updated).toMatchObject({ kind: "private", companyName: null });
+    });
+
+    it("createCustomer salva tipo e ragione sociale", async () => {
+        const [created] = await createCustomer({
+            kind: "company",
+            companyName: "Acme Srl",
+            firstName: "Mario",
+            phoneNumber: "0212345678",
+        });
+
+        expect(created).toMatchObject({ kind: "company", companyName: "Acme Srl" });
+    });
+
+    it("il nome composto in JS segue la regola del nome in SQL", () => {
+        const person = { firstName: "Mario", lastName: "Rossi" };
+
+        expect(customerDisplayName({ kind: "private", companyName: null, ...person })).toBe("Mario Rossi");
+        expect(customerDisplayName({ kind: "company", companyName: "Acme Srl", ...person })).toBe(
+            "Acme Srl (Mario Rossi)"
+        );
+        expect(customerDisplayName({ kind: "company", companyName: "Acme Srl", firstName: "", lastName: null })).toBe(
+            "Acme Srl"
+        );
     });
 });

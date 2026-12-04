@@ -80,6 +80,8 @@ const customer = {
     phoneNumberSecondary: null,
     email: "mario@example.com",
     city: "Milano",
+    kind: "private",
+    companyName: null,
     created_at: new Date(),
     updated_at: null,
 };
@@ -125,8 +127,10 @@ describe("customers router", () => {
         expect(response.headers["content-type"]).toContain("text/csv");
         expect(response.headers["content-disposition"]).toContain("clienti.csv");
         expect(listCustomers).toHaveBeenCalledWith({ search: "mario", unpaginatedLimit: exportRowLimit });
-        expect(response.text).toContain("ID;Nome;Cognome;Email;Telefono;Telefono secondario;Città;Creato il");
-        expect(response.text).toContain('5;Mario;Rossi;mario@example.com;"=""0212345678""";;Milano;');
+        expect(response.text).toContain(
+            "ID;Tipo;Azienda;Nome;Cognome;Email;Telefono;Telefono secondario;Città;Creato il"
+        );
+        expect(response.text).toContain('5;Privato;;Mario;Rossi;mario@example.com;"=""0212345678""";;Milano;');
     });
 
     it("risponde 404 quando il cliente non esiste", async () => {
@@ -150,6 +154,63 @@ describe("customers router", () => {
             { firstName: "Mario", phoneNumber: "0212345678" },
             expect.anything()
         );
+    });
+
+    it("crea un'azienda con ragione sociale e referente", async () => {
+        vi.mocked(createCustomer).mockResolvedValue([customer] as never);
+
+        const response = await request(buildApp())
+            .post("/api/customers")
+            .send({ kind: "company", companyName: "  Acme Srl ", firstName: "Mario", phoneNumber: "0212345678" });
+
+        expect(response.status).toBe(201);
+        expect(createCustomer).toHaveBeenCalledWith(
+            { kind: "company", companyName: "Acme Srl", firstName: "Mario", phoneNumber: "0212345678" },
+            expect.anything()
+        );
+    });
+
+    it("svuota la ragione sociale di un privato", async () => {
+        vi.mocked(createCustomer).mockResolvedValue([customer] as never);
+
+        const response = await request(buildApp())
+            .post("/api/customers")
+            .send({ kind: "private", companyName: "Acme Srl", firstName: "Mario", phoneNumber: "0212345678" });
+
+        expect(response.status).toBe(201);
+        expect(createCustomer).toHaveBeenCalledWith(
+            { kind: "private", companyName: null, firstName: "Mario", phoneNumber: "0212345678" },
+            expect.anything()
+        );
+    });
+
+    it("rifiuta un tipo di cliente sconosciuto", async () => {
+        const response = await request(buildApp())
+            .post("/api/customers")
+            .send({ kind: "ente", firstName: "Mario", phoneNumber: "0212345678" });
+
+        expect(response.status).toBe(400);
+        expect(createCustomer).not.toHaveBeenCalled();
+    });
+
+    it("cambiando un'azienda in privato in modifica azzera la ragione sociale", async () => {
+        vi.mocked(updateCustomerById).mockResolvedValue([customer] as never);
+
+        const response = await request(buildApp()).put("/api/customers/5").send({ kind: "private" });
+
+        expect(response.status).toBe(200);
+        expect(updateCustomerById).toHaveBeenCalledWith(5, { kind: "private", companyName: null });
+    });
+
+    it("passa il filtro per tipo alla lista e ignora un valore sconosciuto", async () => {
+        vi.mocked(listCustomers).mockResolvedValue([] as never);
+
+        await request(buildApp()).get("/api/customers?kind=company");
+        expect(listCustomers).toHaveBeenLastCalledWith({ kind: "company" });
+
+        const response = await request(buildApp()).get("/api/customers?kind=boh");
+        expect(response.status).toBe(200);
+        expect(vi.mocked(listCustomers).mock.lastCall?.[0]).not.toHaveProperty("kind", "boh");
     });
 
     it("rifiuta la creazione con firstName vuoto", async () => {

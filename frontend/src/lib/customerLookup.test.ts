@@ -12,6 +12,8 @@ import { customerSearchTerms, findCustomerByText, resolveCustomerId } from "./cu
 const customer = (id: number, firstName: string, lastName: string | null, phoneNumber: string | null) =>
     ({
         id,
+        kind: "private",
+        companyName: null,
         firstName,
         lastName,
         phoneNumber,
@@ -25,6 +27,10 @@ const customer = (id: number, firstName: string, lastName: string | null, phoneN
 const page = (items: CustomerDto[], totalItems = items.length) => ({ items, totalItems, totalPages: 1, page: 1 });
 
 describe("customerSearchTerms", () => {
+    it("di un'azienda cerca la parola più lunga senza le parentesi", () => {
+        expect(customerSearchTerms("Rossi Srl (Mario Bianchi) - 333 1234567")).toEqual(["333 1234567", "Bianchi"]);
+    });
+
     it("cerca prima il telefono, poi la parola più lunga del nome", () => {
         expect(customerSearchTerms("Mario Rossi - 333 1234567")).toEqual(["333 1234567", "Rossi"]);
     });

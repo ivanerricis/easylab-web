@@ -5,7 +5,7 @@ import type { EntityListParams } from "./client";
 type CustomerCreateInput = {
     kind: CustomerKind;
     companyName?: string | null;
-    firstName: string;
+    firstName?: string | null;
     lastName?: string | null;
     phoneNumber?: string | null;
     phoneNumberSecondary?: string | null;

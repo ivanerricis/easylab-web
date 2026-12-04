@@ -148,6 +148,10 @@ describe("errorHandler", () => {
         expect(kind.statusCode).toBe(400);
         expect(kind.body.message).toBe("Tipo di cliente non valido");
         expect(company.statusCode).toBe(400);
+        expect(
+            run({ code: "23514", constraint: "customer_first_name_check", message: "violates check constraint" }).body
+                .message
+        ).toBe("Il nome è obbligatorio per i clienti privati");
         expect(company.body.message).toBe(
             "Il nome dell'azienda è obbligatorio per le aziende (e va lasciato vuoto per i privati)"
         );

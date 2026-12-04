@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { inArray } from "drizzle-orm";
 import { insertCustomer } from "../../test/db/fixtures";
+import { db } from "../index";
+import { customerTable } from "../schema";
 import { createCustomer, listCustomers, updateCustomerById } from "./customer";
-import { customerDisplayName } from "./personName";
+import { customerDisplayName, customerName } from "./personName";
 
 /** Gli id trovati, in ordine: il confronto che interessa quasi sempre. */
 const findIds = async (params: Omit<Parameters<typeof listCustomers>[0], "page" | "pageSize">) => {
@@ -271,6 +274,46 @@ describe("clienti aziende", () => {
         });
 
         expect(created).toMatchObject({ kind: "company", companyName: "Acme Srl" });
+    });
+
+    it("il nome è facoltativo per l'azienda ma obbligatorio per il privato (CHECK)", async () => {
+        await expect(
+            insertCustomer({ kind: "company", companyName: "Rossi Srl", firstName: null })
+        ).resolves.toBeDefined();
+        await expect(insertCustomer({ kind: "private", firstName: null })).rejects.toThrow();
+        await expect(insertCustomer({ kind: "private", firstName: "  " })).rejects.toThrow();
+    });
+
+    it("il nome composto in SQL non ha spazi o parentesi vuote senza nome del referente", async () => {
+        const senzaReferente = await insertCustomer({
+            kind: "company",
+            companyName: "Rossi Srl",
+            firstName: null,
+            lastName: null,
+        });
+        const soloCognome = await insertCustomer({
+            kind: "company",
+            companyName: "Rossi Srl",
+            firstName: null,
+            lastName: "Bianchi",
+        });
+        const rows = await db
+            .select({ id: customerTable.id, name: customerName() })
+            .from(customerTable)
+            .where(inArray(customerTable.id, [senzaReferente.id, soloCognome.id]));
+        const nameOf = (id: number) => rows.find((row) => row.id === id)?.name;
+
+        expect(nameOf(senzaReferente.id)).toBe("Rossi Srl");
+        expect(nameOf(soloCognome.id)).toBe("Rossi Srl (Bianchi)");
+    });
+
+    it("il nome composto in JS senza nome del referente", () => {
+        expect(
+            customerDisplayName({ kind: "company", companyName: "Rossi Srl", firstName: null, lastName: null })
+        ).toBe("Rossi Srl");
+        expect(
+            customerDisplayName({ kind: "company", companyName: "Rossi Srl", firstName: null, lastName: "Bianchi" })
+        ).toBe("Rossi Srl (Bianchi)");
     });
 
     it("il nome composto in JS segue la regola del nome in SQL", () => {

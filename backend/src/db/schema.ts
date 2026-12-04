@@ -123,6 +123,9 @@ export const customerTable = pgTable(
         // contattato per forza), non per collaboratore e tecnico, che condividono `userFields`
         // con la versione facoltativa. Il secondo resta sempre facoltativo. Vedi CHANGELOG
         // 2026-09-23.
+        // Anche il nome è ridefinito: obbligatorio solo per il privato (vedi `customer_first_name_check`),
+        // mentre il referente di un'azienda può non averlo.
+        firstName: varchar("first_name", { length: 255 }),
         phoneNumber: varchar("phone_number", { length: 20 }).notNull(),
         phoneNumberSecondary: varchar("phone_number_secondary", { length: 20 }),
         email: varchar("email", { length: 255 }),
@@ -135,6 +138,10 @@ export const customerTable = pgTable(
         // La ragione sociale c'è se e solo se il cliente è un'azienda: la regola sta nel database
         // perché non dipenda da quale form o rotta ha scritto la riga.
         check("customer_kind_check", sql`${table.kind} IN ('private', 'company')`),
+        check(
+            "customer_first_name_check",
+            sql`${table.kind} = 'company' OR (${table.firstName} IS NOT NULL AND btrim(${table.firstName}) <> '')`
+        ),
         check(
             "customer_company_name_check",
             sql`(${table.kind} = 'company') = (${table.companyName} IS NOT NULL AND btrim(${table.companyName}) <> '')`

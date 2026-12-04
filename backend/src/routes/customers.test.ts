@@ -170,6 +170,29 @@ describe("customers router", () => {
         );
     });
 
+    it("crea un'azienda senza nome del referente (vuoto vale null)", async () => {
+        vi.mocked(createCustomer).mockResolvedValue([customer] as never);
+
+        const response = await request(buildApp())
+            .post("/api/customers")
+            .send({ kind: "company", companyName: "Acme Srl", firstName: "  ", phoneNumber: "0212345678" });
+
+        expect(response.status).toBe(201);
+        expect(createCustomer).toHaveBeenCalledWith(
+            { kind: "company", companyName: "Acme Srl", firstName: null, phoneNumber: "0212345678" },
+            expect.anything()
+        );
+    });
+
+    it("rifiuta in creazione un privato senza nome", async () => {
+        const response = await request(buildApp())
+            .post("/api/customers")
+            .send({ kind: "private", firstName: " ", phoneNumber: "0212345678" });
+
+        expect(response.status).toBe(400);
+        expect(createCustomer).not.toHaveBeenCalled();
+    });
+
     it("svuota la ragione sociale di un privato", async () => {
         vi.mocked(createCustomer).mockResolvedValue([customer] as never);
 

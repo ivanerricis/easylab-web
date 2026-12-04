@@ -41,7 +41,8 @@ export type CustomerDto = {
     id: number;
     kind: CustomerKind;
     companyName: string | null;
-    firstName: string;
+    // Null solo per il referente di un'azienda senza nome; il privato ce l'ha sempre.
+    firstName: string | null;
     lastName: string | null;
     phoneNumber: string | null;
     phoneNumberSecondary: string | null;

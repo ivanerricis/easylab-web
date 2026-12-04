@@ -407,6 +407,13 @@
       "when": 1777234023000,
       "tag": "0057_firewall_package",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1777234024000,
+      "tag": "0058_customer_contact_optional",
+      "breakpoints": true
     }
   ]
 }

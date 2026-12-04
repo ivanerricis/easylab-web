@@ -34,7 +34,16 @@ const customerListQuerySchema = listQuerySchema.extend({
 
 const customerBodySchemaBase = z.object({
     email: z.string().trim().email().max(255).nullable().optional(),
-    firstName: z.string().trim().min(1).max(255),
+    // Facoltativo per il referente di un'azienda (vuoto vale null); per il privato lo impone il
+    // CHECK `customer_first_name_check`, e in creazione anche il refine qui sotto, per un
+    // messaggio chiaro invece di quello generico del database.
+    firstName: z
+        .string()
+        .trim()
+        .max(255)
+        .transform((value) => value || null)
+        .nullable()
+        .optional(),
     lastName: z.string().trim().min(1).max(255).nullable().optional(),
     // Obbligatorio come `firstName`, non "almeno uno dei due telefoni": il secondo resta
     // sempre facoltativo. Prima la regola era un `.refine()` sul corpo della richiesta, non
@@ -62,6 +71,10 @@ const clearCompanyNameOfPrivate = <T extends { kind?: string; companyName?: stri
 const customerCreateBodySchema = customerBodySchemaBase
     .extend({ kind: z.enum(customerKinds).optional() })
     .strict()
+    .refine((value) => value.kind === "company" || Boolean(value.firstName), {
+        message: "Il nome è obbligatorio per i clienti privati",
+        path: ["firstName"],
+    })
     .transform(clearCompanyNameOfPrivate);
 
 const customerUpdateBodySchema = customerBodySchemaBase

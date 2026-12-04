@@ -26,12 +26,6 @@ type UseResizableColumnsOptions = {
      * all'arrivo dei dati sarebbero tutte troncate.
      */
     canMeasure: boolean;
-    /**
-     * Cambia quando cambiano le righe mostrate (di norma l'array delle righe stesso): a ogni
-     * cambio la tabella si rimisura e le colonne che ora non bastano si allargano. Vedi
-     * `growNaturalWidths`.
-     */
-    dataVersion?: unknown;
 };
 
 /**
@@ -45,16 +39,13 @@ type UseResizableColumnsOptions = {
  * contenitore e le colonne che possono restringersi (un nome in `truncate`, una cella con un
  * popover) nascevano già schiacciate, per poi restare così una volta congelate — "Roberto
  * Lombar…" a 768px. A `max-content` ogni colonna misura quello che le serve, qualunque sia la
- * larghezza della finestra; il fatto che così possa lavorare anche su una tabella già a
- * larghezze fisse è ciò che permette di rimisurarla quando cambiano i dati (vedi
- * `useResizableColumns`).
+ * larghezza della finestra.
  *
  * Con `fitToContainer`, se a `max-content` la tabella ci sta nel contenitore si rilegge con la
  * sua `w-full`: lì non c'è niente di schiacciato, e il browser distribuisce lo spazio avanzato
  * su tutte le colonne come ha sempre fatto. Senza, su uno schermo largo tutto l'avanzo finiva
  * alla colonna elastica: in Difetti a 1440px "Azioni" larga 667px, con i pulsanti lontani dal
- * resto della riga. Solo per la prima misura: nelle rimisure a crescita (vedi
- * `growNaturalWidths`) le colonne ridistribuite si sommerebbero a quelle già congelate.
+ * resto della riga.
  *
  * Torna `null` invece di zeri quando la tabella non è impaginata — nascosta da `sm:table` su
  * mobile, oppure non ancora in pagina: sono i casi in cui congelare le misure vorrebbe dire
@@ -124,34 +115,6 @@ const measureNaturalWidths = (
 };
 
 /**
- * Le nuove misure dopo un cambio di dati: ogni colonna tiene la larghezza più grande fra quella
- * che aveva e quella che le serve ora, e non si stringe mai. Torna `null` se nessuna colonna
- * deve cambiare, così il chiamante non ridisegna niente.
- *
- * Solo in crescita perché la stabilità resta la regola (voce del 2026-09-10): una tabella che
- * si allarga e si stringe a ogni cambio pagina è peggio di una colonna qualche pixel più larga
- * del necessario. Ma una colonna misurata sulla prima pagina non può restare più stretta dei
- * valori delle pagine dopo: gli ID a due cifre della prima pagina di Difetti diventavano "6…"
- * sulla seconda, e "Creato il" perdeva l'ora appena una data aveva una cifra in più.
- */
-export const growNaturalWidths = (
-    current: Record<string, number>,
-    measured: Record<string, number>
-): Record<string, number> | null => {
-    let changed = false;
-    const next = { ...current };
-
-    for (const [columnKey, width] of Object.entries(measured)) {
-        if (next[columnKey] === undefined || width > next[columnKey]) {
-            next[columnKey] = width;
-            changed = true;
-        }
-    }
-
-    return changed ? next : null;
-};
-
-/**
  * Il layout completo da salvare: per ogni colonna la larghezza scelta dall'utente, o in sua
  * assenza quella naturale misurata in questo mount.
  *
@@ -205,10 +168,14 @@ export const resolveWidthsToPersist = (
  * avviene in `useLayoutEffect`, cioè prima del paint, quindi non si vede nessun salto.
  *
  * Si misura solo con `canMeasure`, cioè quando ci sono righe vere. Le misure vengono dalla
- * prima pagina di dati; quando i dati cambiano (`dataVersion`) la tabella si rimisura, ma le
- * colonne possono solo allargarsi: colonne che ballano a ogni cambio pagina sono peggio di
- * colonne un po' larghe, e colonne che troncano i valori delle pagine dopo sono peggio
- * ancora. Vedi `growNaturalWidths`.
+ * prima pagina di dati e poi restano quelle: cambiando pagina, ricerca o ordinamento le
+ * colonne non si muovono, e un testo più lungo di quelli della prima pagina va coi puntini.
+ * Fino al 2026-12-04 la tabella si rimisurava a ogni cambio dei dati e le colonne potevano
+ * solo allargarsi: ogni pagina portava il suo testo più lungo e in Clienti la tabella passava
+ * da 1250 a 1572px in cinque pagine, con lo scroll orizzontale. Gli ID e le date, i valori che
+ * non devono mai troncarsi, non ne hanno bisogno: la colonna ID ha una soglia di cinque cifre
+ * e tutte le celle hanno `tabular-nums`, quindi una data (giorno, mese e ora a due cifre) è
+ * larga uguale su ogni pagina. Vedi `entity-table.tsx`.
  *
  * Al primo trascinamento viene salvato il layout intero e non la sola colonna spostata: vedi
  * `resolveWidthsToPersist` per il perché.
@@ -218,7 +185,6 @@ export const useResizableColumns = ({
     columnKeys,
     elasticColumnKey,
     canMeasure,
-    dataVersion,
 }: UseResizableColumnsOptions) => {
     const tableRef = useRef<HTMLTableElement>(null);
     const [measuredWidths, setNaturalWidths] = useState<Record<string, number> | null>(null);
@@ -313,37 +279,6 @@ export const useResizableColumns = ({
 
         tryMeasure();
     });
-
-    // Righe nuove (cambio pagina, ricerca, ordinamento): rimisura in crescita. Si salta quando
-    // ogni colonna ha una larghezza scelta dall'utente, perché sarebbe comunque quella a
-    // valere; e la prima misura resta al percorso sopra, che parte da una tabella in `auto`.
-    const measuredDataVersionRef = useRef<unknown>(undefined);
-
-    useLayoutEffect(() => {
-        const table = tableRef.current;
-        const previousDataVersion = measuredDataVersionRef.current;
-
-        measuredDataVersionRef.current = dataVersion;
-
-        if (!table || !canMeasure || !naturalWidths || previousDataVersion === dataVersion) {
-            return;
-        }
-
-        const everyColumnChosen = columnKeys.every(
-            (columnKey) => columnKey === elasticColumnKey || widthsRef.current[columnKey] !== undefined
-        );
-
-        if (everyColumnChosen) {
-            return;
-        }
-
-        const measured = measureNaturalWidths(table, columnKeys);
-        const grown = measured ? growNaturalWidths(naturalWidths, measured) : null;
-
-        if (grown) {
-            applyNaturalWidths(grown);
-        }
-    }, [applyNaturalWidths, canMeasure, columnKeys, dataVersion, elasticColumnKey, naturalWidths]);
 
     // La tabella può diventare misurabile senza che React ri-renderizzi: basta allargare la
     // finestra oltre `sm`, dove fino a un attimo prima c'erano le schede al suo posto.

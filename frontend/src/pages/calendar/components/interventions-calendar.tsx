@@ -483,14 +483,16 @@ const InterventionsCalendar = ({
              */}
             <CardContent
                 className={cn(
-                    "h-full min-w-0 max-sm:px-3",
+                    "flex h-full min-w-0 flex-col max-sm:px-3",
                     isLoading && !isInitialLoading && "opacity-60 transition-opacity"
                 )}
                 onPointerDownCapture={handlePointerDownCapture}
                 onClickCapture={handleClickCapture}
             >
                 {canFilterMine && onOnlyMineChange ? (
-                    <div className="mb-3">
+                    // In colonna con il calendario: il pulsante prende la sua altezza e il calendario
+                    // (flex-1) il resto, invece di sforare di una riga sotto la legenda.
+                    <div className="mb-3 shrink-0">
                         <MyInterventionsToggle pressed={onlyMine} onPressedChange={onOnlyMineChange} />
                     </div>
                 ) : null}
@@ -513,6 +515,7 @@ const InterventionsCalendar = ({
                     onRangeChange={(range) => onRangeChange(toCalendarRange(range))}
                     scrollToTime={scrollToEightAm}
                     popup
+                    className="min-h-0 flex-1"
                     style={{ height: "100%" }}
                 />
             </CardContent>

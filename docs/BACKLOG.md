@@ -12,8 +12,6 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
 
 **Interfaccia**
 - [Fatture come oggetto a sé](#fatture-come-oggetto-a-se): tabella delle fatture e pagina «Fatture», dopo il numero condiviso del 2026-12-03.
-- [Installare senza Cloudflare](#installare-senza-cloudflare): due modalità in più oltre al tunnel,
-  dietro un reverse proxy dell'utente e con Caddy incluso (deciso il 2026-12-04).
 - **Collegare un utente a un collaboratore, e preferenze per utente sul server** (idea del
   2026-12-04, decisa il 2026-12-07). Oggi l'app non sa quale persona del laboratorio è chi ha fatto
   l'accesso. Il collegamento va al **collaboratore**, non al tecnico: il tecnico è un professionista
@@ -375,42 +373,3 @@ Come aggiungerne: un file `*.db.test.ts` accanto alla query, righe create con gl
 `backend/src/test/db/fixtures.ts` (da estendere se serve), tabelle già vuote a ogni test.
 Quando un test passa al primo colpo, conviene alterare la query di proposito e controllare che
 fallisca.
-
-## Installare senza Cloudflare
-
-Analisi del 2026-12-04. Oggi l'unico ingresso è Cloudflare Tunnel, e il programma lo dà per
-scontato in più punti. Deciso di supportare, oltre al tunnel (che resta il predefinito), due
-modalità: **dietro un reverse proxy dell'utente** (nginx, Caddy, Traefik, Nginx Proxy Manager che
-fa l'HTTPS e inoltra alla VM) e **Caddy incluso nello stack** (certificato Let's Encrypt automatico,
-con le porte 80/443 libere e inoltrate alla VM). Scartata per ora la modalità solo LAN con
-certificato locale.
-
-Cosa va fatto:
-
-- **Modalità nel `.env`** (es. `ACCESS_MODE=cloudflare|proxy|caddy`). Variabile assente = Cloudflare
-  come oggi: la produzione non ce l'ha, e se l'aggiornamento automatico spegnesse il tunnel dalla LAN
-  non si entrerebbe più. Il `.env` sopravvive agli aggiornamenti (`update-server.sh` non fa
-  `git clean`), quindi la scelta va tenuta lì, non in un file di override. `cloudflared` e `caddy`
-  diventano servizi facoltativi (profili della compose); senza tunnel oggi `cloudflared` riparte
-  all'infinito e nessuna porta è aperta.
-- **IP del client per il limite ai tentativi di login** (`middleware/clientIp.ts`,
-  `frontend/nginx.conf`). Oggi il backend legge `CF-Connecting-IP`, affidabile solo perché lo scrive
-  Cloudflare. Il punto di fiducia resta nginx: in ogni modalità scrive lui quell'header dalla fonte
-  giusta. Cloudflare: passato com'è, come oggi. Proxy dell'utente: modulo `real_ip` con
-  `set_real_ip_from <IP del proxy>` e `real_ip_header X-Forwarded-For`; senza, tutti avrebbero l'IP
-  del proxy e un solo contatore, cioè chiunque sbagli la password blocca tutti. Caddy incluso: IP
-  della rete interna di Docker come proxy fidato. La porta 80 di nginx (quella che si fida
-  dell'header) non va mai pubblicata fuori dalla modalità Cloudflare. Verificare se `nginx:1.31-alpine`
-  applica `envsubst` a `/etc/nginx/templates/*.template` all'avvio, così la modalità cambia senza
-  ricostruire l'immagine. Test sulla mappatura dell'IP per ogni modalità.
-- **HTTPS sempre**: il cookie `__Host-session` è `Secure`, su `http://` il login non regge (tranne
-  `localhost`). Nella modalità proxy l'HTTPS lo fa il proxy dell'utente: dirlo nella guida.
-- **Header `Host` invariato**: il controllo anti-CSRF (`middleware/requireSameOrigin.ts`) lo confronta
-  con `Origin` quando manca `Sec-Fetch-Site`. Il proxy dell'utente deve passarlo com'è.
-- **Script**: `install.sh` (oggi chiede solo "Cloudflare sì/no": diventa la scelta della modalità),
-  `start-server.sh` (messaggio finale e log da guardare), `vm-menu.sh` (voce 4), `edit-env.sh`,
-  `.env.example`.
-- **Documentazione**: sezione nuova in DEPLOY.md per ogni modalità (esempio di configurazione del
-  proxy), commento di `clientIp.ts` e della compose, voce di CHANGELOG.
-- **Prima del rilascio**: dire cosa cambia per la VM di produzione e verificare che, senza toccare il
-  `.env`, il tunnel riparta da solo dopo l'aggiornamento.

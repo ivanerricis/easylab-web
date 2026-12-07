@@ -14,13 +14,16 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
 - [Fatture come oggetto a sé](#fatture-come-oggetto-a-se): tabella delle fatture e pagina «Fatture», dopo il numero condiviso del 2026-12-03.
 - [Installare senza Cloudflare](#installare-senza-cloudflare): due modalità in più oltre al tunnel,
   dietro un reverse proxy dell'utente e con Caddy incluso (deciso il 2026-12-04).
-- **Collegare un utente a un tecnico** (idea del 2026-12-04, da valutare). Oggi `user` e `technician`
-  sono separati: l'app non sa quale tecnico è chi ha fatto l'accesso. Con una colonna `technician_id`
-  (facoltativa, unica) su `user` si avrebbero un filtro «I miei interventi» in Interventi e nel
-  calendario, e il tecnico già proposto nei nuovi report e interventi. Serve una migrazione (con il
-  class diagram) e il campo nella gestione utenti. Nella stessa revisione erano emerse anche le
-  preferenze oggi salvate solo nel browser (colonne delle tabelle, scorciatoie, accento, notifiche degli
-  interventi chiuse), che si potrebbero salvare per utente sul server: nessuna decisione presa.
+- **Collegare un utente a un collaboratore, e preferenze per utente sul server** (idea del
+  2026-12-04, decisa il 2026-12-07). Oggi l'app non sa quale persona del laboratorio è chi ha fatto
+  l'accesso. Il collegamento va al **collaboratore**, non al tecnico: il tecnico è un professionista
+  esterno che sta solo sui report, mentre gli interventi hanno il collaboratore. Una colonna
+  `collaborator_id` (facoltativa, unica) su `user`, scelta dall'admin nella gestione utenti, dà un
+  filtro «I miei interventi» in Interventi e nel calendario e il collaboratore già proposto nei nuovi
+  interventi; un account non collegato funziona come oggi. Insieme: aspetto e tema, tabelle
+  (colonne, larghezze, righe per pagina), scorciatoie, vista del calendario e gruppi della barra
+  laterale salvati per utente sul server invece che solo nel browser. Le notifiche chiuse restano nel
+  browser.
 - Rimandati dal PDF dei contratti (CHANGELOG del 2026-11-03):
   - **Invio per email del preventivo o del contratto da firmare.** Dal 2026-11-12 si invia al cliente
     il contratto firmato caricato a mano (CHANGELOG del 2026-11-12); il PDF generato, da far firmare,
@@ -52,6 +55,7 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
   provato e annullato il 2026-09-25; qui la richiesta originale e cosa è emerso.
 - [Notifiche di sistema visibili e chiudibili da tutti](#notifiche-di-sistema-visibili-e-chiudibili-da-tutti):
   un utente non admin legge gli avvisi di sicurezza e dei backup e può chiuderli per tutti.
+  Deciso il 2026-12-07: si lascia così.
 - Rimandati dalla scansione del frontend del 2026-09-28 (fase 1 nel CHANGELOG dello stesso giorno):
   - **Modifiche non salvate nelle Impostazioni e tasto Indietro.** Cambio sezione, link interni e
     chiusura della scheda chiedono conferma; il tasto Indietro e le navigazioni fatte in codice
@@ -77,7 +81,8 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
     Password ed è scaricabile da qualunque utente autenticato, non solo dall'admin. I dati
     erano già consultabili pagina per pagina, ma l'export li consegna tutti in un file che poi
     gira fuori dall'app. Le strade: togliere la colonna dall'export, oppure riservare l'export
-    all'admin (revisione di sicurezza del 2026-09-16).
+    all'admin (revisione di sicurezza del 2026-09-16). Deciso il 2026-12-07: si lascia così,
+    password in chiaro a schermo e nell'export.
   - **Azioni rapide nella scheda del report.** Chiudere il report o segnare "Avvisato" oggi
     passa dal dialogo di modifica. Proposta: due pulsanti diretti, e il telefono come link
     `tel:` (ed eventualmente WhatsApp per avvisare il cliente). Il nome del cliente come link
@@ -307,6 +312,9 @@ l'amministratore lo veda.
 lettura e chiusura riservate agli admin (`requireAdmin` sulle due rotte), e nel frontend la
 campanella nascosta o vuota per chi non lo è. Se in futuro serviranno notifiche per tutti,
 un campo `audience` sulla tabella.
+
+**Decisione del 2026-12-07.** Si lascia così: le notifiche di sistema restano visibili e
+chiudibili da tutti gli utenti.
 
 ## Rimandati dalla revisione visiva del 2026-09-25
 

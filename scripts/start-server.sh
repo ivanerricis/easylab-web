@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# For the Proxmox VM (production; reached from outside via the Cloudflare Tunnel, no direct LAN access).
+# For the Proxmox VM (production; reached from outside via the Cloudflare Tunnel, a reverse proxy or the included Caddy).
 # Usage: scripts/start-server.sh [--no-build]
 set -euo pipefail
 
@@ -24,15 +24,40 @@ fi
 echo ""
 echo "Container avviati con successo."
 
-# Non si entra più dall'IP della VM: nessun container pubblica porte sull'host, l'unico
-# ingresso è il dominio pubblico servito da Cloudflare Tunnel.
+# Il compose legge da solo COMPOSE_FILE dal .env, quindi il comando qui sopra è lo stesso in
+# ogni modalità; qui si cambia solo il messaggio. ACCESS_MODE assente = Cloudflare, come sempre.
 PUBLIC_DOMAIN="$(grep -E '^PUBLIC_DOMAIN=' .env 2>/dev/null | cut -d= -f2- || true)"
+ACCESS_MODE="$(grep -E '^ACCESS_MODE=' .env 2>/dev/null | tail -n1 | cut -d= -f2- || true)"
+PROXY_PORT="$(grep -E '^PROXY_PORT=' .env 2>/dev/null | tail -n1 | cut -d= -f2- || true)"
 
-if [ -n "$PUBLIC_DOMAIN" ]; then
-    echo "Indirizzo di collegamento: https://$PUBLIC_DOMAIN"
-    echo ""
-    echo "Se il sito non risponde, controlla lo stato del tunnel con:"
-    echo "  docker compose logs -f cloudflared"
-else
-    echo "Nessun dominio configurato: esegui prima 'sudo scripts/install-tunnel.sh'."
-fi
+case "$ACCESS_MODE" in
+    proxy)
+        # Nessun container pubblica 80 o 8080: solo la porta del reverse proxy.
+        echo "Modalità: reverse proxy tuo. EasyLab ascolta sulla porta ${PROXY_PORT:-8081} di questa macchina."
+        if [ -n "$PUBLIC_DOMAIN" ]; then
+            echo "Indirizzo di collegamento, a proxy configurato: https://$PUBLIC_DOMAIN"
+        fi
+        echo ""
+        echo "Se il sito non risponde, controlla il proxy e poi:"
+        echo "  docker compose logs -f frontend"
+        ;;
+    caddy)
+        echo "Modalità: Caddy incluso."
+        echo "Indirizzo di collegamento: https://$PUBLIC_DOMAIN"
+        echo ""
+        echo "Il certificato viene richiesto a Let's Encrypt al primo accesso. Se il sito non risponde:"
+        echo "  docker compose logs -f caddy"
+        ;;
+    *)
+        # Non si entra più dall'IP della VM: nessun container pubblica porte sull'host, l'unico
+        # ingresso è il dominio pubblico servito da Cloudflare Tunnel.
+        if [ -n "$PUBLIC_DOMAIN" ]; then
+            echo "Indirizzo di collegamento: https://$PUBLIC_DOMAIN"
+            echo ""
+            echo "Se il sito non risponde, controlla lo stato del tunnel con:"
+            echo "  docker compose logs -f cloudflared"
+        else
+            echo "Nessun dominio configurato: esegui prima 'sudo scripts/install-tunnel.sh'."
+        fi
+        ;;
+esac

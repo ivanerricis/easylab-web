@@ -25,11 +25,12 @@ import {
     getUpdateStatus,
     runUpdateNow,
     scheduleUpdate,
+    type UpdateBuildDto,
     type UpdateInfoDto,
     type UpdateStatusDto,
 } from "@/lib/api";
 import { cn, formatDateTime } from "@/lib/utils";
-import { buildProgressDetail, updatePhaseSteps } from "@/lib/updatePhases";
+import { updateBusyState, updatePhaseSteps, updateSubtitle } from "@/lib/updatePhases";
 import { formatScheduledMoment } from "@/lib/updateSchedule";
 import { CalendarClock, Download, RefreshCw } from "lucide-react";
 
@@ -42,6 +43,7 @@ const outcomeLabels = {
 const POLL_INTERVAL_MS = 3000;
 const CHECK_MAX_ATTEMPTS = 20; // ~1 minute
 const UPDATE_MAX_ATTEMPTS = 120; // ~6 minutes
+const RELOAD_COUNTDOWN_SECONDS = 3;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -191,18 +193,21 @@ const UpdateSettingsPanel = ({ readOnly = false }: { readOnly?: boolean }) => {
         }
     };
 
-    // `activeStepKey: null` è "oltre l'ultima fase": usato a fine aggiornamento per spuntare
-    // anche l'ultima invece di lasciarla segnata come ancora in corso durante l'attesa prima
-    // del reload (vedi il commento su BusyGuardState.activeStepKey).
-    const setUpdateBusy = (activeStepKey: string | null, detail?: string) => {
-        setBusy({
-            title: "Aggiornamento in corso...",
-            description:
-                "Non chiudere o ricaricare la pagina: l'applicazione si ricaricherà automaticamente al termine.",
-            steps: updatePhaseSteps,
-            activeStepKey,
-            detail,
-        });
+    // La riga "Dalla 1.7.0 alla 1.8.0" della finestra, fissata alla partenza: durante
+    // l'aggiornamento lo stato del server cambia sotto i piedi.
+    const updateSubtitleRef = useRef<string | undefined>(undefined);
+
+    const setUpdateBusy = (activeStepKey: string | null, build?: UpdateBuildDto | null) => {
+        setBusy(updateBusyState({ activeStepKey, build, subtitle: updateSubtitleRef.current }));
+    };
+
+    // L'errore resta nella finestra, con il passo in cui si è fermato, finché non si chiude: un
+    // toast spariva dopo pochi secondi, proprio mentre serviva leggerlo.
+    const showUpdateError = (title: string, message?: string) => {
+        setBusy((prev) => ({
+            ...(prev ?? updateBusyState({ activeStepKey: updatePhaseSteps[0].key })),
+            outcome: { status: "error", title, message, dismissible: true },
+        }));
     };
 
     const handleUpdate = async () => {
@@ -212,8 +217,11 @@ const UpdateSettingsPanel = ({ readOnly = false }: { readOnly?: boolean }) => {
 
         setIsConfirmOpen(false);
         const previousLastUpdateAt = status?.lastUpdateAt ?? null;
+        const targetVersion = status?.remoteVersion ?? status?.remoteCommit ?? null;
+        updateSubtitleRef.current = updateSubtitle(status?.currentVersion ?? status?.currentCommit, targetVersion);
         setIsUpdating(true);
         setUpdateBusy("verify");
+        let keepWindow = false;
 
         try {
             await runUpdateNow();
@@ -239,19 +247,34 @@ const UpdateSettingsPanel = ({ readOnly = false }: { readOnly?: boolean }) => {
 
                     if (isThisRun && result.state === "failed") {
                         setStatus(result);
-                        toast.error(result.lastError ?? "Aggiornamento non riuscito");
+                        keepWindow = true;
+                        showUpdateError(
+                            "Aggiornamento non riuscito",
+                            `${result.lastError ?? "Il server non ha indicato la causa."}
+La versione installata prima resta attiva.`
+                        );
                         return;
                     }
 
                     if (isThisRun && result.state === "success") {
                         setStatus(result);
-                        // `setUpdateBusy(null)` spunta anche l'ultima fase ma lascia l'overlay
-                        // visibile (vedi il commento su BusyGuardState.activeStepKey): il reload
-                        // vero va sbloccato con `setBusy(null)`, altrimenti il beforeunload di
-                        // BusyGuardProvider lo intercetta e il browser chiede conferma.
-                        setUpdateBusy(null);
-                        toast.success("Aggiornamento completato. Ricarico la pagina...");
-                        await sleep(1500);
+                        keepWindow = true;
+                        // Conto alla rovescia con l'esito a schermo: senza, la pagina si ricaricava
+                        // di colpo e non si capiva se fosse andata bene. Il reload vero va
+                        // sbloccato con `setBusy(null)`, altrimenti il beforeunload di
+                        // BusyGuardProvider potrebbe intercettarlo e il browser chiedere conferma.
+                        const version = result.currentVersion ?? targetVersion;
+                        for (let seconds = RELOAD_COUNTDOWN_SECONDS; seconds > 0; seconds -= 1) {
+                            setBusy({
+                                ...updateBusyState({ activeStepKey: null, subtitle: updateSubtitleRef.current }),
+                                outcome: {
+                                    status: "success",
+                                    title: version ? `Aggiornato alla ${version}` : "Aggiornamento completato",
+                                    message: `Ricarico la pagina tra ${seconds} s`,
+                                },
+                            });
+                            await sleep(1000);
+                        }
                         setBusy(null);
                         window.location.reload();
                         return;
@@ -261,21 +284,31 @@ const UpdateSettingsPanel = ({ readOnly = false }: { readOnly?: boolean }) => {
                     // non arriva più nulla per quella finestra, ma la fase resta quella scritta
                     // prima del riavvio finché il polling successivo non ne legge una nuova.
                     if (result.state === "running" && result.phase) {
-                        setUpdateBusy(result.phase, buildProgressDetail(result.phase, result.build));
+                        setUpdateBusy(result.phase, result.build);
                     }
                 } catch {
                     // atteso: i container vengono ricreati durante l'aggiornamento
                 }
             }
 
-            toast.error("Aggiornamento in corso da troppo tempo, controlla lo stato del server");
+            keepWindow = true;
+            showUpdateError(
+                "L'aggiornamento non ha risposto in tempo",
+                "È in corso da troppo tempo: controlla lo stato del server prima di riprovare."
+            );
         } catch (error) {
-            toast.error(getApiErrorMessage(error, "Impossibile avviare l'aggiornamento"));
+            keepWindow = true;
+            showUpdateError(
+                "Impossibile avviare l'aggiornamento",
+                getApiErrorMessage(error, "Il server non ha accettato la richiesta.")
+            );
         } finally {
             if (!cancelledRef.current) {
                 setIsUpdating(false);
             }
-            setBusy(null);
+            if (!keepWindow) {
+                setBusy(null);
+            }
         }
     };
 

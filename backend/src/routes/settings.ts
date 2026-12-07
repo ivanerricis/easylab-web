@@ -15,11 +15,11 @@ import {
     refreshBackupSchedule,
     restoreBackupFromExisting,
     restoreBackupFromUpload,
-    runBackupNow,
     testSmbConnection,
     updateBackupSettings,
 } from "../services/backupManager";
 import { maxPageSize } from "../db/queries/pagination";
+import { getBackupRun, startBackupRun } from "../services/backupRun";
 import { smbPathPattern, smbPathRequirementsMessage } from "../services/backupSmb";
 import { canonicalTimeZone, getCompanySettings, updateCompanySettings } from "../services/companyManager";
 import { getEmailSettings, testEmailConnection, updateEmailSettings } from "../services/emailManager";
@@ -381,8 +381,14 @@ settingsRouter.put("/backup", validate({ body: backupSettingsSchema }), async (r
     res.json(await updateBackupSettings(req.body));
 });
 
+// Il dump parte in background: la risposta arriva subito con l'esecuzione, e la pagina segue le
+// fasi su GET /backup/run (vedi services/backupRun.ts).
 settingsRouter.post("/backup/run", async (_req, res) => {
-    res.status(201).json(await runBackupNow("manual"));
+    res.status(202).json(await startBackupRun());
+});
+
+settingsRouter.get("/backup/run", (_req, res) => {
+    res.json({ run: getBackupRun() });
 });
 
 settingsRouter.post("/backup/smb/test", validate({ body: smbTestSchema }), async (req, res) => {

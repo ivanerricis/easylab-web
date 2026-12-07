@@ -58,8 +58,24 @@ export const getBackupSettings = async () => (await api.get<BackupSettingsDto>("
 export const updateBackupSettings = async (payload: BackupSettingsInput) =>
     (await api.put<BackupSettingsDto>("/settings/backup", payload)).data;
 
-export const runBackupNow = async () =>
-    (await api.post<BackupSettingsDto & { message: string }>("/settings/backup/run")).data;
+/** Un dump lanciato a mano, che gira in background: vedi services/backupRun.ts nel backend. */
+export type BackupRunDto = {
+    id: number;
+    status: "running" | "success" | "failed";
+    phase: "export" | "archive" | "smb" | "cleanup" | null;
+    smbEnabled: boolean;
+    startedAt: string;
+    finishedAt: string | null;
+    message: string | null;
+    error: string | null;
+    smbStatus: "idle" | "success" | "failed" | null;
+    dumpFileName: string | null;
+    dumpSizeBytes: number | null;
+};
+
+export const runBackupNow = async () => (await api.post<BackupRunDto>("/settings/backup/run")).data;
+
+export const getBackupRun = async () => (await api.get<{ run: BackupRunDto | null }>("/settings/backup/run")).data.run;
 
 type SmbConnectionTestInput = {
     host: string;

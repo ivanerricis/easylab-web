@@ -8,6 +8,7 @@ import {
     getApiErrorMessage,
     getBackupDumpDownloadUrl,
     getBackupKey,
+    getBackupRun,
     getBackupSettings,
     listBackupDumps,
     restoreBackupFromExisting,
@@ -16,13 +17,40 @@ import {
     testSmbConnection,
     updateBackupSettings,
     type BackupDumpFileDto,
+    type BackupRunDto,
     type BackupSettingsDto,
     type BackupSettingsInput,
 } from "@/lib/api";
 import { isSettingsFormDirty } from "@/lib/settingsForm";
+import { formatFileSize } from "@/lib/utils";
 import { useSettingsForm } from "@/hooks/useSettingsForm";
 
 export const restoreConfirmKeyword = "RESTORE";
+
+const BACKUP_POLL_INTERVAL_MS = 1000;
+const RESTORE_SUCCESS_PAUSE_MS = 1500;
+const BACKUP_MAX_POLLS = 60 * 30; // mezz'ora: un dump grande su un NAS lento può metterci
+const BACKUP_BUSY_NOTE =
+    "Non chiudere o ricaricare la pagina finché non finisce: il tempo dipende dalla dimensione dei dati.";
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Le fasi del dump come le scrive il server (BackupPhase); la copia sul NAS solo se è attiva. */
+const backupSteps = (smbEnabled: boolean) => [
+    { key: "export", label: "Esportazione del database" },
+    { key: "archive", label: "Compressione e cifratura" },
+    ...(smbEnabled ? [{ key: "smb", label: "Copia sul NAS" }] : []),
+    { key: "cleanup", label: "Pulizia dei dump vecchi" },
+];
+
+/** "232 MB · copiato sul NAS", la riga sotto "Backup completato". */
+const backupSummary = (run: BackupRunDto) =>
+    [
+        run.dumpSizeBytes !== null ? formatFileSize(run.dumpSizeBytes) : null,
+        run.smbStatus === "success" ? "copiato sul NAS" : "salvato sul server",
+    ]
+        .filter(Boolean)
+        .join(" · ");
 
 export type PendingRestore = { type: "existing"; fileName: string } | { type: "upload"; file: File };
 
@@ -307,30 +335,105 @@ export const useBackupPanel = ({ onDirtyChange }: Options = {}) => {
             return;
         }
 
-        try {
-            setIsRunningBackup(true);
+        // Prima della risposta si usa il NAS del modulo; poi quello che il server dice di usare
+        // davvero (il modulo può avere il NAS acceso ma non ancora salvato, o viceversa).
+        let steps = backupSteps(formValues.smbEnabled);
+        const showProgress = (activeStepKey: string | null) =>
             setBusy({
+                kind: "backup",
                 title: "Backup in corso...",
-                description: formValues.smbEnabled
-                    ? "Non chiudere o ricaricare la pagina: il database viene esportato e copiato sul NAS. Può richiedere alcuni minuti in base alla dimensione dei dati."
-                    : "Non chiudere o ricaricare la pagina: l'operazione può richiedere alcuni minuti in base alla dimensione dei dati.",
+                description: BACKUP_BUSY_NOTE,
+                steps,
+                activeStepKey,
             });
+        // L'errore resta nella finestra finché non si chiude, con il passo in cui si è fermato.
+        const showError = (title: string, message: string) =>
+            setBusy((prev) => ({
+                ...(prev ?? { kind: "backup", title: "Backup in corso...", description: BACKUP_BUSY_NOTE }),
+                outcome: { status: "error", title, message, dismissible: true },
+            }));
 
-            const result = await runBackupNow();
-            setSettings(result);
+        setIsRunningBackup(true);
+        showProgress("export");
 
-            if (result.smbEnabled && result.smbLastStatus === "failed") {
-                toast.warning(result.message);
-            } else {
-                toast.success(result.message);
+        try {
+            const started = await runBackupNow();
+            let run = started;
+            steps = backupSteps(started.smbEnabled);
+            if (run.status === "running") {
+                showProgress(run.phase);
             }
 
+            // Il dump gira sul server: si legge la fase finché non finisce. Un errore di rete
+            // isolato non è la fine del backup, si riprova al giro dopo.
+            for (let attempt = 0; run.status === "running"; attempt += 1) {
+                if (attempt >= BACKUP_MAX_POLLS) {
+                    showError(
+                        "Il backup non ha risposto in tempo",
+                        "È in corso da troppo tempo: controlla lo stato del server prima di riprovare."
+                    );
+                    return;
+                }
+
+                await sleep(BACKUP_POLL_INTERVAL_MS);
+
+                try {
+                    const latest = await getBackupRun();
+
+                    if (!latest || latest.id !== started.id) {
+                        showError(
+                            "Backup interrotto",
+                            "Il server si è riavviato durante il backup: il dump potrebbe non essere stato creato."
+                        );
+                        return;
+                    }
+
+                    run = latest;
+                } catch {
+                    continue;
+                }
+
+                if (run.status === "running") {
+                    showProgress(run.phase);
+                }
+            }
+
+            // Le impostazioni (ultimo backup, stato del NAS) e l'elenco dei dump sono cambiati.
+            try {
+                setSettings(await getBackupSettings());
+            } catch {
+                // Restano quelle di prima: l'esito qui sotto dice già com'è andata.
+            }
             void loadDumpFiles();
+
+            if (run.status === "failed") {
+                showError("Backup non riuscito", run.error ?? "Il server non ha indicato la causa.");
+                return;
+            }
+
+            setBusy((prev) => ({
+                ...(prev ?? { kind: "backup", title: "Backup in corso...", description: BACKUP_BUSY_NOTE }),
+                activeStepKey: null,
+                outcome:
+                    run.smbStatus === "failed"
+                        ? {
+                              status: "error",
+                              title: "Copia sul NAS non riuscita",
+                              message: `${run.message ?? ""}
+Il dump è comunque salvato sul server.`.trim(),
+                              dismissible: true,
+                          }
+                        : {
+                              status: "success",
+                              title: "Backup completato",
+                              message: backupSummary(run),
+                              dismissible: true,
+                          },
+            }));
         } catch (error) {
-            toast.error(getApiErrorMessage(error, "Dump database non riuscito"));
+            showError("Impossibile avviare il backup", getApiErrorMessage(error, "Dump database non riuscito"));
         } finally {
             setIsRunningBackup(false);
-            setBusy(null);
         }
     };
 
@@ -406,9 +509,11 @@ export const useBackupPanel = ({ onDirtyChange }: Options = {}) => {
         try {
             setIsRestoring(true);
             setBusy({
+                kind: "restore",
                 title: "Ripristino database in corso...",
+                subtitle: pendingRestore.type === "existing" ? pendingRestore.fileName : pendingRestore.file.name,
                 description:
-                    "Non chiudere o ricaricare la pagina: l'operazione può richiedere alcuni minuti in base alla dimensione del dump.",
+                    "Non chiudere o ricaricare la pagina: il tempo dipende dalla dimensione del dump, e al termine dovrai accedere di nuovo.",
             });
 
             const backupKeyOverride = restoreBackupKeyInput.trim() || undefined;
@@ -440,6 +545,21 @@ export const useBackupPanel = ({ onDirtyChange }: Options = {}) => {
             setRestorePassword("");
             setRestoreUploadFile(null);
             setIsRestoring(false);
+            // Un attimo con l'esito a schermo, poi alla pagina di accesso: senza, la pagina
+            // cambiava di colpo e non si capiva se il ripristino fosse andato a buon fine.
+            setBusy((prev) =>
+                prev
+                    ? {
+                          ...prev,
+                          outcome: {
+                              status: "success",
+                              title: "Ripristino completato",
+                              message: "Ti porto alla pagina di accesso",
+                          },
+                      }
+                    : prev
+            );
+            await sleep(RESTORE_SUCCESS_PAUSE_MS);
             setBusy(null);
 
             // I dati utente/sessione ripristinati non coincidono più con quelli con cui si è
@@ -454,9 +574,18 @@ export const useBackupPanel = ({ onDirtyChange }: Options = {}) => {
                 // La sessione corrente potrebbe già non esistere più nel database ripristinato.
             }
         } catch (error) {
-            toast.error(getApiErrorMessage(error, "Ripristino database non riuscito"));
+            // L'errore resta nella finestra finché non si chiude; il dialogo di conferma resta
+            // aperto sotto, per correggere (es. la chiave) e riprovare.
             setIsRestoring(false);
-            setBusy(null);
+            setBusy((prev) => ({
+                ...(prev ?? { kind: "restore", title: "Ripristino database in corso...", description: "" }),
+                outcome: {
+                    status: "error",
+                    title: "Ripristino non riuscito",
+                    message: getApiErrorMessage(error, "Il server non ha indicato la causa."),
+                    dismissible: true,
+                },
+            }));
         }
     };
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useBusyGuard } from "@/components/use-busy-guard";
 import { getUpdateState } from "@/lib/api";
-import { buildProgressDetail, updatePhaseSteps } from "@/lib/updatePhases";
+import { updateBusyState, updatePhaseSteps } from "@/lib/updatePhases";
 
 const POLL_INTERVAL_MS = 5000;
 
@@ -50,14 +50,15 @@ export const useUpdateWatcher = () => {
                 // dichiara una (ancora o già) si tiene quella che c'è: sulla scheda che ha
                 // lanciato l'aggiornamento è il pannello a tenerla, e a fine corsa a metterla
                 // "oltre l'ultima".
-                setBusy((prev) => ({
-                    title: "Aggiornamento in corso...",
-                    description:
-                        "Non chiudere o ricaricare la pagina: l'applicazione si ricaricherà automaticamente al termine.",
-                    steps: updatePhaseSteps,
-                    activeStepKey: phase ?? prev?.activeStepKey ?? updatePhaseSteps[0].key,
-                    detail: buildProgressDetail(phase, build),
-                }));
+                setBusy((prev) =>
+                    updateBusyState({
+                        activeStepKey: phase ?? prev?.activeStepKey ?? updatePhaseSteps[0].key,
+                        build,
+                        // Lo stato pubblico non dice le versioni: la riga la mette il pannello
+                        // della scheda che ha lanciato l'aggiornamento, qui si tiene.
+                        subtitle: prev?.subtitle,
+                    })
+                );
                 return;
             }
 
@@ -66,11 +67,19 @@ export const useUpdateWatcher = () => {
             }
 
             wasUpdatingRef.current = false;
-            setBusy(null);
+            // Nella scheda che ha lanciato l'aggiornamento il pannello mostra l'esito (errore da
+            // leggere, o conto alla rovescia): quello resta, lo chiude chi l'ha aperto.
+            // `setBusy` risolve la funzione subito, quindi `showsOutcome` è già deciso qui sotto.
+            let showsOutcome = false;
+            setBusy((prev) => {
+                showsOutcome = Boolean(prev?.outcome);
+                return showsOutcome ? prev : null;
+            });
 
             // Se l'aggiornamento è fallito non c'è niente di nuovo da caricare e ricaricare
-            // qui butterebbe via l'errore mostrato a chi l'ha lanciato.
-            if (state === "success") {
+            // qui butterebbe via l'errore mostrato a chi l'ha lanciato. Con un esito a schermo
+            // ricarica il pannello, a fine conto alla rovescia.
+            if (state === "success" && !showsOutcome) {
                 window.location.reload();
             }
         };

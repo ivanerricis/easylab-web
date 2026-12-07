@@ -165,7 +165,10 @@ const notifyAutoBackupFailure = async (
     }
 };
 
-export const runBackupNow = async (origin: "manual" | "auto") => {
+/** Le fasi di un dump, nell'ordine: le mostra la finestra di avanzamento (vedi `backupRun.ts`). */
+export type BackupPhase = "export" | "archive" | "smb" | "cleanup";
+
+export const runBackupNow = async (origin: "manual" | "auto", onPhase?: (phase: BackupPhase) => void) => {
     const state = await loadState();
 
     if (origin === "auto" && !state.autoEnabled) {
@@ -179,8 +182,7 @@ export const runBackupNow = async (origin: "manual" | "auto") => {
 
     try {
         const outputPath = buildArchiveFilePath(getConfiguredOutputDir(), now);
-        await createBackupArchive(outputPath);
-        await pruneOldBackups(getConfiguredOutputDir(), state.maxBackupsToKeep);
+        await createBackupArchive(outputPath, onPhase);
 
         state.lastRunAt = now.toISOString();
         state.lastRunStatus = "success";
@@ -190,7 +192,11 @@ export const runBackupNow = async (origin: "manual" | "auto") => {
 
         let message = origin === "manual" ? "Dump completato con successo" : "Dump automatico completato";
 
+        // La copia sul NAS viene prima della pulizia: la finestra di avanzamento mostra le fasi
+        // in quest'ordine, e una pulizia che fallisce non deve impedire la copia del dump nuovo.
+        // La pulizia dei vecchi backup sul NAS, che segue la copia, resta nella fase "smb".
         if (state.smbEnabled && state.smbPasswordEncrypted) {
+            onPhase?.("smb");
             try {
                 const smbConfig: SmbConnectionConfig = {
                     host: state.smbHost,
@@ -241,6 +247,9 @@ export const runBackupNow = async (origin: "manual" | "auto") => {
                 );
             }
         }
+
+        onPhase?.("cleanup");
+        await pruneOldBackups(getConfiguredOutputDir(), state.maxBackupsToKeep);
 
         setNextRunIfNeeded(state, now);
         await persistState(state);

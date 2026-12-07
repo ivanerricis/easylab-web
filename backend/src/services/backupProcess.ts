@@ -132,13 +132,14 @@ export const runTar = async (args: string[]) =>
 // risultato. Il tar intermedio (in chiaro) resta dentro `stagingDir` e non arriva mai a
 // destinazione: solo l'archivio cifrato, prodotto da `encryptArchiveFile`, finisce in
 // `archivePath`.
-export const createBackupArchive = async (archivePath: string) => {
+export const createBackupArchive = async (archivePath: string, onPhase?: (phase: "export" | "archive") => void) => {
     const stagingDir = path.join(settingsDir, `tmp-backup-${Date.now()}`);
     const stagingDataDir = path.join(stagingDir, archiveDataEntry);
     const plainArchivePath = path.join(stagingDir, "archive.tar.gz");
 
     try {
         await fs.promises.mkdir(stagingDataDir, { recursive: true });
+        onPhase?.("export");
         await runPgDump(path.join(stagingDir, archiveDumpEntry));
 
         for (const entry of backedUpDataEntries) {
@@ -149,6 +150,7 @@ export const createBackupArchive = async (archivePath: string) => {
                 .catch(() => {});
         }
 
+        onPhase?.("archive");
         await runTar(["-czf", plainArchivePath, "-C", stagingDir, archiveDumpEntry, archiveDataEntry]);
 
         await fs.promises.mkdir(path.dirname(archivePath), { recursive: true });

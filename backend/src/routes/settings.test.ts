@@ -12,10 +12,13 @@ vi.mock("../services/backupManager", () => ({
     listBackupDumps: vi.fn().mockResolvedValue([]),
     restoreBackupFromExisting: vi.fn(),
     restoreBackupFromUpload: vi.fn(),
-    runBackupNow: vi.fn(),
     testSmbConnection: vi.fn(),
     updateBackupSettings: vi.fn(),
     refreshBackupSchedule: vi.fn(),
+}));
+vi.mock("../services/backupRun", () => ({
+    startBackupRun: vi.fn(),
+    getBackupRun: vi.fn(),
 }));
 // `canonicalTimeZone` resta quello vero: la rotta lo usa per validare il fuso.
 vi.mock("../services/companyManager", async (importOriginal) => ({
@@ -98,10 +101,10 @@ import {
     refreshBackupSchedule,
     restoreBackupFromExisting,
     restoreBackupFromUpload,
-    runBackupNow,
     testSmbConnection,
     updateBackupSettings,
 } from "../services/backupManager";
+import { getBackupRun, startBackupRun } from "../services/backupRun";
 import { updateCompanySettings } from "../services/companyManager";
 import { markCompanySaved } from "../services/setupChecklist";
 import { testEmailConnection, updateEmailSettings } from "../services/emailManager";
@@ -605,13 +608,23 @@ describe("settings router: esecuzione e ripristino del backup", () => {
         vi.clearAllMocks();
     });
 
-    it("un backup lanciato a mano risponde 201 ed è registrato come manuale", async () => {
-        vi.mocked(runBackupNow).mockResolvedValue({ message: "Dump completato con successo" } as never);
+    it("un backup lanciato a mano parte in background e risponde subito 202", async () => {
+        vi.mocked(startBackupRun).mockResolvedValue({ id: 1, status: "running", phase: "export" } as never);
 
         const response = await request(buildApp(true)).post("/api/settings/backup/run");
 
-        expect(response.status).toBe(201);
-        expect(runBackupNow).toHaveBeenCalledWith("manual");
+        expect(response.status).toBe(202);
+        expect(response.body).toMatchObject({ id: 1, status: "running" });
+        expect(startBackupRun).toHaveBeenCalledOnce();
+    });
+
+    it("restituisce a che fase è il backup in corso", async () => {
+        vi.mocked(getBackupRun).mockReturnValue({ id: 1, status: "running", phase: "smb" } as never);
+
+        const response = await request(buildApp(true)).get("/api/settings/backup/run");
+
+        expect(response.status).toBe(200);
+        expect(response.body).toEqual({ run: { id: 1, status: "running", phase: "smb" } });
     });
 
     it("ripristina un backup esistente passando la chiave incollata", async () => {

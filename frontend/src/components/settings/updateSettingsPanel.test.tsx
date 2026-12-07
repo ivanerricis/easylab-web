@@ -173,9 +173,11 @@ describe("UpdateSettingsPanel", () => {
             lastUpdateAt: "2026-09-11T09:00:00.000Z",
         });
         await nextPoll();
-        expect(toast.success).toHaveBeenCalledWith("Aggiornamento completato. Ricarico la pagina...");
+        // L'esito resta nella finestra con il conto alla rovescia, poi la pagina si ricarica.
+        expect(screen.getByRole("alert")).toHaveTextContent("Ricarico la pagina tra 3 s");
+        expect(reload).not.toHaveBeenCalled();
 
-        await nextPoll(1500);
+        await nextPoll(3000);
         expect(reload).toHaveBeenCalled();
     });
 
@@ -221,10 +223,12 @@ describe("UpdateSettingsPanel", () => {
         });
         await nextPoll();
 
-        // Durante il conto alla rovescia le spunte restano a schermo, ma è ancora bloccato.
-        expect(dispatchBeforeUnload().defaultPrevented).toBe(true);
+        // Durante il conto alla rovescia l'aggiornamento è finito: non c'è più niente da
+        // interrompere, e il ricaricamento non va bloccato.
+        expect(screen.getByRole("alert")).toHaveTextContent("Ricarico la pagina tra");
+        expect(dispatchBeforeUnload().defaultPrevented).toBe(false);
 
-        await nextPoll(1500);
+        await nextPoll(3000);
         expect(reload).toHaveBeenCalled();
         expect(wasBlockedWhenReloadFired).toBe(false);
     });
@@ -249,9 +253,11 @@ describe("UpdateSettingsPanel", () => {
             lastUpdateAt: "2026-09-11T09:00:00.000Z",
         });
         await nextPoll();
-        expect(toast.success).toHaveBeenCalledWith("Aggiornamento completato. Ricarico la pagina...");
+        // L'esito resta nella finestra con il conto alla rovescia, poi la pagina si ricarica.
+        expect(screen.getByRole("alert")).toHaveTextContent("Ricarico la pagina tra 3 s");
+        expect(reload).not.toHaveBeenCalled();
 
-        await nextPoll(1500);
+        await nextPoll(3000);
         expect(reload).toHaveBeenCalled();
     });
 
@@ -290,19 +296,16 @@ describe("UpdateSettingsPanel", () => {
         });
         await nextPoll();
 
-        // Bug osservato: a operazione riuscita l'ultima fase restava segnata come "ancora in
-        // corso" durante l'attesa prima del reload, invece di spuntarsi come le altre.
-        expect(within(overlay).getByText("Pulizia delle immagini vecchie").closest("li")).toHaveAttribute(
-            "data-status",
-            "done"
-        );
+        // A operazione riuscita nessuna fase resta "ancora in corso" durante l'attesa prima del
+        // reload: la finestra mostra l'esito.
+        expect(overlay).toHaveTextContent(/Aggiornat(o alla|ento completato)/);
         expect(overlay.querySelector('[aria-current="step"]')).not.toBeInTheDocument();
 
-        await nextPoll(1500);
+        await nextPoll(3000);
         expect(reload).toHaveBeenCalled();
     });
 
-    it("se l'aggiornamento fallisce lo dice e sblocca la pagina", async () => {
+    it("se l'aggiornamento fallisce lo dice nella finestra, che si chiude con Chiudi", async () => {
         api.runUpdateNow.mockResolvedValue(status);
         await renderPanel();
 
@@ -317,9 +320,14 @@ describe("UpdateSettingsPanel", () => {
         });
         await nextPoll();
 
-        expect(toast.error).toHaveBeenCalledWith("docker compose build fallito");
-        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        // L'errore resta a schermo finché non si chiude: un toast spariva prima di leggerlo.
+        const overlay = screen.getByRole("alert");
+        expect(overlay).toHaveTextContent("Aggiornamento non riuscito");
+        expect(overlay).toHaveTextContent("docker compose build fallito");
         expect(reload).not.toHaveBeenCalled();
+
+        await click(within(overlay).getByRole("button", { name: "Chiudi" }));
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 });
 

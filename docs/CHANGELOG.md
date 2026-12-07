@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-07 — Lo stesso collaboratore su più account](changelog/2026-12.md#2026-12-07-lo-stesso-collaboratore-su-piu-account)
 - [2026-12-07 — Account collegato al collaboratore e preferenze sul server](changelog/2026-12.md#2026-12-07-account-collegato-al-collaboratore-e-preferenze-sul-server)
 - [2026-12-07 — Installare senza Cloudflare: reverse proxy tuo o Caddy incluso](changelog/2026-12.md#2026-12-07-installare-senza-cloudflare-reverse-proxy-tuo-o-caddy-incluso)
 - [2026-12-07 — Immagine del backend su Alpine 3.24 fissata](changelog/2026-12.md#2026-12-07-immagine-del-backend-su-alpine-324-fissata)

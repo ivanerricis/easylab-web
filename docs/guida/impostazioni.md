@@ -41,7 +41,7 @@ Per tutti: attivare o disattivare la **verifica in due passaggi**, **rigenerare 
 - **Nuovo utente**: scrivi il nome utente. L'app genera una **password** e te la mostra **una volta sola**: copiala e consegnala alla persona. Alla prima entrata dovrà cambiarla.
 - Accanto a ogni nome vedi dei bollini: **tu** (sei tu), **admin**, **2FA** (ha la verifica in due passaggi), **disabilitato**.
 - **Sessioni** mostra dove quella persona è collegata.
-- **Collaboratore** collega l'account al collaboratore che è la stessa persona (**Nessuno** lo scollega). Serve per **I miei interventi** e per compilare in anticipo il collaboratore dei nuovi interventi. Un collaboratore può essere collegato a **un solo** account: se è già di un altro, l'app lo dice e non cambia niente. Se il collaboratore viene eliminato, il collegamento si scioglie da solo.
+- **Collaboratore** collega l'account al collaboratore che è la stessa persona (**Nessuno** lo scollega). Serve per **I miei interventi** e per compilare in anticipo il collaboratore dei nuovi interventi. Lo stesso collaboratore può essere collegato a **più account** (per esempio al tuo account personale e ad admin): ognuno vede gli stessi «miei interventi». Se il collaboratore viene eliminato, il collegamento si scioglie da solo.
 - Il menu **…** di ogni utente permette di **rigenerare la password** (per chi l'ha dimenticata), **disabilitare** l'account senza cancellarlo, **disattivare la 2FA** (per chi ha perso telefono e codici) ed **eliminare** l'utente. Sul tuo stesso account non puoi rigenerare la password, disabilitarti o eliminarti: per cambiare la tua password usa **Cambia password** dal pulsante account.
 
 !!! warning "Un utente che lascia il laboratorio"

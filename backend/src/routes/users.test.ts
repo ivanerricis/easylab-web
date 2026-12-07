@@ -263,20 +263,15 @@ describe("PUT /api/users/:id/collaborator", () => {
         expect(response.status).toBe(404);
     });
 
-    it("traduce l'unicità violata in 409 e il collaboratore inesistente in 400", async () => {
+    it("traduce il collaboratore inesistente in 400", async () => {
         const pgError = (code: string, constraint: string, message = "") =>
             Object.assign(new Error(message), { code, constraint });
-
-        vi.mocked(setUserCollaborator).mockRejectedValueOnce(pgError("23505", "user_collaborator_id_unique"));
-        const duplicate = await request(buildApp()).put("/api/users/2/collaborator").send({ collaboratorId: 5 });
 
         vi.mocked(setUserCollaborator).mockRejectedValueOnce(
             pgError("23503", "user_collaborator_id_collaborator_id_fk", "insert or update on table")
         );
         const missing = await request(buildApp()).put("/api/users/2/collaborator").send({ collaboratorId: 999 });
 
-        expect(duplicate.status).toBe(409);
-        expect(duplicate.body.message).toBe("Collaboratore già collegato a un altro utente");
         expect(missing.status).toBe(400);
         expect(missing.body.message).toBe("Il collaboratore selezionato non esiste.");
     });

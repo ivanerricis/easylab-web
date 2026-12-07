@@ -178,15 +178,15 @@ describe("UsersSettingsSection", () => {
             });
         });
 
-        it("con un collaboratore già collegato a un altro account avvisa e non cambia niente", async () => {
-            api.setUserCollaborator.mockRejectedValue(new Error("Collaboratore già collegato a un altro utente"));
+        it("se il server rifiuta il collegamento avvisa e non cambia niente", async () => {
+            api.setUserCollaborator.mockRejectedValue(new Error("Il collaboratore selezionato non esiste."));
             renderWithUser(<UsersSettingsSection />);
             await within(await screen.findByRole("table")).findByText("luigi");
 
             await chooseCollaborator("luigi", "Anna Bianchi");
 
             await waitFor(() => {
-                expect(toast.error).toHaveBeenCalledWith("Collaboratore già collegato a un altro utente");
+                expect(toast.error).toHaveBeenCalledWith("Il collaboratore selezionato non esiste.");
             });
             expect(within(rowOf("luigi")).getByRole("combobox", { name: "Collaboratore di luigi" })).toHaveTextContent(
                 "Nessuno"

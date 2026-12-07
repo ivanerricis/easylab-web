@@ -114,6 +114,14 @@ export const userActionLogger = (request: Request, _response: Response, next: Ne
     }
 
     const normalizedPath = request.originalUrl.split("?")[0];
+
+    // Il salvataggio automatico delle preferenze dell'interfaccia parte a ogni scelta (tema,
+    // larghezza di una colonna...): nel registro delle azioni sarebbe rumore, non un'azione.
+    if (request.method === "PATCH" && normalizedPath === "/api/auth/preferences") {
+        next();
+        return;
+    }
+
     const specificLabel = findActionLabel(request.method, normalizedPath);
 
     // Le GET si registrano solo quando hanno un'etichetta dedicata (i download sensibili

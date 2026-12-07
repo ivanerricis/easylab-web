@@ -31,6 +31,7 @@ export const user = {
     isAdmin: false,
     twoFactorEnabled: false,
     twoFactorSetupRequired: false,
+    collaboratorId: null,
 };
 
 /** La forma delle risposte paginate; senza `page` fra i parametri il backend risponde con l'array. */
@@ -41,6 +42,11 @@ const listOrPage = (url: URL, items: unknown[]) =>
 
 const defaultHandlers = (loggedIn: boolean): Record<string, ApiHandler> => ({
     "GET /api/auth/me": () => (loggedIn ? user : new ApiResponse(401, { message: "Autenticazione richiesta" })),
+    // Nessuna preferenza salvata sul server: valgono quelle del browser (vedi preferencesSync).
+    "GET /api/auth/preferences": () => ({ preferences: {} }),
+    "PATCH /api/auth/preferences": ({ body }) => ({
+        preferences: (body as { set?: Record<string, string> } | undefined)?.set ?? {},
+    }),
     "GET /api/settings/update-state": () => ({ state: "idle" }),
     "GET /api/notifications": () => [],
     "GET /api/settings/company": () => ({ name: "Laboratorio Prova", email: "", address: "", phone: "" }),

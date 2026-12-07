@@ -32,6 +32,30 @@ describe("userActionLogger", () => {
         vi.clearAllMocks();
     });
 
+    it("non registra il salvataggio automatico delle preferenze, ma sì le altre PATCH", async () => {
+        const preferences = createResponse(200);
+        userActionLogger(
+            createRequest("PATCH", "/api/auth/preferences", { username: "mario" }),
+            preferences,
+            vi.fn() as NextFunction
+        );
+        preferences.emit("finish");
+        await flushMicrotasks();
+
+        expect(appendUserActionLog).not.toHaveBeenCalled();
+
+        const other = createResponse(200);
+        userActionLogger(
+            createRequest("PATCH", "/api/devices/3", { username: "mario" }),
+            other,
+            vi.fn() as NextFunction
+        );
+        other.emit("finish");
+        await flushMicrotasks();
+
+        expect(appendUserActionLog).toHaveBeenCalledOnce();
+    });
+
     it("registra una POST riuscita con verbo 'creato'", async () => {
         const res = createResponse(201);
 

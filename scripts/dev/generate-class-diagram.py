@@ -404,9 +404,11 @@ cls("user", "User", C4, 40, [
     "+ totp_confirmed_at: datetime",
     "+ totp_last_step: int",
     "+ known_device_labels: text",
+    "+ collaborator_id: int UQ FK {→ Collaborator, SET NULL}",
+    "+ preferences: jsonb [1]",
     "+ created_at: datetime [1]",
     "+ updated_at: datetime",
-], color=AUTH)
+], color=AUTH, new_rows=(9, 10))
 cls("session", "Session", C5, 40, [
     "+ token_hash: text PK",
     "+ user_id: int FK [1]",
@@ -482,6 +484,7 @@ cells.append(
 edge("user", "right", "session", "left", 100, "1", "0..*", style=COMPOSITION)
 edge("user", "right", "userdevice", "left", 290, "1", "0..*", style=COMPOSITION)
 edge("user", "bottom", "recovery", "top", mid("user"), "1", "0..*", style=COMPOSITION)
+edge("collaborator", "right", "user", "left", 260, "0..1", "0..1")
 
 # ================= Legenda =================
 legend = [("Tabella esistente", EXISTING), ("Nuovo (contratti)", NEW), ("Enumerazione", ENUM), ("Autenticazione / sistema", AUTH)]

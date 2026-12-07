@@ -24,6 +24,13 @@ export const enableUser = async (userId: number) => (await api.post<UserDto>(`/u
 export const disableUserTwoFactor = async (userId: number, password?: string) =>
     (await api.post<UserDto>(`/users/${userId}/disable-2fa`, password ? { password } : undefined)).data;
 
+/**
+ * Collega l'account a un collaboratore (o lo scollega con `null`). Un collaboratore ha al più un
+ * account: il server risponde 409 se è già di un altro.
+ */
+export const setUserCollaborator = async (userId: number, collaboratorId: number | null) =>
+    (await api.put<UserDto>(`/users/${userId}/collaborator`, { collaboratorId })).data;
+
 export const deleteUser = async (userId: number) => {
     await api.delete(`/users/${userId}`);
 };

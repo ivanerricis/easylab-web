@@ -26,6 +26,8 @@ import {
 } from "../middleware/requireAuth";
 import { getClientIp } from "../middleware/clientIp";
 import { isPasswordCompliant, passwordRequirementsMessage } from "../services/passwordPolicy";
+import { preferencesPatchSchema, type PreferencesPatch } from "../services/preferenceKeys";
+import { getUserPreferences, patchUserPreferences } from "../services/userPreferences";
 import { validate } from "./validation";
 
 const authRouter = Router();
@@ -152,6 +154,19 @@ authRouter.post("/logout", requireAuth, async (req, res) => {
 
 authRouter.get("/me", requireAuth, (req, res) => {
     res.json(req.user);
+});
+
+/**
+ * Le preferenze dell'interfaccia dell'utente (tema, tabelle, calendario...), uguali su ogni suo
+ * dispositivo. Solo `requireAuth`: sono di chi le chiede e nessuno può leggere o scrivere quelle
+ * di un altro (l'id viene sempre dalla sessione). Le chiavi ammesse sono in `preferenceKeys`.
+ */
+authRouter.get("/preferences", requireAuth, async (req, res) => {
+    res.json({ preferences: await getUserPreferences(req.user!.id) });
+});
+
+authRouter.patch("/preferences", requireAuth, validate({ body: preferencesPatchSchema }), async (req, res) => {
+    res.json({ preferences: await patchUserPreferences(req.user!.id, req.body as PreferencesPatch) });
 });
 
 authRouter.put("/password", requireAuth, validate({ body: passwordBodySchema }), async (req, res) => {

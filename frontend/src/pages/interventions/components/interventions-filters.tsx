@@ -1,6 +1,7 @@
 import DateRangeFilter from "@/components/filters/date-range-filter";
 import FilterSelect, { FILTERS_COMPACT_BREAKPOINT } from "@/components/filters/filter-select";
 import MobileFiltersSheet, { MobileFilterField } from "@/components/filters/mobile-filters-sheet";
+import MyInterventionsToggle from "@/components/filters/my-interventions-toggle";
 import RefreshButton from "@/components/refresh-button";
 import SearchInput from "@/components/search-input";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -29,6 +30,11 @@ type InterventionsFiltersProps = {
     dateTo: string | undefined;
     onDateToChange: (value: string | undefined) => void;
     onClearDates: () => void;
+    /** Il collaboratore collegato all'account di chi guarda; `null` se non c'è, e il filtro non si offre. */
+    myCollaboratorId: number | null;
+    /** Il collaboratore per cui la lista è filtrata (dall'indirizzo): è «I miei interventi» se è `myCollaboratorId`. */
+    collaboratorId: number | undefined;
+    onCollaboratorIdChange: (value: number | undefined) => void;
     onRefresh: () => void | Promise<unknown>;
     isRefreshing?: boolean;
     /** Il menu "Colonne", in fondo alla riga dei filtri. */
@@ -58,14 +64,29 @@ const InterventionsFilters = ({
     dateTo,
     onDateToChange,
     onClearDates,
+    myCollaboratorId,
+    collaboratorId,
+    onCollaboratorIdChange,
     onRefresh,
     isRefreshing,
     columnsMenu,
 }: InterventionsFiltersProps) => {
     const isMobile = useIsMobile(FILTERS_COMPACT_BREAKPOINT);
-    const activeFilters = [statusFilter !== "all", typeFilter !== "all", Boolean(dateFrom || dateTo)].filter(
-        Boolean
-    ).length;
+    const activeFilters = [
+        statusFilter !== "all",
+        typeFilter !== "all",
+        Boolean(dateFrom || dateTo),
+        collaboratorId !== undefined,
+    ].filter(Boolean).length;
+
+    const myInterventionsToggle = (className?: string) =>
+        myCollaboratorId === null ? null : (
+            <MyInterventionsToggle
+                className={className}
+                pressed={collaboratorId === myCollaboratorId}
+                onPressedChange={(pressed) => onCollaboratorIdChange(pressed ? myCollaboratorId : undefined)}
+            />
+        );
 
     const statusControl = (variant?: "sheet") => (
         <FilterSelect
@@ -114,6 +135,11 @@ const InterventionsFilters = ({
                     <MobileFiltersSheet activeCount={activeFilters}>
                         <MobileFilterField label="Stato">{statusControl("sheet")}</MobileFilterField>
                         <MobileFilterField label="Tipo">{typeControl("sheet")}</MobileFilterField>
+                        {myCollaboratorId === null ? null : (
+                            <MobileFilterField label="Collaboratore">
+                                {myInterventionsToggle("w-full")}
+                            </MobileFilterField>
+                        )}
                         <MobileFilterField label="Ordina per">{sortControl("sheet")}</MobileFilterField>
                         <DateRangeFilter
                             layout="stacked"
@@ -132,6 +158,7 @@ const InterventionsFilters = ({
                     {statusControl()}
                     {typeControl()}
                     {sortControl()}
+                    {myInterventionsToggle()}
 
                     {/* Date e "Colonne" vanno a capo insieme, e il gruppo si allarga fino al bordo
                         destro con "Colonne" in fondo (`ml-auto`). Prima erano due voci qualunque

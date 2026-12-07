@@ -15,6 +15,16 @@ vi.mock("@/lib/api", () => ({
     verifyTwoFactorLogin: (...args: unknown[]) => verifyTwoFactorLogin(...args),
 }));
 
+const hydratePreferences = vi.fn();
+const flushPreferences = vi.fn();
+const disablePreferencesSync = vi.fn();
+
+vi.mock("@/lib/preferencesSync", () => ({
+    hydratePreferences: (...args: unknown[]) => hydratePreferences(...args),
+    flushPreferences: (...args: unknown[]) => flushPreferences(...args),
+    disablePreferencesSync: (...args: unknown[]) => disablePreferencesSync(...args),
+}));
+
 const setUnauthorizedHandler = vi.fn();
 
 vi.mock("@/lib/api/client", () => ({
@@ -34,6 +44,7 @@ const user = {
     isAdmin: false,
     twoFactorEnabled: false,
     twoFactorSetupRequired: false,
+    collaboratorId: null,
 };
 
 /**
@@ -76,6 +87,67 @@ const renderProvider = async () => {
 
 beforeEach(() => {
     vi.clearAllMocks();
+    hydratePreferences.mockResolvedValue(undefined);
+    flushPreferences.mockResolvedValue(undefined);
+});
+
+describe("AuthProvider: preferenze sul server", () => {
+    it("le legge prima di mostrare l'utente, all'avvio", async () => {
+        getMe.mockResolvedValue(user);
+        let userWasVisible = false;
+        hydratePreferences.mockImplementation(async () => {
+            userWasVisible = screen.queryByText("mario") !== null;
+        });
+
+        await renderProvider();
+
+        expect(hydratePreferences).toHaveBeenCalledWith(user.id);
+        expect(userWasVisible).toBe(false);
+        expect(screen.getByText("mario")).toBeInTheDocument();
+    });
+
+    it("le legge anche dopo il login, e dopo il secondo fattore", async () => {
+        getMe.mockRejectedValue(unauthorizedError());
+        login.mockResolvedValue({ status: "authenticated", user });
+        verifyTwoFactorLogin.mockResolvedValue({ ...user, id: 9 });
+        await renderProvider();
+
+        await act(async () => {
+            await auth().login("mario", "segreta1!");
+        });
+        expect(hydratePreferences).toHaveBeenLastCalledWith(user.id);
+
+        await act(async () => {
+            await auth().completeTwoFactorLogin("abc", "123456");
+        });
+        expect(hydratePreferences).toHaveBeenLastCalledWith(9);
+    });
+
+    it("non le legge se il login chiede ancora il secondo fattore", async () => {
+        getMe.mockRejectedValue(unauthorizedError());
+        login.mockResolvedValue({ status: "twoFactorRequired", challengeId: "abc" });
+        await renderProvider();
+
+        await act(async () => {
+            await auth().login("mario", "segreta1!");
+        });
+
+        expect(hydratePreferences).not.toHaveBeenCalled();
+    });
+
+    it("al logout manda le ultime scelte in coda e spegne la sincronizzazione", async () => {
+        getMe.mockResolvedValue(user);
+        logout.mockResolvedValue(undefined);
+        await renderProvider();
+
+        await act(async () => {
+            await auth().logout();
+        });
+
+        expect(flushPreferences).toHaveBeenCalledOnce();
+        expect(disablePreferencesSync).toHaveBeenCalledOnce();
+        expect(screen.getByText("anonimo")).toBeInTheDocument();
+    });
 });
 
 describe("AuthProvider", () => {

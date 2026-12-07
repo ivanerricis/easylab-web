@@ -24,6 +24,7 @@ const admin: UserDto = {
     isAdmin: true,
     twoFactorEnabled: true,
     twoFactorSetupRequired: false,
+    collaboratorId: null,
 };
 
 /** Un contesto vero (con stato), come quello dell'app: la legenda e i pallini lo leggono insieme. */

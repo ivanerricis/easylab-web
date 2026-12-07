@@ -12,6 +12,7 @@ import {
 } from "@/components/dialogs/intervention-form-fields";
 import StepProgress from "@/components/dialogs/step-progress";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useAuth } from "@/components/use-auth";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import InputWithAdd from "@/components/inputWithAdd";
@@ -118,13 +119,22 @@ const stepOfField = (field: FieldKey) => interventionSteps.findIndex((step) => s
  * Il modulo come si presenta all'apertura. Nella quasi totalità dei casi l'intervento è di oggi;
  * resta comunque modificabile, e `initialDate` (slot cliccato nel calendario) ha la precedenza.
  */
-const buildEmptyFormValues = (initialDate?: string, initialCustomerOption = ""): FormValues => ({
+const buildEmptyFormValues = (
+    initialDate?: string,
+    initialCustomerOption = "",
+    defaultCollaboratorId = ""
+): FormValues => ({
     ...emptyInterventionFormState(initialDate ?? getTodayDateString()),
     customer: initialCustomerOption,
+    // Il collaboratore collegato all'account di chi crea: è nei valori di partenza e non una modifica
+    // dell'utente, quindi chiudere subito il dialogo non chiede di buttare niente.
+    collaboratorId: defaultCollaboratorId,
 });
 
 const CreateInterventionDialog = ({ open, onOpenChange, onSubmit, initialDate, initialCustomer = null }: Props) => {
-    const [formValues, setFormValues] = useState(() => buildEmptyFormValues());
+    const { user } = useAuth();
+    const defaultCollaboratorId = user?.collaboratorId != null ? String(user.collaboratorId) : "";
+    const [formValues, setFormValues] = useState(() => buildEmptyFormValues(undefined, "", defaultCollaboratorId));
     // Una copia di com'era il modulo all'apertura, non una costante: la data di partenza
     // cambia con lo slot del calendario (e con il giorno, se la pagina resta aperta a lungo).
     const [initialFormValues, setInitialFormValues] = useState(formValues);
@@ -237,7 +247,7 @@ const CreateInterventionDialog = ({ open, onOpenChange, onSubmit, initialDate, i
         startTransition(() => {
             setErrors({});
             setStep(0);
-            const emptyFormValues = buildEmptyFormValues(initialDate, initialCustomerOption);
+            const emptyFormValues = buildEmptyFormValues(initialDate, initialCustomerOption, defaultCollaboratorId);
             setFormValues(emptyFormValues);
             setInitialFormValues(emptyFormValues);
             setAutoContractId(null);
@@ -255,7 +265,7 @@ const CreateInterventionDialog = ({ open, onOpenChange, onSubmit, initialDate, i
         };
 
         void loadCollaborators();
-    }, [open, initialDate, initialCustomerId, initialCustomerOption]);
+    }, [open, initialDate, initialCustomerId, initialCustomerOption, defaultCollaboratorId]);
 
     const searchCustomers = useCallback(async (query: string, signal: AbortSignal) => {
         const customers = await listCustomers({ pageSize: 8, search: query || undefined, signal });

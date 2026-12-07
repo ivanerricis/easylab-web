@@ -53,6 +53,11 @@ const FK_MESSAGES: Record<string, { onDeleteParent: string; onInvalidReference: 
         onDeleteParent: "Impossibile eliminare il guasto: è ancora associato a uno o più report.",
         onInvalidReference: "Il guasto selezionato non esiste.",
     },
+    // SET NULL verso `collaborator`: non respinge mai un'eliminazione, resta il collaboratore inesistente.
+    user_collaborator_id_collaborator_id_fk: {
+        onDeleteParent: "Impossibile eliminare il collaboratore: è collegato a un utente.",
+        onInvalidReference: "Il collaboratore selezionato non esiste.",
+    },
     report_collaborator_id_collaborator_id_fk: {
         onDeleteParent: "Impossibile eliminare il collaboratore: è ancora associato a uno o più report.",
         onInvalidReference: "Il collaboratore selezionato non esiste.",
@@ -136,6 +141,7 @@ const FK_MESSAGES: Record<string, { onDeleteParent: string; onInvalidReference: 
 // a chi usa l'app. Il dettaglio resta nel registro lato server, tramite `apiErrorMessage`.
 const UNIQUE_MESSAGES: Record<string, string> = {
     user_username_unique: "Esiste già un utente con questo nome.",
+    user_collaborator_id_unique: "Collaboratore già collegato a un altro utente",
     device_name_lower_idx: "Esiste già un dispositivo con questo nome.",
     issue_description_lower_idx: "Esiste già un guasto con questa descrizione.",
     technician_vat_number_unique: "Esiste già un tecnico con questa partita IVA.",

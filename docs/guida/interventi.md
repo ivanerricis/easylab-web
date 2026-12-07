@@ -23,11 +23,13 @@ Il colore dell'ID dice lo stato, uno per ogni colore, e sotto l'elenco una **leg
 | **Grigio** | **Non dovuto** | Chiuso senza niente da incassare. |
 | **Viola** | **Completato (contratto)** | Chiuso e coperto da un contratto di assistenza: non si paga a parte. |
 
+Se il tuo account è collegato a un collaboratore (lo fa l'amministratore in [Impostazioni → Utenti](impostazioni.md#utenti)), accanto ai filtri c'è **I miei interventi**: mostra solo quelli assegnati a te. Su telefono sta nel pannello **Filtri**. Il filtro resta nell'indirizzo della pagina, come gli altri.
+
 Gli interventi di oggi compaiono anche nelle [notifiche](muoversi.md#le-notifiche) e nel [calendario](dashboard.md#il-calendario-degli-interventi).
 
 ## Creare un intervento
 
-Premi **Crea nuovo intervento** nell'elenco o **Nuovo intervento** nella dashboard (oppure ++n++ / ++i++). Dal calendario puoi anche fare **doppio clic su un giorno**: la data è già compilata.
+Premi **Crea nuovo intervento** nell'elenco o **Nuovo intervento** nella dashboard (oppure ++n++ / ++i++). Se il tuo account è collegato a un collaboratore, il campo **Collaboratore** è già compilato con il tuo nome (puoi cambiarlo). Dal calendario puoi anche fare **doppio clic su un giorno**: la data è già compilata.
 
 ![La finestra Nuovo intervento, di default una consegna di materiale](img/intervention-new.png)
 

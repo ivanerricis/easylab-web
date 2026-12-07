@@ -420,6 +420,19 @@ export const applyPreference = <Name extends AppearancePreferenceName>(
     definition.apply(value);
 };
 
+/**
+ * Applica a `<html>` tutte le preferenze d'aspetto salvate. Gira all'avvio e dopo che le
+ * preferenze del server sono arrivate nel browser (`easylab:prefs-hydrated`), perché il tema
+ * dell'account che accede può non essere quello che il browser aveva.
+ */
+export const applyStoredAppearance = () => {
+    applyPreference("accent", getStoredPreference("accent"));
+    applyPreference("rowIntensity", getStoredPreference("rowIntensity"));
+    applyPreference("density", getStoredPreference("density"));
+    applyPreference("fontSize", getStoredPreference("fontSize"));
+    applyPreference("radius", getStoredPreference("radius"));
+};
+
 const parseTableRowsPerPage = (rawValue: string | null): TableRowsPerPageKey | null => {
     const storedValue = Number(rawValue);
 

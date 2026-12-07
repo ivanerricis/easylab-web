@@ -35,6 +35,14 @@ import { prefetchEditInterventionDialog, useInterventionRowActions } from "@/hoo
 import { lazyWithPrefetch, useHasBeenOpen, usePrefetchWhenIdle } from "@/lib/lazyDialog";
 import { entityPaths } from "@/lib/entityPaths";
 import { useCreateInterventionFlow } from "@/hooks/useCreateEntityFlow";
+import { useAuth } from "@/components/use-auth";
+
+/** Il collaboratore per cui filtrare, dall'indirizzo: solo un id intero positivo, il resto vale «nessuno». */
+const readCollaboratorParam = (searchParams: URLSearchParams) => {
+    const value = Number(searchParams.get("collaborator"));
+
+    return Number.isInteger(value) && value > 0 ? value : undefined;
+};
 
 const statusFilters: InterventionStatusFilter[] = ["all", ...allInterventionStates, "completed"];
 /**
@@ -55,6 +63,7 @@ const sortOptionValues = interventionSortOptions.map((option) => option.value);
 
 const InterventionsPage = () => {
     const navigate = useNavigate();
+    const { user } = useAuth();
     const { searchParams, updateParams, currentPage, setCurrentPage, resetPage } = useListUrlState();
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
     usePageShortcut("n", () => setIsCreateDialogOpen(true));
@@ -75,6 +84,9 @@ const InterventionsPage = () => {
     );
     const dateFrom = readDateParam(searchParams, listUrlParams.dateFrom);
     const dateTo = readDateParam(searchParams, listUrlParams.dateTo);
+    // «I miei interventi» scrive qui l'id del collaboratore dell'account: nell'indirizzo come gli altri
+    // filtri, quindi sopravvive a «Indietro» e si può mandare come link.
+    const collaboratorId = readCollaboratorParam(searchParams);
     const committedSearchText = searchParams.get(listUrlParams.search) ?? "";
     const [searchText, setSearchText] = useUrlSearchText(committedSearchText, (value) =>
         updateParams({ [listUrlParams.search]: value })
@@ -107,6 +119,7 @@ const InterventionsPage = () => {
         sortOption,
         dateFrom,
         dateTo,
+        collaboratorId,
         currentPage: fetchPage,
         pageSize: fetchPageSize,
         onPageOutOfRange: setCurrentPage,
@@ -188,6 +201,11 @@ const InterventionsPage = () => {
                     dateTo={dateTo}
                     onDateToChange={(value) => updateParams({ [listUrlParams.dateTo]: value })}
                     onClearDates={() => updateParams({ [listUrlParams.dateFrom]: null, [listUrlParams.dateTo]: null })}
+                    myCollaboratorId={user?.collaboratorId ?? null}
+                    collaboratorId={collaboratorId}
+                    onCollaboratorIdChange={(value) =>
+                        updateParams({ collaborator: value === undefined ? null : String(value) })
+                    }
                     columnsMenu={
                         <ColumnVisibilityMenu
                             columns={orderedColumns}
@@ -219,7 +237,11 @@ const InterventionsPage = () => {
                             onRetry={() => void loadInterventions()}
                             searchText={committedSearchText}
                             hasActiveFilters={
-                                statusFilter !== "all" || typeFilter !== "all" || dateFrom != null || dateTo != null
+                                statusFilter !== "all" ||
+                                typeFilter !== "all" ||
+                                dateFrom != null ||
+                                dateTo != null ||
+                                collaboratorId !== undefined
                             }
                             onOpenIntervention={handleOpenIntervention}
                             getRowActions={getRowActions}

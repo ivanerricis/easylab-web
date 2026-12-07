@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { applyPreference, getStoredPreference } from "@/lib/theme";
+import { applyStoredAppearance } from "@/lib/theme";
+import { preferencesHydratedEvent } from "@/lib/preferencesSync";
 import { safeStorage } from "@/lib/safeStorage";
 import { ThemeProviderContext, type Theme } from "@/components/theme-provider-context";
 
@@ -32,11 +33,7 @@ export function ThemeProvider({
 
         applyTheme();
 
-        applyPreference("accent", getStoredPreference("accent"));
-        applyPreference("rowIntensity", getStoredPreference("rowIntensity"));
-        applyPreference("density", getStoredPreference("density"));
-        applyPreference("fontSize", getStoredPreference("fontSize"));
-        applyPreference("radius", getStoredPreference("radius"));
+        applyStoredAppearance();
 
         // Con "system" il tema segue il sistema operativo anche a pagina aperta (tramonto,
         // tema automatico di Windows/macOS): prima si leggeva una volta sola al montaggio.
@@ -64,6 +61,19 @@ export function ThemeProvider({
         window.addEventListener("storage", onStorage);
 
         return () => window.removeEventListener("storage", onStorage);
+    }, [storageKey, defaultTheme]);
+
+    useEffect(() => {
+        // Le preferenze del server sono appena arrivate nel browser (accesso): il tema si rilegge e
+        // colori, densità e raggio si riapplicano, anche se il tema in sé non è cambiato.
+        const onHydrated = () => {
+            setTheme((safeStorage.get(storageKey) as Theme) || defaultTheme);
+            applyStoredAppearance();
+        };
+
+        window.addEventListener(preferencesHydratedEvent, onHydrated);
+
+        return () => window.removeEventListener(preferencesHydratedEvent, onHydrated);
     }, [storageKey, defaultTheme]);
 
     const value = {

@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/dialog";
 import TableActionButton from "@/components/table-action-button";
 import { lazy, Suspense, useCallback, useMemo, useState } from "react";
+import { useAuth } from "@/components/use-auth";
 
 const InterventionsCalendar = lazy(() => import("@/pages/calendar/components/interventions-calendar"));
 
@@ -93,6 +94,9 @@ const DashboardPage = () => {
     // Confrontare i due estremi evita di rilanciare la richiesta quando il calendario
     // ripete lo stesso intervallo (lo fa a ogni ridisegno).
     const [calendarRange, setCalendarRange] = useState<CalendarRange | null>(null);
+    const { user } = useAuth();
+    // «I miei interventi» nel calendario: vale solo con un collaboratore collegato all'account.
+    const [onlyMine, setOnlyMine] = useState(false);
     const handleCalendarRangeChange = useCallback((nextRange: CalendarRange) => {
         setCalendarRange((previous) =>
             previous && previous.from === nextRange.from && previous.to === nextRange.to ? previous : nextRange
@@ -103,7 +107,7 @@ const DashboardPage = () => {
         isLoading: isCalendarLoading,
         isInitialLoading: isCalendarInitialLoading,
         loadEvents: loadCalendarEvents,
-    } = useCalendarInterventions(calendarRange);
+    } = useCalendarInterventions(calendarRange, onlyMine ? (user?.collaboratorId ?? undefined) : undefined);
     // Contatori, incassi e mese scelto: stato e caricamenti stanno in `useDashboardStats`, con
     // il perché di ogni dettaglio (id della richiesta, annullamento, ritorno dell'etichetta).
     const {
@@ -491,6 +495,9 @@ const DashboardPage = () => {
                     isInitialLoading={isCalendarInitialLoading}
                     onCreateIntervention={handleCreateIntervention}
                     onRangeChange={handleCalendarRangeChange}
+                    canFilterMine={user?.collaboratorId != null}
+                    onlyMine={onlyMine}
+                    onOnlyMineChange={setOnlyMine}
                 />
             </Suspense>
 

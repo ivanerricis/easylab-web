@@ -26,6 +26,13 @@ vi.mock("@/lib/api", async () => {
     };
 });
 
+// Le preferenze sul server hanno i loro test (`preferencesSync.test.ts`): qui niente rete.
+vi.mock("@/lib/preferencesSync", () => ({
+    hydratePreferences: vi.fn().mockResolvedValue(undefined),
+    flushPreferences: vi.fn().mockResolvedValue(undefined),
+    disablePreferencesSync: vi.fn(),
+}));
+
 import { AxiosError, AxiosHeaders } from "axios";
 import { AuthProvider } from "@/components/auth-provider";
 import LoginPage from "./LoginPage";

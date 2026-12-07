@@ -11,6 +11,8 @@ export type UserDto = {
     twoFactorEnabled: boolean;
     /** Deciso dal server (oggi: admin senza 2FA). Finché è vero l'app mostra solo la configurazione. */
     twoFactorSetupRequired: boolean;
+    /** Il collaboratore che è la stessa persona di questo account ("I miei interventi"); `null` se non collegato. */
+    collaboratorId: number | null;
 };
 
 /**
@@ -69,3 +71,10 @@ export const setOwnDeviceName = async (name: string | null) => {
 export const revokeOwnSession = async (sessionId: string) => {
     await api.delete(`/auth/sessions/${encodeURIComponent(sessionId)}`);
 };
+
+/** Le preferenze dell'interfaccia di chi è collegato: chiave di localStorage -> valore (vedi `preferencesSync`). */
+export const getOwnPreferences = async () =>
+    (await api.get<{ preferences: Record<string, string> }>("/auth/preferences")).data.preferences;
+
+export const patchOwnPreferences = async (changes: { set?: Record<string, string>; remove?: string[] }) =>
+    (await api.patch<{ preferences: Record<string, string> }>("/auth/preferences", changes)).data.preferences;

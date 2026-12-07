@@ -12,16 +12,6 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
 
 **Interfaccia**
 - [Fatture come oggetto a sé](#fatture-come-oggetto-a-se): tabella delle fatture e pagina «Fatture», dopo il numero condiviso del 2026-12-03.
-- **Collegare un utente a un collaboratore, e preferenze per utente sul server** (idea del
-  2026-12-04, decisa il 2026-12-07). Oggi l'app non sa quale persona del laboratorio è chi ha fatto
-  l'accesso. Il collegamento va al **collaboratore**, non al tecnico: il tecnico è un professionista
-  esterno che sta solo sui report, mentre gli interventi hanno il collaboratore. Una colonna
-  `collaborator_id` (facoltativa, unica) su `user`, scelta dall'admin nella gestione utenti, dà un
-  filtro «I miei interventi» in Interventi e nel calendario e il collaboratore già proposto nei nuovi
-  interventi; un account non collegato funziona come oggi. Insieme: aspetto e tema, tabelle
-  (colonne, larghezze, righe per pagina), scorciatoie, vista del calendario e gruppi della barra
-  laterale salvati per utente sul server invece che solo nel browser. Le notifiche chiuse restano nel
-  browser.
 - Rimandati dal PDF dei contratti (CHANGELOG del 2026-11-03):
   - **Invio per email del preventivo o del contratto da firmare.** Dal 2026-11-12 si invia al cliente
     il contratto firmato caricato a mano (CHANGELOG del 2026-11-12); il PDF generato, da far firmare,

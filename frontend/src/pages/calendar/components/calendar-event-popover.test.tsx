@@ -10,10 +10,10 @@ const intervention: InterventionCalendarEvent["resource"] = {
     type: "remote",
     description: "Configurata la stampante di rete",
     status: "completed",
-    paid: true,
+    settlement: "paid" as const,
     paymentMethod: "cash" as const,
-    toInvoice: false,
-    invoiced: false,
+    invoiceNumber: null,
+    invoiceDate: null,
     interventionDate: "2026-09-14",
     startTime: "09:00:00",
     endTime: "10:30:00",
@@ -53,13 +53,13 @@ const anchor = () => screen.getByRole("button", { name: /^Mario Rossi, / });
 describe("getEventAccessibleLabel", () => {
     it("dice cliente, tipo, giorno, orario e stato", () => {
         expect(getEventAccessibleLabel(calendarEvent())).toBe(
-            "Mario Rossi, Intervento da remoto, lunedì 14 settembre dalle 09:00 alle 10:30, Completato"
+            "Mario Rossi, Intervento da remoto, lunedì 14 settembre dalle 09:00 alle 10:30, Pagato"
         );
     });
 
     it("per una consegna senza orario lo dice", () => {
         expect(getEventAccessibleLabel({ ...calendarEvent(), allDay: true })).toBe(
-            "Mario Rossi, Intervento da remoto, lunedì 14 settembre senza orario, Completato"
+            "Mario Rossi, Intervento da remoto, lunedì 14 settembre senza orario, Pagato"
         );
     });
 });
@@ -73,7 +73,7 @@ describe("CalendarEventWrapper", () => {
         expect(button).toHaveClass("rbc-event");
         expect(button).toHaveAttribute("tabindex", "0");
         expect(button).toHaveAccessibleName(
-            "Mario Rossi, Intervento da remoto, lunedì 14 settembre dalle 09:00 alle 10:30, Completato"
+            "Mario Rossi, Intervento da remoto, lunedì 14 settembre dalle 09:00 alle 10:30, Pagato"
         );
     });
 
@@ -89,7 +89,7 @@ describe("CalendarEventWrapper", () => {
         fireEvent.mouseEnter(anchor());
 
         expect(await screen.findByText("Anna Bianchi")).toBeInTheDocument();
-        expect(screen.getByText("Completato")).toBeInTheDocument();
+        expect(screen.getByText("Pagato")).toBeInTheDocument();
         expect(screen.getByText("Intervento da remoto")).toBeInTheDocument();
         // Lo stesso formato delle colonne "Data/Orario" (`InterventionSchedule`): l'orario in un
         // elemento suo, che non va a capo sul trattino.
@@ -145,11 +145,11 @@ describe("CalendarEventWrapper", () => {
     });
 
     it("senza descrizione non lascia una riga vuota", async () => {
-        renderWrapper({ ...intervention, description: null, status: "scheduled" });
+        renderWrapper({ ...intervention, description: null, status: "scheduled", settlement: null });
 
         fireEvent.mouseEnter(anchor());
 
-        expect(await screen.findByText("Programmato")).toBeInTheDocument();
+        expect(await screen.findByText("Aperto")).toBeInTheDocument();
         expect(screen.queryByText("Configurata la stampante di rete")).not.toBeInTheDocument();
     });
 });

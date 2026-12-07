@@ -84,12 +84,12 @@ describe("ExportSettingsSection", () => {
         const card = cardOf("Esporta interventi");
 
         await userEvent.click(card.getByRole("combobox", { name: /Stato/ }));
-        await userEvent.click(screen.getByRole("option", { name: "Completato" }));
+        await userEvent.click(screen.getByRole("option", { name: "Pagato" }));
         await userEvent.click(card.getByRole("combobox", { name: /Tipo/ }));
         await userEvent.click(screen.getByRole("option", { name: "Intervento in sede" }));
         await userEvent.type(card.getByLabelText("Data di inizio"), "2026-02-01");
         await userEvent.click(screen.getByRole("button", { name: "Esporta interventi" }));
 
-        expect(location.href).toBe('interventi:{"status":"completed","type":"customer_site","dateFrom":"2026-02-01"}');
+        expect(location.href).toBe('interventi:{"status":"paid","type":"customer_site","dateFrom":"2026-02-01"}');
     });
 });

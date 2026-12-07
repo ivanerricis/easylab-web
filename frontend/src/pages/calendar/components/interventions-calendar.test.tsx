@@ -16,6 +16,7 @@ vi.mock("@/components/dialogs/create/createInterventionDialog", () => ({ default
 
 import InterventionsCalendar from "./interventions-calendar";
 import type { InterventionCalendarEvent } from "../hooks/useCalendarInterventions";
+import type { InterventionSettlement } from "@/types/dtos";
 import { renderWithProviders } from "@/test/render";
 
 const event: InterventionCalendarEvent = {
@@ -28,10 +29,10 @@ const event: InterventionCalendarEvent = {
         type: "customer_site",
         description: null,
         status: "scheduled",
-        paid: false,
+        settlement: null,
         paymentMethod: "non_paid" as const,
-        toInvoice: false,
-        invoiced: false,
+        invoiceNumber: null,
+        invoiceDate: null,
         interventionDate: "2026-09-11",
         startTime: "09:00:00",
         endTime: "10:30:00",
@@ -124,7 +125,7 @@ describe("InterventionsCalendar", () => {
     it("colora l'evento come la riga dello stesso intervento, sui token di stato", () => {
         const paidWithoutInvoice = {
             ...event,
-            resource: { ...event.resource, status: "completed" as const, paid: true },
+            resource: { ...event.resource, status: "completed" as const, settlement: "paid" as const },
         };
         renderCalendar(vi.fn(), { events: [paidWithoutInvoice] });
 
@@ -133,12 +134,12 @@ describe("InterventionsCalendar", () => {
         expect(rbcEvent).toHaveStyle({ backgroundColor: "var(--status-blue)" });
     });
 
-    it("mostra sempre la legenda dei quattro colori", () => {
+    it("mostra sempre la legenda dei sei colori", () => {
         renderCalendar();
 
         const legend = screen.getByRole("list", { name: "Legenda dei colori" });
 
-        expect(legend.querySelectorAll("li")).toHaveLength(4);
+        expect(legend.querySelectorAll("li")).toHaveLength(6);
         expect(legend).toHaveTextContent("Pagato (contanti o carta)");
     });
 
@@ -220,7 +221,7 @@ describe("InterventionsCalendar", () => {
     });
 });
 
-const eventLabel = "Mario Rossi, Intervento in sede, venerdì 11 settembre dalle 09:00 alle 10:30, Programmato";
+const eventLabel = "Mario Rossi, Intervento in sede, venerdì 11 settembre dalle 09:00 alle 10:30, Aperto";
 
 /**
  * Da tastiera: nella vista mese l'evento non si raggiungeva con Tab (la libreria non gli dà
@@ -290,7 +291,7 @@ describe('InterventionsCalendar: popup "+N altri"', () => {
     it("il pulsante dice quanti interventi nascosti ci sono per colore", () => {
         const withBilling = (
             id: number,
-            billing: { status: "scheduled" | "completed"; paid: boolean; toInvoice: boolean; invoiced: boolean }
+            billing: { status: "scheduled" | "completed"; settlement: InterventionSettlement | null }
         ) => ({
             ...event,
             id,
@@ -300,20 +301,18 @@ describe('InterventionsCalendar: popup "+N altri"', () => {
             end: new Date(event.end),
             resource: { ...event.resource, id, ...billing },
         });
-        const done = { status: "completed", paid: true, toInvoice: true, invoiced: true } as const;
+        const done = { status: "completed", settlement: "invoiced" } as const;
         renderCalendar(vi.fn(), {
             events: [
                 withBilling(31, done),
                 withBilling(32, done),
-                withBilling(33, { ...done, invoiced: false }),
-                withBilling(34, { ...done, status: "scheduled", paid: false, toInvoice: false, invoiced: false }),
+                withBilling(33, { ...done, settlement: "to_invoice" }),
+                withBilling(34, { status: "scheduled", settlement: null }),
             ],
         });
 
-        // Il primo posto va al rosso (programmato); nascosti restano gli altri tre.
-        expect(
-            screen.getByRole("button", { name: "+3 altri: 1 da fatturare, 2 pagati e fatturati" })
-        ).toBeInTheDocument();
+        // Il primo posto va al rosso (aperto); nascosti restano gli altri tre.
+        expect(screen.getByRole("button", { name: "+3 altri: 1 da fatturare, 2 fatturati" })).toBeInTheDocument();
         expect(screen.getByText("Cliente 34")).toBeInTheDocument();
     });
 

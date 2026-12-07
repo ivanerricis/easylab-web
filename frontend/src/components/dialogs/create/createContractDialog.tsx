@@ -91,8 +91,7 @@ type Props = {
     initialCustomer?: CustomerDto | null;
 };
 
-const formatInitialCustomer = (customer: CustomerDto) =>
-    formatCustomerOption(customer.firstName, customer.lastName, customer.phoneNumber, customer.phoneNumberSecondary);
+const formatInitialCustomer = (customer: CustomerDto) => formatCustomerOption(customer);
 
 /**
  * Un gruppo di campi con il suo titolo, per le sezioni affiancate del dialogo su desktop. Un
@@ -276,7 +275,8 @@ const CreateContractDialog = ({
     };
 
     const selectedPackage = packages.find((item) => item.key === formValues.package) ?? null;
-    // Il Supporto dura sempre 12 mesi: si imposta e si blocca la durata (tornando a un pacchetto mensile si sblocca).
+    // Un pacchetto di assistenza dura sempre 12 mesi (dal 2026-12-03 anche Remota e Ready, non più
+    // mensili): si imposta e si blocca la durata. Il nome resta `isSupportPackage` perché valeva solo per i Supporto.
     const isSupportPackage = formValues.type === "assistance" && selectedPackage?.period === "contract";
 
     const handlePackageChange = (key: AssistancePackage) =>
@@ -644,7 +644,7 @@ const CreateContractDialog = ({
             onChange={(termMonths) => handleChange({ termMonths })}
             error={errors.termMonths}
             disabled={isSupportPackage}
-            description={isSupportPackage ? "Il Supporto dura sempre 12 mesi" : undefined}
+            description={isSupportPackage ? "Il pacchetto di assistenza dura sempre 12 mesi" : undefined}
         />
     );
 
@@ -761,15 +761,11 @@ const CreateContractDialog = ({
                 onOpenChange={onOpenChange}
                 isDirty={isDirty}
                 title={isEdit && initialValues ? `Modifica contratto #${initialValues.id}` : "Nuovo contratto"}
-                description={
-                    isEdit
-                        ? "Aggiorna i dati del contratto e conferma per salvare."
-                        : "Inserisci i dati del contratto e conferma per salvare."
-                }
                 // Sotto `sm`, dove si procede a passi, il dialogo è ancorato in alto e ha un'altezza fissa
                 // (come l'intervento): i campi scorrono dentro e i pulsanti restano fermi in fondo.
-                // Da `sm` in su è largo quanto serve alle sezioni affiancate (vedi sotto).
-                contentClassName="max-sm:top-4 max-sm:h-[min(44rem,calc(100dvh-2rem))] max-sm:translate-y-0 sm:max-w-3xl lg:max-w-[68rem]"
+                // Da `sm` in su è largo quanto serve alle sezioni affiancate (vedi sotto); su schermo
+                // largo un po' di più, perché i nomi delle aziende con il referente non stiano stretti.
+                contentClassName="max-sm:top-4 max-sm:h-[min(44rem,calc(100dvh-2rem))] max-sm:translate-y-0 sm:max-w-3xl lg:max-w-[78rem]"
                 confirmLabel={isLastStep ? (isSubmitting ? "Salvataggio..." : "Salva") : "Avanti"}
                 confirmIcon={isLastStep ? Save : undefined}
                 cancelLabel={isStepped && step > 0 ? "Indietro" : "Annulla"}
@@ -822,8 +818,9 @@ const CreateContractDialog = ({
                             <>
                                 {typeField}
                                 {/* Senza `items-start`: le tre sezioni si allungano alla più alta, e i bordi
-                                    finiscono alla stessa altezza anche se Pacchetto e Periodo hanno meno campi. */}
-                                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                                    finiscono alla stessa altezza anche se Pacchetto e Periodo hanno meno campi.
+                                    Le Parti sono più larghe: cliente e fornitore hanno i nomi più lunghi. */}
+                                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr]">
                                     <ContractFormSection title="Parti">
                                         {customerField}
                                         {providerField}

@@ -3,7 +3,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { db } from "../index";
 import { customerTable, purchaseItemTable, userTable } from "../schema";
 import { ApiError } from "../../services/apiError";
-import { personName } from "./personName";
+import { customerName } from "./personName";
 import { takeUnpaginated } from "./pagination";
 import { containsText, matchesAllWords, parseIdSearch } from "./search";
 
@@ -23,7 +23,7 @@ type ListPurchasesParams = {
 const createdByUser = alias(userTable, "created_by_user");
 const removedByUser = alias(userTable, "removed_by_user");
 
-const customerNameExpr = personName(customerTable.firstName, customerTable.lastName);
+const customerNameExpr = customerName();
 
 /** La riga come la vede la lista: con il nome del cliente e gli username di chi l'ha aggiunta e tolta. */
 const selectPurchases = () =>
@@ -66,8 +66,12 @@ export const listPurchases = async ({
               containsText(purchaseItemTable.note, pattern),
               containsText(customerTable.firstName, pattern),
               containsText(customerTable.lastName, pattern),
+              containsText(customerTable.companyName, pattern),
               // "Mario Rossi" trova nome + cognome del cliente, come nelle altre liste.
-              matchesAllWords([customerTable.firstName, customerTable.lastName], trimmedSearch)
+              matchesAllWords(
+                  [customerTable.companyName, customerTable.firstName, customerTable.lastName],
+                  trimmedSearch
+              )
           )
         : undefined;
     const conditions = [

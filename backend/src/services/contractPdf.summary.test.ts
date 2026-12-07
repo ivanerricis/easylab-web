@@ -105,7 +105,7 @@ describe("createCustomerContractsPdfBuffer", () => {
             "Attivo",
             "Acme Srl",
             "Server NAS – Server – S/N SN-1",
-            "Pronti Via 20 - 20 ore al mese - 500,00 € al mese + IVA",
+            "Pronti Via 20 - 20 ore in 12 mesi - 500,00 € + IVA",
             "1 ott 2026",
             "1 ott 2027",
         ]);
@@ -156,6 +156,14 @@ describe("createCustomerContractsPdfBuffer", () => {
 
         expect(rows[0][2]).toBe("Bozza (preventivo)");
         expect(rows[1][5]).toBe("Supporto Base - 80 ore in 12 mesi - 1.600,00 € + IVA");
+    });
+
+    it("scrive il firewall con ore illimitate e prezzo annuo", async () => {
+        const doc = await capture(
+            buildData([buildItem({ assistance: { package: "firewall", includedHours: null, priceCents: 15000 } })])
+        );
+
+        expect(dataRows(doc)[0][5]).toBe("Assistenza Firewall - ore illimitate - 150,00 € + IVA");
     });
 
     it("riassume i contratti per stato, solo quelli presenti", async () => {

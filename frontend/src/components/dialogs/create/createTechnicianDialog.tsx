@@ -1,4 +1,4 @@
-import CustomDialog from "@/components/dialogs/customDialog";
+import CustomDialog, { wideFormDialogClassName } from "@/components/dialogs/customDialog";
 import FormField from "@/components/form-field";
 import { fieldProps, hasFormChanged, reportFieldErrors } from "@/lib/formField";
 import { Input } from "@/components/ui/input";
@@ -104,14 +104,10 @@ const CreateTechnicianDialog = ({ open, onOpenChange, onSubmit, mode = "create",
     return (
         <CustomDialog
             open={open}
+            contentClassName={wideFormDialogClassName}
             onOpenChange={onOpenChange}
             isDirty={isDirty}
             title={mode === "edit" ? "Modifica tecnico esterno" : "Nuovo tecnico esterno"}
-            description={
-                mode === "edit"
-                    ? "Aggiorna i dati del tecnico e conferma per salvare."
-                    : "Inserisci i dati del tecnico e conferma per salvare."
-            }
             confirmLabel={isSubmitting ? "Salvataggio..." : "Salva"}
             confirmIcon={Save}
             cancelLabel="Annulla"

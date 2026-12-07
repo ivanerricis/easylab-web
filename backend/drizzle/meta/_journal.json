@@ -379,6 +379,48 @@
       "when": 1776974822000,
       "tag": "0053_intervention_payment_method",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1777061222000,
+      "tag": "0054_intervention_settlement",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1777147622000,
+      "tag": "0055_intervention_shared_invoice",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1777234022000,
+      "tag": "0056_customer_kind",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1777234023000,
+      "tag": "0057_firewall_package",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1777234024000,
+      "tag": "0058_customer_contact_optional",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1777234025000,
+      "tag": "0059_rental_billing_alert",
+      "breakpoints": true
     }
   ]
 }

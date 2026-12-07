@@ -1,7 +1,9 @@
 import { api, signalArgs } from "./client";
 import type { PaginatedResponse } from "./client";
+import type { InterventionState } from "@/lib/interventionStates";
 import type {
     InterventionDto,
+    InterventionSettlement,
     InterventionStatus,
     InterventionType,
     LinkedDeviceDto,
@@ -18,14 +20,13 @@ type InterventionEntityDto = {
     note: string | null;
     /** Facoltativo per qualunque tipo di intervento. */
     price: number | null;
-    /** Pagato sul posto: lo ricava il server da `paymentMethod`. */
-    paid: boolean;
-    /** Come nei report: non pagato, contanti o carta. */
+    /** Come si è pagato: conta solo con Pagato, Da fatturare e Fatturato; `non_paid` = "con la fattura". */
     paymentMethod: PaymentMethod;
-    /** L'altro modo di chiudere l'intervento: si fattura invece di incassare. Esclude il pagamento. */
-    toInvoice: boolean;
-    /** Fattura già emessa: si può segnare solo se `toInvoice`. */
-    invoiced: boolean;
+    /** Lo stato di chiusura; `null` = aperto (0054). */
+    settlement: InterventionSettlement | null;
+    /** Numero e data (YYYY-MM-DD) della fattura emessa: solo con `settlement` = `invoiced`. */
+    invoiceNumber: string | null;
+    invoiceDate: string | null;
     status: InterventionStatus;
     interventionDate: string;
     startTime: string | null;
@@ -47,9 +48,13 @@ export type InterventionCreateInput = {
     note?: string | null;
     price?: number | null;
     paymentMethod?: PaymentMethod;
-    toInvoice?: boolean;
-    invoiced?: boolean;
-    status?: InterventionStatus;
+    /**
+     * La chiusura scelta (`null` = aperto). Mai `status`, `paid`, `toInvoice` né `invoiced`: il
+     * corpo è `.strict()` e il server ricava lo stato da `settlement`, azzerando ciò che non prevede.
+     */
+    settlement?: InterventionSettlement | null;
+    invoiceNumber?: string | null;
+    invoiceDate?: string | null;
     customerId: number;
     collaboratorId: number;
     /** `null` scollega l'intervento dal contratto; assente lo lascia com'è. */
@@ -67,7 +72,8 @@ export type ListInterventionsParams = {
     page?: number;
     pageSize?: number;
     search?: string;
-    status?: "all" | InterventionStatus;
+    /** `scheduled`/`completed` sono i vecchi valori del filtro, ancora accettati dal server; gli stati sono quelli del filtro "Stato". */
+    status?: "all" | InterventionState | InterventionStatus;
     type?: "all" | InterventionType;
     dateFrom?: string;
     dateTo?: string;

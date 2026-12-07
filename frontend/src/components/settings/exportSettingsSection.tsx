@@ -13,7 +13,8 @@ import {
     type InterventionExportParams,
     type ReportExportParams,
 } from "@/lib/api";
-import { interventionStatusOptions, interventionTypeOptions } from "@/lib/interventions";
+import { interventionTypeOptions } from "@/lib/interventions";
+import { allInterventionStates, interventionStateLabels, type InterventionState } from "@/lib/interventionStates";
 
 /**
  * Esportazione CSV di clienti, report e interventi.
@@ -29,7 +30,8 @@ import { interventionStatusOptions, interventionTypeOptions } from "@/lib/interv
 
 /** Gli stessi valori accettati dalle rotte di export, non una copia scritta a mano. */
 type ReportVisibility = NonNullable<ReportExportParams["visibility"]>;
-type InterventionStatusFilter = NonNullable<InterventionExportParams["status"]>;
+// Gli stessi stati del filtro dell'elenco interventi (0054): l'export li accetta uguali.
+type InterventionStatusFilter = "all" | InterventionState;
 type InterventionTypeFilter = NonNullable<InterventionExportParams["type"]>;
 
 const reportVisibilityOptions: { value: ReportVisibility; label: string }[] = [
@@ -38,11 +40,11 @@ const reportVisibilityOptions: { value: ReportVisibility; label: string }[] = [
     { value: "closed", label: "Solo chiusi" },
 ];
 
-// "all" davanti alle opzioni già usate dall'elenco interventi: le etichette dei tre stati e dei
-// tre tipi restano scritte una volta sola, in `lib/interventions.ts`.
+// "all" davanti alle opzioni già usate dall'elenco interventi: le etichette dei sei stati e dei
+// tipi restano scritte una volta sola, in `lib/interventionStates.ts` e `lib/interventions.ts`.
 const interventionStatusFilterOptions: { value: InterventionStatusFilter; label: string }[] = [
     { value: "all", label: "Tutti" },
-    ...interventionStatusOptions,
+    ...allInterventionStates.map((state) => ({ value: state, label: interventionStateLabels[state] })),
 ];
 
 const interventionTypeFilterOptions: { value: InterventionTypeFilter; label: string }[] = [

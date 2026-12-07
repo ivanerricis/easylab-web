@@ -12,7 +12,10 @@ vi.mock("@/lib/customerLookup", () => ({
 }));
 
 import {
+    applyInterventionPatch,
+    contractLinkWarning,
     emptyInterventionFormState,
+    type InterventionFormState,
     submitNewIntervention,
     toInterventionCreatePayload,
     toInterventionSubmitFields,
@@ -22,14 +25,14 @@ import {
 
 const shared = {
     type: "customer_site" as const,
-    status: "completed" as const,
+    settlement: "paid" as const,
     description: "Sostituito cavo",
     problem: "Rete assente",
     note: "Richiamare lunedì",
     price: 80,
     paymentMethod: "cash" as const,
-    toInvoice: false,
-    invoiced: false,
+    invoiceNumber: null,
+    invoiceDate: null,
     collaboratorId: 40,
     contractId: null,
     customerDeviceId: null,
@@ -53,26 +56,39 @@ describe("interventionForm", () => {
         expect(toInterventionUpdatePayload({ ...shared, interventionId: 9 })).toEqual(shared);
     });
 
-    it("segnala fatturato senza da fatturare sul campo Fatturato, e non su altro", () => {
-        const base = { ...emptyInterventionFormState("2026-09-10"), collaboratorId: "40" };
+    it("non manda mai status, paid, toInvoice né invoiced: il corpo del server è strict", () => {
+        const payload = toInterventionCreatePayload({ ...shared, customer: "Mario", customerId: null }, 30);
 
-        expect(validateInterventionForm({ ...base, toInvoice: false, invoiced: true }).invoiced).toBe(
-            "Togli prima «Fatturato»: un intervento fatturato deve restare da fatturare."
-        );
-        expect(validateInterventionForm({ ...base, toInvoice: true, invoiced: true }).invoiced).toBeUndefined();
-        expect(validateInterventionForm({ ...base, toInvoice: false, invoiced: false }).invoiced).toBeUndefined();
+        for (const legacy of ["status", "paid", "toInvoice", "invoiced"]) {
+            expect(payload).not.toHaveProperty(legacy);
+        }
     });
 
-    it("passa invoiced a creazione e modifica", () => {
-        const invoiced = { ...shared, toInvoice: true, invoiced: true };
+    it("passa la fattura a creazione e modifica", () => {
+        const invoiced = { ...shared, settlement: "invoiced" as const, invoiceNumber: "12", invoiceDate: "2026-09-11" };
 
-        expect(toInterventionCreatePayload({ ...invoiced, customer: "Mario", customerId: null }, 30).invoiced).toBe(
-            true
-        );
-        expect(toInterventionUpdatePayload({ ...invoiced, interventionId: 9 }).invoiced).toBe(true);
+        expect(toInterventionCreatePayload({ ...invoiced, customer: "Mario", customerId: null }, 30)).toMatchObject({
+            settlement: "invoiced",
+            invoiceNumber: "12",
+            invoiceDate: "2026-09-11",
+        });
+        expect(toInterventionUpdatePayload({ ...invoiced, interventionId: 9 }).invoiceNumber).toBe("12");
 
-        const form = { ...emptyInterventionFormState("2026-09-10"), collaboratorId: "40", invoiced: true };
-        expect(toInterventionSubmitFields({ ...form, toInvoice: true }).invoiced).toBe(true);
+        const form = {
+            ...emptyInterventionFormState("2026-09-10"),
+            collaboratorId: "40",
+            state: "invoiced" as const,
+            paymentMethod: "cash" as const,
+            price: "80",
+            invoiceNumber: " 12 ",
+            invoiceDate: "2026-09-11",
+        };
+        expect(toInterventionSubmitFields(form)).toMatchObject({
+            settlement: "invoiced",
+            invoiceNumber: "12",
+            invoiceDate: "2026-09-11",
+            price: 80,
+        });
     });
 
     it("una nota tolta arriva come null, così il server la cancella", () => {
@@ -85,7 +101,8 @@ describe("validateInterventionForm / toInterventionSubmitFields", () => {
     const filled = {
         ...emptyInterventionFormState("2026-09-10"),
         type: "customer_site" as const,
-        status: "completed" as const,
+        state: "paid" as const,
+        paymentMethod: "cash" as const,
         description: "  Sostituito cavo  ",
         problem: "Rete assente",
         collaboratorId: "40",
@@ -99,9 +116,9 @@ describe("validateInterventionForm / toInterventionSubmitFields", () => {
     });
 
     it("dà tutti gli errori insieme, ciascuno sul suo campo", () => {
-        expect(validateInterventionForm({ ...filled, collaboratorId: "", price: "-5", problem: "" })).toEqual({
+        expect(validateInterventionForm({ ...filled, collaboratorId: "", price: "0", problem: "" })).toEqual({
             collaboratorId: "Seleziona un collaboratore",
-            price: "Il prezzo deve essere maggiore o uguale a zero",
+            price: "Se il pagamento è in contanti o con carta, il prezzo deve essere maggiore di 0",
             problem: "Indica il problema riscontrato",
         });
     });
@@ -111,6 +128,65 @@ describe("validateInterventionForm / toInterventionSubmitFields", () => {
         expect(validateInterventionForm({ ...filled, price: "12,50" })).toEqual({});
         expect(toInterventionSubmitFields({ ...filled, price: "12,50" }).price).toBe(12.5);
         expect(validateInterventionForm({ ...filled, price: "12,5 euro" })).toEqual({ price: "Importo non valido" });
+    });
+
+    it("Pagato chiede contanti o carta, e il prezzo solo se c'è l'incasso", () => {
+        expect(validateInterventionForm({ ...filled, paymentMethod: "non_paid", price: "" })).toEqual({
+            paymentMethod: "Indica se è stato pagato in contanti o con carta",
+        });
+        // Da fatturare "con la fattura": niente prezzo da chiedere.
+        expect(
+            validateInterventionForm({ ...filled, state: "to_invoice", paymentMethod: "non_paid", price: "" })
+        ).toEqual({});
+        expect(validateInterventionForm({ ...filled, state: "to_invoice", paymentMethod: "card", price: "" })).toEqual({
+            price: "Se il pagamento è in contanti o con carta, il prezzo deve essere maggiore di 0",
+        });
+    });
+
+    it("Fatturato chiede numero e data della fattura", () => {
+        const invoiced = { ...filled, state: "invoiced" as const };
+
+        expect(validateInterventionForm(invoiced)).toEqual({
+            invoiceNumber: "Il numero della fattura è obbligatorio",
+            invoiceDate: "La data della fattura è obbligatoria",
+        });
+        expect(validateInterventionForm({ ...invoiced, invoiceNumber: "12", invoiceDate: "2026-09-11" })).toEqual({});
+        expect(
+            validateInterventionForm({ ...invoiced, invoiceNumber: "x".repeat(31), invoiceDate: "2026-09-11" })
+        ).toHaveProperty("invoiceNumber");
+    });
+
+    it("orari e assistenza effettuata sono obbligatori con qualunque stato diverso da Aperto", () => {
+        const incomplete = { ...filled, description: "", startTime: "", endTime: "" };
+
+        expect(validateInterventionForm({ ...incomplete, state: "open" })).toEqual({});
+        expect(validateInterventionForm({ ...incomplete, state: "not_due" })).toHaveProperty("description");
+        expect(validateInterventionForm({ ...incomplete, description: "ok", state: "paid" })).toHaveProperty(
+            "startTime"
+        );
+    });
+
+    it("cambiare stato non cancella i valori; il payload porta solo ciò che lo stato prevede", () => {
+        const withInvoice = { ...filled, invoiceNumber: "12", invoiceDate: "2026-09-11" };
+
+        // Nel modulo restano, nel payload di Pagato non ci sono.
+        expect(toInterventionSubmitFields(withInvoice)).toMatchObject({
+            settlement: "paid",
+            invoiceNumber: null,
+            invoiceDate: null,
+        });
+        expect(toInterventionSubmitFields({ ...withInvoice, state: "open" })).toMatchObject({
+            settlement: null,
+            paymentMethod: "non_paid",
+            price: null,
+        });
+        expect(toInterventionSubmitFields({ ...filled, state: "to_invoice", paymentMethod: "non_paid" })).toMatchObject(
+            {
+                settlement: "to_invoice",
+                paymentMethod: "non_paid",
+                price: null,
+            }
+        );
     });
 
     it("converte i campi di testo e toglie problema e orari a una consegna materiale", () => {
@@ -126,6 +202,46 @@ describe("validateInterventionForm / toInterventionSubmitFields", () => {
             endTime: null,
             price: null,
         });
+    });
+});
+
+describe("applyInterventionPatch", () => {
+    const base: InterventionFormState = { ...emptyInterventionFormState("2026-09-10"), type: "customer_site" };
+
+    it("collegando un contratto da Non dovuto passa a contratto; da Aperto resta Aperto", () => {
+        expect(applyInterventionPatch({ ...base, state: "not_due" }, { contractId: "5" }).state).toBe("contract");
+        expect(applyInterventionPatch(base, { contractId: "5" }).state).toBe("open");
+    });
+
+    it("togliendo il contratto da «contratto» si torna Aperto", () => {
+        expect(applyInterventionPatch({ ...base, state: "contract", contractId: "5" }, { contractId: "" }).state).toBe(
+            "open"
+        );
+    });
+
+    it("lo stato esplicito (conferma dell'avviso) ha la precedenza", () => {
+        expect(
+            applyInterventionPatch({ ...base, state: "paid" }, { contractId: "5", state: "contract" })
+        ).toMatchObject({ contractId: "5", state: "contract" });
+    });
+
+    it("un tipo senza contratto toglie contratto e dispositivo, e con loro lo stato «contratto»", () => {
+        const linked: InterventionFormState = { ...base, state: "contract", contractId: "5", customerDeviceId: "2" };
+
+        expect(applyInterventionPatch(linked, { type: "material_delivery" })).toMatchObject({
+            contractId: "",
+            customerDeviceId: "",
+            state: "open",
+        });
+    });
+});
+
+describe("contractLinkWarning", () => {
+    it("avvisa solo per gli stati con pagamento o fattura", () => {
+        expect(contractLinkWarning("paid")).toContain("«Pagato»");
+        expect(contractLinkWarning("invoiced")).toContain("«Fatturato»");
+        expect(contractLinkWarning("open")).toBeNull();
+        expect(contractLinkWarning("not_due")).toBeNull();
     });
 });
 

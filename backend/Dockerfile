@@ -1,4 +1,4 @@
-FROM node:24-alpine AS builder
+FROM node:24-alpine3.24 AS builder
 
 WORKDIR /app
 
@@ -13,7 +13,10 @@ COPY src ./src
 
 RUN npm run build
 
-FROM node:24-alpine
+# Alpine fissata (3.24), non `node:24-alpine`: quel tag segue l'ultima Alpine, e la 3.25 non ha
+# piu' `postgresql16-client`, quindi la build si rompeva da sola. Il client resta alla versione
+# del server (postgres:16): un pg_dump piu' nuovo scrive dump che un server 16 non ripristina.
+FROM node:24-alpine3.24
 
 WORKDIR /app
 

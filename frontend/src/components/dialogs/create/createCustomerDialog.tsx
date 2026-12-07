@@ -1,17 +1,20 @@
-import CustomDialog from "@/components/dialogs/customDialog";
+import CustomDialog, { wideFormDialogClassName } from "@/components/dialogs/customDialog";
 import FormField from "@/components/form-field";
 import { fieldProps, hasFormChanged, reportFieldErrors } from "@/lib/formField";
+import SegmentedControl from "@/components/segmented-control";
 import { Input } from "@/components/ui/input";
 import { getApiErrorMessage } from "@/lib/api";
 import { phoneNumberError } from "@/lib/phone";
 import { isValidEmail } from "@/lib/utils";
-import type { CustomerDto } from "@/types/dtos";
+import type { CustomerDto, CustomerKind } from "@/types/dtos";
 import { startTransition, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Save } from "lucide-react";
 
 /** I valori che questo dialogo consegna a chi lo apre. */
 export type CustomerSubmitValues = {
+    kind: CustomerKind;
+    companyName: string;
     firstName: string;
     lastName: string;
     phoneNumber: string;
@@ -30,13 +33,22 @@ type Props = {
     initialValues?: CustomerDto | null;
 };
 
-type FieldErrors = Partial<Record<"firstName" | "phoneNumber" | "phoneNumberSecondary" | "email", string>>;
+const kindOptions: { value: CustomerKind; label: string }[] = [
+    { value: "private", label: "Privato" },
+    { value: "company", label: "Azienda" },
+];
+
+type FieldErrors = Partial<
+    Record<"companyName" | "firstName" | "phoneNumber" | "phoneNumberSecondary" | "email", string>
+>;
 
 /** L'ordine in cui i campi stanno nel dialogo: decide su quale si posa il focus. */
-const fieldOrder = ["firstName", "phoneNumber", "phoneNumberSecondary", "email"] as const;
+const fieldOrder = ["companyName", "firstName", "phoneNumber", "phoneNumberSecondary", "email"] as const;
 
 const CreateCustomerDialog = ({ open, onOpenChange, onSubmit, mode = "create", initialValues = null }: Props) => {
-    const [formValues, setFormValues] = useState({
+    const [formValues, setFormValues] = useState<CustomerSubmitValues>({
+        kind: "private",
+        companyName: "",
         firstName: "",
         lastName: "",
         phoneNumber: "",
@@ -48,7 +60,9 @@ const CreateCustomerDialog = ({ open, onOpenChange, onSubmit, mode = "create", i
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const initialFormValues = useMemo(
-        () => ({
+        (): CustomerSubmitValues => ({
+            kind: initialValues?.kind ?? "private",
+            companyName: initialValues?.companyName ?? "",
             firstName: initialValues?.firstName ?? "",
             lastName: initialValues?.lastName ?? "",
             phoneNumber: initialValues?.phoneNumber ?? "",
@@ -69,10 +83,20 @@ const CreateCustomerDialog = ({ open, onOpenChange, onSubmit, mode = "create", i
         }
     }, [open, initialFormValues]);
 
+    // L'azienda ha un solo referente, che sta negli stessi campi nome/cognome/telefono del privato:
+    // cambiano le etichette, non i dati.
+    const isCompany = formValues.kind === "company";
+
     const handleConfirm = async () => {
         const nextErrors: FieldErrors = {};
 
-        if (formValues.firstName.trim() === "") {
+        if (isCompany && formValues.companyName.trim() === "") {
+            nextErrors.companyName = "Il nome dell'azienda non può essere vuoto";
+        }
+
+        // Il nome del referente di un'azienda è facoltativo (basta il telefono): solo il privato,
+        // che senza nome non avrebbe nulla da mostrare, lo deve avere.
+        if (!isCompany && formValues.firstName.trim() === "") {
             nextErrors.firstName = "Il nome non può essere vuoto";
         }
 
@@ -122,14 +146,10 @@ const CreateCustomerDialog = ({ open, onOpenChange, onSubmit, mode = "create", i
     return (
         <CustomDialog
             open={open}
+            contentClassName={wideFormDialogClassName}
             onOpenChange={onOpenChange}
             isDirty={isDirty}
             title={mode === "edit" ? "Modifica cliente" : "Nuovo cliente"}
-            description={
-                mode === "edit"
-                    ? "Aggiorna i dati del cliente e conferma per salvare."
-                    : "Inserisci i dati del cliente e conferma per salvare."
-            }
             confirmLabel={isSubmitting ? "Salvataggio..." : "Salva"}
             confirmIcon={Save}
             cancelLabel="Annulla"
@@ -139,9 +159,41 @@ const CreateCustomerDialog = ({ open, onOpenChange, onSubmit, mode = "create", i
             confirmDisabled={isSubmitting}
             content={
                 <div className="grid gap-4 pb-2">
-                    <FormField id="firstName" label="Nome o azienda" required error={errors.firstName}>
+                    <FormField id="kind" label="Tipo" className="gap-1">
+                        <SegmentedControl
+                            id="kind"
+                            aria-label="Tipo"
+                            value={formValues.kind}
+                            options={kindOptions}
+                            onChange={(kind) => {
+                                setFormValues((prev) => ({ ...prev, kind }));
+                                setErrors((prev) => ({ ...prev, companyName: undefined }));
+                            }}
+                            className="w-full"
+                        />
+                    </FormField>
+                    {isCompany ? (
+                        <FormField id="companyName" label="Nome azienda" required error={errors.companyName}>
+                            <Input
+                                {...fieldProps("companyName", { error: errors.companyName, required: true })}
+                                autoComplete="off"
+                                placeholder="Es. Rossi Srl"
+                                value={formValues.companyName}
+                                onChange={(event) => {
+                                    setFormValues((prev) => ({ ...prev, companyName: event.target.value }));
+                                    setErrors((prev) => ({ ...prev, companyName: undefined }));
+                                }}
+                            />
+                        </FormField>
+                    ) : null}
+                    <FormField
+                        id="firstName"
+                        label={isCompany ? "Nome referente" : "Nome"}
+                        required={!isCompany}
+                        error={errors.firstName}
+                    >
                         <Input
-                            {...fieldProps("firstName", { error: errors.firstName, required: true })}
+                            {...fieldProps("firstName", { error: errors.firstName, required: !isCompany })}
                             autoComplete="off"
                             placeholder="Es. Mario"
                             value={formValues.firstName}
@@ -151,7 +203,7 @@ const CreateCustomerDialog = ({ open, onOpenChange, onSubmit, mode = "create", i
                             }}
                         />
                     </FormField>
-                    <FormField id="lastName" label="Cognome">
+                    <FormField id="lastName" label={isCompany ? "Cognome referente" : "Cognome"}>
                         <Input
                             {...fieldProps("lastName")}
                             autoComplete="off"
@@ -160,7 +212,12 @@ const CreateCustomerDialog = ({ open, onOpenChange, onSubmit, mode = "create", i
                             onChange={(event) => setFormValues((prev) => ({ ...prev, lastName: event.target.value }))}
                         />
                     </FormField>
-                    <FormField id="phoneNumber" label="Telefono 1" required error={errors.phoneNumber}>
+                    <FormField
+                        id="phoneNumber"
+                        label={isCompany ? "Telefono referente" : "Telefono 1"}
+                        required
+                        error={errors.phoneNumber}
+                    >
                         <Input
                             {...fieldProps("phoneNumber", { error: errors.phoneNumber, required: true })}
                             type="tel"

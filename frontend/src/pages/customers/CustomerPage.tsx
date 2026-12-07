@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useCreateInterventionFlow, useCreateReportFlow } from "@/hooks/useCreateEntityFlow";
 import CreateCustomerDialog, { type CustomerSubmitValues } from "@/components/dialogs/create/createCustomerDialog";
-import { toCustomerPayload } from "@/lib/customers";
+import { formatCustomerName, toCustomerPayload } from "@/lib/customers";
 import { Button } from "@/components/ui/button";
 import {
     createContract,
@@ -40,7 +40,6 @@ import { useReportsAndInterventionsOf } from "@/hooks/useReportsAndInterventions
 import { useContractRowActions } from "@/hooks/useContractRowActions";
 import { useInterventionRowActions } from "@/hooks/useInterventionRowActions";
 import { useReportRowActions } from "@/hooks/useReportRowActions";
-import { formatPersonName } from "@/lib/people";
 import CreateContractDialog, { type ContractSubmitValues } from "@/components/dialogs/create/createContractDialog";
 import { CustomerContractsFilter, CustomerContractsTable } from "./components/customer-contracts-section";
 import { useCustomerContracts } from "@/hooks/useCustomerContracts";
@@ -97,7 +96,7 @@ const CustomerPage = () => {
         backTo: "/clients",
         errorMessage: "Impossibile caricare il cliente",
     });
-    const customerName = customer ? formatPersonName(customer) : "Cliente";
+    const customerName = customer ? formatCustomerName(customer) : "Cliente";
     useDocumentTitle(
         activeTab === "interventions"
             ? `Interventi di ${customerName}`

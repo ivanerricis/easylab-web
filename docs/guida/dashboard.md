@@ -20,9 +20,9 @@ Le schede in alto contano:
 | Scheda | Cosa conta |
 |---|---|
 | **Report aperti** / **chiusi** | I dispositivi ancora in laboratorio e quelli già consegnati. |
-| **Interventi programmati** | I lavori da fare. |
-| **Interventi da fatturare** | Gli interventi **pagati**, segnati «Da fatturare» e con la fattura **non ancora emessa**. Cliccandola si apre l'elenco già filtrato (con l'avviso «Mostra tutti» per toglierlo). |
-| **Interventi completati** | I lavori finiti. |
+| **Interventi aperti** | I lavori da fare o non ancora chiusi. |
+| **Interventi da fatturare** | Gli interventi nello stato **Da fatturare**: la fattura non è ancora stata emessa. |
+| **Interventi completati** | Tutti gli interventi chiusi, qualunque sia lo stato (pagato, fatturato, contratto…). |
 | **Incassi mese** | Il totale dei report chiusi del mese (vedi sotto). |
 
 **Ogni scheda è cliccabile**: ti porta all'elenco già filtrato. Per esempio, cliccando «Report aperti» vedi solo i report aperti.
@@ -44,7 +44,7 @@ Se il mese precedente ha un totale, la finestra mostra anche la **variazione in 
 
 ## Il calendario degli interventi
 
-Sotto i numeri c'è il calendario con tutti gli interventi. I colori sono quelli dell'[elenco degli interventi](interventi.md), e sotto il calendario c'è la stessa legenda: **rosso** = programmato o da incassare, **blu** = pagato senza fattura, **giallo** = pagato da fatturare, **verde** = pagato e fatturato (i colori di serie, cambiabili dall'amministratore in [Impostazioni → Colori di stato](impostazioni.md#colori-di-stato)).
+Sotto i numeri c'è il calendario con tutti gli interventi. I colori sono quelli dell'[elenco degli interventi](interventi.md), e sotto il calendario c'è la stessa legenda: **rosso** = aperto, **blu** = pagato, **giallo** = da fatturare, **verde** = fatturato, **grigio** = non dovuto, **viola** = completato col contratto (i colori di serie, cambiabili dall'amministratore in [Impostazioni → Colori di stato](impostazioni.md#colori-di-stato)).
 
 - **Oggi**, **‹** e **›** cambiano il periodo visualizzato.
 - **Mese**, **Settimana**, **Giorno** e **Agenda** cambiano la vista. L'app ricorda l'ultima che hai scelto.

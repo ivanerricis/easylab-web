@@ -33,7 +33,13 @@ describe("hook delle righe delle pagine", () => {
         listCustomers.mockResolvedValue(page([{ id: 1 }]));
 
         const { result } = renderHook(() =>
-            useCustomersRows({ searchText: "rossi", sortOption: "name:asc", currentPage: 2, pageSize: 20 })
+            useCustomersRows({
+                searchText: "rossi",
+                kindFilter: "all",
+                sortOption: "name:asc",
+                currentPage: 2,
+                pageSize: 20,
+            })
         );
 
         await waitFor(() => {
@@ -43,6 +49,7 @@ describe("hook delle righe delle pagine", () => {
             page: 2,
             pageSize: 20,
             search: "rossi",
+            kind: undefined,
             sortBy: "name",
             sortOrder: "asc",
             signal: expect.any(AbortSignal),
@@ -55,7 +62,7 @@ describe("hook delle righe delle pagine", () => {
         const { result } = renderHook(() =>
             useInterventionsRows({
                 searchText: "",
-                statusFilter: "scheduled",
+                statusFilter: "open",
                 typeFilter: "material_delivery",
                 sortOption: "interventionDate:desc",
                 dateFrom: "2026-09-01",
@@ -72,7 +79,7 @@ describe("hook delle righe delle pagine", () => {
             page: 1,
             pageSize: 10,
             search: "",
-            status: "scheduled",
+            status: "open",
             type: "material_delivery",
             sortBy: "interventionDate",
             sortOrder: "desc",
@@ -114,7 +121,13 @@ describe("hook delle righe delle pagine", () => {
         listReports.mockRejectedValue(new Error("rete"));
 
         const customers = renderHook(() =>
-            useCustomersRows({ searchText: "", sortOption: "name:asc", currentPage: 1, pageSize: 10 })
+            useCustomersRows({
+                searchText: "",
+                kindFilter: "all",
+                sortOption: "name:asc",
+                currentPage: 1,
+                pageSize: 10,
+            })
         );
         const interventions = renderHook(() =>
             useInterventionsRows({
@@ -160,6 +173,7 @@ describe("hook delle righe delle pagine", () => {
         renderHook(() =>
             useCustomersRows({
                 searchText: "",
+                kindFilter: "all",
                 sortOption: "name:asc",
                 currentPage: 3,
                 pageSize: 10,
@@ -250,7 +264,13 @@ describe("hook delle righe delle pagine", () => {
         listCustomers.mockResolvedValue(page([]));
 
         const customers = renderHook(() =>
-            useCustomersRows({ searchText: "", sortOption: "name:asc", currentPage: 1, pageSize: 10 })
+            useCustomersRows({
+                searchText: "",
+                kindFilter: "all",
+                sortOption: "name:asc",
+                currentPage: 1,
+                pageSize: 10,
+            })
         );
 
         await waitFor(() => {
@@ -271,6 +291,7 @@ describe("hook delle righe delle pagine", () => {
         renderHook(() =>
             useCustomersRows({
                 searchText: "",
+                kindFilter: "all",
                 sortOption: "total:asc" as never,
                 currentPage: 1,
                 pageSize: 10,

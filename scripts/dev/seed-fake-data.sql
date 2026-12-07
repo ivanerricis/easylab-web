@@ -121,6 +121,13 @@ SELECT
     CASE WHEN g % 7 = 0 THEN now() - (random() * interval '200 days') END
 FROM generate_series(1, :n_customers) AS g;
 
+-- Qualche cliente azienda: i primi quattro diventano aziende (ragione sociale + il referente già
+-- generato sopra). Kind e ragione sociale cambiano insieme, come impone il CHECK della tabella.
+UPDATE customer
+SET kind = 'company',
+    company_name = (ARRAY['Pizzeria Da Gennaro Snc','Studio Associato Esposito','Caffè Perù Srl','Autofficina Vesuvio Srl'])[id]
+WHERE id BETWEEN 1 AND 4;
+
 -- ------------------------------------------------------------------------------- report
 
 INSERT INTO report (

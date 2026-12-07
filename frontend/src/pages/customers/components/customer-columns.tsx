@@ -16,6 +16,20 @@ export const customerColumns: CustomerColumn[] = [
         render: (row) => row.id,
     },
     {
+        key: "kind",
+        header: "Tipo",
+        render: (row) => (row.kind === "company" ? "Azienda" : "Privato"),
+    },
+    // Prima del nome: nella scheda su mobile i campi "title" si leggono nell'ordine delle
+    // colonne, e per un'azienda il titolo deve cominciare dal suo nome ("-" per i privati non
+    // compare: vedi `renderTitle`).
+    {
+        key: "companyName",
+        header: "Azienda",
+        cardSlot: "title",
+        render: (row) => row.companyName ?? "-",
+    },
+    {
         key: "firstName",
         header: "Nome",
         sortKey: "name",

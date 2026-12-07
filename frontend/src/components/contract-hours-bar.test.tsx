@@ -37,6 +37,16 @@ describe("ContractHoursBar", () => {
         expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
+    it("con ore illimitate (firewall) mostra solo le ore usate: niente barra, percentuale, rimanenti o eccesso", () => {
+        render(<ContractHoursBar period="contract" month={null} usedHours={120} includedHours={null} />);
+
+        expect(screen.getByText("Ore del contratto")).toBeInTheDocument();
+        expect(screen.getByText("120 h usate · ore illimitate")).toBeInTheDocument();
+        expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        expect(screen.queryByText(/Rimanenti|%|Superate/)).not.toBeInTheDocument();
+    });
+
     it("per il Supporto conta le ore di tutto il contratto, senza il nome del mese", () => {
         render(<ContractHoursBar period="contract" month={null} usedHours={30} includedHours={80} />);
 

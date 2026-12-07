@@ -229,10 +229,13 @@ const CustomDialog = ({
                     // irraggiungibili (lo scroll della pagina sotto è bloccato). I dialoghi a
                     // passi, che su telefono fissano un'altezza loro, restano come sono: la loro
                     // è già entro questo limite.
-                    "flex max-h-[calc(100dvh-2rem)] flex-col",
+                    "flex max-h-[calc(100dvh-2rem)] flex-col pt-4",
                     destructive ? "border! border-destructive!" : "border! border-primary!",
                     contentClassName
                 )}
+                // Senza sottotitolo niente `aria-describedby`: Radix altrimenti lo punta a una descrizione
+                // che non c'è e avvisa in console. I moduli non hanno più il "…e conferma per salvare".
+                {...(description ? {} : { "aria-describedby": undefined })}
                 onOpenAutoFocus={onOpenAutoFocus}
                 // Copre anche il clic fuori: Radix chiama `onInteractOutside` pure per quello,
                 // subito dopo `onPointerDownOutside`, sullo stesso evento (vedi
@@ -291,7 +294,9 @@ const CustomDialog = ({
                     {/* `mb-4`: il form non è una griglia, quindi il `gap` di DialogContent non
                         arriva fra intestazione e contenuto, e la prima etichetta stava attaccata
                         al titolo (0px). Alcuni contenuti aggiungono un loro `py-*`, che si somma. */}
-                    <DialogHeader className="mb-4 pr-8">
+                    {/* `mb-2` e non `mb-4`, e `pt-4` sul dialogo: lo spazio sopra e sotto il titolo
+                        costava altezza a tutti i moduli, e quello dell'intervento superava lo schermo. */}
+                    <DialogHeader className="mb-2 pr-8">
                         {title ? <DialogTitle className="text-lg font-semibold">{title}</DialogTitle> : null}
                         {description ? <DialogDescription>{description}</DialogDescription> : null}
                     </DialogHeader>
@@ -413,5 +418,12 @@ const CustomDialog = ({
         </Dialog>
     );
 };
+
+/**
+ * La larghezza dei dialoghi con nomi di persone o aziende (cliente, collaboratore, tecnico,
+ * fornitore, dispositivo del cliente, acquisto). Con quella di serie (`sm:max-w-md`, 28rem) un
+ * nome come «Studio Impresa Digitale Società Cooperativa a r.l.» non stava nel campo e scorreva.
+ */
+export const wideFormDialogClassName = "sm:max-w-2xl";
 
 export default CustomDialog;

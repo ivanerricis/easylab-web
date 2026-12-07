@@ -57,8 +57,10 @@ const buildIntervention = (overrides: Partial<InterventionPrintData> = {}): Inte
     problem: "Il PC non si accende",
     note: null,
     price: null,
-    toInvoice: false,
-    invoiced: false,
+    settlement: "not_due",
+    paymentMethod: "non_paid",
+    invoiceNumber: null,
+    invoiceDate: null,
     interventionDateLabel: "10/09/2026",
     startTime: "09:00",
     endTime: "11:30",
@@ -189,7 +191,7 @@ describe("createInterventionPdfBuffer", () => {
         expect(senzaPrezzo).not.toContain("Prezzo");
     });
 
-    it('mostra "Da fatturare" solo quando è segnato, accanto al prezzo se c\'è', async () => {
+    it("mostra prezzo, pagamento e fattura solo quando ci sono", async () => {
         const activityRows = async (overrides: Partial<InterventionPrintData>) => {
             const doc = await captureInterventionDoc(buildIntervention(overrides));
             const section = (doc.content as { table: { body: { text?: string }[][] } }[])[2];
@@ -198,39 +200,41 @@ describe("createInterventionPdfBuffer", () => {
         const labelRow = (rows: { text?: string }[][], label: string) =>
             rows.find((row) => row.some((cell) => cell.text === label));
 
-        const nonSegnato = await activityRows({ toInvoice: false, price: 45 });
-        const soloFattura = await activityRows({ toInvoice: true, price: null });
-        const conPrezzo = await activityRows({ toInvoice: true, price: 45 });
+        const nonDovuto = await activityRows({ settlement: "not_due" });
+        const pagatoCarta = await activityRows({ settlement: "paid", paymentMethod: "card", price: 45 });
+        const daFatturare = await activityRows({ settlement: "to_invoice", paymentMethod: "non_paid" });
 
-        expect(labelRow(nonSegnato, "Da fatturare")).toBeUndefined();
-        // "Fatturato" compare solo insieme a "Da fatturare" e prende il posto accanto.
-        expect(labelRow(nonSegnato, "Fatturato")).toBeUndefined();
-        expect(labelRow(soloFattura, "Da fatturare")?.map((cell) => cell.text)).toEqual([
-            "Da fatturare",
-            "Sì",
-            "Fatturato",
-            "No",
-        ]);
-        expect(labelRow(conPrezzo, "Da fatturare")?.map((cell) => cell.text)).toEqual([
+        // Le voci interne della chiusura non finiscono nel foglio del cliente.
+        expect(labelRow(nonDovuto, "Pagamento")).toBeUndefined();
+        expect(labelRow(nonDovuto, "Fattura")).toBeUndefined();
+        expect(labelRow(pagatoCarta, "Prezzo")?.map((cell) => cell.text)).toEqual([
             "Prezzo",
             expect.stringContaining("45,00"),
-            "Da fatturare",
-            "Sì",
+            "Pagamento",
+            "Carta",
         ]);
-        expect(labelRow(conPrezzo, "Fatturato")?.map((cell) => cell.text)).toEqual([
-            "Fatturato",
-            "No",
-            undefined,
-            undefined,
+        expect(labelRow(daFatturare, "Pagamento")?.map((cell) => cell.text)).toEqual([
+            "Pagamento",
+            "Con la fattura",
+            "Fattura",
+            "Da emettere",
         ]);
     });
 
-    it("segna Fatturato: Sì quando la fattura è stata emessa", async () => {
-        const doc = await captureInterventionDoc(buildIntervention({ toInvoice: true, invoiced: true, price: null }));
+    it("mostra numero e data della fattura emessa", async () => {
+        const doc = await captureInterventionDoc(
+            buildIntervention({
+                settlement: "invoiced",
+                paymentMethod: "card",
+                price: 80,
+                invoiceNumber: "12",
+                invoiceDate: "2026-12-03",
+            })
+        );
         const section = (doc.content as { table: { body: { text?: string }[][] } }[])[2];
-        const row = section.table.body.find((cells) => cells.some((cell) => cell.text === "Fatturato"));
+        const row = section.table.body.find((cells) => cells.some((cell) => cell.text === "Fattura"));
 
-        expect(row?.map((cell) => cell.text)).toEqual(["Da fatturare", "Sì", "Fatturato", "Sì"]);
+        expect(row?.map((cell) => cell.text)).toEqual(["Fattura", "N. 12 del 03/12/2026", undefined, undefined]);
     });
 
     it('non mostra "Stato" nella ricevuta: chi firma sta chiudendo l\'intervento in quel momento, lo stato è implicito', async () => {
@@ -307,7 +311,7 @@ describe("createCustomerInterventionsPdfBuffer", () => {
         );
 
         expect(serialized).toContain("Consegna materiale");
-        expect(serialized).toContain("Programmato");
+        expect(serialized).toContain("Aperto");
         expect(serialized).toContain("Consegnati due monitor");
         expect(serialized).not.toContain("Nessun intervento disponibile");
     });

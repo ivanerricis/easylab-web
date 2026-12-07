@@ -100,7 +100,7 @@ const cleanUploadedFileName = (originalName: string) => {
 
     return (cleaned || "contratto-firmato.pdf").slice(0, 255);
 };
-const supportTermMessage = "Il pacchetto Supporto dura sempre 12 mesi";
+const supportTermMessage = "Il pacchetto di assistenza dura sempre 12 mesi";
 const deviceNotOfCustomerMessage = "Uno o più dispositivi non esistono o non sono del cliente del contratto";
 
 const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
@@ -223,7 +223,7 @@ export const toContractDto = (
         customerName: row.customerName ?? "",
         devices,
         assistance:
-            info && includedHours !== null && priceCents !== null
+            info && priceCents !== null
                 ? {
                       package: info.key,
                       name: info.name,
@@ -249,7 +249,7 @@ const areDevicesOfCustomer = async (customerId: number, deviceIds: number[]) =>
 
 /** Il pacchetto di una riga contratto, se è un'assistenza con tutti i dati (ore e prezzo non nulli). */
 const assistanceOf = (contract: ContractRow) =>
-    contract.package && contract.includedHours !== null && contract.priceCents !== null
+    contract.package && contract.priceCents !== null
         ? { package: contract.package, includedHours: contract.includedHours, priceCents: contract.priceCents }
         : null;
 
@@ -296,7 +296,7 @@ contractsRouter.get("/packages", (_req, res) => {
  */
 const buildPrintHours = (
     monthlyHours: { month: string; usedHours: number }[],
-    pack: { package: AssistancePackage; includedHours: number }
+    pack: { package: AssistancePackage; includedHours: number | null }
 ): ContractPrintData["monthlyHours"] => {
     const perContract = isContractPeriodPackage(pack.package);
     const cumulative = new Map<string, number>();
@@ -311,7 +311,11 @@ const buildPrintHours = (
     return monthlyHours.map((entry) => ({
         monthLabel: formatMonthLabel(entry.month),
         usedHoursLabel: formatHours(entry.usedHours),
-        usageLabel: perContract ? null : `${Math.round((entry.usedHours / pack.includedHours) * 100)}%`,
+        // Nessuna percentuale senza monte ore (pacchetto illimitato).
+        usageLabel:
+            perContract || pack.includedHours === null
+                ? null
+                : `${Math.round((entry.usedHours / pack.includedHours) * 100)}%`,
         cumulativeLabel: perContract ? formatHours(cumulative.get(entry.month) ?? 0) : null,
     }));
 };
@@ -371,6 +375,7 @@ const loadContractPrintData = async (id: number): Promise<ContractPrintData | nu
                   period: getPackageInfo(pack.package).period,
                   packageName: formatPackageName(pack.package),
                   includedHoursLabel: formatIncludedHours(pack.includedHours, getPackageInfo(pack.package).period),
+                  unlimitedHours: pack.includedHours === null,
                   priceLabel: formatPackagePrice(pack.priceCents, getPackageInfo(pack.package).period),
                   priorityLabel: formatPriority(getPackageInfo(pack.package).priority),
                   typology: getPackageInfo(pack.package).typology,

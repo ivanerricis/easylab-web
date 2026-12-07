@@ -20,8 +20,6 @@ type UseInterventionsRowsParams = {
     statusFilter: InterventionStatusFilter;
     typeFilter: InterventionTypeFilter;
     sortOption: InterventionSortOption;
-    /** `to_invoice`: solo i pagati, da fatturare e non fatturati (card "Da fatturare" della dashboard). */
-    billing?: "to_invoice";
     dateFrom?: string;
     dateTo?: string;
     currentPage: number;
@@ -35,7 +33,6 @@ export const useInterventionsRows = ({
     statusFilter,
     typeFilter,
     sortOption,
-    billing,
     dateFrom,
     dateTo,
     currentPage,
@@ -53,7 +50,6 @@ export const useInterventionsRows = ({
         search: searchText,
         status: statusFilter,
         type: typeFilter,
-        billing,
         sortBy,
         sortOrder,
         dateFrom,

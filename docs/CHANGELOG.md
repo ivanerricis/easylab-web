@@ -24,6 +24,20 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-07 — Immagine del backend su Alpine 3.24 fissata](changelog/2026-12.md#2026-12-07-immagine-del-backend-su-alpine-324-fissata)
+- [2026-12-04 — Avviso al fornitore per la fatturazione dei noleggi](changelog/2026-12.md#2026-12-04-avviso-al-fornitore-per-la-fatturazione-dei-noleggi)
+- [2026-12-04 — Colonne delle tabelle stabili cambiando pagina](changelog/2026-12.md#2026-12-04-colonne-delle-tabelle-stabili-cambiando-pagina)
+- [2026-12-04 — Pacchetto Assistenza Firewall, referente facoltativo, pagina Contratti nella guida](changelog/2026-12.md#2026-12-04-pacchetto-assistenza-firewall-referente-facoltativo-pagina-contratti-nella-guida)
+- [2026-12-04 — Guida: clienti privati e aziende](changelog/2026-12.md#2026-12-04-guida-clienti-privati-e-aziende)
+- [2026-12-04 — Clienti privati e aziende](changelog/2026-12.md#2026-12-04-clienti-privati-e-aziende)
+- [2026-12-03 — Una fattura per più interventi dello stesso cliente](changelog/2026-12.md#2026-12-03-una-fattura-per-piu-interventi-dello-stesso-cliente)
+- [2026-12-03 — Guida all'uso: stati degli interventi e schermate rifatte](changelog/2026-12.md#2026-12-03-guida-alluso-stati-degli-interventi-e-schermate-rifatte)
+- [2026-12-03 — Scheda cliente: i tab non ricaricano la pagina, dialoghi più larghi per i nomi](changelog/2026-12.md#2026-12-03-scheda-cliente-i-tab-non-ricaricano-la-pagina-dialoghi-piu-larghi-per-i-nomi)
+- [2026-12-03 — Menu delle impostazioni senza barra di scorrimento orizzontale](changelog/2026-12.md#2026-12-03-menu-delle-impostazioni-senza-barra-di-scorrimento-orizzontale)
+- [2026-12-03 — Pacchetti di assistenza: ore e prezzo per anno](changelog/2026-12.md#2026-12-03-pacchetti-di-assistenza-ore-e-prezzo-per-anno)
+- [2026-12-03 — Dialoghi più compatti, intervento ad altezza fissa](changelog/2026-12.md#2026-12-03-dialoghi-piu-compatti-intervento-ad-altezza-fissa)
+- [2026-12-03 — Interventi: un solo stato di chiusura al posto di cinque campi](changelog/2026-12.md#2026-12-03-interventi-un-solo-stato-di-chiusura-al-posto-di-cinque-campi)
+- [2026-12-03 — Logo dei fornitori: caricamento bloccato in produzione](changelog/2026-12.md#2026-12-03-logo-dei-fornitori-caricamento-bloccato-in-produzione)
 - [2026-12-02 — Dialoghi che si aprono subito: modali senza toccare il body](changelog/2026-12.md#2026-12-02-dialoghi-che-si-aprono-subito-modali-senza-toccare-il-body)
 - [2026-12-02 — Ricevuta del report: «Avvisato» con la spunta, più spazio all'importo](changelog/2026-12.md#2026-12-02-ricevuta-del-report-avvisato-con-la-spunta-piu-spazio-allimporto)
 - [2026-12-02 — Interventi: pagato oppure da fatturare, con contanti e carta](changelog/2026-12.md#2026-12-02-interventi-pagato-oppure-da-fatturare-con-contanti-e-carta)

@@ -55,8 +55,10 @@ export type ContractPrintData = {
     assistance: {
         period: AssistancePeriod;
         packageName: string;
-        /** "20 ore al mese" oppure "80 ore in 12 mesi". */
+        /** "20 ore al mese", "80 ore in 12 mesi" oppure "ore illimitate". */
         includedHoursLabel: string;
+        /** Pacchetto senza monte ore (firewall): cambia la nota sotto la tabella. */
+        unlimitedHours?: boolean;
         /** "400,00 € al mese + IVA" oppure "1.600,00 € + IVA". */
         priceLabel: string;
         /** "1 (massima)", "2", ... */
@@ -220,8 +222,16 @@ const buildAssistanceSection = (contract: ContractPrintData) => {
         return null;
     }
 
-    const { period, packageName, includedHoursLabel, priceLabel, priorityLabel, typology, coveredInterventionTypes } =
-        contract.assistance;
+    const {
+        period,
+        packageName,
+        includedHoursLabel,
+        unlimitedHours,
+        priceLabel,
+        priorityLabel,
+        typology,
+        coveredInterventionTypes,
+    } = contract.assistance;
 
     return {
         table: {
@@ -234,10 +244,11 @@ const buildAssistanceSection = (contract: ContractPrintData) => {
                 singleValueRow("Copre", coveredInterventionTypes.join(", ") || "-"),
                 [
                     {
-                        text:
-                            period === "contract"
-                                ? "Le ore valgono per tutta la durata del contratto (12 mesi)"
-                                : "Le ore valgono per mese di calendario e non si riportano al mese successivo",
+                        text: unlimitedHours
+                            ? "Gli interventi coperti dal pacchetto non hanno limite di ore per tutta la durata del contratto (12 mesi)"
+                            : period === "contract"
+                              ? "Le ore valgono per tutta la durata del contratto (12 mesi)"
+                              : "Le ore valgono per mese di calendario e non si riportano al mese successivo",
                         style: "fineprint",
                         colSpan: 4,
                     },
@@ -414,7 +425,7 @@ export type CustomerContractSummaryItem = {
     /** Una riga per dispositivo coperto ("Nome – Tipo – S/N xxx"); vuoto = "-". */
     devices: string[];
     /** Solo per i contratti di assistenza. */
-    assistance: { package: AssistancePackage; includedHours: number; priceCents: number } | null;
+    assistance: { package: AssistancePackage; includedHours: number | null; priceCents: number } | null;
     startDateLabel: string;
     /** La data di fine esclusiva, come la mostra la pagina ("Data fine"). */
     endDateLabel: string;

@@ -11,6 +11,7 @@ import {
     regeneratePassword,
     revokeSession,
     setUserActive,
+    setUserCollaborator,
 } from "../services/authManager";
 import { sessionCookieName } from "../middleware/requireAuth";
 import { idParamsSchema } from "./crudRouter";
@@ -136,6 +137,34 @@ usersRouter.post(
 
         setAuditSubject(res, describeSubject(enabled.id, enabled.username));
         res.json(enabled);
+    }
+);
+
+const collaboratorBodySchema = z.object({ collaboratorId: z.number().int().positive().nullable() }).strict();
+
+/**
+ * Collega l'account a un collaboratore (o lo scollega con `null`). Un collaboratore corrisponde al
+ * più a un account: il secondo collegamento risponde 409, un collaboratore inesistente 400.
+ */
+usersRouter.put(
+    "/:id/collaborator",
+    auditAs("collegato utente a collaboratore"),
+    validate({ params: idParamsSchema, body: collaboratorBodySchema }),
+    async (req, res) => {
+        const id = getIdParam(req);
+        const { collaboratorId } = req.body as { collaboratorId: number | null };
+
+        const updated = await setUserCollaborator(id, collaboratorId);
+
+        setAuditSubject(
+            res,
+            describeSubject(
+                updated.id,
+                updated.username,
+                collaboratorId === null ? "(scollegato)" : `-> collaboratore #${collaboratorId}`
+            )
+        );
+        res.json(updated);
     }
 );
 

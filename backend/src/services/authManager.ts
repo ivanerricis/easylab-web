@@ -85,6 +85,8 @@ export type PublicUser = {
      * eseguito sull'host) e ripristina i backup: rubarlo significa prendersi la macchina.
      */
     twoFactorSetupRequired: boolean;
+    /** Il collaboratore che è la stessa persona di questo account; `null` se non collegato. */
+    collaboratorId: number | null;
 };
 
 type UserRow = typeof userTable.$inferSelect;
@@ -151,6 +153,7 @@ const toPublicUser = (
         mustChangePassword: boolean;
         active: boolean;
         totpConfirmedAt: Date | null;
+        collaboratorId: number | null;
     },
     isAdmin: boolean
 ): PublicUser => ({
@@ -162,6 +165,7 @@ const toPublicUser = (
     isAdmin,
     twoFactorEnabled: user.totpConfirmedAt !== null,
     twoFactorSetupRequired: isAdmin && user.totpConfirmedAt === null,
+    collaboratorId: user.collaboratorId,
 });
 
 // L'admin è semplicemente il primo account mai registrato (id più basso): non esiste
@@ -494,6 +498,7 @@ export const getSessionUser = async (
             mustChangePassword: userTable.mustChangePassword,
             active: userTable.active,
             totpConfirmedAt: userTable.totpConfirmedAt,
+            collaboratorId: userTable.collaboratorId,
             isAdmin: sql<boolean>`${userTable.id} = (select min("id") from "user")`,
         })
         .from(sessionTable)
@@ -729,6 +734,21 @@ export const setUserActive = async (userId: number, active: boolean): Promise<Pu
     if (!active) {
         // Disattivare l'account deve invalidare subito eventuali sessioni già aperte.
         await deleteAllSessionsForUser(userId);
+    }
+
+    return buildPublicUser(updated);
+};
+
+/**
+ * Collega l'account a un collaboratore, o lo scollega con `null`. Il collaboratore inesistente e
+ * quello già collegato a un altro account li respingono i vincoli del database (FK e UNIQUE), che
+ * `errorHandler` traduce in 400 e 409: nessun controllo a parte, che sarebbe due query e una corsa.
+ */
+export const setUserCollaborator = async (userId: number, collaboratorId: number | null): Promise<PublicUser> => {
+    const [updated] = await db.update(userTable).set({ collaboratorId }).where(eq(userTable.id, userId)).returning();
+
+    if (!updated) {
+        throw new AuthManagerError("Utente non trovato", 404);
     }
 
     return buildPublicUser(updated);

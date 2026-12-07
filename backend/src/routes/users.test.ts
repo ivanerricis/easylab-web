@@ -13,6 +13,7 @@ vi.mock("../services/authManager", () => ({
     deleteUser: vi.fn(),
     listSessionsForUser: vi.fn(),
     revokeSession: vi.fn(),
+    setUserCollaborator: vi.fn(),
 }));
 
 import { ApiError } from "../services/apiError";
@@ -26,6 +27,7 @@ import {
     regeneratePassword,
     revokeSession,
     setUserActive,
+    setUserCollaborator,
 } from "../services/authManager";
 import usersRouter from "./users";
 import { errorHandler } from "../middleware/errorHandler";
@@ -213,5 +215,69 @@ describe("users router", () => {
 
         expect(response.status).toBe(400);
         expect(revokeSession).not.toHaveBeenCalled();
+    });
+});
+
+describe("PUT /api/users/:id/collaborator", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    it("collega l'account al collaboratore", async () => {
+        vi.mocked(setUserCollaborator).mockResolvedValue({ ...user, collaboratorId: 5 } as never);
+
+        const response = await request(buildApp()).put("/api/users/2/collaborator").send({ collaboratorId: 5 });
+
+        expect(response.status).toBe(200);
+        expect(response.body).toMatchObject({ id: 2, collaboratorId: 5 });
+        expect(setUserCollaborator).toHaveBeenCalledWith(2, 5);
+    });
+
+    it("lo scollega con null", async () => {
+        vi.mocked(setUserCollaborator).mockResolvedValue({ ...user, collaboratorId: null } as never);
+
+        const response = await request(buildApp()).put("/api/users/2/collaborator").send({ collaboratorId: null });
+
+        expect(response.status).toBe(200);
+        expect(setUserCollaborator).toHaveBeenCalledWith(2, null);
+    });
+
+    it.each([
+        [{}],
+        [{ collaboratorId: "5" }],
+        [{ collaboratorId: 0 }],
+        [{ collaboratorId: 1.5 }],
+        [{ collaboratorId: 5, x: 1 }],
+    ])("rifiuta il corpo %j", async (body) => {
+        const response = await request(buildApp()).put("/api/users/2/collaborator").send(body);
+
+        expect(response.status).toBe(400);
+        expect(setUserCollaborator).not.toHaveBeenCalled();
+    });
+
+    it("riporta l'errore del servizio (utente non trovato)", async () => {
+        vi.mocked(setUserCollaborator).mockRejectedValue(new ApiError("Utente non trovato", 404));
+
+        const response = await request(buildApp()).put("/api/users/2/collaborator").send({ collaboratorId: 5 });
+
+        expect(response.status).toBe(404);
+    });
+
+    it("traduce l'unicità violata in 409 e il collaboratore inesistente in 400", async () => {
+        const pgError = (code: string, constraint: string, message = "") =>
+            Object.assign(new Error(message), { code, constraint });
+
+        vi.mocked(setUserCollaborator).mockRejectedValueOnce(pgError("23505", "user_collaborator_id_unique"));
+        const duplicate = await request(buildApp()).put("/api/users/2/collaborator").send({ collaboratorId: 5 });
+
+        vi.mocked(setUserCollaborator).mockRejectedValueOnce(
+            pgError("23503", "user_collaborator_id_collaborator_id_fk", "insert or update on table")
+        );
+        const missing = await request(buildApp()).put("/api/users/2/collaborator").send({ collaboratorId: 999 });
+
+        expect(duplicate.status).toBe(409);
+        expect(duplicate.body.message).toBe("Collaboratore già collegato a un altro utente");
+        expect(missing.status).toBe(400);
+        expect(missing.body.message).toBe("Il collaboratore selezionato non esiste.");
     });
 });

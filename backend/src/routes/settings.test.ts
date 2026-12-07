@@ -131,6 +131,7 @@ const buildApp = (isAdmin: boolean) => {
             mustChangePassword: false,
             twoFactorEnabled: false,
             twoFactorSetupRequired: false,
+            collaboratorId: null,
             active: true,
             isAdmin,
         };

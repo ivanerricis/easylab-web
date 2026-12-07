@@ -23,6 +23,11 @@ vi.mock("../services/authManager", () => ({
     setDeviceName: vi.fn(),
 }));
 
+vi.mock("../services/userPreferences", () => ({
+    getUserPreferences: vi.fn(),
+    patchUserPreferences: vi.fn(),
+}));
+
 import {
     changeOwnPassword,
     completeTwoFactorLogin,
@@ -38,6 +43,7 @@ import {
     setDeviceName,
     startTwoFactorSetup,
 } from "../services/authManager";
+import { getUserPreferences, patchUserPreferences } from "../services/userPreferences";
 import authRouter from "./auth";
 import { errorHandler } from "../middleware/errorHandler";
 import { deviceCookieName, sessionCookieName } from "../middleware/requireAuth";
@@ -63,6 +69,7 @@ const publicUser = {
     isAdmin: false,
     twoFactorEnabled: true,
     twoFactorSetupRequired: false,
+    collaboratorId: null,
 };
 
 const sessionCookieOf = (response: request.Response) =>
@@ -639,5 +646,64 @@ describe("identità del dispositivo", () => {
             expect(anonymous.status).toBe(401);
             expect(setDeviceName).not.toHaveBeenCalled();
         });
+    });
+});
+
+describe("preferenze dell'interfaccia", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        vi.mocked(getSessionUser).mockResolvedValue(publicUser);
+    });
+
+    it("le legge per l'utente della sessione, mai per un id passato dal client", async () => {
+        vi.mocked(getUserPreferences).mockResolvedValue({ "vite-ui-theme": "dark" });
+
+        const response = await request(buildApp())
+            .get("/api/auth/preferences?userId=99")
+            .set("Cookie", sessionCookie("un-token"));
+
+        expect(response.status).toBe(200);
+        expect(response.body).toEqual({ preferences: { "vite-ui-theme": "dark" } });
+        expect(getUserPreferences).toHaveBeenCalledWith(1);
+    });
+
+    it("le salva con set e remove e risponde con il risultato dell'unione", async () => {
+        vi.mocked(patchUserPreferences).mockResolvedValue({ "vite-ui-theme": "dark" });
+
+        const response = await request(buildApp())
+            .patch("/api/auth/preferences")
+            .set("Cookie", sessionCookie("un-token"))
+            .send({ set: { "vite-ui-theme": "dark" }, remove: ["easylab-web-font-size"] });
+
+        expect(response.status).toBe(200);
+        expect(response.body).toEqual({ preferences: { "vite-ui-theme": "dark" } });
+        expect(patchUserPreferences).toHaveBeenCalledWith(1, {
+            set: { "vite-ui-theme": "dark" },
+            remove: ["easylab-web-font-size"],
+        });
+    });
+
+    it.each([
+        ["una chiave fuori dalla whitelist", { set: { "notifications-dismissed": "[]" } }],
+        ["una chiave da rimuovere fuori dalla whitelist", { remove: ["altro"] }],
+        ["un campo sconosciuto", { set: {}, extra: 1 }],
+        ["un valore che non è una stringa", { set: { "vite-ui-theme": 1 } }],
+        ["un valore sopra i 4 KB", { set: { "easylab-web-table-column-order:x": "a".repeat(4097) } }],
+    ])("rifiuta %s", async (_label, body) => {
+        const response = await request(buildApp())
+            .patch("/api/auth/preferences")
+            .set("Cookie", sessionCookie("un-token"))
+            .send(body);
+
+        expect(response.status).toBe(400);
+        expect(patchUserPreferences).not.toHaveBeenCalled();
+    });
+
+    it("chiede l'accesso", async () => {
+        const read = await request(buildApp()).get("/api/auth/preferences");
+        const write = await request(buildApp()).patch("/api/auth/preferences").send({ set: {} });
+
+        expect(read.status).toBe(401);
+        expect(write.status).toBe(401);
     });
 });

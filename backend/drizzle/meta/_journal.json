@@ -421,6 +421,13 @@
       "when": 1777234025000,
       "tag": "0059_rental_billing_alert",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1777234026000,
+      "tag": "0060_user_collaborator_preferences",
+      "breakpoints": true
     }
   ]
 }

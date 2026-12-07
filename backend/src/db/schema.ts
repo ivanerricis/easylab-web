@@ -17,6 +17,7 @@ import {
     check,
     unique,
     foreignKey,
+    jsonb,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -279,6 +280,20 @@ export const userTable = pgTable("user", {
      * NULL equivale ad array vuoto: nessun dispositivo ancora noto.
      */
     knownDeviceLabels: text("known_device_labels"),
+    /**
+     * Il collaboratore che � la stessa persona di questo account (per "I miei interventi" e per il
+     * collaboratore precompilato nei nuovi interventi). UNIQUE: un collaboratore ha al pi� un
+     * account. NULL = non collegato. Se il collaboratore viene eliminato il collegamento si
+     * scioglie (SET NULL) invece di bloccare l'eliminazione.
+     */
+    collaboratorId: integer("collaborator_id")
+        .unique()
+        .references(() => collaboratorTable.id, { onDelete: "set null" }),
+    /**
+     * Preferenze dell'interfaccia (tema, vista, colonne...) sincronizzate fra i dispositivi
+     * dell'utente. Solo chiavi in whitelist (`services/userPreferences.ts`); mai in `PublicUser`.
+     */
+    preferences: jsonb("preferences").$type<Record<string, string>>().notNull().default({}),
     ...timestamps,
 });
 

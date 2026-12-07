@@ -740,9 +740,9 @@ export const setUserActive = async (userId: number, active: boolean): Promise<Pu
 };
 
 /**
- * Collega l'account a un collaboratore, o lo scollega con `null`. Il collaboratore inesistente e
- * quello già collegato a un altro account li respingono i vincoli del database (FK e UNIQUE), che
- * `errorHandler` traduce in 400 e 409: nessun controllo a parte, che sarebbe due query e una corsa.
+ * Collega l'account a un collaboratore, o lo scollega con `null`. Lo stesso collaboratore può
+ * stare su più account (migrazione 0061). Il collaboratore inesistente lo respinge la FK, che
+ * `errorHandler` traduce in 400: nessun controllo a parte, che sarebbe una query e una corsa.
  */
 export const setUserCollaborator = async (userId: number, collaboratorId: number | null): Promise<PublicUser> => {
     const [updated] = await db.update(userTable).set({ collaboratorId }).where(eq(userTable.id, userId)).returning();

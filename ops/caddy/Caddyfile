@@ -1,0 +1,13 @@
+# Configurazione di Caddy per la modalità "caddy" (compose.caddy.yml). Le variabili arrivano
+# dall'ambiente del container, che le prende dal .env.
+#
+# `reverse_proxy` passa l'header Host com'è (serve al controllo anti-CSRF dell'app) e scrive
+# `X-Forwarded-For` con l'IP del client, scartando quello eventualmente inviato da fuori; è
+# quello che nginx legge sulla 8081 per il limite ai tentativi di login.
+{
+	email {$ACME_EMAIL}
+}
+
+{$PUBLIC_DOMAIN} {
+	reverse_proxy frontend:8081
+}

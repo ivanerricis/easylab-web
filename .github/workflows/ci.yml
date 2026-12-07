@@ -134,3 +134,79 @@ jobs:
       # .env.example le fornisce tutte senza introdurre segreti reali, e di
       # riflesso verifica che resti allineato a docker-compose.yml.
       - run: docker compose --env-file .env.example build
+
+      # Le modalità di accesso senza Cloudflare (compose.proxy.yml, compose.caddy.yml) sono
+      # override scelti con COMPOSE_FILE nel .env di produzione, che qui non c'è: si passano
+      # con -f. Il comportamento senza override, quello della produzione di oggi, è già
+      # coperto dalla build qui sopra e dai controlli sotto.
+      - name: Compose di ogni modalità di accesso
+        run: |
+          set -euo pipefail
+          base="docker compose --env-file .env.example -f docker-compose.yml"
+          export TRUSTED_PROXY=10.0.0.1 ACME_EMAIL=ci@example.com
+          # PUBLIC_DOMAIN è vuoto in .env.example: Caddy lo richiede (`:?`).
+          export PUBLIC_DOMAIN=ci.example.com
+
+          # Predefinita: il tunnel c'è e il frontend non pubblica nessuna porta.
+          docker compose --env-file .env.example config --services | grep -qx cloudflared
+          docker compose --env-file .env.example config --format json \
+            | jq -e '[.services[].ports[]?] | length == 0'
+
+          for mode in proxy caddy; do
+            $base -f "compose.$mode.yml" config -q
+            # cloudflared spento: il profilo mai attivo lo toglie dai servizi avviati.
+            if $base -f "compose.$mode.yml" config --services | grep -qx cloudflared; then
+              echo "cloudflared ancora attivo in modalità $mode" >&2
+              exit 1
+            fi
+            # Le porte 80/8080 sono quelle in cui nginx si fida di CF-Connecting-IP: se si
+            # pubblicano a un servizio dell'app, chiunque può falsificare l'IP. La 80 la
+            # pubblica solo Caddy (è il suo, non quello di nginx).
+            $base -f "compose.$mode.yml" config --format json \
+              | jq -e '[.services | to_entries[] | select(.key != "caddy") | .value.ports[]? | select(.target == 80 or .target == 8080)] | length == 0'
+          done
+
+          # Senza i valori obbligatori la compose deve fermarsi, non partire a metà. Il `!` da
+          # solo non farebbe fallire lo script con `set -e`: si controlla l'esito a mano.
+          if TRUSTED_PROXY= $base -f compose.proxy.yml config -q 2>/dev/null; then
+            echo "compose.proxy.yml accetta TRUSTED_PROXY vuoto" >&2
+            exit 1
+          fi
+          if ACME_EMAIL= $base -f compose.caddy.yml config -q 2>/dev/null; then
+            echo "compose.caddy.yml accetta ACME_EMAIL vuoto" >&2
+            exit 1
+          fi
+
+      # `nginx -t` sulla configurazione reale dell'immagine, con e senza il template delle
+      # modalità proxy/caddy. Il frontend risolve `backend` all'avvio: --add-host basta.
+      # Verifica anche che envsubst sostituisca solo TRUSTED_PROXY e lasci intatte le
+      # variabili di nginx del template.
+      - name: nginx -t (configurazione di base e template proxy)
+        run: |
+          set -euo pipefail
+          docker build -t frontend-ci --build-arg VITE_API_URL=/api --build-arg VITE_LOGO_URL=/assets/logo.jpg frontend
+          docker run --rm --add-host backend:127.0.0.1 frontend-ci nginx -t
+
+          # Il comando deve essere `nginx`: solo così l'entrypoint dell'immagine esegue envsubst
+          # sui template prima del test. `-T` testa e stampa la configurazione risultante.
+          out="$(docker run --rm --add-host backend:127.0.0.1 \
+            -e TRUSTED_PROXY=10.0.0.1 -e NGINX_ENVSUBST_FILTER=TRUSTED_PROXY \
+            -v "$PWD/frontend/nginx-proxy.conf.template:/etc/nginx/templates/proxy.conf.template:ro" \
+            frontend-ci nginx -T 2>&1)"
+          echo "$out" | grep -q 'set_real_ip_from 10.0.0.1;'
+          echo "$out" | grep -q 'real_ip_header X-Forwarded-For;'
+          echo "$out" | grep -q 'real_ip_recursive on;'
+          echo "$out" | grep -q 'listen 8081;'
+          # envsubst ha toccato solo TRUSTED_PROXY: le variabili di nginx (anche quelle citate
+          # nei commenti del template) sono rimaste com'erano.
+          echo "$out" | grep -qF '$client_cf_connecting_ip'
+          if echo "$out" | grep -q '${TRUSTED_PROXY}'; then
+            echo "TRUSTED_PROXY non sostituito nel template" >&2
+            exit 1
+          fi
+
+          # Senza il template la 8081 non esiste: la modalità Cloudflare resta quella di sempre.
+          if docker run --rm --add-host backend:127.0.0.1 frontend-ci nginx -T 2>&1 | grep -q 'listen 8081;'; then
+            echo "la 8081 è attiva senza il template" >&2
+            exit 1
+          fi

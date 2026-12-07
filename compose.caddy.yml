@@ -1,0 +1,64 @@
+# Modalità di accesso "caddy": un Caddy incluso nello stack fa l'HTTPS con certificato Let's
+# Encrypt automatico e inoltra a nginx. Servono le porte 80 e 443 libere sulla VM e inoltrate
+# dal router. Si attiva con `scripts/set-access-mode.sh caddy`, che scrive nel .env:
+#
+#   COMPOSE_FILE=docker-compose.yml:compose.caddy.yml
+#   PUBLIC_DOMAIN=<dominio>   ACME_EMAIL=<email per Let's Encrypt>
+#
+# Senza COMPOSE_FILE nel .env questo file non viene letto e lo stack è quello di sempre
+# (Cloudflare Tunnel). Dettagli: docs/DEPLOY.md.
+services:
+  cloudflared:
+    profiles: [disabled]
+
+  frontend:
+    environment:
+      # L'unico proxy fidato è Caddy, con IP fisso (vedi rete sotto): è il suo `X-Forwarded-For`
+      # che nginx legge per ricavare l'IP vero del client.
+      TRUSTED_PROXY: ${CADDY_IP:-172.29.80.2}
+      NGINX_ENVSUBST_FILTER: TRUSTED_PROXY
+    volumes:
+      - ./frontend/nginx-proxy.conf.template:/etc/nginx/templates/proxy.conf.template:ro
+
+  caddy:
+    # Versione fissata, non `latest`: stessa ragione di cloudflared e nginx (nessun aggiornamento
+    # che entri in produzione da solo con `up --build`). Aggiornarlo è una modifica a questa riga.
+    image: caddy:2.11.9-alpine
+    container_name: caddy
+    restart: always
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:?PUBLIC_DOMAIN mancante nel .env, usa scripts/set-access-mode.sh caddy}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL mancante nel .env, usa scripts/set-access-mode.sh caddy}
+    volumes:
+      - ./ops/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificati e account ACME: se si perdono, Caddy ne chiede di nuovi e Let's Encrypt
+      # limita le emissioni per dominio.
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      default:
+        ipv4_address: ${CADDY_IP:-172.29.80.2}
+    depends_on:
+      frontend:
+        condition: service_healthy
+
+networks:
+  # Subnet fissa perché nginx deve sapere a priori da quale indirizzo arriva Caddy. Se
+  # coincide con una rete già in uso sulla VM, cambiare CADDY_SUBNET e CADDY_IP nel .env.
+  default:
+    ipam:
+      config:
+        - subnet: ${CADDY_SUBNET:-172.29.80.0/24}
+
+volumes:
+  caddy_data:
+  caddy_config:

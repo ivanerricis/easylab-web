@@ -102,6 +102,9 @@ export const startBackupRun = async (): Promise<BackupRun> => {
             run.status = "success";
         } catch (error) {
             run.error = error instanceof Error ? error.message : "Errore durante il dump database";
+            // La rotta ha già risposto 202, quindi il registro azioni segna solo l'avvio: l'esito
+            // resta in `lastError` del backup e, qui, nel log del backend.
+            console.error("Dump manuale non riuscito:", run.error);
             run.finishedAt = new Date().toISOString();
             run.status = "failed";
         }

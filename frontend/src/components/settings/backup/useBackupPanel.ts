@@ -31,7 +31,7 @@ const BACKUP_POLL_INTERVAL_MS = 1000;
 const RESTORE_SUCCESS_PAUSE_MS = 1500;
 const BACKUP_MAX_POLLS = 60 * 30; // mezz'ora: un dump grande su un NAS lento può metterci
 const BACKUP_BUSY_NOTE =
-    "Non chiudere o ricaricare la pagina finché non finisce: il tempo dipende dalla dimensione dei dati.";
+    "Il tempo dipende dalla dimensione dei dati. Il backup continua sul server anche se chiudi la pagina, ma qui non ne vedresti l'esito.";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 

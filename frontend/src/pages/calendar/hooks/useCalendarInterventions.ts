@@ -59,7 +59,11 @@ export type CalendarRange = { from: string; to: string };
  * al montaggio del componente, quindi si evita una richiesta iniziale sull'intervallo
  * sbagliato.
  */
-export const useCalendarInterventions = (range: CalendarRange | null) => {
+export const useCalendarInterventions = (
+    range: CalendarRange | null,
+    /** Solo gli interventi di quel collaboratore («I miei interventi»); senza, tutti. */
+    collaboratorId?: number
+) => {
     const [events, setEvents] = useState<InterventionCalendarEvent[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
@@ -81,6 +85,7 @@ export const useCalendarInterventions = (range: CalendarRange | null) => {
             const interventions = await listInterventions({
                 scheduledFrom: range.from,
                 scheduledTo: range.to,
+                collaboratorId,
                 pageSize: 1000,
                 signal: request.signal,
             });
@@ -112,7 +117,7 @@ export const useCalendarInterventions = (range: CalendarRange | null) => {
                 setHasLoadedOnce(true);
             }
         }
-    }, [range, startRequest]);
+    }, [range, collaboratorId, startRequest]);
 
     useEffect(() => {
         startTransition(() => {

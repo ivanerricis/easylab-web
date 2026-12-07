@@ -22,6 +22,8 @@ type UseInterventionsRowsParams = {
     sortOption: InterventionSortOption;
     dateFrom?: string;
     dateTo?: string;
+    /** Solo gli interventi di quel collaboratore («I miei interventi»). */
+    collaboratorId?: number;
     currentPage: number;
     pageSize: number;
     /** Chiamato con l'ultima pagina valida quando `currentPage` la supera. Vedi `usePaginatedRows`. */
@@ -35,6 +37,7 @@ export const useInterventionsRows = ({
     sortOption,
     dateFrom,
     dateTo,
+    collaboratorId,
     currentPage,
     pageSize,
     onPageOutOfRange,
@@ -54,6 +57,7 @@ export const useInterventionsRows = ({
         sortOrder,
         dateFrom,
         dateTo,
+        collaboratorId,
     };
     const { rows, totalItems, totalPages, isLoading, isInitialLoading, isRefetching, error, reload } =
         usePaginatedRows<InterventionDto>({

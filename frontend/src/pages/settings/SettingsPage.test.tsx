@@ -57,6 +57,7 @@ const user: UserDto = {
     isAdmin: false,
     twoFactorEnabled: false,
     twoFactorSetupRequired: false,
+    collaboratorId: null,
 };
 
 const renderPage = (route: string, currentUser: UserDto) =>

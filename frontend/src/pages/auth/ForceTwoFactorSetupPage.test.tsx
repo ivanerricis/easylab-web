@@ -44,6 +44,7 @@ const renderPage = () =>
                     isAdmin: true,
                     twoFactorEnabled: false,
                     twoFactorSetupRequired: true,
+                    collaboratorId: null,
                 },
             }}
         >

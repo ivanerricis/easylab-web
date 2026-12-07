@@ -55,6 +55,7 @@ const user: UserDto = {
     isAdmin: false,
     twoFactorEnabled: false,
     twoFactorSetupRequired: false,
+    collaboratorId: null,
 };
 
 /** `App` usa `BrowserRouter`: l'URL di partenza è quello della finestra. */

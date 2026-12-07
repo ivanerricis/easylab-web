@@ -6,6 +6,7 @@ import type { UserDto } from "@/lib/api";
 import { setUnauthorizedHandler } from "@/lib/api/client";
 import { getApiErrorMessage, getApiErrorStatus } from "@/lib/api/errors";
 import { AuthProviderContext } from "@/components/auth-provider-context";
+import { disablePreferencesSync, flushPreferences, hydratePreferences } from "@/lib/preferencesSync";
 import { Button } from "@/components/ui/button";
 
 type AuthProviderProps = {
@@ -65,6 +66,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
     const refresh = useCallback(async () => {
         try {
             const currentUser = await getMe();
+            // Prima dell'utente: appena `user` esiste l'app si mostra, e deve farlo già con le
+            // preferenze di questo account (tema, colonne...) e non con quelle del browser.
+            await hydratePreferences(currentUser.id);
             setUser(currentUser);
             setSessionCheckError(null);
         } catch (error) {
@@ -104,7 +108,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
     // vede diventare `null`. Tolto allo smontaggio, che qui capita solo negli unmount dei
     // test — in app l'`AuthProvider` vive quanto l'applicazione.
     useEffect(() => {
-        setUnauthorizedHandler(() => setUser(null));
+        setUnauthorizedHandler(() => {
+            disablePreferencesSync();
+            setUser(null);
+        });
         return () => setUnauthorizedHandler(null);
     }, []);
 
@@ -115,6 +122,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         // esiste ancora, e mettere qualcosa qui farebbe entrare `RequireAuth` prima del
         // secondo fattore.
         if (result.status === "authenticated") {
+            await hydratePreferences(result.user.id);
             setUser(result.user);
         }
 
@@ -123,14 +131,18 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
     const completeTwoFactorLogin = useCallback(async (challengeId: string, code: string) => {
         const loggedInUser = await verifyTwoFactorLogin(challengeId, code);
+        await hydratePreferences(loggedInUser.id);
         setUser(loggedInUser);
         return loggedInUser;
     }, []);
 
     const logout = useCallback(async () => {
         try {
+            // Le ultime scelte, se ancora in coda, partono prima che la sessione sparisca.
+            await flushPreferences().catch(() => undefined);
             await apiLogout();
         } finally {
+            disablePreferencesSync();
             setUser(null);
         }
     }, []);

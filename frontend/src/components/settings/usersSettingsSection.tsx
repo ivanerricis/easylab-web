@@ -1,6 +1,6 @@
 import { startTransition, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Ellipsis, KeyRound, Monitor, ShieldCheck, ShieldOff, Trash2, UserPlus, UserX } from "lucide-react";
+import { Ellipsis, KeyRound, Link2, Monitor, ShieldCheck, ShieldOff, Trash2, UserPlus, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
     DropdownMenu,
@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SettingsCard, SettingsSection } from "@/components/settings/settingsUi";
 import EntityCardList, { type EntityCardColumn } from "@/components/entity-card-list";
+import FilterSelect from "@/components/filters/filter-select";
 import FormField from "@/components/form-field";
 import StatusBadge from "@/components/status-badge";
 import CustomDialog from "@/components/dialogs/customDialog";
@@ -29,11 +30,15 @@ import {
     enableUser,
     getApiErrorMessage,
     getApiErrorStatus,
+    listCollaborators,
     listUsers,
     regeneratePassword,
+    setUserCollaborator,
     type CreatedUserResult,
     type UserDto,
 } from "@/lib/api";
+import type { CollaboratorDto } from "@/types/dtos";
+import { formatPersonName } from "@/lib/people";
 import { fieldProps } from "@/lib/formField";
 import type { StatusColor } from "@/lib/statusColors";
 import { cn, formatDateTime } from "@/lib/utils";
@@ -45,10 +50,15 @@ import { usePendingAction } from "@/hooks/usePendingAction";
 const getUserStatusColor = (user: UserDto): StatusColor | undefined => (user.active ? undefined : "red");
 
 const ownTwoFactorResetPasswordId = "ownTwoFactorResetPassword";
+/** Il valore della voce "Nessuno" del menu del collaboratore (un id è sempre numerico). */
+const noCollaboratorValue = "none";
 
 const UsersSettingsSection = () => {
     const { user: currentUser, refresh } = useAuth();
     const [users, setUsers] = useState<UserDto[]>([]);
+    const [collaborators, setCollaborators] = useState<CollaboratorDto[]>([]);
+    // L'account il cui collaboratore si sta cambiando: finché il server non risponde non si accetta un'altra scelta.
+    const [linkingUserId, setLinkingUserId] = useState<number | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [generatedPasswordResult, setGeneratedPasswordResult] = useState<CreatedUserResult | null>(null);
@@ -135,7 +145,18 @@ const UsersSettingsSection = () => {
         setIsLoading(true);
 
         try {
-            setUsers(await listUsers());
+            // Il menu del collaboratore è un di più: se l'elenco dei collaboratori non arriva, gli utenti
+            // si vedono lo stesso (con il menu vuoto) invece di sparire tutti insieme.
+            const [loadedUsers, loadedCollaborators] = await Promise.all([
+                listUsers(),
+                listCollaborators().catch((error: unknown) => {
+                    toast.error(getApiErrorMessage(error, "Impossibile caricare i collaboratori"));
+                    return [] as CollaboratorDto[];
+                }),
+            ]);
+
+            setUsers(loadedUsers);
+            setCollaborators(loadedCollaborators);
         } catch (error) {
             toast.error(getApiErrorMessage(error, "Impossibile caricare gli utenti"));
         } finally {
@@ -171,6 +192,51 @@ const UsersSettingsSection = () => {
             setIsEnabling(false);
         }
     };
+
+    /**
+     * Collega l'account a un collaboratore, o lo scollega ("Nessuno"). Con un collaboratore già
+     * di un altro account il server risponde 409 con il motivo, e il menu torna com'era: il valore
+     * mostrato è quello dell'utente in elenco, che si aggiorna solo a risposta riuscita.
+     */
+    const handleCollaboratorChange = async (user: UserDto, value: string) => {
+        if (linkingUserId !== null) {
+            return;
+        }
+
+        try {
+            setLinkingUserId(user.id);
+            const updated = await setUserCollaborator(user.id, value === noCollaboratorValue ? null : Number(value));
+            setUsers((prev) => prev.map((existing) => (existing.id === updated.id ? updated : existing)));
+
+            // Sul proprio account "I miei interventi" e il collaboratore precompilato si leggono
+            // dall'utente della sessione: senza rileggerlo servirebbe ricaricare la pagina.
+            if (isSelf(updated)) {
+                await refresh();
+            }
+        } catch (error) {
+            toast.error(getApiErrorMessage(error, "Impossibile collegare l'account al collaboratore"));
+        } finally {
+            setLinkingUserId(null);
+        }
+    };
+
+    const collaboratorOptions = collaborators.map((collaborator) => ({
+        value: String(collaborator.id),
+        label: formatPersonName(collaborator),
+    }));
+
+    /** Il menu del collaboratore, uguale in tabella e nella scheda su telefono. */
+    const renderCollaboratorSelect = (user: UserDto) => (
+        <FilterSelect
+            variant="inline"
+            icon={Link2}
+            label={`Collaboratore di ${user.username}`}
+            value={user.collaboratorId === null ? noCollaboratorValue : String(user.collaboratorId)}
+            onValueChange={(value) => void handleCollaboratorChange(user, value)}
+            options={collaboratorOptions}
+            allOption={{ value: noCollaboratorValue, label: "Nessuno" }}
+        />
+    );
 
     // A campo vuoto non si parte nemmeno: l'errore va sotto il campo, senza chiamare il server.
     const handleConfirmTwoFactorReset = () => {
@@ -332,6 +398,7 @@ const UsersSettingsSection = () => {
      */
     const userCardColumns: EntityCardColumn<UserDto>[] = [
         { key: "username", header: "Nome utente", render: renderUserTitle, cardSlot: "title" },
+        { key: "collaborator", header: "Collaboratore", render: renderCollaboratorSelect },
         { key: "createdAt", header: "Creato il", render: (user) => formatDateTime(user.createdAt) },
     ];
     const isInitialLoading = isLoading && users.length === 0;
@@ -366,6 +433,7 @@ const UsersSettingsSection = () => {
                     <TableHeader>
                         <TableRow>
                             <TableHead>Nome utente</TableHead>
+                            <TableHead>Collaboratore</TableHead>
                             <TableHead>Creato il</TableHead>
                             <TableHead className="text-right">Azioni</TableHead>
                         </TableRow>
@@ -386,6 +454,9 @@ const UsersSettingsSection = () => {
                                           <Skeleton aria-hidden="true" className="h-4 w-full" />
                                       </TableCell>
                                       <TableCell>
+                                          <Skeleton aria-hidden="true" className="h-4 w-full" />
+                                      </TableCell>
+                                      <TableCell>
                                           <Skeleton aria-hidden="true" className="ml-auto h-9 w-36" />
                                       </TableCell>
                                   </TableRow>
@@ -399,6 +470,9 @@ const UsersSettingsSection = () => {
                                           data intera spingevano il menu delle azioni fuori dalla card. */}
                                       <TableCell className="font-medium [overflow-wrap:anywhere] whitespace-normal">
                                           {renderUserTitle(user)}
+                                      </TableCell>
+                                      <TableCell className="whitespace-normal">
+                                          {renderCollaboratorSelect(user)}
                                       </TableCell>
                                       <TableCell className="whitespace-normal">
                                           {formatDateTime(user.createdAt)}

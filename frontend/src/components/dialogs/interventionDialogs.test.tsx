@@ -32,6 +32,7 @@ vi.mock("sonner", () => ({
     },
 }));
 
+import { AuthProviderContext, initialAuthProviderState } from "@/components/auth-provider-context";
 import CreateInterventionDialog from "./create/createInterventionDialog";
 import EditInterventionDialog from "./edit/editInterventionDialog";
 import { renderWithProviders } from "@/test/render";
@@ -432,6 +433,49 @@ describe("CreateInterventionDialog", () => {
 
         expect(onOpenChange).toHaveBeenCalledWith(false);
         expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    describe("con un account collegato a un collaboratore", () => {
+        const linkedUser = {
+            id: 1,
+            username: "luca",
+            createdAt: "2026-01-01T00:00:00.000Z",
+            mustChangePassword: false,
+            active: true,
+            isAdmin: false,
+            twoFactorEnabled: false,
+            twoFactorSetupRequired: false,
+            collaboratorId: 40,
+        };
+
+        const renderLinkedDialog = async (onOpenChange = vi.fn()) => {
+            renderWithProviders(
+                <AuthProviderContext.Provider
+                    value={{ ...initialAuthProviderState, isLoading: false, user: linkedUser }}
+                >
+                    <CreateInterventionDialog open onOpenChange={onOpenChange} onSubmit={vi.fn()} />
+                </AuthProviderContext.Provider>
+            );
+            await waitFor(() => {
+                expect(listCollaborators).toHaveBeenCalled();
+            });
+        };
+
+        it("precompila il collaboratore", async () => {
+            await renderLinkedDialog();
+
+            expect(await screen.findByRole("combobox", { name: /^Collaboratore/ })).toHaveTextContent("Luca Bianchi");
+        });
+
+        it("il collaboratore precompilato non è una modifica: Annulla chiude senza chiedere conferma", async () => {
+            const onOpenChange = vi.fn();
+            await renderLinkedDialog(onOpenChange);
+
+            await userEvent.click(screen.getByRole("button", { name: "Annulla" }));
+
+            expect(onOpenChange).toHaveBeenCalledWith(false);
+            expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+        });
     });
 
     it("se il salvataggio fallisce lo dice e il dialogo resta aperto", async () => {

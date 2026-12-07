@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
     listUsers: vi.fn(),
+    listCollaborators: vi.fn(),
+    setUserCollaborator: vi.fn(),
     createUser: vi.fn(),
     regeneratePassword: vi.fn(),
     disableUser: vi.fn(),
@@ -58,6 +60,7 @@ const admin: UserDto = {
     isAdmin: true,
     twoFactorEnabled: true,
     twoFactorSetupRequired: false,
+    collaboratorId: null,
 };
 
 const luigi: UserDto = { ...admin, id: 2, username: "luigi", isAdmin: false, twoFactorEnabled: false };
@@ -76,6 +79,10 @@ beforeEach(() => {
     refresh.mockResolvedValue(undefined);
     api.listRecentFailedLogins.mockResolvedValue([]);
     api.listOwnSessions.mockResolvedValue([]);
+    api.listCollaborators.mockResolvedValue([
+        { id: 7, firstName: "Mario", lastName: "Rossi" },
+        { id: 8, firstName: "Anna", lastName: "Bianchi" },
+    ]);
 });
 
 describe("UsersSettingsSection", () => {
@@ -103,6 +110,88 @@ describe("UsersSettingsSection", () => {
 
     beforeEach(() => {
         api.listUsers.mockResolvedValue([admin, luigi]);
+    });
+
+    describe("collegamento a un collaboratore", () => {
+        const chooseCollaborator = async (username: string, option: string) => {
+            await userEvent.click(
+                within(rowOf(username)).getByRole("combobox", { name: `Collaboratore di ${username}` })
+            );
+            await userEvent.click(await screen.findByRole("option", { name: option }));
+        };
+
+        it("collega l'account al collaboratore scelto e mostra il valore aggiornato", async () => {
+            api.setUserCollaborator.mockResolvedValue({ ...luigi, collaboratorId: 7 });
+            renderWithUser(<UsersSettingsSection />);
+            await within(await screen.findByRole("table")).findByText("luigi");
+
+            await chooseCollaborator("luigi", "Mario Rossi");
+
+            await waitFor(() => {
+                expect(api.setUserCollaborator).toHaveBeenCalledWith(2, 7);
+            });
+            expect(
+                await within(rowOf("luigi")).findByRole("combobox", { name: "Collaboratore di luigi" })
+            ).toHaveTextContent("Mario Rossi");
+        });
+
+        it("sul proprio account rilegge l'utente della sessione, sugli altri no", async () => {
+            api.setUserCollaborator.mockImplementation(async (userId: number, collaboratorId: number) => ({
+                ...(userId === 1 ? admin : luigi),
+                collaboratorId,
+            }));
+            renderWithUser(<UsersSettingsSection />);
+            await within(await screen.findByRole("table")).findByText("luigi");
+
+            await chooseCollaborator("luigi", "Mario Rossi");
+            await waitFor(() => {
+                expect(api.setUserCollaborator).toHaveBeenCalledWith(2, 7);
+            });
+            expect(refresh).not.toHaveBeenCalled();
+
+            await chooseCollaborator("admin", "Anna Bianchi");
+            await waitFor(() => {
+                expect(refresh).toHaveBeenCalledOnce();
+            });
+        });
+
+        it("se i collaboratori non si caricano gli utenti si vedono lo stesso", async () => {
+            api.listCollaborators.mockRejectedValue(new Error("Collaboratori non disponibili"));
+            renderWithUser(<UsersSettingsSection />);
+
+            await within(await screen.findByRole("table")).findByText("luigi");
+            await waitFor(() => {
+                expect(toast.error).toHaveBeenCalledWith("Collaboratori non disponibili");
+            });
+        });
+
+        it("scollega con «Nessuno»", async () => {
+            api.listUsers.mockResolvedValue([admin, { ...luigi, collaboratorId: 7 }]);
+            api.setUserCollaborator.mockResolvedValue(luigi);
+            renderWithUser(<UsersSettingsSection />);
+            await within(await screen.findByRole("table")).findByText("luigi");
+
+            await chooseCollaborator("luigi", "Nessuno");
+
+            await waitFor(() => {
+                expect(api.setUserCollaborator).toHaveBeenCalledWith(2, null);
+            });
+        });
+
+        it("con un collaboratore già collegato a un altro account avvisa e non cambia niente", async () => {
+            api.setUserCollaborator.mockRejectedValue(new Error("Collaboratore già collegato a un altro utente"));
+            renderWithUser(<UsersSettingsSection />);
+            await within(await screen.findByRole("table")).findByText("luigi");
+
+            await chooseCollaborator("luigi", "Anna Bianchi");
+
+            await waitFor(() => {
+                expect(toast.error).toHaveBeenCalledWith("Collaboratore già collegato a un altro utente");
+            });
+            expect(within(rowOf("luigi")).getByRole("combobox", { name: "Collaboratore di luigi" })).toHaveTextContent(
+                "Nessuno"
+            );
+        });
     });
 
     /**

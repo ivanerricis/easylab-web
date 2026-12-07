@@ -25,6 +25,14 @@ CLOUDFLARED_UID=65532
 CLOUDFLARED_HOME="/home/nonroot/.cloudflared"
 CLOUDFLARED_IMAGE="cloudflare/cloudflared:latest"
 
+# Il tunnel serve solo nella modalità Cloudflare (quella predefinita, anche senza ACCESS_MODE).
+CURRENT_MODE="$(grep -E '^ACCESS_MODE=' "$ENV_PATH" 2>/dev/null | tail -n1 | cut -d= -f2- || true)"
+if [ -n "$CURRENT_MODE" ] && [ "$CURRENT_MODE" != "cloudflare" ]; then
+    echo "La modalità di accesso attuale è \"$CURRENT_MODE\": il tunnel Cloudflare non viene usato." >&2
+    echo "Per tornare a Cloudflare: scripts/set-access-mode.sh cloudflare (poi rilancia questo script)." >&2
+    exit 1
+fi
+
 command -v docker >/dev/null 2>&1 || { echo "docker non trovato. Installa Docker Engine e riprova." >&2; exit 1; }
 
 echo ""

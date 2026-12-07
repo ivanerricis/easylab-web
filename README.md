@@ -29,7 +29,7 @@ Sviluppo locale:
 - Porte libere: `3000` (backend), `5433` (db), `5173` (frontend)
 - Node.js 24 sull'host, solo per lanciare test e controlli fuori dai container (vedi [Test e controlli](#test-e-controlli))
 
-In produzione nessun container pubblica porte sull'host: l'unico ingresso è il Cloudflare Tunnel. Per l'installazione in produzione vedi [docs/DEPLOY.md](docs/DEPLOY.md).
+In produzione, nella modalità predefinita, nessun container pubblica porte sull'host: l'unico ingresso è il Cloudflare Tunnel (in alternativa un reverse proxy tuo o Caddy incluso: vedi [docs/DEPLOY.md](docs/DEPLOY.md)). Per l'installazione in produzione vedi [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Sviluppo locale (hot reload)
 

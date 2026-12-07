@@ -41,9 +41,25 @@ do_start_server() {
     fi
 }
 
-do_install_tunnel() {
-    # install-tunnel.sh richiede root; sudo su un utente gia' root non chiede nulla.
-    sudo "$SCRIPT_DIR/install-tunnel.sh"
+do_access_mode() {
+    local current choice
+    current="$(grep -E '^ACCESS_MODE=' "$SCRIPT_DIR/../.env" 2>/dev/null | tail -n1 | cut -d= -f2- || true)"
+    echo ""
+    echo "Modalità di accesso attuale: ${current:-cloudflare}"
+    echo " 1) Cloudflare Tunnel"
+    echo " 2) Dietro un reverse proxy tuo"
+    echo " 3) Con Caddy incluso (HTTPS automatico)"
+    echo " 4) Solo dominio del tunnel Cloudflare (install-tunnel.sh)"
+    echo " 0) Annulla"
+    read -r -p "Scelta: " choice
+    case "$choice" in
+        1) "$SCRIPT_DIR/set-access-mode.sh" cloudflare ;;
+        2) "$SCRIPT_DIR/set-access-mode.sh" proxy ;;
+        3) "$SCRIPT_DIR/set-access-mode.sh" caddy ;;
+        # install-tunnel.sh richiede root; sudo su un utente gia' root non chiede nulla.
+        4) sudo "$SCRIPT_DIR/install-tunnel.sh" ;;
+        *) echo "Annullato." ;;
+    esac
 }
 
 do_install_updater() {
@@ -80,7 +96,7 @@ show_menu() {
     echo " 1) Modifica configurazione (.env)"
     echo " 2) Configura IP statico"
     echo " 3) Avvia/riavvia i container"
-    echo " 4) Configura dominio pubblico (Cloudflare Tunnel)"
+    echo " 4) Modalità di accesso (Cloudflare, proxy, Caddy) e dominio"
     echo " 5) Installa aggiornamenti automatici"
     echo " 6) Reset password utente"
     echo " 7) Ripristina backup database"
@@ -95,7 +111,7 @@ while true; do
         1) do_edit_env; pause ;;
         2) do_static_ip; pause ;;
         3) do_start_server; pause ;;
-        4) do_install_tunnel; pause ;;
+        4) do_access_mode; pause ;;
         5) do_install_updater; pause ;;
         6) do_reset_password; pause ;;
         7) do_restore_db; pause ;;

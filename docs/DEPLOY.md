@@ -1,11 +1,11 @@
 # Deploy e configurazione server
 
-Guida per installare l'app su una VM/CT Proxmox in produzione: primo avvio, dominio pubblico via Cloudflare Tunnel, aggiornamenti, gestione dei container.
+Guida per installare l'app su una VM/CT Proxmox in produzione: primo avvio, dominio pubblico via Cloudflare Tunnel (o dietro un reverse proxy tuo, o con Caddy incluso), aggiornamenti, gestione dei container.
 
 Per lo sviluppo locale vedi il [README](https://github.com/ivanerricis/easylab-web#sviluppo-locale-hot-reload). Per backup/restore vedi [BACKUP.md](BACKUP.md). Per 2FA e reset password vedi [OPERATIONS.md](OPERATIONS.md).
 
 > **Scorciatoia:** tutti gli script ad uso manuale citati in questa pagina (`edit-env.sh`,
-> `configure-static-ip.sh`, `start-server.sh`, `install-tunnel.sh`, `install-updater.sh`,
+> `configure-static-ip.sh`, `start-server.sh`, `install-tunnel.sh`, `set-access-mode.sh`, `install-updater.sh`,
 > `reset-admin-password.sh`, `restore-db.sh`) sono raggiungibili anche da un unico menu
 > interattivo:
 >
@@ -24,7 +24,7 @@ Su una VM o un CT Debian/Ubuntu nuovo, con un solo comando (da root o con `sudo`
 curl -fsSL https://raw.githubusercontent.com/ivanerricis/easylab-web/main/scripts/install.sh | sudo bash
 ```
 
-Lo script (`scripts/install.sh`) fa al posto tuo i passi della procedura manuale qui sotto: installa i prerequisiti (`git`, `jq`, `ssh-keygen`, Docker se manca, chiedendo prima), clona il repository in `/opt/easylab-web` (cambiabile con `EASYLAB_DIR`) **sull'ultima versione firmata** (verifica la firma come l'aggiornamento: un clone di `main` potrebbe stare davanti all'ultimo tag e bloccare i futuri aggiornamenti), crea il `.env` con una **password del database generata** (nessuno la deve conoscere), chiede il dominio pubblico (stesso script del passo Cloudflare), avvia i container, attiva gli aggiornamenti automatici e infine **stampa la password dell'amministratore** con l'indirizzo dell'app.
+Lo script (`scripts/install.sh`) fa al posto tuo i passi della procedura manuale qui sotto: installa i prerequisiti (`git`, `jq`, `ssh-keygen`, Docker se manca, chiedendo prima), clona il repository in `/opt/easylab-web` (cambiabile con `EASYLAB_DIR`) **sull'ultima versione firmata** (verifica la firma come l'aggiornamento: un clone di `main` potrebbe stare davanti all'ultimo tag e bloccare i futuri aggiornamenti), crea il `.env` con una **password del database generata** (nessuno la deve conoscere), chiede come raggiungere l'app da internet (Cloudflare Tunnel, predefinito, con lo stesso script del passo Cloudflare; oppure un reverse proxy tuo o Caddy incluso, vedi [Altre modalità di accesso](#altre-modalita-di-accesso-reverse-proxy-tuo-o-caddy-incluso)), avvia i container, attiva gli aggiornamenti automatici e infine **stampa la password dell'amministratore** con l'indirizzo dell'app.
 
 Si può rilanciare: clone, `.env` e tunnel già presenti non vengono toccati. La parte di Cloudflare resta guidata (serve il login nel browser del tuo account, non automatizzabile).
 
@@ -248,6 +248,95 @@ Per un accesso di emergenza dalla LAN, aggiungi temporaneamente `ports: ["80:808
 
 `ops/cloudflared/` contiene `cert.pem` e le credenziali del tunnel: sono **segreti**, esclusi da git, e non finiscono nei backup dell'applicazione. Se perdi la VM, si rigenerano semplicemente rilanciando lo script di installazione.
 
+## Altre modalità di accesso: reverse proxy tuo o Caddy incluso
+
+Cloudflare Tunnel resta la modalità predefinita e quella consigliata: nessuna porta da aprire e nessun certificato da gestire. Chi non può o non vuole usarlo ha altre due strade. La modalità si sceglie con `scripts/set-access-mode.sh` (o dal menu, voce 4) e vive nel `.env`, che sopravvive agli aggiornamenti: **un `.env` senza le chiavi nuove vale Cloudflare, esattamente come prima**, quindi una VM già installata non cambia nulla finché non lo decidi tu.
+
+| | Cloudflare Tunnel | Reverse proxy tuo | Caddy incluso |
+|---|---|---|---|
+| HTTPS e certificato | Cloudflare | il tuo proxy | Caddy, Let's Encrypt automatico |
+| Porte aperte sulla VM | nessuna | 8081 (solo verso il proxy) | 80 e 443 (anche UDP) |
+| Router / port forward | no | dipende dal proxy | 80 e 443 verso la VM |
+| Serve | dominio su Cloudflare | un proxy già in funzione | dominio che punta all'IP pubblico, 80/443 libere |
+| `ACCESS_MODE` nel `.env` | assente | `proxy` | `caddy` |
+
+Come funziona: le modalità sono file di override della compose (`compose.proxy.yml`, `compose.caddy.yml`) che il `.env` attiva con `COMPOSE_FILE`; `docker-compose.yml` non cambia, e `docker compose up` (anche quello di `scripts/update-server.sh`) li legge da solo. In entrambe le modalità `cloudflared` non viene avviato.
+
+**HTTPS è obbligatorio, in ogni modalità.** Il cookie di sessione (`__Host-session`) è `Secure`: su `http://` il login non regge (fa eccezione solo `localhost`).
+
+**L'IP del client.** Il limite ai tentativi di login conta per IP. Con Cloudflare l'IP vero lo scrive Cloudflare; negli altri casi lo ricava nginx da `X-Forwarded-For`, ma **solo se la connessione arriva dal proxy indicato in `TRUSTED_PROXY`** (da chiunque altro l'header è ignorato). Se `TRUSTED_PROXY` fosse sbagliato, tutti gli utenti risulterebbero con l'IP del proxy e avrebbero un solo contatore: chiunque sbagli la password bloccherebbe tutti. Lo script rifiuta un valore vuoto, `0.0.0.0/0` e `::/0`. In nessuna modalità si pubblicano le porte 80 e 8080 di nginx (quelle che si fidano dell'header di Cloudflare).
+
+### Dietro un reverse proxy tuo
+
+```bash
+./scripts/set-access-mode.sh proxy
+```
+
+Lo script chiede l'IP (o la rete) del proxy, l'indirizzo e la porta di ascolto (di default `0.0.0.0:8081`) e il dominio, e riavvia lo stack. Il proxy deve:
+
+- fare l'**HTTPS** e inoltrare a `http://<IP della VM>:8081`;
+- passare l'header **`Host` invariato**: il controllo anti-CSRF dell'app lo confronta con `Origin`;
+- scrivere **`X-Forwarded-For`** con l'IP del client;
+- accettare upload grandi (il ripristino di un backup arriva a 512 MB) e avere timeout non troppo corti.
+
+Esempio per nginx:
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name easylab.iltuodominio.it;
+    # ssl_certificate ... ssl_certificate_key ...
+
+    client_max_body_size 512m;
+
+    location / {
+        proxy_pass http://192.168.1.50:8081;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+Esempio per Caddy (su un'altra macchina): `easylab.iltuodominio.it { reverse_proxy 192.168.1.50:8081 }`, che passa già `Host` e `X-Forwarded-For`. Traefik e Nginx Proxy Manager fanno lo stesso con le impostazioni predefinite.
+
+**Qual è `TRUSTED_PROXY`?**
+
+- Proxy su **un'altra macchina**: il suo IP (o la sua rete).
+- Proxy **sulla stessa macchina** della VM: usa `PROXY_BIND=127.0.0.1` e, come `TRUSTED_PROXY`, l'indirizzo con cui nginx vede arrivare la connessione, di solito il gateway della rete Docker dello stack:
+
+  ```bash
+  docker network inspect easylab-web_default --format '{{range .IPAM.Config}}{{.Gateway}}{{end}}'
+  ```
+
+- Quel gateway non è fissato: se la rete dello stack viene ricreata (per esempio dopo `docker compose down`) può cambiare, e `TRUSTED_PROXY` diventa sbagliato. Ricontrollalo dopo ogni ricreazione della rete.
+- **Verifica:** `docker compose logs frontend` mostra l'IP di ogni richiesta. Se è sempre quello del proxy invece di quello dei client, `TRUSTED_PROXY` non corrisponde: correggilo con `./scripts/edit-env.sh` e `./scripts/start-server.sh`.
+
+La porta 8081 non ha HTTPS e si fida di ciò che il proxy le dice: non esporla a internet né a una rete non fidata (`PROXY_BIND`, firewall di rete). Le porte pubblicate da Docker **aggirano ufw**: `edit-env.sh --configure-ufw` aggiunge la regola, ma da sola non basta a limitarle.
+
+### Con Caddy incluso
+
+```bash
+./scripts/set-access-mode.sh caddy
+```
+
+Lo script chiede il dominio e l'email per Let's Encrypt. Prima servono:
+
+1. un record DNS (`A`/`AAAA`) che punta il dominio all'IP pubblico della rete;
+2. le porte **80 e 443** (TCP; la 443 anche UDP per HTTP/3) inoltrate dal router alla VM e **libere** sulla VM, quindi nessun altro servizio sullo stesso IP pubblico: se le occupa già un altro servizio, usa Cloudflare Tunnel o il reverse proxy tuo.
+
+Caddy è un container dello stack (`caddy:2.11.9-alpine`, versione fissata come le altre immagini) che prende il certificato al primo accesso e lo rinnova da solo. I certificati stanno nel volume `caddy_data`: non cancellarlo (Let's Encrypt limita le emissioni per dominio) e ricorda che **non è compreso nei backup dell'applicazione**. La configurazione è `ops/caddy/Caddyfile`.
+
+Caddy ha un IP fisso nella rete dello stack (`172.29.80.2`, subnet `172.29.80.0/24`), ed è quello che nginx considera proxy fidato. Se la subnet coincide con una rete già usata sulla VM, cambia `CADDY_SUBNET`, `CADDY_IP` e `CADDY_IP_RANGE` (l'intervallo degli indirizzi assegnati agli altri container, che deve escludere `CADDY_IP`) nel `.env`. Se in produzione il tunnel Cloudflare è già attivo, il passaggio a Caddy ricrea la rete dello stack: i container ripartono, con qualche secondo di interruzione.
+
+Log: `docker compose logs -f caddy`.
+
+### Cambiare modalità in seguito
+
+Rilancia `./scripts/set-access-mode.sh <cloudflare|proxy|caddy>` (o la voce 4 di `scripts/vm-menu.sh`). Lo script aggiorna il `.env`, toglie i container dell'ingresso che non servono più (`cloudflared` e `caddy` hanno `restart: always`, e col profilo spento la compose non li ferma da sola) e chiede se avviare lo stack. Tornando a Cloudflare togli le chiavi delle altre modalità; i file in `ops/cloudflared/` non vengono toccati, quindi il tunnel riparte com'era.
+
+`scripts/edit-env.sh` conserva tutte le chiavi che non conosce (anche `COMPOSE_FILE` e `ACCESS_MODE`) e per la modalità attiva chiede anche le sue.
+
 ## Arresto servizi
 
 Per fermare i container di produzione:
@@ -361,13 +450,17 @@ Alcuni accorgimenti per limitare lo spazio occupato su una VM di produzione a lu
 ## Struttura configurazioni Docker
 
 - `docker-compose.yml`: configurazione shared/server
+- `compose.proxy.yml`, `compose.caddy.yml`: override delle modalità di accesso senza Cloudflare, attivati da `COMPOSE_FILE` nel `.env` (vedi [Altre modalità di accesso](#altre-modalita-di-accesso-reverse-proxy-tuo-o-caddy-incluso))
 - `docker-compose.dev.yml`: configurazione sviluppo locale
 - `scripts/vm-menu.sh`: menu interattivo che raggruppa gli script di questa pagina
 - `backend/Dockerfile`: backend produzione
 - `backend/Dockerfile.dev`: backend sviluppo
 - `frontend/Dockerfile`: frontend produzione (build statico + nginx)
 - `frontend/Dockerfile.dev`: frontend sviluppo (vite)
-- `frontend/nginx.conf`: reverse proxy frontend verso backend
+- `frontend/nginx.conf`: reverse proxy frontend verso backend (porte 80 e 8080)
+- `frontend/app-locations.conf`: parte comune (radice, header, location), inclusa da `nginx.conf` e dal template
+- `frontend/nginx-proxy.conf.template`: server sulla 8081 delle modalità proxy/caddy, montato solo dagli override
+- `ops/caddy/Caddyfile`: configurazione di Caddy (modalità `caddy`)
 - `ops/systemd/`: unit systemd (template) usate da `scripts/install-updater.sh` sulla VM Proxmox per l'aggiornamento da UI
 - `ops/update/`: cartella condivisa (bind mount, non versionata) in cui il backend deposita le richieste di aggiornamento
 - `ops/update-status/`: stato dell'aggiornamento, scritto da root sull'host e montato in sola lettura nel backend (non versionata)

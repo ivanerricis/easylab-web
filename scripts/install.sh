@@ -6,11 +6,13 @@
 # oppure, da un clone già presente: sudo scripts/install.sh
 #
 # Fa in un colpo solo i passi del server che prima erano sette comandi a mano: prerequisiti,
-# clone dell'ultima versione firmata, `.env` con una password del database generata, dominio
-# pubblico (Cloudflare Tunnel), avvio, aggiornamenti automatici. Alla fine stampa la password
+# clone dell'ultima versione firmata, `.env` con una password del database generata, modalità
+# di accesso da internet (Cloudflare Tunnel, reverse proxy tuo o Caddy incluso), avvio,
+# aggiornamenti automatici. Alla fine stampa la password
 # dell'amministratore: il resto (dati del laboratorio, email, backup) si configura dall'app.
 #
 # Si può rilanciare senza danni: ciò che esiste già (clone, .env, tunnel) non viene toccato.
+# Per saltare la domanda sulla modalità: EASYLAB_ACCESS_MODE=cloudflare|proxy|caddy.
 set -euo pipefail
 
 # Tutto dentro una funzione: con `curl | bash` la shell legge lo script dallo stdin, e lo
@@ -41,12 +43,7 @@ main() {
 
     write_env "$INSTALL_DIR"
 
-    echo ""
-    read -r -p "Configurare ora il dominio pubblico (Cloudflare Tunnel)? [S/n]: " answer
-    case "${answer,,}" in
-        n|no) echo "Dominio saltato: potrai farlo dopo con 'sudo scripts/install-tunnel.sh'." ;;
-        *) ./scripts/install-tunnel.sh ;;
-    esac
+    configure_access
 
     ./scripts/start-server.sh
 
@@ -54,6 +51,56 @@ main() {
     ./scripts/install-updater.sh
 
     print_admin_credentials
+}
+
+# Sceglie come EasyLab sarà raggiungibile da internet. Cloudflare Tunnel è la modalità
+# predefinita e quella di sempre; le altre due non toccano il tunnel (vedi docs/DEPLOY.md).
+configure_access() {
+    local mode current
+    current="$(grep -E '^ACCESS_MODE=' .env | tail -n1 | cut -d= -f2- || true)"
+    mode="${EASYLAB_ACCESS_MODE:-}"
+
+    if [ -z "$mode" ]; then
+        echo ""
+        echo "Come sarà raggiungibile EasyLab da internet?"
+        echo "  1) Cloudflare Tunnel (consigliato): nessuna porta da aprire sul router"
+        echo "  2) Dietro un reverse proxy che hai già (nginx, Caddy, Traefik, Nginx Proxy Manager...)"
+        echo "  3) Con Caddy incluso: HTTPS automatico, servono le porte 80 e 443 libere e inoltrate qui"
+        local default=1 choice
+        case "$current" in
+            proxy) default=2 ;;
+            caddy) default=3 ;;
+        esac
+        read -r -p "Scelta [$default]: " choice
+        case "${choice:-$default}" in
+            1) mode=cloudflare ;;
+            2) mode=proxy ;;
+            3) mode=caddy ;;
+            *) echo "Scelta non valida." >&2; exit 1 ;;
+        esac
+    fi
+
+    case "$mode" in
+        cloudflare)
+            # Se il .env era in un'altra modalità, set-access-mode.sh toglie le sue chiavi.
+            if [ -n "$current" ]; then
+                ./scripts/set-access-mode.sh cloudflare --no-apply
+            fi
+            echo ""
+            read -r -p "Configurare ora il dominio pubblico (Cloudflare Tunnel)? [S/n]: " answer
+            case "${answer,,}" in
+                n|no) echo "Dominio saltato: potrai farlo dopo con 'sudo scripts/install-tunnel.sh'." ;;
+                *) ./scripts/install-tunnel.sh ;;
+            esac
+            ;;
+        proxy | caddy)
+            ./scripts/set-access-mode.sh "$mode" --no-apply
+            ;;
+        *)
+            echo "EASYLAB_ACCESS_MODE non valido: $mode (cloudflare, proxy o caddy)." >&2
+            exit 1
+            ;;
+    esac
 }
 
 install_prerequisites() {
@@ -168,17 +215,33 @@ print_admin_credentials() {
         sleep 2
     done
 
-    local domain
+    local domain mode port
     domain="$(grep -E '^PUBLIC_DOMAIN=' .env | cut -d= -f2- || true)"
+    mode="$(grep -E '^ACCESS_MODE=' .env | tail -n1 | cut -d= -f2- || true)"
+    port="$(grep -E '^PROXY_PORT=' .env | tail -n1 | cut -d= -f2- || true)"
 
     echo ""
     echo "============================================================"
     echo "EasyLab è installato."
-    if [ -n "$domain" ]; then
-        echo "Indirizzo: https://$domain"
-    else
-        echo "Dominio non ancora configurato: 'sudo scripts/install-tunnel.sh'."
-    fi
+    case "$mode" in
+        proxy)
+            echo "L'app ascolta sulla porta ${port:-8081} di questa macchina: configura il reverse"
+            echo "proxy perché inoltri lì (vedi docs/DEPLOY.md)."
+            if [ -n "$domain" ]; then
+                echo "Indirizzo, a proxy configurato: https://$domain"
+            fi
+            ;;
+        caddy)
+            echo "Indirizzo: https://$domain (il certificato arriva da Let's Encrypt al primo accesso)"
+            ;;
+        *)
+            if [ -n "$domain" ]; then
+                echo "Indirizzo: https://$domain"
+            else
+                echo "Dominio non ancora configurato: 'sudo scripts/install-tunnel.sh'."
+            fi
+            ;;
+    esac
     if [ -n "$content" ]; then
         echo ""
         echo "Primo accesso:"

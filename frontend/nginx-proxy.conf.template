@@ -1,0 +1,29 @@
+# Server per le modalità di accesso "proxy" e "caddy" (vedi docs/DEPLOY.md). Non è nell'immagine:
+# lo montano solo compose.proxy.yml e compose.caddy.yml in /etc/nginx/templates, e lo script di
+# avvio dell'immagine ufficiale nginx lo trasforma con envsubst in conf.d/proxy.conf. In modalità
+# Cloudflare (nessun file di override) questo file non viene mai letto e il comportamento è
+# quello di sempre.
+#
+# Ascolta sulla 8081, l'unica porta che si pubblica in queste modalità; la 80 e la 8080 non
+# escono mai dalla rete interna della compose.
+#
+# L'IP reale del client, che il backend usa per il limite ai tentativi di login, qui lo scrive
+# il proxy davanti a nginx in `X-Forwarded-For`. nginx se ne fida soltanto se la connessione
+# arriva da TRUSTED_PROXY (un indirizzo o una rete): da chiunque altro l'header si ignora, e
+# `$remote_addr` resta l'indirizzo vero di chi si connette. `real_ip_recursive on` scorre
+# l'elenco da destra e prende il primo indirizzo che non è un proxy fidato, quindi un valore
+# aggiunto dal client a sinistra non conta. Senza questo, tutti avrebbero l'IP del proxy e un
+# solo contatore: chiunque sbagli la password bloccherebbe tutti.
+#
+# `$client_cf_connecting_ip` è la mappa di nginx.conf (con la 8081 che vale `$remote_addr`),
+# usata da app-locations.conf per impostare `CF-Connecting-IP` verso il backend.
+server {
+  listen 8081;
+  server_name _;
+
+  set_real_ip_from ${TRUSTED_PROXY};
+  real_ip_header X-Forwarded-For;
+  real_ip_recursive on;
+
+  include /etc/nginx/app-locations.conf;
+}

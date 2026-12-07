@@ -1,0 +1,31 @@
+# Modalità di accesso "proxy": EasyLab sta dietro un reverse proxy dell'utente (nginx, Caddy,
+# Traefik, Nginx Proxy Manager...) che fa l'HTTPS e inoltra alla VM. Si attiva con
+# `scripts/set-access-mode.sh proxy`, che scrive nel .env:
+#
+#   COMPOSE_FILE=docker-compose.yml:compose.proxy.yml
+#   TRUSTED_PROXY=<IP o rete del proxy>
+#
+# Senza COMPOSE_FILE nel .env questo file non viene letto e lo stack è quello di sempre
+# (Cloudflare Tunnel): è per questo che le modalità sono override e non modifiche al compose.
+# Dettagli e configurazione del proxy: docs/DEPLOY.md.
+services:
+  # Il tunnel non serve: con un profilo mai attivato il servizio resta definito ma `up` non lo
+  # avvia. Il container già esistente (`restart: always`) va tolto una volta: lo fa
+  # scripts/set-access-mode.sh, senza contare su `--remove-orphans`.
+  cloudflared:
+    profiles: [disabled]
+
+  frontend:
+    # Solo la 8081, la porta su cui nginx si fida di `X-Forwarded-For` ma soltanto se arriva da
+    # TRUSTED_PROXY (frontend/nginx-proxy.conf.template). La 80 e la 8080 non si pubblicano mai:
+    # sulla 80 nginx si fida di `CF-Connecting-IP`, che fuori da Cloudflare chiunque può scrivere.
+    # PROXY_BIND restringe l'indirizzo di ascolto (es. 127.0.0.1 se il proxy è sulla stessa macchina).
+    ports:
+      - "${PROXY_BIND:-0.0.0.0}:${PROXY_PORT:-8081}:8081"
+    environment:
+      TRUSTED_PROXY: ${TRUSTED_PROXY:?TRUSTED_PROXY mancante nel .env, usa scripts/set-access-mode.sh proxy}
+      # envsubst dell'immagine nginx sostituisce solo le variabili ammesse da questo filtro:
+      # le variabili di nginx ($host, $remote_addr...) nel template restano com'erano.
+      NGINX_ENVSUBST_FILTER: TRUSTED_PROXY
+    volumes:
+      - ./frontend/nginx-proxy.conf.template:/etc/nginx/templates/proxy.conf.template:ro

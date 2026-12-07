@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
     listBackupDumps: vi.fn(),
     updateBackupSettings: vi.fn(),
     runBackupNow: vi.fn(),
+    getBackupRun: vi.fn(),
     testSmbConnection: vi.fn(),
     restoreBackupFromExisting: vi.fn(),
     restoreBackupFromUpload: vi.fn(),
@@ -92,6 +93,22 @@ const renderPanel = async () => {
 };
 
 type Panel = ReturnType<typeof useBackupPanel>;
+
+/** Un dump lanciato a mano, come lo restituisce il server (services/backupRun.ts). */
+const backupRun = (overrides: object = {}) => ({
+    id: 1,
+    status: "running",
+    phase: "export",
+    smbEnabled: false,
+    startedAt: "2026-09-11T10:00:00.000Z",
+    finishedAt: null,
+    message: null,
+    error: null,
+    smbStatus: null,
+    dumpFileName: null,
+    dumpSizeBytes: null,
+    ...overrides,
+});
 
 const edit = (result: { current: Panel }, values: Partial<Panel["formValues"]>) => {
     act(() => {
@@ -297,47 +314,63 @@ describe("useBackupPanel: NAS e backup manuale", () => {
         expect(toast.success).toHaveBeenCalledWith("Connessione riuscita");
     });
 
-    it("durante il backup blocca la pagina, poi la sblocca e ricarica i dump", async () => {
-        let finishBackup!: (value: unknown) => void;
-        api.runBackupNow.mockReturnValue(new Promise((resolve) => (finishBackup = resolve)));
+    it("durante il backup segue le fasi del server, poi mostra l'esito e ricarica i dump", async () => {
+        // Il server risponde subito con il dump in corso; la pagina legge poi la fase.
+        api.runBackupNow.mockResolvedValue(backupRun());
+        api.getBackupRun.mockResolvedValue(
+            backupRun({ status: "success", phase: "cleanup", message: "Dump completato", dumpSizeBytes: 2048 })
+        );
+        api.getBackupSettings.mockResolvedValueOnce(settings);
         const { result } = await renderPanel();
+        api.getBackupSettings.mockResolvedValue({ ...settings, lastRunStatus: "success" });
 
         let running!: Promise<void>;
         act(() => {
             running = result.current.handleRunBackup();
         });
 
-        expect(await screen.findByRole("alert")).toHaveTextContent("Backup in corso...");
+        const overlay = await screen.findByRole("alert");
+        expect(overlay).toHaveTextContent("Backup in corso...");
+        expect(overlay).toHaveTextContent("Esportazione del database");
 
         await act(async () => {
-            finishBackup({ ...settings, lastRunStatus: "success", message: "Backup completato" });
             await running;
         });
 
-        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-        expect(toast.success).toHaveBeenCalledWith("Backup completato");
+        // L'esito resta nella finestra, con un riepilogo e il pulsante per chiuderla.
+        expect(screen.getByRole("alert")).toHaveTextContent("Backup completato");
+        expect(screen.getByRole("alert")).toHaveTextContent("2 KB");
         expect(result.current.lastRunStatus).toBe("success");
         await waitFor(() => {
             expect(api.listBackupDumps).toHaveBeenCalledTimes(2);
         });
+
+        act(() => {
+            screen.getByRole("button", { name: "Chiudi" }).click();
+        });
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
     /** Il dump locale è riuscito ma la copia sul NAS no: è un avviso, non un successo pieno. */
     it("avvisa quando la copia sul NAS non riesce", async () => {
-        api.runBackupNow.mockResolvedValue({
-            ...settings,
-            smbEnabled: true,
-            smbLastStatus: "failed",
-            message: "Dump creato, copia sul NAS non riuscita",
-        });
+        api.runBackupNow.mockResolvedValue(
+            backupRun({
+                status: "success",
+                smbEnabled: true,
+                smbStatus: "failed",
+                message: "Dump creato, copia sul NAS non riuscita",
+            })
+        );
         const { result } = await renderPanel();
 
         await act(async () => {
             await result.current.handleRunBackup();
         });
 
-        expect(toast.warning).toHaveBeenCalledWith("Dump creato, copia sul NAS non riuscita");
-        expect(toast.success).not.toHaveBeenCalled();
+        const overlay = screen.getByRole("alert");
+        expect(overlay).toHaveTextContent("Copia sul NAS non riuscita");
+        expect(overlay).toHaveTextContent("Il dump è comunque salvato sul server");
+        expect(overlay).not.toHaveTextContent("Backup completato");
     });
 
     it("scarica un dump dal suo indirizzo", async () => {
@@ -461,7 +494,7 @@ describe("useBackupPanel: ripristino", () => {
         expect(result.current.secretsToReconfigure).toEqual(["Password SMTP"]);
     });
 
-    it("se il ripristino fallisce resta nella pagina e la sblocca", async () => {
+    it("se il ripristino fallisce resta nella pagina e mostra l'errore nella finestra", async () => {
         api.restoreBackupFromExisting.mockRejectedValue(new Error("Archivio non valido"));
         const { result } = await renderPanel();
 
@@ -472,10 +505,16 @@ describe("useBackupPanel: ripristino", () => {
             await result.current.handleConfirmRestore();
         });
 
-        expect(toast.error).toHaveBeenCalledWith("Archivio non valido");
+        // L'errore resta nella finestra finché non si chiude.
+        expect(screen.getByRole("alert")).toHaveTextContent("Ripristino non riuscito");
+        expect(screen.getByRole("alert")).toHaveTextContent("Archivio non valido");
         expect(navigate).not.toHaveBeenCalled();
         expect(logout).not.toHaveBeenCalled();
         expect(result.current.isRestoring).toBe(false);
+
+        act(() => {
+            screen.getByRole("button", { name: "Chiudi" }).click();
+        });
         expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
@@ -617,7 +656,7 @@ describe("useBackupPanel: casi limite", () => {
         expect(toast.success).toHaveBeenCalledWith("Connessione riuscita");
     });
 
-    it("se il backup fallisce lo dice, sblocca la pagina e non ricarica i dump", async () => {
+    it("se il backup non parte lo dice nella finestra e non ricarica i dump", async () => {
         api.runBackupNow.mockRejectedValue(new Error("Spazio su disco esaurito"));
         const { result } = await renderPanel();
 
@@ -625,13 +664,13 @@ describe("useBackupPanel: casi limite", () => {
             await result.current.handleRunBackup();
         });
 
-        expect(toast.error).toHaveBeenCalledWith("Spazio su disco esaurito");
+        expect(screen.getByRole("alert")).toHaveTextContent("Impossibile avviare il backup");
+        expect(screen.getByRole("alert")).toHaveTextContent("Spazio su disco esaurito");
         expect(result.current.isRunningBackup).toBe(false);
-        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
         expect(api.listBackupDumps).toHaveBeenCalledTimes(1);
     });
 
-    it("con la copia sul NAS accesa lo dice nell'avviso di attesa, e un secondo clic non rilancia il backup", async () => {
+    it("con la copia sul NAS accesa ne mostra la fase, e un secondo clic non rilancia il backup", async () => {
         let finishBackup!: (value: unknown) => void;
         api.runBackupNow.mockReturnValue(new Promise((resolve) => (finishBackup = resolve)));
         const { result } = await renderPanel();
@@ -642,7 +681,7 @@ describe("useBackupPanel: casi limite", () => {
             running = result.current.handleRunBackup();
         });
 
-        expect(await screen.findByRole("alert")).toHaveTextContent("copiato sul NAS");
+        expect(await screen.findByRole("alert")).toHaveTextContent("Copia sul NAS");
 
         await act(async () => {
             await result.current.handleRunBackup();
@@ -650,10 +689,23 @@ describe("useBackupPanel: casi limite", () => {
         expect(api.runBackupNow).toHaveBeenCalledTimes(1);
 
         await act(async () => {
-            finishBackup({ ...settings, smbEnabled: true, smbLastStatus: "success", message: "Backup completato" });
+            finishBackup(backupRun({ status: "success", smbEnabled: true, smbStatus: "success" }));
             await running;
         });
-        expect(toast.success).toHaveBeenCalledWith("Backup completato");
+        expect(screen.getByRole("alert")).toHaveTextContent("copiato sul NAS");
+    });
+
+    it("se il server perde il dump in corso (riavvio) lo dice", async () => {
+        api.runBackupNow.mockResolvedValue(backupRun());
+        api.getBackupRun.mockResolvedValue(null);
+        const { result } = await renderPanel();
+
+        await act(async () => {
+            await result.current.handleRunBackup();
+        });
+
+        expect(screen.getByRole("alert")).toHaveTextContent("Backup interrotto");
+        expect(result.current.isRunningBackup).toBe(false);
     });
 
     it("tiene il file scelto per il ripristino, e ignora una scelta annullata", async () => {

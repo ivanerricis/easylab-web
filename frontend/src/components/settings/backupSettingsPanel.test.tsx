@@ -166,7 +166,9 @@ describe("BackupSettingsPanel", () => {
                 undefined
             );
         });
-        expect(navigate).toHaveBeenCalledWith("/login", { replace: true });
+        // Prima un attimo con l'esito a schermo, poi alla pagina di accesso.
+        expect(await screen.findByText("Ripristino completato")).toBeInTheDocument();
+        await waitFor(() => expect(navigate).toHaveBeenCalledWith("/login", { replace: true }), { timeout: 3000 });
     });
 
     it("ripristina da un file caricato", async () => {

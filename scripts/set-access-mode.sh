@@ -169,7 +169,7 @@ case "$MODE" in
         # Tornare a Cloudflare vuol dire togliere ogni chiave delle altre modalità: senza
         # COMPOSE_FILE lo stack è di nuovo quello base, e senza ACCESS_MODE gli script
         # ragionano come sempre. PUBLIC_DOMAIN resta, serve anche al tunnel.
-        for key in ACCESS_MODE COMPOSE_FILE TRUSTED_PROXY PROXY_BIND PROXY_PORT ACME_EMAIL CADDY_SUBNET CADDY_IP; do
+        for key in ACCESS_MODE COMPOSE_FILE TRUSTED_PROXY PROXY_BIND PROXY_PORT ACME_EMAIL CADDY_SUBNET CADDY_IP CADDY_IP_RANGE; do
             env_unset "$ENV_PATH" "$key"
         done
         ;;
@@ -180,7 +180,7 @@ case "$MODE" in
         env_set "$ENV_PATH" PROXY_BIND "$PROXY_BIND"
         env_set "$ENV_PATH" PROXY_PORT "$PROXY_PORT"
         env_set "$ENV_PATH" PUBLIC_DOMAIN "$PUBLIC_DOMAIN"
-        for key in ACME_EMAIL CADDY_SUBNET CADDY_IP; do
+        for key in ACME_EMAIL CADDY_SUBNET CADDY_IP CADDY_IP_RANGE; do
             env_unset "$ENV_PATH" "$key"
         done
         ;;
@@ -189,7 +189,7 @@ case "$MODE" in
         env_set "$ENV_PATH" COMPOSE_FILE "docker-compose.yml:compose.caddy.yml"
         env_set "$ENV_PATH" PUBLIC_DOMAIN "$PUBLIC_DOMAIN"
         env_set "$ENV_PATH" ACME_EMAIL "$ACME_EMAIL"
-        # CADDY_SUBNET e CADDY_IP, se già nel .env, restano: sono scelte a mano.
+        # CADDY_SUBNET, CADDY_IP e CADDY_IP_RANGE, se già nel .env, restano: sono scelte a mano.
         for key in TRUSTED_PROXY PROXY_BIND PROXY_PORT; do
             env_unset "$ENV_PATH" "$key"
         done

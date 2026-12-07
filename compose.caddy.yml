@@ -53,11 +53,18 @@ services:
 
 networks:
   # Subnet fissa perché nginx deve sapere a priori da quale indirizzo arriva Caddy. Se
-  # coincide con una rete già in uso sulla VM, cambiare CADDY_SUBNET e CADDY_IP nel .env.
+  # coincide con una rete già in uso sulla VM, cambiare CADDY_SUBNET, CADDY_IP e
+  # CADDY_IP_RANGE nel .env.
+  #
+  # `ip_range` è necessario: Docker assegna gli indirizzi dinamici in ordine dall'inizio della
+  # subnet (.2, .3...), e Caddy parte per ultimo (aspetta il frontend sano), quindi db, backend e
+  # frontend si prenderebbero già .2 e Caddy non troverebbe libero il suo IP fisso. Gli indirizzi
+  # dinamici restano nella metà alta; CADDY_IP sta fuori da quell'intervallo.
   default:
     ipam:
       config:
         - subnet: ${CADDY_SUBNET:-172.29.80.0/24}
+          ip_range: ${CADDY_IP_RANGE:-172.29.80.128/25}
 
 volumes:
   caddy_data:

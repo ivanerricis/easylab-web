@@ -10,8 +10,8 @@
 # Dettagli e configurazione del proxy: docs/DEPLOY.md.
 services:
   # Il tunnel non serve: con un profilo mai attivato il servizio resta definito ma `up` non lo
-  # avvia e `--remove-orphans` non lo tocca (il container già esistente va tolto una volta, lo
-  # fa scripts/set-access-mode.sh).
+  # avvia. Il container già esistente (`restart: always`) va tolto una volta: lo fa
+  # scripts/set-access-mode.sh, senza contare su `--remove-orphans`.
   cloudflared:
     profiles: [disabled]
 

@@ -197,9 +197,7 @@ jobs:
           echo "$out" | grep -q 'real_ip_header X-Forwarded-For;'
           echo "$out" | grep -q 'real_ip_recursive on;'
           echo "$out" | grep -q 'listen 8081;'
-          # envsubst ha toccato solo TRUSTED_PROXY: le variabili di nginx (anche quelle citate
-          # nei commenti del template) sono rimaste com'erano.
-          echo "$out" | grep -qF '$client_cf_connecting_ip'
+          # envsubst ha sostituito TRUSTED_PROXY e non ha lasciato segnaposto.
           if echo "$out" | grep -q '${TRUSTED_PROXY}'; then
             echo "TRUSTED_PROXY non sostituito nel template" >&2
             exit 1

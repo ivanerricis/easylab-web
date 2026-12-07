@@ -309,6 +309,7 @@ Esempio per Caddy (su un'altra macchina): `easylab.iltuodominio.it { reverse_pro
   docker network inspect easylab-web_default --format '{{range .IPAM.Config}}{{.Gateway}}{{end}}'
   ```
 
+- Quel gateway non è fissato: se la rete dello stack viene ricreata (per esempio dopo `docker compose down`) può cambiare, e `TRUSTED_PROXY` diventa sbagliato. Ricontrollalo dopo ogni ricreazione della rete.
 - **Verifica:** `docker compose logs frontend` mostra l'IP di ogni richiesta. Se è sempre quello del proxy invece di quello dei client, `TRUSTED_PROXY` non corrisponde: correggilo con `./scripts/edit-env.sh` e `./scripts/start-server.sh`.
 
 La porta 8081 non ha HTTPS e si fida di ciò che il proxy le dice: non esporla a internet né a una rete non fidata (`PROXY_BIND`, firewall di rete). Le porte pubblicate da Docker **aggirano ufw**: `edit-env.sh --configure-ufw` aggiunge la regola, ma da sola non basta a limitarle.
@@ -326,7 +327,7 @@ Lo script chiede il dominio e l'email per Let's Encrypt. Prima servono:
 
 Caddy è un container dello stack (`caddy:2.11.9-alpine`, versione fissata come le altre immagini) che prende il certificato al primo accesso e lo rinnova da solo. I certificati stanno nel volume `caddy_data`: non cancellarlo (Let's Encrypt limita le emissioni per dominio) e ricorda che **non è compreso nei backup dell'applicazione**. La configurazione è `ops/caddy/Caddyfile`.
 
-Caddy ha un IP fisso nella rete dello stack (`172.29.80.2`, subnet `172.29.80.0/24`), ed è quello che nginx considera proxy fidato. Se la subnet coincide con una rete già usata sulla VM, cambia `CADDY_SUBNET` e `CADDY_IP` nel `.env`. Se in produzione il tunnel Cloudflare è già attivo, il passaggio a Caddy ricrea la rete dello stack: i container ripartono, con qualche secondo di interruzione.
+Caddy ha un IP fisso nella rete dello stack (`172.29.80.2`, subnet `172.29.80.0/24`), ed è quello che nginx considera proxy fidato. Se la subnet coincide con una rete già usata sulla VM, cambia `CADDY_SUBNET`, `CADDY_IP` e `CADDY_IP_RANGE` (l'intervallo degli indirizzi assegnati agli altri container, che deve escludere `CADDY_IP`) nel `.env`. Se in produzione il tunnel Cloudflare è già attivo, il passaggio a Caddy ricrea la rete dello stack: i container ripartono, con qualche secondo di interruzione.
 
 Log: `docker compose logs -f caddy`.
 

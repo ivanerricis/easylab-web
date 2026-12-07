@@ -1,6 +1,6 @@
-import { asc, desc, eq, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, or, sql } from "drizzle-orm";
 import { db } from "../index";
-import { customerTable } from "../schema";
+import { customerTable, type CustomerKind } from "../schema";
 import type { NewCustomer, UpdateCustomer } from "../types";
 import { takeUnpaginated, type UnpaginatedLimit } from "./pagination";
 import { containsText, containsTextAccentInsensitive, matchesAllWords, parseIdSearch } from "./search";
@@ -11,6 +11,8 @@ type ListCustomersParams = {
     search?: string;
     sortBy?: string;
     sortOrder?: "asc" | "desc";
+    /** Solo privati o solo aziende; senza, tutti. */
+    kind?: CustomerKind;
     /** Tetto e comportamento senza paginazione: gli export passano `exportRowLimit`. */
     unpaginatedLimit?: UnpaginatedLimit;
 };
@@ -21,17 +23,19 @@ export const listCustomers = async ({
     search,
     sortBy = "createdAt",
     sortOrder = "desc",
+    kind,
     unpaginatedLimit,
 }: ListCustomersParams) => {
     const trimmedSearch = search?.trim();
     const searchPattern = `%${trimmedSearch ?? ""}%`;
     const idSearch = trimmedSearch ? parseIdSearch(trimmedSearch) : null;
     const wordsCondition = trimmedSearch
-        ? matchesAllWords([customerTable.firstName, customerTable.lastName], trimmedSearch)
+        ? matchesAllWords([customerTable.companyName, customerTable.firstName, customerTable.lastName], trimmedSearch)
         : undefined;
     const searchConditions = trimmedSearch
         ? [
               ...(idSearch != null ? [eq(customerTable.id, idSearch)] : []),
+              containsTextAccentInsensitive(customerTable.companyName, searchPattern),
               containsTextAccentInsensitive(customerTable.firstName, searchPattern),
               containsTextAccentInsensitive(customerTable.lastName, searchPattern),
               containsText(customerTable.phoneNumber, searchPattern),
@@ -42,12 +46,18 @@ export const listCustomers = async ({
               ...(wordsCondition ? [wordsCondition] : []),
           ]
         : [];
-    const whereClause = searchConditions.length > 0 ? or(...searchConditions) : undefined;
+    const whereClause = and(
+        searchConditions.length > 0 ? or(...searchConditions) : undefined,
+        kind ? eq(customerTable.kind, kind) : undefined
+    );
+    // Per l'azienda il nome da ordinare è la ragione sociale, per il privato il nome: così le due
+    // specie stanno in un solo elenco alfabetico.
+    const nameSortKey = sql`coalesce(${customerTable.companyName}, ${customerTable.firstName})`;
     const orderByClause =
         sortBy === "name"
             ? sortOrder === "asc"
-                ? [asc(customerTable.firstName), asc(customerTable.lastName)]
-                : [desc(customerTable.firstName), desc(customerTable.lastName)]
+                ? [asc(nameSortKey), asc(customerTable.lastName)]
+                : [desc(nameSortKey), desc(customerTable.lastName)]
             : [sortOrder === "asc" ? asc(customerTable.created_at) : desc(customerTable.created_at)];
     const baseQuery = db
         .select()

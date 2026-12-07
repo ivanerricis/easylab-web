@@ -17,6 +17,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import InputWithAdd from "@/components/inputWithAdd";
 import { createCustomer, getApiErrorMessage, listCollaborators, listCustomers } from "@/lib/api";
 import {
+    applyInterventionPatch,
     emptyInterventionFormState,
     interventionFieldOrder,
     toInterventionSubmitFields,
@@ -24,28 +25,36 @@ import {
     type InterventionFieldErrors,
     type InterventionFormState,
 } from "@/lib/interventionForm";
+import { stateHasPayment } from "@/lib/interventionStates";
 import { getTodayDateString } from "@/lib/interventions";
 import { useInterventionDeviceChoice } from "@/hooks/useInterventionDeviceChoice";
 import { useLinkableContracts } from "@/hooks/useLinkableContracts";
-import type { CollaboratorDto, CustomerDto, InterventionStatus, InterventionType, PaymentMethod } from "@/types/dtos";
+import type {
+    CollaboratorDto,
+    CustomerDto,
+    InterventionSettlement,
+    InterventionType,
+    PaymentMethod,
+} from "@/types/dtos";
 import { Plus, Save } from "lucide-react";
 import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 export type CreateInterventionSubmitValues = {
     type: InterventionType;
-    status: InterventionStatus;
-    /** `null` quando l'intervento è solo scheduled: il lavoro non è ancora stato svolto. */
+    /** `null` = aperto; altrimenti la chiusura scelta (il server ricava lo stato da qui). */
+    settlement: InterventionSettlement | null;
+    /** `null` quando l'intervento è ancora aperto: il lavoro non è ancora stato svolto. */
     description: string | null;
     problem: string | null;
     note: string | null;
-    /** Facoltativo per qualunque tipo di intervento. */
+    /** Solo con contanti o carta; altrimenti `null`. */
     price: number | null;
-    /** A differenza dei report: solo pagato/non pagato, senza distinguere contanti/carta. */
+    /** Come si è pagato; `non_paid` per «Con la fattura» e dove il pagamento non conta. */
     paymentMethod: PaymentMethod;
-    /** Indipendente dal pagamento: dice se va emessa fattura. Di default no. */
-    toInvoice: boolean;
-    invoiced: boolean;
+    /** Numero e data (YYYY-MM-DD) della fattura: solo con Fatturato. */
+    invoiceNumber: string | null;
+    invoiceDate: string | null;
     customer: string;
     customerId: number | null;
     collaboratorId: number;
@@ -89,7 +98,17 @@ const interventionSteps: { title: string; fields: readonly FieldKey[] }[] = [
     { title: "Anagrafica", fields: ["customer", "collaboratorId"] },
     {
         title: "Intervento",
-        fields: ["interventionDate", "startTime", "endTime", "problem", "description", "price", "invoiced"],
+        fields: [
+            "interventionDate",
+            "startTime",
+            "endTime",
+            "problem",
+            "description",
+            "paymentMethod",
+            "price",
+            "invoiceNumber",
+            "invoiceDate",
+        ],
     },
 ];
 const lastStep = interventionSteps.length - 1;
@@ -164,7 +183,7 @@ const CreateInterventionDialog = ({ open, onOpenChange, onSubmit, initialDate, i
     // lasciarlo lì farebbe rifiutare il salvataggio dal server, con un messaggio che non dice perché.
     useEffect(() => {
         if (!isSelectedContractValid) {
-            startTransition(() => setFormValues((prev) => ({ ...prev, contractId: "" })));
+            startTransition(() => setFormValues((prev) => applyInterventionPatch(prev, { contractId: "" })));
         }
     }, [isSelectedContractValid]);
 
@@ -172,24 +191,26 @@ const CreateInterventionDialog = ({ open, onOpenChange, onSubmit, initialDate, i
     // voleva dire ore non conteggiate. Con più contratti la scelta resta all'utente.
     const onlyContractId = areContractsReady && contractOptions.length === 1 ? String(contractOptions[0].id) : null;
 
+    // Non si sceglie da solo se l'intervento è già chiuso con pagamento o fattura: collegarlo toglierebbe
+    // quei dati, e l'utente deve decidere lui (vedi l'avviso in `InterventionDetailsSection`).
+    const keepsPayment = stateHasPayment(formValues.state);
+
     useEffect(() => {
-        if (onlyContractId != null && selectedContractId === "" && !declinedContractIds.includes(onlyContractId)) {
+        if (
+            onlyContractId != null &&
+            selectedContractId === "" &&
+            !keepsPayment &&
+            !declinedContractIds.includes(onlyContractId)
+        ) {
             startTransition(() => {
-                setFormValues((prev) => ({ ...prev, contractId: onlyContractId }));
+                setFormValues((prev) => applyInterventionPatch(prev, { contractId: onlyContractId }));
                 setAutoContractId(onlyContractId);
             });
         }
-    }, [onlyContractId, selectedContractId, declinedContractIds]);
+    }, [onlyContractId, selectedContractId, declinedContractIds, keepsPayment]);
 
     const initialCustomerId = initialCustomer?.id ?? null;
-    const initialCustomerOption = initialCustomer
-        ? formatCustomerOption(
-              initialCustomer.firstName,
-              initialCustomer.lastName,
-              initialCustomer.phoneNumber,
-              initialCustomer.phoneNumberSecondary
-          )
-        : "";
+    const initialCustomerOption = initialCustomer ? formatCustomerOption(initialCustomer) : "";
 
     /** Applica i campi cambiati e toglie l'errore a quelli toccati. */
     const handleChange = (patch: Partial<FormValues>) => {
@@ -198,7 +219,7 @@ const CreateInterventionDialog = ({ open, onOpenChange, onSubmit, initialDate, i
             setDeclinedContractIds((prev) => [...prev, declinedContractId]);
         }
 
-        setFormValues((prev) => ({ ...prev, ...patch }));
+        setFormValues((prev) => applyInterventionPatch(prev, patch));
         setErrors((prev) => {
             const next = { ...prev };
             for (const field of Object.keys(patch)) {
@@ -240,12 +261,7 @@ const CreateInterventionDialog = ({ open, onOpenChange, onSubmit, initialDate, i
         const customers = await listCustomers({ pageSize: 8, search: query || undefined, signal });
         const options = customers.items.map((customer) => ({
             id: customer.id,
-            label: formatCustomerOption(
-                customer.firstName,
-                customer.lastName,
-                customer.phoneNumber,
-                customer.phoneNumberSecondary
-            ),
+            label: formatCustomerOption(customer),
         }));
 
         setCustomerIdByOption((prev) => ({
@@ -366,7 +382,7 @@ const CreateInterventionDialog = ({ open, onOpenChange, onSubmit, initialDate, i
 
     const anagraficaSection = (
         <FormSection title="Anagrafica">
-            <div className="grid items-start gap-4">
+            <div className="grid items-start gap-3">
                 {/* `gap-1` fra etichetta e campo, come il collaboratore accanto e
                         tutti i campi dei dialoghi: senza, il campo del cliente stava
                         4px più in alto di quello del collaboratore sulla stessa riga. */}
@@ -425,13 +441,12 @@ const CreateInterventionDialog = ({ open, onOpenChange, onSubmit, initialDate, i
                 onOpenChange={onOpenChange}
                 isDirty={isDirty}
                 title="Nuovo intervento"
-                description="Inserisci i dati dell'intervento e conferma per salvare."
                 // Sotto `sm`, dove si procede a passi, il dialogo è ancorato in alto e ha
                 // un'altezza fissa: quella del passo più alto (44rem), o lo schermo meno 1rem per
                 // lato sui telefoni più bassi. Con l'altezza data dal contenuto ogni passo era alto
                 // diversamente (284–516px di campi) e "Avanti" cambiava posto fra un tocco e
                 // l'altro; così i campi scorrono dentro e i pulsanti restano fermi in fondo.
-                contentClassName="max-sm:top-4 max-sm:h-[min(44rem,calc(100dvh-2rem))] max-sm:translate-y-0 sm:max-w-2xl lg:max-w-5xl xl:max-w-6xl"
+                contentClassName="max-sm:top-4 max-sm:h-[min(44rem,calc(100dvh-2rem))] max-sm:translate-y-0 sm:max-w-2xl lg:max-w-6xl xl:max-w-7xl"
                 confirmLabel={
                     isLastStep
                         ? isSubmitting
@@ -471,8 +486,9 @@ const CreateInterventionDialog = ({ open, onOpenChange, onSubmit, initialDate, i
                             // Da lg in su due colonne, come la modifica del report: a sinistra i dati del
                             // lavoro, a destra stato e pagamento (vedi `InterventionProgressSection`).
                             // Sotto lg il riquadro va sotto, a tutta larghezza.
-                            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-                                <div className="grid gap-4">
+                            // `gap-3` fra i riquadri, come in modifica: con `gap-4` il modulo superava lo schermo.
+                            <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                                <div className="grid gap-3">
                                     {anagraficaSection}
                                     <InterventionDetailsSection
                                         values={formValues}
@@ -501,12 +517,7 @@ const CreateInterventionDialog = ({ open, onOpenChange, onSubmit, initialDate, i
                 onSubmit={async (values) => {
                     const createdCustomer = await createCustomer(toCustomerPayload(values));
 
-                    const customerOption = formatCustomerOption(
-                        createdCustomer.firstName,
-                        createdCustomer.lastName,
-                        createdCustomer.phoneNumber,
-                        createdCustomer.phoneNumberSecondary
-                    );
+                    const customerOption = formatCustomerOption(createdCustomer);
                     setCustomerIdByOption((prev) => ({ ...prev, [customerOption]: createdCustomer.id }));
                     handleChange({ customer: customerOption });
                 }}

@@ -213,7 +213,9 @@ cls("collaborator", "Collaborator", C2, 240, [
 # --- Clienti e interventi ---
 cls("customer", "Customer", C1, 490, [
     "+ id: int PK",
-    "+ first_name: text [1]",
+    "+ kind: text [1]  {private | company}",
+    "+ company_name: text  {solo e sempre per company}",
+    "+ first_name: text  {obbligatorio per private; referente}",
     "+ last_name: text",
     "+ phone_number: text [1]",
     "+ phone_number_secondary: text",
@@ -229,10 +231,10 @@ cls("intervention", "Intervention", C2, 490, [
     "+ problem: text",
     "+ note: text",
     "+ price: int",
-    "+ paid: boolean [1]  {= payment_method <> non_paid}",
     "+ payment_method: PaymentMethod [1]",
-    "+ to_invoice: boolean [1]",
-    "+ invoiced: boolean [1]  {solo se to_invoice}",
+    "+ settlement: InterventionSettlement [0..1]",
+    "+ invoice_number: string [0..1]  {stesso cliente}",
+    "+ invoice_date: date [0..1]",
     "+ status: InterventionStatus [1]",
     "+ intervention_date: date [1]",
     "+ start_time: time",
@@ -243,9 +245,10 @@ cls("intervention", "Intervention", C2, 490, [
     "+ collaborator_id: int FK [1]",
     "+ contract_id: int FK",
     "+ customer_device_id: int FK",
-], new_rows=(7, 9, 18, 19))
+], new_rows=(6, 7, 8, 9, 18, 19))
 enum("inttype", "InterventionType", C3, 490, ["material_delivery", "customer_site", "remote", "lab"])
 enum("intstatus", "InterventionStatus", C3, 660, ["scheduled", "completed"])
+enum("intsettle", "InterventionSettlement", C3, 780, ["{NULL = aperto, sse status = scheduled}", "paid  {payment_method <> non_paid}", "to_invoice", "invoiced  {sse invoice_number e invoice_date}", "not_due  {payment_method = non_paid}", "contract  {sse contract_id; non_paid}"])
 
 # --- Contratti (nuovo) ---
 cls("provider", "Provider", C0, 800, [
@@ -315,20 +318,30 @@ cls("contdev", "ContractDevice", CL, 980, [
     "+ customer_device_id: int PK FK [1]",
     "+ customer_id: int FK [1]",
 ], color=NEW)
-cls("rental", "Rental", C1, 1160, ["{nessuna tabella: contract.type = rental}", "{la fatturazione sta in contract.billing_months}"], color=NEW)
-enum("ctype", "ContractType", C1, 1250, ["assistance", "rental"])
+cls("rental", "Rental", C1, 1160, [
+    "{nessuna tabella: contract.type = rental}",
+    "{la fatturazione sta in contract.billing_months}",
+    "{fattura posticipata: start_date + k × billing_months}",
+], color=NEW)
+# Gli avvisi di fatturazione al fornitore, 3 giorni prima di ogni scadenza: sotto Rental.
+cls("rbalert", "RentalBillingAlert", C1, 1290, [
+    "+ contract_id: int PK FK [1]  {→ Contract, CASCADE}",
+    "+ due_date: date PK [1]  {fine del periodo}",
+    "+ notified_at: datetime [1]",
+], color=NEW, new_rows=(0, 1, 2))
+enum("ctype", "ContractType", C1, 1420, ["assistance", "rental"])
 cls("assistance", "Assistance", C2, 1160, [
     "+ contract_id: int PK FK [1]",
     "+ contract_type: text [1]  {sempre assistance}",
     "+ package: AssistancePackage [1]",
-    "+ included_hours: int [1]  {copia del listino}",
+    "+ included_hours: int  {copia del listino; null = illimitate}",
     "+ price_cents: int [1]  {copia del listino, IVA esclusa}",
     "+ created_at: datetime [1]",
     "+ updated_at: datetime",
     "+ /used_hours: decimal  {mese o contratto}",
     "+ /remaining_hours: decimal",
 ], color=NEW)
-enum("asstype", "AssistancePackage", C1, 1380, ["remote_20", "remote_40", "ready_20", "ready_40", "ready_60", "support_base", "support_plus"])
+enum("asstype", "AssistancePackage", C1, 1540, ["remote_20", "remote_40", "ready_20", "ready_40", "ready_60", "support_base", "support_plus", "firewall"])
 cls("alert", "AssistanceHoursAlert", C2, 1410, [
     "+ contract_id: int PK FK [1]",
     "+ month: date PK [1]",
@@ -341,20 +354,21 @@ note_id = nid("n")
 note = (
     "&lt;b&gt;Pacchetti di assistenza&lt;/b&gt; (listino nel codice, IVA esclusa)&lt;br&gt;"
     "{package → ore → prezzo → priorità → interventi che le scalano}&lt;br&gt;"
-    "• remote_20 → 20 h/mese → 400 € → 4 → remote&lt;br&gt;"
-    "• remote_40 → 40 h/mese → 720 € → 4 → remote&lt;br&gt;"
-    "• ready_20 → 20 h/mese → 500 € → 3 → remote, customer_site, lab&lt;br&gt;"
-    "• ready_40 → 40 h/mese → 900 € → 3 → idem&lt;br&gt;"
-    "• ready_60 → 60 h/mese → 1.230 € → 3 → idem&lt;br&gt;"
+    "• remote_20 → 20 h nei 12 mesi → 400 € → 4 → remote&lt;br&gt;"
+    "• remote_40 → 40 h nei 12 mesi → 720 € → 4 → remote&lt;br&gt;"
+    "• ready_20 → 20 h nei 12 mesi → 500 € → 3 → remote, customer_site, lab&lt;br&gt;"
+    "• ready_40 → 40 h nei 12 mesi → 900 € → 3 → idem&lt;br&gt;"
+    "• ready_60 → 60 h nei 12 mesi → 1.230 € → 3 → idem&lt;br&gt;"
     "• support_base → 80 h nei 12 mesi → 1.600 € → 2 → idem&lt;br&gt;"
     "• support_plus → 150 h nei 12 mesi → 2.500 € → 1 → idem&lt;br&gt;"
+    "• firewall → ore illimitate → 150 € → 2 → idem&lt;br&gt;"
     "included_hours e price_cents sono una copia del listino, scritta dal&lt;br&gt;"
     "server alla creazione e a ogni cambio di pacchetto (nessun CHECK).&lt;br&gt;&lt;br&gt;"
     "&lt;b&gt;Ore usate&lt;/b&gt;&lt;br&gt;"
     "/used_hours = somma (end_time − start_time) degli interventi&lt;br&gt;"
     "&lt;i&gt;completed&lt;/i&gt; collegati e coperti dal pacchetto:&lt;br&gt;"
-    "• remote e ready: nel mese di calendario, senza riporto&lt;br&gt;"
-    "• support: su tutto il contratto&lt;br&gt;"
+    "• ogni pacchetto: su tutto il contratto (12 mesi)&lt;br&gt;"
+    "• firewall: contate ma senza limite, nessun avviso&lt;br&gt;"
     "/remaining_hours = included_hours − used_hours (anche negativo)&lt;br&gt;&lt;br&gt;"
     "&lt;b&gt;Email al provider&lt;/b&gt;, una volta per periodo ciascuna&lt;br&gt;"
     "(una riga in AssistanceHoursAlert per contratto, periodo e tipo;&lt;br&gt;"
@@ -450,6 +464,7 @@ edge("contract", "left", "contdev", "right", 1044, "1", "0..*", style=COMPOSITIO
 edge("contract", "left", "signed", "right", 1085, "1", "0..1", style=COMPOSITION)
 edge("assistance", "top", "intervention", "bottom", C2 + 225, "0..1", "0..*", style=GREEN)
 edge("rental", "top", "contract", "bottom", mid("rental"), style=GENERALIZATION)
+edge("rental", "bottom", "rbalert", "top", mid("rental"), "1", "0..*", style=COMPOSITION)
 gen_y = 1138
 edge("assistance", "top", "contract", "bottom", mid("assistance"), style=GENERALIZATION,
      tgt_at=mid("contract"), pts=[(mid("assistance"), gen_y), (mid("contract"), gen_y)])

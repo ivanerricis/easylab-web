@@ -291,6 +291,21 @@ describe("listContracts: la riga", () => {
         });
         expect(rentalRow).toMatchObject({ package: null, includedHours: null, priceCents: null });
     });
+
+    it('il cliente azienda si chiama "Ragione sociale (Nome Cognome)" e si trova per ragione sociale', async () => {
+        const company = await insertCustomer({
+            kind: "company",
+            companyName: "Acme Srl",
+            firstName: "Mario",
+            lastName: "Rossi",
+        });
+        const contract = await insertContract({ customerId: company.id });
+
+        const [row] = await getContractById(contract.id, timeZone);
+
+        expect(row.customerName).toBe("Acme Srl (Mario Rossi)");
+        expect(await findIds({ search: "acme" })).toEqual([contract.id]);
+    });
 });
 
 describe("createContract / updateContractById", () => {
@@ -311,6 +326,25 @@ describe("createContract / updateContractById", () => {
         const [row] = await getContractById(created.id, timeZone);
 
         expect(row).toMatchObject({ status: "draft", package: "ready_60", includedHours: 60, priceCents: 123000 });
+    });
+
+    it("un contratto firewall conserva le ore a null (illimitate) e il prezzo, e si rilegge così", async () => {
+        const customer = await insertCustomer();
+        const provider = await insertProvider();
+        const created = await createContract(
+            {
+                type: "assistance",
+                termMonths: 12,
+                startDate: "2026-10-01",
+                customerId: customer.id,
+                providerId: provider.id,
+            },
+            { package: "firewall", includedHours: null, priceCents: 15000 }
+        );
+
+        const [row] = await getContractById(created.id, timeZone);
+
+        expect(row).toMatchObject({ package: "firewall", includedHours: null, priceCents: 15000 });
     });
 
     it("se la riga di assistenza è rifiutata il contratto non resta (rollback)", async () => {

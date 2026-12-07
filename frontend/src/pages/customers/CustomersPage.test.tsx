@@ -45,6 +45,8 @@ import { setStoredHiddenColumns } from "@/lib/theme";
 
 const customer = {
     id: 3,
+    kind: "private",
+    companyName: null,
     firstName: "Mario",
     lastName: "Rossi",
     phoneNumber: "333 1234567",
@@ -103,6 +105,26 @@ describe("CustomersPage", () => {
         expect(api.listCustomers).toHaveBeenCalledWith(expect.objectContaining({ sortBy: "name", sortOrder: "asc" }));
     });
 
+    /** Il filtro per tipo va al server: "Tutti" non manda il parametro. */
+    it("filtra per tipo di cliente", async () => {
+        await renderPage();
+        expect(api.listCustomers).toHaveBeenLastCalledWith(expect.objectContaining({ kind: undefined }));
+
+        await userEvent.click(screen.getByRole("combobox", { name: "Filtra per tipo" }));
+        await userEvent.click(await screen.findByRole("option", { name: "Aziende" }));
+
+        await waitFor(() => {
+            expect(api.listCustomers).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "company" }));
+        });
+
+        await userEvent.click(screen.getByRole("combobox", { name: "Filtra per tipo" }));
+        await userEvent.click(await screen.findByRole("option", { name: "Tutti i tipi" }));
+
+        await waitFor(() => {
+            expect(api.listCustomers).toHaveBeenLastCalledWith(expect.objectContaining({ kind: undefined }));
+        });
+    });
+
     /** Le API distinguono "non compilato" (null) da una stringa vera: le caselle vuote vanno a null. */
     it("crea il cliente con i campi vuoti a null e gli spazi tolti", async () => {
         await renderPage();
@@ -115,6 +137,8 @@ describe("CustomersPage", () => {
 
         await waitFor(() => {
             expect(api.createCustomer).toHaveBeenCalledWith({
+                kind: "private",
+                companyName: null,
                 firstName: "Anna",
                 lastName: null,
                 phoneNumber: "347 123456",

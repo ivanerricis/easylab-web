@@ -13,6 +13,7 @@ vi.mock("../db/queries/intervention", () => ({
     updateInterventionById: vi.fn(),
     deleteInterventionById: vi.fn(),
     getInterventionStats: vi.fn(),
+    findInvoiceConflict: vi.fn(),
 }));
 
 // Il collegamento al contratto legge il contratto dal query layer; il ricalcolo degli avvisi
@@ -55,6 +56,7 @@ vi.mock("../services/logoManager", () => ({
 import {
     createIntervention,
     deleteInterventionById,
+    findInvoiceConflict,
     getInterventionById,
     getInterventionDetailById,
     getInterventionStats,
@@ -100,8 +102,10 @@ const printRow = {
     description: "Sostituito alimentatore",
     problem: "Non si accende",
     note: "Cliente da richiamare",
-    toInvoice: true,
-    invoiced: false,
+    settlement: "to_invoice",
+    paymentMethod: "non_paid",
+    invoiceNumber: null,
+    invoiceDate: null,
     status: "completed",
     interventionDate: "2026-01-10",
     startTime: "09:00:00",
@@ -122,10 +126,11 @@ const storedIntervention = {
     description: "Consegnato alimentatore",
     problem: null,
     note: null,
-    paid: false,
+    price: null,
     paymentMethod: "non_paid",
-    toInvoice: false,
-    invoiced: false,
+    settlement: null,
+    invoiceNumber: null,
+    invoiceDate: null,
     status: "scheduled",
     interventionDate: "2026-01-10",
     startTime: null,
@@ -139,6 +144,8 @@ const storedIntervention = {
 describe("interventions router", () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        // clearAllMocks non toglie le risposte impostate: senza, un conflitto finto resterebbe.
+        vi.mocked(findInvoiceConflict).mockResolvedValue(null);
     });
 
     describe("GET /", () => {
@@ -214,8 +221,10 @@ describe("interventions router", () => {
             description: "Sostituito alimentatore",
             note: "Cliente da richiamare",
             price: 120,
-            paid: true,
-            toInvoice: true,
+            paymentMethod: "card",
+            settlement: "to_invoice",
+            invoiceNumber: null,
+            invoiceDate: null,
             createdAt: new Date("2026-01-10T10:00:00Z"),
         };
 
@@ -241,7 +250,7 @@ describe("interventions router", () => {
             expect(response.text).toContain("Non si accende");
             expect(response.text).toContain("Sostituito alimentatore");
             expect(response.text).toContain("Cliente da richiamare");
-            expect(response.text).toContain("Pagato");
+            expect(response.text).toContain("Carta");
             expect(response.text).toContain("Da fatturare");
         });
 
@@ -328,7 +337,7 @@ describe("interventions router", () => {
                     problem: "Non si accende",
                     description: "Sostituito alimentatore",
                     note: "Cliente da richiamare",
-                    toInvoice: true,
+                    settlement: "to_invoice",
                     ...labHeader,
                 })
             );
@@ -501,7 +510,7 @@ describe("interventions router", () => {
 
             const response = await request(buildApp()).post("/api/interventions").send({
                 type: "customer_site",
-                status: "completed",
+                settlement: "not_due",
                 customerId: 1,
                 collaboratorId: 1,
                 interventionDate: "2026-01-10",
@@ -530,125 +539,207 @@ describe("interventions router", () => {
             expect(createIntervention).toHaveBeenCalledWith(expect.objectContaining({ price: null }));
         });
 
-        it("crea un intervento con il prezzo indicato", async () => {
+        it("crea un intervento pagato con il prezzo indicato", async () => {
             vi.mocked(createIntervention).mockResolvedValue([storedIntervention] as never);
 
             const response = await request(buildApp())
                 .post("/api/interventions")
-                .send({ ...minimalBody, price: 45 });
+                .send({
+                    ...minimalBody,
+                    description: "Consegnato",
+                    settlement: "paid",
+                    paymentMethod: "cash",
+                    price: 45,
+                });
 
             expect(response.status).toBe(201);
             expect(createIntervention).toHaveBeenCalledWith(expect.objectContaining({ price: 45 }));
         });
 
-        it("senza indicarlo il pagamento resta non pagato", async () => {
-            vi.mocked(createIntervention).mockResolvedValue([storedIntervention] as never);
-
-            await request(buildApp()).post("/api/interventions").send(minimalBody);
-
-            expect(createIntervention).toHaveBeenCalledWith(expect.objectContaining({ paid: false }));
-        });
-
-        it("crea un intervento già pagato con la carta: `paid` lo ricava il server dal metodo", async () => {
-            vi.mocked(createIntervention).mockResolvedValue([storedIntervention] as never);
-
-            const response = await request(buildApp())
-                .post("/api/interventions")
-                .send({ ...minimalBody, paymentMethod: "card" });
-
-            expect(response.status).toBe(201);
-            expect(createIntervention).toHaveBeenCalledWith(
-                expect.objectContaining({ paid: true, paymentMethod: "card" })
-            );
-        });
-
-        it("senza metodo l'intervento non è pagato", async () => {
+        it("senza chiusura l'intervento è aperto, senza pagamento né fattura", async () => {
             vi.mocked(createIntervention).mockResolvedValue([storedIntervention] as never);
 
             await request(buildApp()).post("/api/interventions").send(minimalBody);
 
             expect(createIntervention).toHaveBeenCalledWith(
-                expect.objectContaining({ paid: false, paymentMethod: "non_paid" })
+                expect.objectContaining({
+                    status: "scheduled",
+                    settlement: null,
+                    paymentMethod: "non_paid",
+                    invoiceNumber: null,
+                    invoiceDate: null,
+                })
             );
         });
 
-        it("`paid` non si scrive più dal corpo: si manda il metodo di pagamento", async () => {
-            const response = await request(buildApp())
-                .post("/api/interventions")
-                .send({ ...minimalBody, paid: true });
+        const closedDelivery = { ...minimalBody, description: "Consegnato alimentatore" };
 
-            expect(response.status).toBe(400);
-            expect(createIntervention).not.toHaveBeenCalled();
-        });
-
-        /** Pagato sul posto e da fatturare sono i due modi di chiuderlo: insieme si rifiutano. */
-        it("rifiuta un intervento pagato e anche da fatturare", async () => {
-            const response = await request(buildApp())
-                .post("/api/interventions")
-                .send({ ...minimalBody, paymentMethod: "cash", toInvoice: true });
-
-            expect(response.status).toBe(400);
-            expect(response.body.message).toBe("Un intervento si paga sul posto oppure si fattura: scegli uno dei due");
-            expect(createIntervention).not.toHaveBeenCalled();
-        });
-
-        it("senza indicarlo l'intervento non è da fatturare", async () => {
-            vi.mocked(createIntervention).mockResolvedValue([storedIntervention] as never);
-
-            await request(buildApp()).post("/api/interventions").send(minimalBody);
-
-            expect(createIntervention).toHaveBeenCalledWith(expect.objectContaining({ toInvoice: false }));
-        });
-
-        it("crea un intervento non fatturato, se non indicato", async () => {
-            vi.mocked(createIntervention).mockResolvedValue([storedIntervention] as never);
-
-            await request(buildApp()).post("/api/interventions").send(minimalBody);
-
-            expect(createIntervention).toHaveBeenCalledWith(expect.objectContaining({ invoiced: false }));
-        });
-
-        it("crea un intervento fatturato se è da fatturare", async () => {
+        it("crea un intervento pagato con la carta: lo stato diventa completato", async () => {
             vi.mocked(createIntervention).mockResolvedValue([storedIntervention] as never);
 
             const response = await request(buildApp())
                 .post("/api/interventions")
-                .send({ ...minimalBody, toInvoice: true, invoiced: true });
+                .send({ ...closedDelivery, settlement: "paid", paymentMethod: "card", price: 40 });
 
             expect(response.status).toBe(201);
             expect(createIntervention).toHaveBeenCalledWith(
-                expect.objectContaining({ toInvoice: true, invoiced: true })
+                expect.objectContaining({ status: "completed", settlement: "paid", paymentMethod: "card", price: 40 })
             );
         });
 
-        it("rifiuta un intervento fatturato ma non da fatturare", async () => {
+        it("rifiuta un pagato senza contanti né carta", async () => {
             const response = await request(buildApp())
                 .post("/api/interventions")
-                .send({ ...minimalBody, invoiced: true });
+                .send({ ...closedDelivery, settlement: "paid", price: 40 });
 
             expect(response.status).toBe(400);
-            expect(response.body.message).toMatch(/fatturato solo se è da fatturare/);
+            expect(response.body).toEqual({
+                message: "Indica se è stato pagato in contanti o con carta",
+                field: "paymentMethod",
+            });
+        });
+
+        it("rifiuta contanti o carta senza prezzo", async () => {
+            const response = await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...closedDelivery, settlement: "to_invoice", paymentMethod: "cash" });
+
+            expect(response.status).toBe(400);
+            expect(response.body.field).toBe("price");
             expect(createIntervention).not.toHaveBeenCalled();
         });
 
-        it("rifiuta lo stato in lavorazione, che non esiste più", async () => {
-            const response = await request(buildApp())
-                .post("/api/interventions")
-                .send({ ...minimalBody, status: "in_progress" });
-
-            expect(response.status).toBe(400);
-            expect(createIntervention).not.toHaveBeenCalled();
-        });
-
-        it("crea un intervento da fatturare", async () => {
+        it("accetta pagato con carta e da fatturare insieme", async () => {
             vi.mocked(createIntervention).mockResolvedValue([storedIntervention] as never);
 
             const response = await request(buildApp())
                 .post("/api/interventions")
-                .send({ ...minimalBody, toInvoice: true });
+                .send({ ...closedDelivery, settlement: "to_invoice", paymentMethod: "card", price: 30 });
 
             expect(response.status).toBe(201);
-            expect(createIntervention).toHaveBeenCalledWith(expect.objectContaining({ toInvoice: true }));
+            expect(createIntervention).toHaveBeenCalledWith(
+                expect.objectContaining({ settlement: "to_invoice", paymentMethod: "card", price: 30 })
+            );
+        });
+
+        it("toglie il prezzo quando si paga con la fattura o non c'è nulla da incassare", async () => {
+            vi.mocked(createIntervention).mockResolvedValue([storedIntervention] as never);
+
+            await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...closedDelivery, settlement: "to_invoice", paymentMethod: "non_paid", price: 30 });
+            await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...closedDelivery, settlement: "not_due", paymentMethod: "cash", price: 30 });
+
+            expect(createIntervention).toHaveBeenNthCalledWith(1, expect.objectContaining({ price: null }));
+            expect(createIntervention).toHaveBeenNthCalledWith(
+                2,
+                expect.objectContaining({ price: null, paymentMethod: "non_paid" })
+            );
+        });
+
+        it("un fatturato vuole numero e data della fattura", async () => {
+            const withoutNumber = await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...closedDelivery, settlement: "invoiced", invoiceDate: "2026-12-03" });
+            const withoutDate = await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...closedDelivery, settlement: "invoiced", invoiceNumber: "12" });
+
+            expect(withoutNumber.body.field).toBe("invoiceNumber");
+            expect(withoutDate.body.field).toBe("invoiceDate");
+            expect(createIntervention).not.toHaveBeenCalled();
+        });
+
+        it("crea un fatturato con numero e data, e li toglie dagli altri stati", async () => {
+            vi.mocked(createIntervention).mockResolvedValue([storedIntervention] as never);
+
+            const invoice = { invoiceNumber: "12", invoiceDate: "2026-12-03" };
+            await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...closedDelivery, settlement: "invoiced", ...invoice });
+            await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...closedDelivery, settlement: "to_invoice", ...invoice });
+
+            expect(createIntervention).toHaveBeenNthCalledWith(1, expect.objectContaining(invoice));
+            expect(createIntervention).toHaveBeenNthCalledWith(
+                2,
+                expect.objectContaining({ invoiceNumber: null, invoiceDate: null })
+            );
+        });
+
+        it("lo stesso numero di fattura va bene se non ci sono altri clienti o altre date (0055)", async () => {
+            vi.mocked(createIntervention).mockResolvedValue([storedIntervention] as never);
+            vi.mocked(findInvoiceConflict).mockResolvedValue(null);
+
+            const response = await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...closedDelivery, settlement: "invoiced", invoiceNumber: "12", invoiceDate: "2026-12-03" });
+
+            expect(response.status).toBe(201);
+            expect(findInvoiceConflict).toHaveBeenCalledWith({
+                excludeId: null,
+                customerId: closedDelivery.customerId,
+                invoiceNumber: "12",
+                invoiceDate: "2026-12-03",
+            });
+        });
+
+        it("rifiuta un numero di fattura già di un altro cliente (0055)", async () => {
+            vi.mocked(findInvoiceConflict).mockResolvedValue({
+                id: 9,
+                customerId: 999,
+                customerName: "Mario Rossi",
+                invoiceDate: "2026-12-03",
+            });
+
+            const response = await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...closedDelivery, settlement: "invoiced", invoiceNumber: "12", invoiceDate: "2026-12-03" });
+
+            expect(response.status).toBe(400);
+            expect(response.body).toEqual({
+                field: "invoiceNumber",
+                message: "La fattura N. 12 del 2026 è già di un altro cliente (Mario Rossi)",
+            });
+            expect(createIntervention).not.toHaveBeenCalled();
+        });
+
+        it("rifiuta la stessa fattura con un'altra data (0055)", async () => {
+            vi.mocked(findInvoiceConflict).mockResolvedValue({
+                id: 9,
+                customerId: closedDelivery.customerId,
+                customerName: "Mario Rossi",
+                invoiceDate: "2026-12-03",
+            });
+
+            const response = await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...closedDelivery, settlement: "invoiced", invoiceNumber: "12", invoiceDate: "2026-12-04" });
+
+            expect(response.status).toBe(400);
+            expect(response.body.field).toBe("invoiceDate");
+            expect(response.body.message).toContain("3 dic 2026");
+        });
+
+        it("lo stato non si scrive più dal corpo: si manda la chiusura", async () => {
+            const response = await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...minimalBody, status: "completed" });
+
+            expect(response.status).toBe(400);
+            expect(createIntervention).not.toHaveBeenCalled();
+        });
+
+        it("rifiuta «Completato (contratto)» senza contratto", async () => {
+            const response = await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...closedDelivery, settlement: "contract" });
+
+            expect(response.status).toBe(400);
+            expect(response.body.field).toBe("settlement");
         });
 
         it("rifiuta un prezzo negativo", async () => {
@@ -674,7 +765,7 @@ describe("interventions router", () => {
 
             const response = await request(buildApp())
                 .post("/api/interventions")
-                .send({ ...minimalBody, status: "scheduled" });
+                .send({ ...minimalBody, settlement: null });
 
             expect(response.status).not.toBe(400);
             expect(createIntervention).toHaveBeenCalled();
@@ -683,7 +774,7 @@ describe("interventions router", () => {
         it("richiede la descrizione quando l'intervento è completato", async () => {
             const response = await request(buildApp())
                 .post("/api/interventions")
-                .send({ ...minimalBody, status: "completed" });
+                .send({ ...minimalBody, settlement: "not_due" });
 
             expect(response.status).toBe(400);
             expect(createIntervention).not.toHaveBeenCalled();
@@ -706,7 +797,7 @@ describe("interventions router", () => {
                 .send({
                     ...minimalBody,
                     type: "remote",
-                    status: "scheduled",
+                    settlement: null,
                     problem: "Non si accende",
                 });
 
@@ -720,7 +811,7 @@ describe("interventions router", () => {
                 .send({
                     ...minimalBody,
                     type: "remote",
-                    status: "completed",
+                    settlement: "not_due",
                     problem: "Non si accende",
                     description: "Fatto",
                 });
@@ -735,7 +826,7 @@ describe("interventions router", () => {
                 .send({
                     ...minimalBody,
                     type: "remote",
-                    status: "scheduled",
+                    settlement: null,
                     problem: "Non si accende",
                     description: "In corso",
                     startTime: "10:00",
@@ -775,23 +866,59 @@ describe("interventions router", () => {
             expect(response.status).toBe(404);
         });
 
-        it("passando a «da fatturare» chi era pagato va rimesso a non pagato, nella stessa richiesta", async () => {
+        it("passando da pagato con carta a da fatturare conserva metodo e prezzo", async () => {
             vi.mocked(getInterventionById).mockResolvedValue([
-                { ...storedIntervention, paid: true, paymentMethod: "cash", toInvoice: false },
+                {
+                    ...storedIntervention,
+                    status: "completed",
+                    settlement: "paid",
+                    paymentMethod: "card",
+                    price: 50,
+                },
             ] as never);
             vi.mocked(updateInterventionById).mockResolvedValue([storedIntervention] as never);
 
-            const rejected = await request(buildApp()).put("/api/interventions/1").send({ toInvoice: true });
-            expect(rejected.status).toBe(400);
-
-            const response = await request(buildApp())
-                .put("/api/interventions/1")
-                .send({ toInvoice: true, paymentMethod: "non_paid" });
+            const response = await request(buildApp()).put("/api/interventions/1").send({ settlement: "to_invoice" });
 
             expect(response.status).toBe(200);
             expect(updateInterventionById).toHaveBeenCalledWith(
                 1,
-                expect.objectContaining({ toInvoice: true, paymentMethod: "non_paid", paid: false })
+                expect.objectContaining({
+                    status: "completed",
+                    settlement: "to_invoice",
+                    paymentMethod: "card",
+                    price: 50,
+                })
+            );
+        });
+
+        it("riaprendo un intervento toglie pagamento, prezzo e fattura", async () => {
+            vi.mocked(getInterventionById).mockResolvedValue([
+                {
+                    ...storedIntervention,
+                    status: "completed",
+                    settlement: "invoiced",
+                    paymentMethod: "cash",
+                    price: 50,
+                    invoiceNumber: "3",
+                    invoiceDate: "2026-12-01",
+                },
+            ] as never);
+            vi.mocked(updateInterventionById).mockResolvedValue([storedIntervention] as never);
+
+            const response = await request(buildApp()).put("/api/interventions/1").send({ settlement: null });
+
+            expect(response.status).toBe(200);
+            expect(updateInterventionById).toHaveBeenCalledWith(
+                1,
+                expect.objectContaining({
+                    status: "scheduled",
+                    settlement: null,
+                    paymentMethod: "non_paid",
+                    price: null,
+                    invoiceNumber: null,
+                    invoiceDate: null,
+                })
             );
         });
 
@@ -815,7 +942,9 @@ describe("interventions router", () => {
         });
 
         it("aggiorna il prezzo mantenendo il resto della riga esistente", async () => {
-            vi.mocked(getInterventionById).mockResolvedValue([storedIntervention] as never);
+            vi.mocked(getInterventionById).mockResolvedValue([
+                { ...storedIntervention, status: "completed", settlement: "paid", paymentMethod: "card", price: 40 },
+            ] as never);
             vi.mocked(updateInterventionById).mockResolvedValue([{ ...storedIntervention, price: 60 }] as never);
 
             const response = await request(buildApp()).put("/api/interventions/1").send({ price: 60 });
@@ -836,13 +965,13 @@ describe("interventions router", () => {
         it("richiede la descrizione quando lo stato passa a 'completed' e la riga esistente non ce l'ha", async () => {
             vi.mocked(getInterventionById).mockResolvedValue([{ ...storedIntervention, description: null }] as never);
 
-            const response = await request(buildApp()).put("/api/interventions/1").send({ status: "completed" });
+            const response = await request(buildApp()).put("/api/interventions/1").send({ settlement: "not_due" });
 
             expect(response.status).toBe(400);
             expect(updateInterventionById).not.toHaveBeenCalled();
         });
 
-        it("riporta a programmato un intervento in sede senza descrizione né orari", async () => {
+        it("riporta ad aperto un intervento in sede senza descrizione né orari", async () => {
             vi.mocked(getInterventionById).mockResolvedValue([
                 {
                     ...storedIntervention,
@@ -855,53 +984,40 @@ describe("interventions router", () => {
             ] as never);
             vi.mocked(updateInterventionById).mockResolvedValue([storedIntervention] as never);
 
-            const response = await request(buildApp()).put("/api/interventions/1").send({ status: "scheduled" });
+            const response = await request(buildApp()).put("/api/interventions/1").send({ settlement: null });
 
             expect(response.status).not.toBe(400);
             expect(updateInterventionById).toHaveBeenCalled();
         });
 
-        it("segna come fatturato un intervento già da fatturare", async () => {
-            vi.mocked(getInterventionById).mockResolvedValue([{ ...storedIntervention, toInvoice: true }] as never);
-            vi.mocked(updateInterventionById).mockResolvedValue([storedIntervention] as never);
-
-            const response = await request(buildApp()).put("/api/interventions/1").send({ invoiced: true });
-
-            expect(response.status).toBe(200);
-            expect(updateInterventionById).toHaveBeenCalledWith(1, expect.objectContaining({ invoiced: true }));
-        });
-
-        it("rifiuta di segnare come fatturato un intervento non da fatturare", async () => {
-            vi.mocked(getInterventionById).mockResolvedValue([{ ...storedIntervention, toInvoice: false }] as never);
-
-            const response = await request(buildApp()).put("/api/interventions/1").send({ invoiced: true });
-
-            expect(response.status).toBe(400);
-            expect(updateInterventionById).not.toHaveBeenCalled();
-        });
-
-        it("rifiuta di togliere da fatturare a un intervento già fatturato, senza correggerlo da sola", async () => {
+        it("segna come fatturato un intervento da fatturare con numero e data", async () => {
             vi.mocked(getInterventionById).mockResolvedValue([
-                { ...storedIntervention, toInvoice: true, invoiced: true },
-            ] as never);
-
-            const response = await request(buildApp()).put("/api/interventions/1").send({ toInvoice: false });
-
-            expect(response.status).toBe(400);
-            expect(updateInterventionById).not.toHaveBeenCalled();
-        });
-
-        it("accetta di togliere insieme fatturato e da fatturare", async () => {
-            vi.mocked(getInterventionById).mockResolvedValue([
-                { ...storedIntervention, toInvoice: true, invoiced: true },
+                { ...storedIntervention, status: "completed", settlement: "to_invoice" },
             ] as never);
             vi.mocked(updateInterventionById).mockResolvedValue([storedIntervention] as never);
 
             const response = await request(buildApp())
                 .put("/api/interventions/1")
-                .send({ toInvoice: false, invoiced: false });
+                .send({ settlement: "invoiced", invoiceNumber: "12", invoiceDate: "2026-12-03" });
 
             expect(response.status).toBe(200);
+            expect(updateInterventionById).toHaveBeenCalledWith(
+                1,
+                expect.objectContaining({ settlement: "invoiced", invoiceNumber: "12", invoiceDate: "2026-12-03" })
+            );
+            expect(findInvoiceConflict).toHaveBeenCalledWith(
+                expect.objectContaining({ excludeId: 1, customerId: storedIntervention.customerId })
+            );
+        });
+
+        it("rifiuta di chiudere senza «Completato (contratto)» un intervento con contratto", async () => {
+            vi.mocked(getInterventionById).mockResolvedValue([{ ...storedIntervention, contractId: 5 }] as never);
+
+            const response = await request(buildApp()).put("/api/interventions/1").send({ settlement: "not_due" });
+
+            expect(response.status).toBe(400);
+            expect(response.body.field).toBe("settlement");
+            expect(updateInterventionById).not.toHaveBeenCalled();
         });
 
         it("richiede il problema riscontrato quando il tipo passa a un intervento in sede", async () => {
@@ -918,7 +1034,7 @@ describe("interventions router", () => {
                 { ...storedIntervention, type: "customer_site", problem: "Non si accende" },
             ] as never);
 
-            const response = await request(buildApp()).put("/api/interventions/1").send({ status: "completed" });
+            const response = await request(buildApp()).put("/api/interventions/1").send({ settlement: "not_due" });
 
             expect(response.status).toBe(400);
             expect(updateInterventionById).not.toHaveBeenCalled();
@@ -962,6 +1078,7 @@ describe("interventions router", () => {
             ...storedIntervention,
             type: "customer_site",
             status: "completed",
+            settlement: "not_due",
             problem: "Non si accende",
             description: "Fatto",
             startTime: "09:00",
@@ -974,7 +1091,7 @@ describe("interventions router", () => {
             collaboratorId: 1,
             interventionDate: "2026-01-10",
             problem: "Non si accende",
-            status: "completed",
+            settlement: "not_due",
             description: "Fatto",
             startTime: "09:00",
             endTime: "10:00",

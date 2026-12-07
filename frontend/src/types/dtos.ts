@@ -34,9 +34,15 @@ export type ReportDto = {
     updatedAt: string | null;
 };
 
+/** Persona privata o azienda: l'azienda ha un solo referente, nei campi nome/cognome/telefono. */
+export type CustomerKind = "private" | "company";
+
 export type CustomerDto = {
     id: number;
-    firstName: string;
+    kind: CustomerKind;
+    companyName: string | null;
+    // Null solo per il referente di un'azienda senza nome; il privato ce l'ha sempre.
+    firstName: string | null;
     lastName: string | null;
     phoneNumber: string | null;
     phoneNumberSecondary: string | null;
@@ -103,19 +109,25 @@ export type InterventionType = "material_delivery" | "customer_site" | "remote" 
 
 export type InterventionStatus = "scheduled" | "completed";
 
+/**
+ * Come si è chiuso un intervento (0054): pagato sul posto, da fatturare, fatturato, non dovuto o
+ * coperto dal contratto. Un intervento aperto non ha chiusura (`null`).
+ */
+export type InterventionSettlement = "paid" | "to_invoice" | "invoiced" | "not_due" | "contract";
+
 export type InterventionDto = {
     id: number;
     type: InterventionType;
     /** Assente finché l'intervento è solo scheduled: il lavoro non è ancora stato svolto. */
     description: string | null;
     status: InterventionStatus;
-    /** Pagato sul posto: vero quando `paymentMethod` è contanti o carta. Vedi `getInterventionRowColor`. */
-    paid: boolean;
-    /** Come nei report: non pagato, contanti o carta. */
+    /** Come si è pagato: contanti, carta, oppure `non_paid` ("con la fattura" se da fatturare). */
     paymentMethod: PaymentMethod;
-    toInvoice: boolean;
-    /** Fattura già emessa: vero solo se `toInvoice` lo è. */
-    invoiced: boolean;
+    /** La chiusura: `null` vuol dire aperto. Vedi `getInterventionRowColor`. */
+    settlement: InterventionSettlement | null;
+    /** Numero e data (YYYY-MM-DD) della fattura: ci sono solo su un intervento fatturato. */
+    invoiceNumber: string | null;
+    invoiceDate: string | null;
     interventionDate: string;
     startTime: string | null;
     endTime: string | null;
@@ -153,7 +165,7 @@ export type ContractEffectiveStatus = ContractStatus | "expired";
 
 /** Le chiavi del listino dei pacchetti di assistenza (il listino lo serve `GET /contracts/packages`). */
 export type AssistancePackage =
-    "remote_20" | "remote_40" | "ready_20" | "ready_40" | "ready_60" | "support_base" | "support_plus";
+    "remote_20" | "remote_40" | "ready_20" | "ready_40" | "ready_60" | "support_base" | "support_plus" | "firewall";
 
 /** `month`: le ore valgono per mese di calendario; `contract`: per tutta la durata (12 mesi). */
 export type AssistancePeriod = "month" | "contract";
@@ -162,7 +174,8 @@ export type AssistancePeriod = "month" | "contract";
 export type ContractPackageDto = {
     key: AssistancePackage;
     name: string;
-    includedHours: number;
+    /** `null` = ore illimitate (il firewall): niente monte ore, interventi coperti senza limite. */
+    includedHours: number | null;
     /** Al mese per `month`, unico per tutto il contratto per `contract`. */
     priceCents: number;
     period: AssistancePeriod;
@@ -183,9 +196,10 @@ export type ContractHoursDto = {
     month: string | null;
     /** Nel mese, o sul totale del contratto per il periodo `contract`. */
     usedHours: number;
-    includedHours: number;
-    /** Negativo se si è oltre il pacchetto. */
-    remainingHours: number;
+    /** `null` = ore illimitate. */
+    includedHours: number | null;
+    /** Negativo se si è oltre il pacchetto; `null` se le ore sono illimitate. */
+    remainingHours: number | null;
 };
 
 export type ContractMonthlyHoursDto = {

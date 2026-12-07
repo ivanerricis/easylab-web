@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, getTableColumns, inArray, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { union } from "drizzle-orm/pg-core";
 import { db } from "../index";
 import {
@@ -6,12 +6,13 @@ import {
     customerDeviceTable,
     customerTable,
     interventionTable,
+    type InterventionSettlement,
     type InterventionStatus,
     type InterventionType,
 } from "../schema";
 import type { NewIntervention, UpdateIntervention } from "../types";
 import { takeUnpaginated, type UnpaginatedLimit } from "./pagination";
-import { personName, personNameOrDash } from "./personName";
+import { customerName, customerNameOrDash, personName, personNameOrDash } from "./personName";
 import { containsText, parseIdSearch } from "./search";
 import { onLocalDays } from "./timeZone";
 
@@ -21,7 +22,11 @@ type ListInterventionsParams = {
     page?: number;
     pageSize?: number;
     search?: string;
-    status?: "all" | InterventionStatus;
+    /**
+     * Il filtro "Stato" della tabella: `open` sono gli aperti (senza chiusura), una chiusura sono
+     * gli interventi chiusi così (0054). `scheduled` e `completed` restano per i link salvati prima.
+     */
+    status?: InterventionStatusFilter;
     type?: "all" | InterventionType;
     dateFrom?: string;
     dateTo?: string;
@@ -70,6 +75,7 @@ const matchingInterventionIds = (search: string) => {
                 or(
                     containsText(customerTable.firstName, pattern),
                     containsText(customerTable.lastName, pattern),
+                    containsText(customerTable.companyName, pattern),
                     containsText(customerTable.phoneNumber, pattern),
                     containsText(customerTable.phoneNumberSecondary, pattern)
                 )
@@ -86,17 +92,30 @@ const matchingInterventionIds = (search: string) => {
 };
 
 /**
- * Da emettere fattura: completato, segnato da fatturare e non ancora fatturato. È la riga gialla
- * della tabella (`getInterventionRowColor`, dove il programmato resta rosso); la usano sia il filtro
- * `billing=to_invoice` della lista sia il conteggio della dashboard, così la card e l'elenco su cui
- * porta non possono dire due numeri diversi. Fino alla 0053 chiedeva anche "pagato": ma chi si
- * fattura paga dopo, e la card non contava nessuno degli interventi da fatturare.
+ * Da emettere fattura: chiuso come "da fatturare". È la riga gialla della tabella
+ * (`getInterventionRowColor`); la usano sia il filtro `billing=to_invoice` della lista sia il
+ * conteggio della dashboard, così la card e l'elenco su cui porta non possono dire due numeri
+ * diversi. Dalla 0054 è un solo valore di `settlement`, che c'è solo sugli interventi chiusi.
  */
-const toInvoiceCondition = and(
-    eq(interventionTable.toInvoice, true),
-    eq(interventionTable.invoiced, false),
-    ne(interventionTable.status, "scheduled")
-);
+const toInvoiceCondition = eq(interventionTable.settlement, "to_invoice");
+
+export type InterventionStatusFilter = "all" | "open" | InterventionStatus | InterventionSettlement;
+
+const statusFilterCondition = (status: InterventionStatusFilter) => {
+    if (status === "all") {
+        return undefined;
+    }
+
+    if (status === "open" || status === "scheduled") {
+        return isNull(interventionTable.settlement);
+    }
+
+    if (status === "completed") {
+        return isNotNull(interventionTable.settlement);
+    }
+
+    return eq(interventionTable.settlement, status);
+};
 
 export const listInterventions = async ({
     page,
@@ -122,7 +141,7 @@ export const listInterventions = async ({
     const searchCondition = trimmedSearch
         ? inArray(interventionTable.id, matchingInterventionIds(trimmedSearch))
         : undefined;
-    const statusCondition = status !== "all" ? eq(interventionTable.status, status) : undefined;
+    const statusCondition = statusFilterCondition(status);
     const typeCondition = type !== "all" ? eq(interventionTable.type, type) : undefined;
     const dateCondition = onLocalDays(interventionTable.created_at, { from: dateFrom, to: dateTo }, timeZone);
     const scheduledDateCondition = scheduledDate ? eq(interventionTable.interventionDate, scheduledDate) : undefined;
@@ -172,7 +191,7 @@ export const listInterventions = async ({
     ].filter((condition): condition is NonNullable<typeof condition> => condition != null);
     const whereClause = whereConditions.length > 0 ? and(...whereConditions) : undefined;
 
-    const customerSortExpr = personNameOrDash(customerTable.firstName, customerTable.lastName);
+    const customerSortExpr = customerNameOrDash();
     const sortColumn =
         sortBy === "customer"
             ? customerSortExpr
@@ -197,10 +216,10 @@ export const listInterventions = async ({
             problem: includeFullText ? interventionTable.problem : sql<string | null>`null`,
             note: includeFullText ? interventionTable.note : sql<string | null>`null`,
             price: interventionTable.price,
-            paid: interventionTable.paid,
             paymentMethod: interventionTable.paymentMethod,
-            toInvoice: interventionTable.toInvoice,
-            invoiced: interventionTable.invoiced,
+            settlement: interventionTable.settlement,
+            invoiceNumber: interventionTable.invoiceNumber,
+            invoiceDate: interventionTable.invoiceDate,
             status: interventionTable.status,
             interventionDate: interventionTable.interventionDate,
             startTime: interventionTable.startTime,
@@ -286,7 +305,7 @@ export const getInterventionDetailById = (id: number) =>
     db
         .select({
             ...getTableColumns(interventionTable),
-            customerName: personName(customerTable.firstName, customerTable.lastName),
+            customerName: customerName(),
             customerPhone: sql<
                 string | null
             >`coalesce(${customerTable.phoneNumber}, ${customerTable.phoneNumberSecondary})`,
@@ -304,6 +323,46 @@ export const getInterventionDetailById = (id: number) =>
         .innerJoin(collaboratorTable, eq(collaboratorTable.id, interventionTable.collaboratorId))
         .leftJoin(customerDeviceTable, eq(customerDeviceTable.id, interventionTable.customerDeviceId))
         .where(eq(interventionTable.id, id));
+
+/**
+ * Un altro intervento con la stessa fattura (stesso numero nello stesso anno) ma di un altro
+ * cliente o con un'altra data di fattura. Una fattura può coprire più interventi (0055), purché
+ * siano dello stesso cliente e la data della fattura sia la stessa: le date degli interventi
+ * possono essere diverse. Così ogni gruppo resta una fattura sola, anche per una futura tabella
+ * delle fatture.
+ */
+export const findInvoiceConflict = async (invoice: {
+    excludeId: number | null;
+    customerId: number;
+    invoiceNumber: string;
+    invoiceDate: string;
+}) => {
+    const [conflict] = await db
+        .select({
+            id: interventionTable.id,
+            customerId: interventionTable.customerId,
+            customerName: customerName(),
+            invoiceDate: interventionTable.invoiceDate,
+        })
+        .from(interventionTable)
+        .innerJoin(customerTable, eq(customerTable.id, interventionTable.customerId))
+        .where(
+            and(
+                eq(interventionTable.invoiceNumber, invoice.invoiceNumber),
+                sql`date_part('year', ${interventionTable.invoiceDate}) = date_part('year', ${invoice.invoiceDate}::date)`,
+                invoice.excludeId == null ? undefined : sql`${interventionTable.id} <> ${invoice.excludeId}`,
+                or(
+                    sql`${interventionTable.customerId} <> ${invoice.customerId}`,
+                    sql`${interventionTable.invoiceDate} <> ${invoice.invoiceDate}::date`
+                )
+            )
+        )
+        .orderBy(asc(interventionTable.id))
+        .limit(1);
+
+    // Senza righe conflict è undefined, anche se il tipo dell'array non lo dice.
+    return (conflict as typeof conflict | undefined) ?? null;
+};
 
 export const createIntervention = (data: NewIntervention) => db.insert(interventionTable).values(data).returning();
 

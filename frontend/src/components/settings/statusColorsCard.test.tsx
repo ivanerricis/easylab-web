@@ -40,6 +40,9 @@ const Harness = ({ user }: { user: UserDto }) => {
 };
 
 const group = (label: string) => screen.getByRole("radiogroup", { name: label });
+// "Aperto" è sia uno stato degli interventi sia dei report: qui si cerca nella tabella degli interventi.
+const interventionGroup = (label: string) =>
+    within(screen.getByRole("table", { name: "Colori di stato: Interventi" })).getByRole("radiogroup", { name: label });
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -59,6 +62,13 @@ describe("StatusColorsCard", () => {
         expect(screen.getByText("Contratti")).toBeInTheDocument();
     });
 
+    it("offre anche i colori di Non dovuto (grigio) e Completato (contratto) (viola)", () => {
+        render(<Harness user={admin} />);
+
+        expect(within(group("Non dovuto")).getByRole("radio", { name: "Grigio" })).toBeChecked();
+        expect(within(group("Completato (contratto)")).getByRole("radio", { name: "Viola" })).toBeChecked();
+    });
+
     it("scegliere un colore lo salva e aggiorna subito la legenda", async () => {
         updateStatusColorSettings.mockResolvedValue({ ...defaultStatusColors, "intervention.toInvoice": "violet" });
         render(<Harness user={admin} />);
@@ -75,10 +85,10 @@ describe("StatusColorsCard", () => {
         updateStatusColorSettings.mockRejectedValue(new Error("rete"));
         render(<Harness user={admin} />);
 
-        await userEvent.click(within(group("Aperto")).getByRole("radio", { name: "Verde" }));
+        await userEvent.click(within(interventionGroup("Aperto")).getByRole("radio", { name: "Verde" }));
 
         await waitFor(() => expect(toast.error).toHaveBeenCalled());
-        expect(within(group("Aperto")).getByRole("radio", { name: "Rosso" })).toBeChecked();
+        expect(within(interventionGroup("Aperto")).getByRole("radio", { name: "Rosso" })).toBeChecked();
     });
 
     it("«Ripristina predefiniti» rimanda tutti i colori di serie", async () => {

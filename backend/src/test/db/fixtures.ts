@@ -133,8 +133,15 @@ export const insertIntervention = async (values: Partial<NewIntervention> = {}) 
             interventionDate: "2026-01-01",
             customerId: values.customerId ?? (await insertCustomer()).id,
             collaboratorId: values.collaboratorId ?? (await insertCollaborator()).id,
-            // Un pagato senza metodo violerebbe `intervention_paid_method_check`: di serie contanti.
-            ...(values.paid && !values.paymentMethod ? { paymentMethod: "cash" as const } : {}),
+            // Lo stato segue la chiusura (`intervention_settlement_status_check`), e un pagato senza
+            // metodo violerebbe `intervention_settlement_payment_check`: di serie contanti.
+            ...(values.settlement ? { status: "completed" as const } : {}),
+            // Un completato senza chiusura indicata: di serie quella che non chiede altro (non dovuto,
+            // o contratto se è collegato). `settlement: null` esplicito la lascia vuota.
+            ...(values.status === "completed" && !("settlement" in values)
+                ? { settlement: values.contractId != null ? ("contract" as const) : ("not_due" as const) }
+                : {}),
+            ...(values.settlement === "paid" && !values.paymentMethod ? { paymentMethod: "cash" as const } : {}),
             ...values,
         })
         .returning();

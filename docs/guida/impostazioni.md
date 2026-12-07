@@ -71,7 +71,7 @@ La password viene salvata **cifrata**. Se la lasci vuota nei salvataggi successi
 
 ## Esportazione
 
-Scarica i tuoi dati in file **CSV**, che si aprono con Excel: **Clienti**, **Report** e **Interventi**. Per report e interventi puoi restringere per **stato**, per **tipo** (interventi) e per **periodo** con **Dal** e **Al**; senza filtri esce l'archivio intero.
+Scarica i tuoi dati in file **CSV**, che si aprono con Excel: **Clienti**, **Report** e **Interventi**. Nel file dei clienti le colonne **Tipo** e **Azienda** dicono se è un privato o un'azienda. Per report e interventi puoi restringere per **stato**, per **tipo** (interventi) e per **periodo** con **Dal** e **Al**; senza filtri esce l'archivio intero.
 
 ![La sezione Esportazione](img/settings-export.png)
 

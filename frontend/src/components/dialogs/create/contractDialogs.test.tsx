@@ -57,7 +57,7 @@ const packagesList: ContractPackageDto[] = [
         name: "Assistenza Remota Pack 20",
         includedHours: 20,
         priceCents: 40000,
-        period: "month",
+        period: "contract",
         priority: 4,
         typology: "Teleassistenza, solo software",
     },
@@ -66,7 +66,7 @@ const packagesList: ContractPackageDto[] = [
         name: "Assistenza Remota Pack 40",
         includedHours: 40,
         priceCents: 72000,
-        period: "month",
+        period: "contract",
         priority: 4,
         typology: "Teleassistenza, solo software",
     },
@@ -75,7 +75,7 @@ const packagesList: ContractPackageDto[] = [
         name: "Pronti Via 20",
         includedHours: 20,
         priceCents: 50000,
-        period: "month",
+        period: "contract",
         priority: 3,
         typology: hardwareTypology,
     },
@@ -84,7 +84,7 @@ const packagesList: ContractPackageDto[] = [
         name: "Pronti Via 40",
         includedHours: 40,
         priceCents: 90000,
-        period: "month",
+        period: "contract",
         priority: 3,
         typology: hardwareTypology,
     },
@@ -93,7 +93,7 @@ const packagesList: ContractPackageDto[] = [
         name: "Pronti Via 60",
         includedHours: 60,
         priceCents: 123000,
-        period: "month",
+        period: "contract",
         priority: 3,
         typology: hardwareTypology,
     },
@@ -114,6 +114,15 @@ const packagesList: ContractPackageDto[] = [
         period: "contract",
         priority: 1,
         typology: hardwareTypology,
+    },
+    {
+        key: "firewall",
+        name: "Assistenza Firewall",
+        includedHours: null,
+        priceCents: 15000,
+        period: "contract",
+        priority: 2,
+        typology: "Assistenza firewall: teleassistenza, on site e in laboratorio",
     },
 ];
 
@@ -235,6 +244,8 @@ describe("CreateContractDialog", () => {
         const onSubmit = vi.fn();
         renderWithProviders(<CreateContractDialog open onOpenChange={() => {}} onSubmit={onSubmit} />);
 
+        // Col noleggio: ogni pacchetto di assistenza dura 12 mesi e la durata è bloccata.
+        await userEvent.click(screen.getByRole("radio", { name: "Noleggio" }));
         await fillParties();
         await chooseOption("Durata", /^Altro/);
 
@@ -244,7 +255,7 @@ describe("CreateContractDialog", () => {
         await save();
 
         await waitFor(() => {
-            expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ termMonths: 18, billingMonths: null }));
+            expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ type: "rental", termMonths: 18 }));
         });
     });
 
@@ -252,6 +263,7 @@ describe("CreateContractDialog", () => {
         const onSubmit = vi.fn();
         renderWithProviders(<CreateContractDialog open onOpenChange={() => {}} onSubmit={onSubmit} />);
 
+        await userEvent.click(screen.getByRole("radio", { name: "Noleggio" }));
         await fillParties();
         await chooseOption("Durata", /^Altro/);
         await userEvent.clear(screen.getByRole("spinbutton", { name: /^Durata/ }));
@@ -459,7 +471,7 @@ describe("CreateContractDialog", () => {
         });
         expect(listContractPackages).toHaveBeenCalledTimes(1);
         // Il primo del listino è già scelto: ore, prezzo, priorità e tipologia stanno sotto il menu.
-        expect(screen.getByText(/^20 ore al mese · 400,00\s€ al mese \+ IVA$/)).toBeInTheDocument();
+        expect(screen.getByText(/^20 ore in 12 mesi · 400,00\s€ \+ IVA$/)).toBeInTheDocument();
         expect(screen.getByText("Priorità d'intervento: 4")).toBeInTheDocument();
         expect(screen.getByText("Teleassistenza, solo software")).toBeInTheDocument();
 
@@ -491,25 +503,21 @@ describe("CreateContractDialog", () => {
         expect(listContractPackages).toHaveBeenCalledTimes(2);
     });
 
-    it("il Supporto porta la durata a 12 mesi e la blocca, un pacchetto mensile la sblocca", async () => {
+    it("ogni pacchetto di assistenza dura 12 mesi: la durata è bloccata, il noleggio la sblocca", async () => {
         renderWithProviders(<CreateContractDialog open onOpenChange={() => {}} onSubmit={vi.fn()} />);
         await screen.findByText("Priorità d'intervento: 4");
 
-        await chooseOption("Durata", "6 mesi");
-        expect(screen.getByRole("combobox", { name: "Durata" })).toHaveTextContent("6 mesi");
-
-        await chooseOption("Pacchetto", "Supporto Base");
-
+        // Anche Remota e Ready, non più mensili (2026-12-03).
         expect(screen.getByRole("combobox", { name: "Durata" })).toHaveTextContent("12 mesi");
         expect(screen.getByRole("combobox", { name: "Durata" })).toBeDisabled();
-        expect(screen.getByText("Il Supporto dura sempre 12 mesi")).toBeInTheDocument();
+        expect(screen.getByText("Il pacchetto di assistenza dura sempre 12 mesi")).toBeInTheDocument();
 
-        await chooseOption("Pacchetto", "Pronti Via 40");
+        await chooseOption("Pacchetto", "Supporto Base");
+        expect(screen.getByRole("combobox", { name: "Durata" })).toBeDisabled();
 
+        await userEvent.click(screen.getByRole("radio", { name: "Noleggio" }));
         expect(screen.getByRole("combobox", { name: "Durata" })).toBeEnabled();
-        expect(screen.queryByText("Il Supporto dura sempre 12 mesi")).not.toBeInTheDocument();
-        await chooseOption("Durata", "3 mesi");
-        expect(screen.getByRole("combobox", { name: "Durata" })).toHaveTextContent("3 mesi");
+        expect(screen.queryByText("Il pacchetto di assistenza dura sempre 12 mesi")).not.toBeInTheDocument();
     });
 
     it("consegna cliente e fornitore come id, col solo pacchetto scelto", async () => {
@@ -518,14 +526,13 @@ describe("CreateContractDialog", () => {
 
         await fillParties();
         await chooseOption("Pacchetto", "Pronti Via 60");
-        await chooseOption("Durata", "6 mesi");
         await save();
 
         await waitFor(() => {
             expect(onSubmit).toHaveBeenCalledWith(
                 expect.objectContaining({
                     type: "assistance",
-                    termMonths: 6,
+                    termMonths: 12,
                     billingMonths: null,
                     deviceIds: [],
                     customerId: 30,
@@ -541,7 +548,6 @@ describe("CreateContractDialog", () => {
         renderWithProviders(<CreateContractDialog open onOpenChange={() => {}} onSubmit={onSubmit} />);
 
         await fillParties();
-        await chooseOption("Durata", "3 mesi");
         await chooseOption("Pacchetto", "Supporto Plus");
         await save();
 
@@ -552,13 +558,33 @@ describe("CreateContractDialog", () => {
         });
     });
 
+    it("con il firewall dice ore illimitate e consegna 12 mesi", async () => {
+        const onSubmit = vi.fn();
+        renderWithProviders(<CreateContractDialog open onOpenChange={() => {}} onSubmit={onSubmit} />);
+
+        await fillParties();
+        await chooseOption("Pacchetto", "Assistenza Firewall");
+
+        expect(screen.getByText(/^ore illimitate · 150,00\s€ \+ IVA$/)).toBeInTheDocument();
+        expect(screen.queryByText(/0 ore/)).not.toBeInTheDocument();
+
+        await save();
+
+        await waitFor(() => {
+            expect(onSubmit).toHaveBeenCalledWith(
+                expect.objectContaining({ termMonths: 12, assistance: { package: "firewall" } })
+            );
+        });
+    });
+
     it("il rifiuto del server sulla durata compare sotto il campo, non in un toast", async () => {
         const onSubmit = vi.fn().mockRejectedValue(
             Object.assign(new Error("Request failed"), {
                 isAxiosError: true,
                 response: {
                     status: 400,
-                    data: { message: "Il pacchetto Supporto dura sempre 12 mesi", field: "termMonths" },
+                    // Un testo diverso dalla nota sotto la durata, che dice già la stessa regola.
+                    data: { message: "Durata non valida per questo pacchetto", field: "termMonths" },
                 },
             })
         );
@@ -567,7 +593,7 @@ describe("CreateContractDialog", () => {
         await fillParties();
         await save();
 
-        expect(await screen.findByText("Il pacchetto Supporto dura sempre 12 mesi")).toBeInTheDocument();
+        expect(await screen.findByText("Durata non valida per questo pacchetto")).toBeInTheDocument();
         expect(toastError).not.toHaveBeenCalled();
     });
 
@@ -575,7 +601,7 @@ describe("CreateContractDialog", () => {
         const fillNewCustomer = async () => {
             await userEvent.click(screen.getByRole("button", { name: "Crea nuovo cliente" }));
             const dialog = await screen.findByRole("dialog", { name: "Nuovo cliente" });
-            await userEvent.type(within(dialog).getByLabelText(/^Nome o azienda/), "Anna");
+            await userEvent.type(within(dialog).getByLabelText(/^Nome/), "Anna");
             await userEvent.type(within(dialog).getByLabelText(/^Cognome/), "Bianchi");
             await userEvent.type(within(dialog).getByLabelText(/^Telefono 1/), "340 111");
             await userEvent.click(within(dialog).getByRole("button", { name: "Salva" }));
@@ -698,7 +724,7 @@ describe("CreateContractDialog", () => {
                 name: "Pronti Via 40",
                 includedHours: 40,
                 priceCents: 90000,
-                period: "month",
+                period: "contract",
                 priority: 3,
                 typology: hardwareTypology,
             },

@@ -24,16 +24,19 @@ import { cn, formatDate, formatDateTime, formatEuro, openPrintWindow } from "@/l
 import { formatDeviceLine } from "@/lib/customerDevices";
 import { toInterventionUpdatePayload } from "@/lib/interventionForm";
 import {
-    formatInterventionStatus,
+    formatInterventionState,
     formatInterventionTime,
     formatInterventionType,
-    getInterventionSettlement,
-    interventionSettlementLabels,
-    formatInvoicedStatus,
     getInterventionRowColor,
     interventionDescriptionLabel,
     isAssistanceInterventionType,
 } from "@/lib/interventions";
+import {
+    formatInterventionPayment,
+    formatInvoiceLine,
+    interventionStateOf,
+    stateHasPrice,
+} from "@/lib/interventionStates";
 import InterventionContractItem from "./components/intervention-contract-item";
 import { Mail, Pencil, Printer } from "lucide-react";
 import { useState } from "react";
@@ -103,6 +106,8 @@ const InterventionPage = () => {
     }
 
     const isAssistance = isAssistanceInterventionType(intervention.type);
+    const state = interventionStateOf(intervention);
+    const payment = formatInterventionPayment(state, intervention.paymentMethod);
 
     // Il titolo va in due posti a seconda della larghezza: nell'intestazione da `sm` in su, in
     // cima al riepilogo sotto (vedi `hideTitleOnMobile`).
@@ -174,7 +179,7 @@ const InterventionPage = () => {
                             label: "Stato",
                             value: (
                                 <DetailStatBadge color={getInterventionRowColor(intervention)}>
-                                    {formatInterventionStatus(intervention.status)}
+                                    {formatInterventionState(intervention)}
                                 </DetailStatBadge>
                             ),
                         },
@@ -222,15 +227,21 @@ const InterventionPage = () => {
                                 longText
                             />
                             <DetailItem label="Note" value={intervention.note ?? "-"} longText />
-                            <DetailItem
-                                label="Prezzo"
-                                value={intervention.price != null ? formatEuro(intervention.price) : "-"}
-                            />
-                            <DetailItem
-                                label="Chiusura"
-                                value={interventionSettlementLabels[getInterventionSettlement(intervention)]}
-                            />
-                            <DetailItem label="Fatturato" value={formatInvoicedStatus(intervention.invoiced)} />
+                            {/* Solo le righe che lo stato prevede: il pagamento dove conta, il prezzo solo se si
+                            è incassato sul posto, la fattura solo da fatturata. */}
+                            {payment ? <DetailItem label="Pagamento" value={payment} /> : null}
+                            {stateHasPrice(state, intervention.paymentMethod) ? (
+                                <DetailItem
+                                    label="Prezzo"
+                                    value={intervention.price != null ? formatEuro(intervention.price) : "-"}
+                                />
+                            ) : null}
+                            {state === "invoiced" && intervention.invoiceNumber && intervention.invoiceDate ? (
+                                <DetailItem
+                                    label="Fattura"
+                                    value={formatInvoiceLine(intervention.invoiceNumber, intervention.invoiceDate)}
+                                />
+                            ) : null}
                             <DetailItem label="Creato il" value={formatDateTime(intervention.created_at)} />
                             <DetailItem
                                 label="Ultimo aggiornamento"

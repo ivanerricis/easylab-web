@@ -264,6 +264,30 @@ describe("createContractPdfBuffer", () => {
             expect(text).not.toContain("non si riportano al mese successivo");
         });
 
+        it("per il firewall dice ore illimitate e che non c'è un limite per tutta la durata", async () => {
+            const text = allText(
+                await captureDoc(
+                    buildContract({
+                        assistance: {
+                            ...buildContract().assistance!,
+                            period: "contract",
+                            packageName: "Assistenza Firewall",
+                            includedHoursLabel: "ore illimitate",
+                            unlimitedHours: true,
+                            priceLabel: "150,00 € + IVA",
+                            priorityLabel: "2",
+                        },
+                    })
+                )
+            );
+
+            expect(text).toContain("Assistenza Firewall");
+            expect(text).toContain("ore illimitate");
+            expect(text).toContain("150,00 € + IVA");
+            expect(text).toContain("non hanno limite di ore per tutta la durata del contratto (12 mesi)");
+            expect(text).not.toContain("Le ore valgono per");
+        });
+
         it("non compare per il noleggio", async () => {
             const text = allText(await captureDoc(buildContract({ type: "rental", assistance: null })));
 

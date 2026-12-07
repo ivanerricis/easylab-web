@@ -154,11 +154,20 @@ const GENERIC_NOT_NULL_MESSAGE = "Campo obbligatorio mancante";
 // solo CHECK di riga, a qualunque scrittura, e questa mappa traduce la violazione nello stesso
 // messaggio italiano che le rotte davano prima.
 const CHECK_MESSAGES: Record<string, string> = {
+    customer_kind_check: "Tipo di cliente non valido",
+    customer_first_name_check: "Il nome è obbligatorio per i clienti privati",
+    customer_company_name_check:
+        "Il nome dell'azienda è obbligatorio per le aziende (e va lasciato vuoto per i privati)",
     report_paid_price_check: "Se il pagamento è in contanti o con carta, il prezzo deve essere maggiore di 0",
     report_closed_collaborator_check: "Per chiudere un report è necessario indicare un collaboratore",
     intervention_type_check: "Tipo di intervento non valido",
     intervention_status_check: "Stato dell'intervento non valido",
-    intervention_invoiced_check: "Un intervento si può segnare come fatturato solo se è da fatturare",
+    intervention_settlement_check: "Stato di chiusura dell'intervento non valido",
+    intervention_settlement_status_check: "Un intervento chiuso deve avere uno stato di chiusura",
+    intervention_settlement_payment_check: "Il pagamento non è coerente con lo stato dell'intervento",
+    intervention_settlement_contract_check:
+        "Un intervento con contratto si chiude come «Completato (contratto)», e solo lui",
+    intervention_invoice_fields_check: "Numero e data della fattura si indicano solo per un intervento fatturato",
     contract_type_check: "Tipo di contratto non valido",
     contract_status_check: "Stato del contratto non valido",
     contract_term_check: "Durata del contratto non valida",

@@ -11,6 +11,19 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
 ## Indice
 
 **Interfaccia**
+- [Fatture come oggetto a sé](#fatture-come-oggetto-a-se): tabella delle fatture e pagina «Fatture», dopo il numero condiviso del 2026-12-03.
+- [Installare senza Cloudflare](#installare-senza-cloudflare): due modalità in più oltre al tunnel,
+  dietro un reverse proxy dell'utente e con Caddy incluso (deciso il 2026-12-04).
+- **Collegare un utente a un collaboratore, e preferenze per utente sul server** (idea del
+  2026-12-04, decisa il 2026-12-07). Oggi l'app non sa quale persona del laboratorio è chi ha fatto
+  l'accesso. Il collegamento va al **collaboratore**, non al tecnico: il tecnico è un professionista
+  esterno che sta solo sui report, mentre gli interventi hanno il collaboratore. Una colonna
+  `collaborator_id` (facoltativa, unica) su `user`, scelta dall'admin nella gestione utenti, dà un
+  filtro «I miei interventi» in Interventi e nel calendario e il collaboratore già proposto nei nuovi
+  interventi; un account non collegato funziona come oggi. Insieme: aspetto e tema, tabelle
+  (colonne, larghezze, righe per pagina), scorciatoie, vista del calendario e gruppi della barra
+  laterale salvati per utente sul server invece che solo nel browser. Le notifiche chiuse restano nel
+  browser.
 - Rimandati dal PDF dei contratti (CHANGELOG del 2026-11-03):
   - **Invio per email del preventivo o del contratto da firmare.** Dal 2026-11-12 si invia al cliente
     il contratto firmato caricato a mano (CHANGELOG del 2026-11-12); il PDF generato, da far firmare,
@@ -42,6 +55,7 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
   provato e annullato il 2026-09-25; qui la richiesta originale e cosa è emerso.
 - [Notifiche di sistema visibili e chiudibili da tutti](#notifiche-di-sistema-visibili-e-chiudibili-da-tutti):
   un utente non admin legge gli avvisi di sicurezza e dei backup e può chiuderli per tutti.
+  Deciso il 2026-12-07: si lascia così.
 - Rimandati dalla scansione del frontend del 2026-09-28 (fase 1 nel CHANGELOG dello stesso giorno):
   - **Modifiche non salvate nelle Impostazioni e tasto Indietro.** Cambio sezione, link interni e
     chiusura della scheda chiedono conferma; il tasto Indietro e le navigazioni fatte in codice
@@ -67,7 +81,8 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
     Password ed è scaricabile da qualunque utente autenticato, non solo dall'admin. I dati
     erano già consultabili pagina per pagina, ma l'export li consegna tutti in un file che poi
     gira fuori dall'app. Le strade: togliere la colonna dall'export, oppure riservare l'export
-    all'admin (revisione di sicurezza del 2026-09-16).
+    all'admin (revisione di sicurezza del 2026-09-16). Deciso il 2026-12-07: si lascia così,
+    password in chiaro a schermo e nell'export.
   - **Azioni rapide nella scheda del report.** Chiudere il report o segnare "Avvisato" oggi
     passa dal dialogo di modifica. Proposta: due pulsanti diretti, e il telefono come link
     `tel:` (ed eventualmente WhatsApp per avvisare il cliente). Il nome del cliente come link
@@ -298,6 +313,9 @@ lettura e chiusura riservate agli admin (`requireAdmin` sulle due rotte), e nel 
 campanella nascosta o vuota per chi non lo è. Se in futuro serviranno notifiche per tutti,
 un campo `audience` sulla tabella.
 
+**Decisione del 2026-12-07.** Si lascia così: le notifiche di sistema restano visibili e
+chiudibili da tutti gli utenti.
+
 ## Rimandati dalla revisione visiva del 2026-09-25
 
 *Le correzioni fatte sono nel CHANGELOG dello stesso giorno. Queste sono rimaste fuori per
@@ -312,6 +330,14 @@ scelta.*
   (fatti nello stesso giorno, vedi CHANGELOG: "Rimuovi tutte" nelle notifiche, logo e nome
   nella pagina di accesso, confronto di "Incassi mese" sugli stessi giorni, e le due pulizie
   lasciate dalla revisione.)
+
+## Fatture come oggetto a sé
+
+*Dal 2026-12-03 (CHANGELOG) una fattura copre più interventi scrivendo lo stesso numero e la stessa data su ognuno, solo per lo stesso cliente. Deciso con l'utente: partire così e fare questo passo più avanti.*
+
+- **Tabella `invoice`** (numero, data, cliente, note) con `intervention.invoice_id`. La migrazione crea una fattura per ogni gruppo di interventi con lo stesso numero e lo stesso anno: il controllo del 2026-12-03 garantisce che ogni gruppo ha un cliente e una data soli.
+- **Pagina «Fatture»**: elenco con numero, data, cliente, numero di interventi e totale; dalla fattura si collegano e scollegano gli interventi.
+- Da decidere: se anche i report possono stare su una fattura, e cosa succede a stampa e CSV degli interventi.
 
 ## Rimandati dall'audit del codice del 2026-12-02
 
@@ -349,3 +375,42 @@ Come aggiungerne: un file `*.db.test.ts` accanto alla query, righe create con gl
 `backend/src/test/db/fixtures.ts` (da estendere se serve), tabelle già vuote a ogni test.
 Quando un test passa al primo colpo, conviene alterare la query di proposito e controllare che
 fallisca.
+
+## Installare senza Cloudflare
+
+Analisi del 2026-12-04. Oggi l'unico ingresso è Cloudflare Tunnel, e il programma lo dà per
+scontato in più punti. Deciso di supportare, oltre al tunnel (che resta il predefinito), due
+modalità: **dietro un reverse proxy dell'utente** (nginx, Caddy, Traefik, Nginx Proxy Manager che
+fa l'HTTPS e inoltra alla VM) e **Caddy incluso nello stack** (certificato Let's Encrypt automatico,
+con le porte 80/443 libere e inoltrate alla VM). Scartata per ora la modalità solo LAN con
+certificato locale.
+
+Cosa va fatto:
+
+- **Modalità nel `.env`** (es. `ACCESS_MODE=cloudflare|proxy|caddy`). Variabile assente = Cloudflare
+  come oggi: la produzione non ce l'ha, e se l'aggiornamento automatico spegnesse il tunnel dalla LAN
+  non si entrerebbe più. Il `.env` sopravvive agli aggiornamenti (`update-server.sh` non fa
+  `git clean`), quindi la scelta va tenuta lì, non in un file di override. `cloudflared` e `caddy`
+  diventano servizi facoltativi (profili della compose); senza tunnel oggi `cloudflared` riparte
+  all'infinito e nessuna porta è aperta.
+- **IP del client per il limite ai tentativi di login** (`middleware/clientIp.ts`,
+  `frontend/nginx.conf`). Oggi il backend legge `CF-Connecting-IP`, affidabile solo perché lo scrive
+  Cloudflare. Il punto di fiducia resta nginx: in ogni modalità scrive lui quell'header dalla fonte
+  giusta. Cloudflare: passato com'è, come oggi. Proxy dell'utente: modulo `real_ip` con
+  `set_real_ip_from <IP del proxy>` e `real_ip_header X-Forwarded-For`; senza, tutti avrebbero l'IP
+  del proxy e un solo contatore, cioè chiunque sbagli la password blocca tutti. Caddy incluso: IP
+  della rete interna di Docker come proxy fidato. La porta 80 di nginx (quella che si fida
+  dell'header) non va mai pubblicata fuori dalla modalità Cloudflare. Verificare se `nginx:1.31-alpine`
+  applica `envsubst` a `/etc/nginx/templates/*.template` all'avvio, così la modalità cambia senza
+  ricostruire l'immagine. Test sulla mappatura dell'IP per ogni modalità.
+- **HTTPS sempre**: il cookie `__Host-session` è `Secure`, su `http://` il login non regge (tranne
+  `localhost`). Nella modalità proxy l'HTTPS lo fa il proxy dell'utente: dirlo nella guida.
+- **Header `Host` invariato**: il controllo anti-CSRF (`middleware/requireSameOrigin.ts`) lo confronta
+  con `Origin` quando manca `Sec-Fetch-Site`. Il proxy dell'utente deve passarlo com'è.
+- **Script**: `install.sh` (oggi chiede solo "Cloudflare sì/no": diventa la scelta della modalità),
+  `start-server.sh` (messaggio finale e log da guardare), `vm-menu.sh` (voce 4), `edit-env.sh`,
+  `.env.example`.
+- **Documentazione**: sezione nuova in DEPLOY.md per ogni modalità (esempio di configurazione del
+  proxy), commento di `clientIp.ts` e della compose, voce di CHANGELOG.
+- **Prima del rilascio**: dire cosa cambia per la VM di produzione e verificare che, senza toccare il
+  `.env`, il tunnel riparta da solo dopo l'aggiornamento.

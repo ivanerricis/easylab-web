@@ -4,21 +4,36 @@ const maxLogoSide = 256;
 /** Il tetto dei caratteri del data URL: sotto quello che il server accetta (90.000). */
 const maxLogoLength = 80_000;
 
-const loadImage = (file: File) =>
-    new Promise<HTMLImageElement>((resolve, reject) => {
-        const url = URL.createObjectURL(file);
+const unreadableImageMessage = "Il file scelto non è un'immagine leggibile";
+
+/**
+ * Il file come data URL, letto con `FileReader`. Prima si usava `URL.createObjectURL`, ma un
+ * indirizzo `blob:` non è ammesso dalla Content-Security-Policy dell'app (`img-src 'self' data:`
+ * in `document-csp.conf`): in produzione il browser rifiutava ogni immagine, PNG o JPEG, con
+ * "immagine non leggibile", mentre in sviluppo Vite non manda la policy e tutto funzionava.
+ * Un data URL è già ammesso, quindi non serve allentare la policy.
+ */
+const readFileAsDataUrl = (file: File) =>
+    new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+
+        reader.onload = () =>
+            typeof reader.result === "string" ? resolve(reader.result) : reject(new Error(unreadableImageMessage));
+        reader.onerror = () => reject(new Error(unreadableImageMessage));
+        reader.readAsDataURL(file);
+    });
+
+const loadImage = async (file: File) => {
+    const dataUrl = await readFileAsDataUrl(file);
+
+    return new Promise<HTMLImageElement>((resolve, reject) => {
         const image = new Image();
 
-        image.onload = () => {
-            URL.revokeObjectURL(url);
-            resolve(image);
-        };
-        image.onerror = () => {
-            URL.revokeObjectURL(url);
-            reject(new Error("Il file scelto non è un'immagine leggibile"));
-        };
-        image.src = url;
+        image.onload = () => resolve(image);
+        image.onerror = () => reject(new Error(unreadableImageMessage));
+        image.src = dataUrl;
     });
+};
 
 /**
  * Dal file scelto al data URL del logo: ridotto a 256 px sul lato lungo e salvato come PNG, che

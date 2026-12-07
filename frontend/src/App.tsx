@@ -56,12 +56,10 @@ export function App() {
                                                 <Route path="interventions" element={<InterventionsPage />} />
                                                 <Route path="interventions/:id" element={<InterventionPage />} />
                                                 <Route path="clients" element={<CustomersPage />} />
-                                                <Route path="clients/:id" element={<CustomerPage />} />
-                                                {/* Stessa pagina, tab degli interventi: vedi `CustomerPage`. */}
-                                                <Route path="clients/:id/interventions" element={<CustomerPage />} />
-                                                {/* E tab dei contratti. */}
-                                                <Route path="clients/:id/contracts" element={<CustomerPage />} />
-                                                <Route path="clients/:id/devices" element={<CustomerPage />} />
+                                                {/* Una sola route con il tab facoltativo (vedi `CustomerPage`): con una route
+                                                    per tab, cambiare tab smontava e rimontava la pagina, che ricaricava
+                                                    cliente, report, interventi, contratti e dispositivi. */}
+                                                <Route path="clients/:id/:tab?" element={<CustomerPage />} />
                                                 <Route path="collaborators" element={<CollaboratorsPage />} />
                                                 <Route path="collaborators/:id" element={<CollaboratorPage />} />
                                                 <Route path="technicians" element={<TechnicianPage />} />

@@ -1,7 +1,7 @@
 import CustomerLink from "@/components/customer-link";
 import type { EntityCardSlot } from "@/components/entity-card-list";
 import HoverDetailCell from "@/components/hover-detail-cell";
-import { formatInterventionCardStatus, formatInterventionStatus, formatInterventionType } from "@/lib/interventions";
+import { formatInterventionCardStatus, formatInterventionState, formatInterventionType } from "@/lib/interventions";
 import { DateTimeValue, PhoneLink } from "@/components/table-cells";
 import type { InterventionDto, ReportDto } from "@/types/dtos";
 import type { ReactNode } from "react";
@@ -120,7 +120,7 @@ export const collaboratorInterventionColumns: CollaboratorInterventionColumn[] =
         header: "Stato",
         hiddenByDefault: true,
         cardSlot: "badge",
-        render: (row) => formatInterventionStatus(row.status),
+        render: (row) => formatInterventionState(row),
         cardRender: (row) => formatInterventionCardStatus(row),
     },
     {

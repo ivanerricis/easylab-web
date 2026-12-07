@@ -122,7 +122,7 @@ describe("GlobalSearch", () => {
 
         const reportOption = await within(dialog()).findByRole("option", { name: /#12.*Mario Rossi/ });
         expect(within(dialog()).getByRole("option", { name: /Mario Rossi.*333 1234567/ })).toBeInTheDocument();
-        expect(within(dialog()).getByRole("option", { name: /#9.*Mario Rossi.*Programmato/ })).toBeInTheDocument();
+        expect(within(dialog()).getByRole("option", { name: /#9.*Mario Rossi.*Aperto/ })).toBeInTheDocument();
         // Nessun report escluso: la ricerca guarda anche quelli chiusi.
         expect(api.listReports).toHaveBeenCalledWith(
             expect.objectContaining({ search: "rossi", visibility: "all", pageSize: 5 })
@@ -200,7 +200,7 @@ describe("GlobalSearch", () => {
             expect(api.getReport).toHaveBeenCalledWith(123, expect.any(AbortSignal));
             expect(api.getIntervention).toHaveBeenCalledWith(123, expect.any(AbortSignal));
             expect(api.getContract).toHaveBeenCalledWith(123, expect.any(AbortSignal));
-            expect(within(dialog()).getByRole("option", { name: /#9.*Mario Rossi.*Programmato/ })).toBeInTheDocument();
+            expect(within(dialog()).getByRole("option", { name: /#9.*Mario Rossi.*Aperto/ })).toBeInTheDocument();
             expect(within(dialog()).getByRole("option", { name: /#21.*Portatile.*Noleggio/ })).toBeInTheDocument();
             expect(api.listCustomers).not.toHaveBeenCalled();
             expect(api.listReports).not.toHaveBeenCalled();

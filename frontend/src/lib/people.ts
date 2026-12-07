@@ -27,5 +27,5 @@ export const toTechnicianPayload = (values: TechnicianSubmitValues) => ({
  * messaggi di conferma non toglievano lo spazio finale, e senza cognome chiedevano "Sei sicuro
  * di voler eliminare il tecnico Mario ?".
  */
-export const formatPersonName = (person: { firstName: string; lastName: string | null }) =>
-    `${person.firstName} ${person.lastName ?? ""}`.trim();
+export const formatPersonName = (person: { firstName: string | null; lastName: string | null }) =>
+    `${person.firstName ?? ""} ${person.lastName ?? ""}`.trim();

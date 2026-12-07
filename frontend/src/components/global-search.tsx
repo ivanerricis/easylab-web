@@ -27,7 +27,7 @@ import {
 import { formatContractStatus, formatContractType, formatDeviceNames } from "@/lib/contracts";
 import { isSearchable, parseGlobalQuery } from "@/lib/globalSearchQuery";
 import { entityPaths } from "@/lib/entityPaths";
-import { formatInterventionStatus, formatInterventionType } from "@/lib/interventions";
+import { formatInterventionState, formatInterventionType } from "@/lib/interventions";
 import { formatDate, isMacLike, modifierKey } from "@/lib/utils";
 import Kbd from "@/components/ui/kbd";
 import type { ContractDto, CustomerDto, InterventionDto, ReportDto } from "@/types/dtos";
@@ -52,7 +52,7 @@ import {
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { formatPersonName } from "@/lib/people";
+import { formatCustomerName } from "@/lib/customers";
 import { formatReportStatus } from "@/lib/reports";
 
 /** Quanti risultati per gruppo: è una scorciatoia, non un elenco. Per il resto c'è "Vedi tutti". */
@@ -69,7 +69,7 @@ type SearchResults = {
 
 /** Quello che serve alle righe: la lista e il dettaglio lo danno con nomi diversi, qui si uniscono. */
 type ReportRow = Pick<ReportDto, "id" | "customer" | "device" | "issue" | "closed">;
-type InterventionRow = Pick<InterventionDto, "id" | "customer" | "type" | "status" | "interventionDate">;
+type InterventionRow = Pick<InterventionDto, "id" | "customer" | "type" | "settlement" | "interventionDate">;
 
 const pages: { label: string; path: string; icon: LucideIcon }[] = [
     { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
@@ -94,7 +94,7 @@ const normalize = (value: string) =>
 
 const shortcutLabel = `${modifierKey} K`;
 
-const customerName = (customer: CustomerDto) => formatPersonName(customer);
+const customerName = (customer: CustomerDto) => formatCustomerName(customer);
 
 /**
  * La ricerca globale: una casella sola per clienti, report, interventi e contratti, più le pagine
@@ -399,7 +399,7 @@ const GlobalSearch = () => {
                                             </span>
                                         </div>
                                         <CommandShortcut className="tracking-normal">
-                                            {formatInterventionStatus(intervention.status)}
+                                            {formatInterventionState(intervention)}
                                         </CommandShortcut>
                                     </CommandItem>
                                 ))}

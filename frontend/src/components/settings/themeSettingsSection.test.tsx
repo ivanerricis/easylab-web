@@ -118,7 +118,7 @@ describe("ThemeSettingsSection", () => {
         expect(localStorage.getItem("easylab-web-corner-radius")).toBeNull();
     });
 
-    it("l'intensità delle righe marca la radice e l'anteprima mostra i quattro colori", async () => {
+    it("l'intensità delle righe marca la radice e l'anteprima mostra i sei colori", async () => {
         renderSection();
 
         await userEvent.click(option("Colore delle righe", "Intensa"));
@@ -131,6 +131,8 @@ describe("ThemeSettingsSection", () => {
             "blue",
             "yellow",
             "green",
+            "grey",
+            "violet",
         ]);
         // La prima cella porta `data-status-cell`: con "Celle ID" (di serie) è lei a colorarsi.
         expect(previewRows.every((row) => row.firstElementChild?.hasAttribute("data-status-cell"))).toBe(true);

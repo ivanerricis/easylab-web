@@ -16,7 +16,8 @@ export type AssistancePeriod = "month" | "contract";
 export type AssistancePackageInfo = {
     key: AssistancePackage;
     name: string;
-    includedHours: number;
+    /** `null` = ore illimitate: il pacchetto copre gli interventi senza monte ore (firewall). */
+    includedHours: number | null;
     /** Prezzo IVA esclusa, in centesimi: al mese per `month`, unico per il contratto per `contract`. */
     priceCents: number;
     period: AssistancePeriod;
@@ -26,7 +27,10 @@ export type AssistancePackageInfo = {
     coveredInterventionTypes: readonly InterventionType[];
 };
 
-/** La durata fissa, in mesi, dei pacchetti Supporto. */
+/**
+ * La durata fissa, in mesi, di ogni pacchetto. Era solo dei Supporto: dal 2026-12-03 anche Remota e
+ * Ready valgono un anno di contratto, con le stesse ore e lo stesso prezzo che prima erano al mese.
+ */
 export const supportTermMonths = 12;
 
 const remoteTypes: readonly InterventionType[] = ["remote"];
@@ -41,7 +45,7 @@ export const assistancePackages: readonly AssistancePackageInfo[] = [
         name: "Assistenza Remota Pack 20",
         includedHours: 20,
         priceCents: 40000,
-        period: "month",
+        period: "contract",
         priority: 4,
         typology: remoteTypology,
         coveredInterventionTypes: remoteTypes,
@@ -51,7 +55,7 @@ export const assistancePackages: readonly AssistancePackageInfo[] = [
         name: "Assistenza Remota Pack 40",
         includedHours: 40,
         priceCents: 72000,
-        period: "month",
+        period: "contract",
         priority: 4,
         typology: remoteTypology,
         coveredInterventionTypes: remoteTypes,
@@ -61,7 +65,7 @@ export const assistancePackages: readonly AssistancePackageInfo[] = [
         name: "Pronti Via 20",
         includedHours: 20,
         priceCents: 50000,
-        period: "month",
+        period: "contract",
         priority: 3,
         typology: fullTypology,
         coveredInterventionTypes: fullTypes,
@@ -71,7 +75,7 @@ export const assistancePackages: readonly AssistancePackageInfo[] = [
         name: "Pronti Via 40",
         includedHours: 40,
         priceCents: 90000,
-        period: "month",
+        period: "contract",
         priority: 3,
         typology: fullTypology,
         coveredInterventionTypes: fullTypes,
@@ -81,7 +85,7 @@ export const assistancePackages: readonly AssistancePackageInfo[] = [
         name: "Pronti Via 60",
         includedHours: 60,
         priceCents: 123000,
-        period: "month",
+        period: "contract",
         priority: 3,
         typology: fullTypology,
         coveredInterventionTypes: fullTypes,
@@ -106,6 +110,16 @@ export const assistancePackages: readonly AssistancePackageInfo[] = [
         typology: fullTypology,
         coveredInterventionTypes: fullTypes,
     },
+    {
+        key: "firewall",
+        name: "Assistenza Firewall",
+        includedHours: null,
+        priceCents: 15000,
+        period: "contract",
+        priority: 2,
+        typology: "Assistenza firewall: teleassistenza, on site e in laboratorio",
+        coveredInterventionTypes: fullTypes,
+    },
 ];
 
 export const getPackageInfo = (key: AssistancePackage): AssistancePackageInfo =>
@@ -117,6 +131,9 @@ export const packageSnapshot = (key: AssistancePackage) => {
 
     return { includedHours, priceCents };
 };
+
+/** Il pacchetto non ha monte ore: copre gli interventi senza limite e non genera avvisi. */
+export const isUnlimitedPackage = (key: AssistancePackage) => getPackageInfo(key).includedHours === null;
 
 /** I pacchetti che durano sempre 12 mesi e contano le ore su tutto il contratto. */
 export const isContractPeriodPackage = (key: AssistancePackage) => getPackageInfo(key).period === "contract";

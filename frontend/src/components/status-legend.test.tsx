@@ -25,17 +25,19 @@ describe("StatusLegend", () => {
     it("senza una scelta mostra i colori di oggi", () => {
         renderLegend();
 
-        expect(dotClass("Programmato o da incassare")).toContain("bg-status-red");
+        expect(dotClass("Aperto")).toContain("bg-status-red");
         expect(dotClass("Pagato (contanti o carta)")).toContain("bg-status-blue");
         expect(dotClass("Da fatturare")).toContain("bg-status-yellow");
         expect(dotClass("Fatturato")).toContain("bg-status-green");
+        expect(dotClass("Non dovuto")).toContain("bg-status-grey");
+        expect(dotClass("Completato (contratto)")).toContain("bg-status-violet");
     });
 
     it("segue i colori scelti dall'amministratore", () => {
         renderLegend({ ...defaultStatusColors, "intervention.toInvoice": "violet", "intervention.unpaid": "orange" });
 
         expect(dotClass("Da fatturare")).toContain("bg-status-violet");
-        expect(dotClass("Programmato o da incassare")).toContain("bg-status-orange");
+        expect(dotClass("Aperto")).toContain("bg-status-orange");
         expect(dotClass("Fatturato")).toContain("bg-status-green");
     });
 });

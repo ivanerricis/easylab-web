@@ -39,6 +39,8 @@ describe("contractLabels", () => {
     it("scrive le ore incluse al mese o in 12 mesi", () => {
         expect(formatIncludedHours(20, "month")).toBe("20 ore al mese");
         expect(formatIncludedHours(80, "contract")).toBe("80 ore in 12 mesi");
+        // Senza monte ore (firewall): mai "0 ore".
+        expect(formatIncludedHours(null, "contract")).toBe("ore illimitate");
     });
 
     it("scrive il prezzo IVA esclusa, con le migliaia anche a quattro cifre", () => {

@@ -1,4 +1,4 @@
-import CustomDialog from "@/components/dialogs/customDialog";
+import CustomDialog, { wideFormDialogClassName } from "@/components/dialogs/customDialog";
 import FormField from "@/components/form-field";
 import InputWithAdd from "@/components/inputWithAdd";
 import { Input } from "@/components/ui/input";
@@ -71,12 +71,7 @@ const EditPurchaseDialog = ({ open, onOpenChange, item, onSaved }: Props) => {
         const customers = await listCustomers({ pageSize: 8, search: query || undefined, signal });
         const options = customers.items.map((customer) => ({
             id: customer.id,
-            label: formatCustomerOption(
-                customer.firstName,
-                customer.lastName,
-                customer.phoneNumber,
-                customer.phoneNumberSecondary
-            ),
+            label: formatCustomerOption(customer),
         }));
 
         setCustomerIdByOption((previous) => ({
@@ -150,10 +145,10 @@ const EditPurchaseDialog = ({ open, onOpenChange, item, onSaved }: Props) => {
     return (
         <CustomDialog
             open={open}
+            contentClassName={wideFormDialogClassName}
             onOpenChange={onOpenChange}
             isDirty={hasFormChanged(values, initialValues)}
             title="Modifica voce"
-            description="Aggiorna materiale, quantità, cliente o note e conferma per salvare."
             confirmLabel={isSubmitting ? "Salvataggio..." : "Salva"}
             confirmIcon={Save}
             cancelLabel="Annulla"

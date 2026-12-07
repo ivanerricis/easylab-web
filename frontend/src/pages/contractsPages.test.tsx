@@ -89,6 +89,16 @@ const supportBase: ContractAssistanceDto = {
     typology: "Teleassistenza, on site e in laboratorio: hardware, software, formazione",
 };
 
+const firewall: ContractAssistanceDto = {
+    package: "firewall",
+    name: "Assistenza Firewall",
+    includedHours: null,
+    priceCents: 15000,
+    period: "contract",
+    priority: 2,
+    typology: "Assistenza firewall: teleassistenza, on site e in laboratorio",
+};
+
 const contract = (overrides: Partial<ContractDto> = {}): ContractDto => ({
     id: 21,
     type: "assistance",
@@ -325,6 +335,35 @@ describe("ContractPage", () => {
         expect(within(details).getByText(/^400,00\s€ al mese \+ IVA$/)).toBeInTheDocument();
         expect(within(details).getByText("4")).toBeInTheDocument();
         expect(within(details).getByText("Teleassistenza, solo software")).toBeInTheDocument();
+    });
+
+    it("per il firewall mostra ore illimitate: ore usate senza barra, e lo storico con il totale progressivo", async () => {
+        api.getContract.mockResolvedValue(
+            contract({
+                termMonths: 12,
+                assistance: firewall,
+                hours: { period: "contract", month: null, usedHours: 30, includedHours: null, remainingHours: null },
+                monthlyHours: [
+                    { month: "2026-09", usedHours: 8 },
+                    { month: "2026-10", usedHours: 22 },
+                ],
+            })
+        );
+        await renderPage();
+
+        const details = screen.getByRole("heading", { name: "Dettagli" }).closest("[data-slot=card]") as HTMLElement;
+        expect(within(details).getByText("ore illimitate")).toBeInTheDocument();
+        expect(within(details).getByText(/^150,00\s€ \+ IVA$/)).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "Ore del contratto" })).toBeInTheDocument();
+        expect(screen.getByText("30 h usate · ore illimitate")).toBeInTheDocument();
+        expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+        expect(screen.queryByText(/Rimanenti|Superate/)).not.toBeInTheDocument();
+
+        const history = screen.getByRole("heading", { name: "Storico mensile" }).closest("[data-slot=card]");
+        const rows = within(history as HTMLElement).getAllByRole("row");
+        expect(rows[1]).toHaveTextContent("22 h");
+        expect(rows[1]).toHaveTextContent("30 h");
+        expect(rows[1]).not.toHaveTextContent("%");
     });
 
     it("per il Supporto mostra le ore del contratto e lo storico con il totale progressivo", async () => {

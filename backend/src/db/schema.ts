@@ -45,6 +45,11 @@ const userFields = {
  * cambia solo il tipo TS della colonna (nessun vincolo SQL in più: resta un `varchar`), cosí
  * chi legge `reportTable.paymentMethod` da una query ottiene già l'unione, senza cast.
  */
+// Privato o azienda: l'azienda ha una ragione sociale e un solo referente, che sta nelle colonne
+// nome, cognome e telefono di sempre. Vedi la migration 0056_customer_kind.
+export const customerKinds = ["private", "company"] as const;
+export type CustomerKind = (typeof customerKinds)[number];
+
 export const reportPaymentMethods = ["non_paid", "cash", "card"] as const;
 export type ReportPaymentMethod = (typeof reportPaymentMethods)[number];
 
@@ -118,13 +123,34 @@ export const customerTable = pgTable(
         // contattato per forza), non per collaboratore e tecnico, che condividono `userFields`
         // con la versione facoltativa. Il secondo resta sempre facoltativo. Vedi CHANGELOG
         // 2026-09-23.
+        // Anche il nome è ridefinito: obbligatorio solo per il privato (vedi `customer_first_name_check`),
+        // mentre il referente di un'azienda può non averlo.
+        firstName: varchar("first_name", { length: 255 }),
         phoneNumber: varchar("phone_number", { length: 20 }).notNull(),
         phoneNumberSecondary: varchar("phone_number_secondary", { length: 20 }),
         email: varchar("email", { length: 255 }),
         city: varchar("city", { length: 255 }),
+        kind: varchar("kind", { length: 20 }).$type<CustomerKind>().notNull().default("private"),
+        companyName: varchar("company_name", { length: 255 }),
         ...timestamps,
     },
     (table) => [
+        // La ragione sociale c'è se e solo se il cliente è un'azienda: la regola sta nel database
+        // perché non dipenda da quale form o rotta ha scritto la riga.
+        check("customer_kind_check", sql`${table.kind} IN ('private', 'company')`),
+        check(
+            "customer_first_name_check",
+            sql`${table.kind} = 'company' OR (${table.firstName} IS NOT NULL AND btrim(${table.firstName}) <> '')`
+        ),
+        check(
+            "customer_company_name_check",
+            sql`(${table.kind} = 'company') = (${table.companyName} IS NOT NULL AND btrim(${table.companyName}) <> '')`
+        ),
+        index("customer_company_name_trgm_idx").using("gin", sql`${table.companyName} gin_trgm_ops`),
+        index("customer_company_name_unaccent_trgm_idx").using(
+            "gin",
+            sql`immutable_unaccent(${table.companyName}) gin_trgm_ops`
+        ),
         index("customer_first_name_trgm_idx").using("gin", sql`${table.firstName} gin_trgm_ops`),
         index("customer_last_name_trgm_idx").using("gin", sql`${table.lastName} gin_trgm_ops`),
         index("customer_phone_number_trgm_idx").using("gin", sql`${table.phoneNumber} gin_trgm_ops`),
@@ -394,6 +420,7 @@ export const assistancePackageKeys = [
     "ready_60",
     "support_base",
     "support_plus",
+    "firewall",
 ] as const;
 export type AssistancePackage = (typeof assistancePackageKeys)[number];
 
@@ -581,12 +608,14 @@ export const assistanceTable = pgTable(
         contractType: varchar("contract_type", { length: 20 }).notNull().default("assistance"),
         package: varchar("package", { length: 20 }).$type<AssistancePackage>().notNull(),
         /**
-         * Ore del pacchetto (al mese, senza riporto, o per tutto il contratto per i Supporto) e
+         * Ore del pacchetto (per tutto il contratto di 12 mesi; fino al 2026-12-03 Remota e Ready le
+         * contavano al mese) e
          * prezzo IVA esclusa in centesimi: una copia (snapshot) del listino presa alla creazione e a
          * ogni cambio di pacchetto, la scrive il server. Nessun CHECK le lega al pacchetto, così un
-         * listino futuro non rende invalidi i contratti già firmati.
+         * listino futuro non rende invalidi i contratti già firmati. `null` = ore illimitate (pacchetto
+         * firewall): il server ce lo scrive dal listino, nessun CHECK lega il null al pacchetto.
          */
-        includedHours: integer("included_hours").notNull(),
+        includedHours: integer("included_hours"),
         priceCents: integer("price_cents").notNull(),
         ...timestamps,
     },
@@ -599,9 +628,9 @@ export const assistanceTable = pgTable(
         check("assistance_contract_type_check", sql`${table.contractType} = 'assistance'`),
         check(
             "assistance_package_check",
-            sql`${table.package} IN ('remote_20', 'remote_40', 'ready_20', 'ready_40', 'ready_60', 'support_base', 'support_plus')`
+            sql`${table.package} IN ('remote_20', 'remote_40', 'ready_20', 'ready_40', 'ready_60', 'support_base', 'support_plus', 'firewall')`
         ),
-        check("assistance_included_hours_check", sql`${table.includedHours} > 0`),
+        check("assistance_included_hours_check", sql`${table.includedHours} IS NULL OR ${table.includedHours} > 0`),
         check("assistance_price_cents_check", sql`${table.priceCents} > 0`),
     ]
 );
@@ -651,6 +680,25 @@ export const assistanceHoursAlertTable = pgTable(
 );
 
 /**
+ * Gli avvisi di fatturazione dei noleggi già inviati, uno per contratto e scadenza: come per
+ * `assistance_hours_alert`, la chiave primaria impedisce di mandare due volte la stessa email.
+ * La scadenza è la fine di un periodo di fatturazione (fatturazione posticipata), vedi
+ * `services/rentalBilling.ts`.
+ */
+export const rentalBillingAlertTable = pgTable(
+    "rental_billing_alert",
+    {
+        contractId: integer("contract_id")
+            .notNull()
+            .references(() => contractTable.id, { onDelete: "cascade" }),
+        /** Il giorno in cui va emessa la fattura: la fine del periodo di fatturazione. */
+        dueDate: date("due_date").notNull(),
+        notifiedAt: timestamp("notified_at").defaultNow().notNull(),
+    },
+    (table) => [primaryKey({ columns: [table.contractId, table.dueDate] })]
+);
+
+/**
  * Come `reportPaymentMethods` qui sopra: tipo e stato dell'intervento erano riscritti identici
  * in `routes/interventions.ts`, `services/interventionLabels.ts`, `db/queries/intervention.ts`
  * e `routes/summaryPrint.ts`, con un cast `as` a ogni punto in cui la colonna (tipizzata
@@ -660,6 +708,12 @@ export const interventionTypes = ["material_delivery", "customer_site", "remote"
 export const interventionStatuses = ["scheduled", "completed"] as const;
 export type InterventionType = (typeof interventionTypes)[number];
 export type InterventionStatus = (typeof interventionStatuses)[number];
+/**
+ * Come si chiude un intervento (0054): pagato sul posto, da fatturare, fatturato, non dovuto,
+ * oppure coperto dal contratto. Un intervento aperto non ha chiusura (NULL).
+ */
+export const interventionSettlements = ["paid", "to_invoice", "invoiced", "not_due", "contract"] as const;
+export type InterventionSettlement = (typeof interventionSettlements)[number];
 
 export const interventionTable = pgTable(
     "intervention",
@@ -683,32 +737,26 @@ export const interventionTable = pgTable(
         /** Facoltativo: alcuni interventi (es. consegne materiale) non hanno un prezzo da segnare. */
         price: integer("price"),
         /**
-         * Pagato sul posto, in contanti o con carta: vero esattamente quando `paymentMethod` non è
-         * `non_paid` (`intervention_paid_method_check`). Resta come colonna a sé perché lo leggono
-         * filtri, esportazioni e conteggi; si scrive solo insieme a `paymentMethod`.
-         */
-        paid: boolean("paid").notNull().default(false),
-        /**
-         * Come nei report: `non_paid`, `cash`, `card`. Fino alla 0053 c'era solo `paid`, che per il
-         * laboratorio voleva dire contanti: la migrazione ha messo `cash` su tutti i pagati.
+         * Come si è pagato: `cash` o `card` sul posto, oppure `non_paid`, che con la fattura vuol dire
+         * "paga con la fattura" e altrimenti che non c'è nulla da incassare. Contanti e carta si
+         * possono avere anche su un intervento da fatturare o fatturato (paga con carta ma vuole la
+         * fattura): dalla 0054 pagamento e fattura non si escludono più.
          */
         paymentMethod: varchar("payment_method", { length: 20 })
             .$type<ReportPaymentMethod>()
             .notNull()
             .default("non_paid"),
         /**
-         * L'altro modo di chiudere un intervento: si fattura invece di incassare sul posto. Per il
-         * laboratorio pagato e da fatturare si escludono (aziende e comuni si fatturano e pagano
-         * dopo): `intervention_paid_or_invoice_check`. La gran parte del lavoro non si fattura,
-         * quindi il default è `false`.
+         * Com'è stato chiuso l'intervento: NULL esattamente quando è aperto (`status` = `scheduled`,
+         * `intervention_settlement_status_check`), che vuol dire non ancora fatto oppure fatto ma
+         * non ancora saldato. Dalla 0054 sostituisce `paid`, `to_invoice` e `invoiced`: un solo
+         * valore per colore della riga, invece di tre booleani con quattro vincoli a tenerli coerenti.
          */
-        toInvoice: boolean("to_invoice").notNull().default(false),
-        /**
-         * Se la fattura è già stata emessa. Si può segnare solo per gli interventi da fatturare
-         * (`intervention_invoiced_check`). Da fatturare e non ancora fatturato è il caso "da
-         * emettere", la riga gialla.
-         */
-        invoiced: boolean("invoiced").notNull().default(false),
+        settlement: varchar("settlement", { length: 20 }).$type<InterventionSettlement>(),
+        /** Numero della fattura emessa: c'è esattamente quando `settlement` è `invoiced`. Più interventi dello stesso cliente possono avere la stessa fattura. */
+        invoiceNumber: varchar("invoice_number", { length: 30 }),
+        /** Data della fattura emessa: c'è esattamente quando `settlement` è `invoiced`. */
+        invoiceDate: date("invoice_date"),
         status: varchar("status", { length: 20 }).$type<InterventionStatus>().notNull().default("scheduled"),
         // Obbligatoria a ogni scrittura da `validateInterventionRow` (routes/interventions.ts),
         // per ogni tipo e stato, senza eccezioni: dichiararlo qui rende impossibile che una
@@ -768,17 +816,53 @@ export const interventionTable = pgTable(
         // `toInvoiceCondition` (db/queries/intervention.ts), che altrimenti legge tutta la tabella.
         index("intervention_to_invoice_idx")
             .on(table.id)
-            .where(sql`${table.toInvoice} AND NOT ${table.invoiced} AND ${table.status} <> 'scheduled'`),
+            .where(sql`${table.settlement} = 'to_invoice'`),
+        // Una fattura può coprire più interventi dello stesso cliente (0055): lo stesso numero
+        // nello stesso anno è la stessa fattura. Non è più un indice unico; serve al controllo di
+        // `findInvoiceConflict`, che chiede stesso cliente e stessa data di fattura.
+        index("intervention_invoice_number_year_idx").on(
+            table.invoiceNumber,
+            sql`date_part('year', ${table.invoiceDate})`
+        ),
         // I valori ammessi di tipo e stato erano solo un tipo TypeScript: una scrittura diretta
         // poteva salvarne uno qualunque. Il CHECK li fa rispettare dal database
         // (0040_intervention_enum_english); `errorHandler.ts` traduce la violazione.
         check("intervention_type_check", sql`${table.type} IN ('material_delivery', 'customer_site', 'remote', 'lab')`),
-        check("intervention_invoiced_check", sql`NOT ${table.invoiced} OR ${table.toInvoice}`),
         check("intervention_payment_method_check", sql`${table.paymentMethod} IN ('non_paid', 'cash', 'card')`),
-        check("intervention_paid_method_check", sql`${table.paid} = (${table.paymentMethod} <> 'non_paid')`),
-        // Pagato sul posto oppure da fatturare, non tutti e due: la rotta lo dice con un messaggio
-        // (`validateInterventionRow`), il database lo fa rispettare a ogni scrittura.
-        check("intervention_paid_or_invoice_check", sql`NOT (${table.paid} AND ${table.toInvoice})`),
         check("intervention_status_check", sql`${table.status} IN ('scheduled', 'completed')`),
+        // Le regole della chiusura (0054). La rotta le dice con un messaggio
+        // (`validateInterventionRow`), il database le fa rispettare a ogni scrittura.
+        check(
+            "intervention_settlement_check",
+            sql`${table.settlement} IN ('paid', 'to_invoice', 'invoiced', 'not_due', 'contract')`
+        ),
+        // Aperto vuol dire senza chiusura, e chiuso vuol dire con una chiusura.
+        check(
+            "intervention_settlement_status_check",
+            sql`(${table.status} = 'scheduled') = (${table.settlement} IS NULL)`
+        ),
+        // Pagato vuol dire contanti o carta; aperto, non dovuto e contratto non hanno un pagamento.
+        // Un CASE e non una catena di OR: con `settlement` NULL un confronto vale NULL, e un CHECK
+        // che vale NULL passa, quindi un aperto con la carta sarebbe entrato.
+        check(
+            "intervention_settlement_payment_check",
+            sql`CASE coalesce(${table.settlement}, 'open')
+                WHEN 'paid' THEN ${table.paymentMethod} <> 'non_paid'
+                WHEN 'to_invoice' THEN true
+                WHEN 'invoiced' THEN true
+                ELSE ${table.paymentMethod} = 'non_paid'
+            END`
+        ),
+        // «Completato (contratto)» c'è solo con un contratto, e un intervento chiuso con contratto si chiude così.
+        check(
+            "intervention_settlement_contract_check",
+            sql`${table.settlement} IS NULL OR (${table.settlement} = 'contract') = (${table.contractId} IS NOT NULL)`
+        ),
+        // Numero e data della fattura ci sono esattamente sugli interventi fatturati.
+        check(
+            "intervention_invoice_fields_check",
+            sql`(${table.settlement} IS NOT DISTINCT FROM 'invoiced') = (${table.invoiceNumber} IS NOT NULL AND ${table.invoiceDate} IS NOT NULL)
+                AND (${table.invoiceNumber} IS NULL) = (${table.invoiceDate} IS NULL)`
+        ),
     ]
 );

@@ -225,6 +225,17 @@ Lo script chiede il dominio, poi mostra un link di autorizzazione Cloudflare: ap
 
 Rilancia `sudo ./scripts/install-tunnel.sh` e indica il nuovo nome, poi `docker compose up -d`. Nessuna immagine da ricostruire: l'applicazione non conosce il proprio dominio (il frontend usa path relativi e il cookie di sessione non ha attributo `domain`, quindi si adatta da sé all'host che lo serve).
 
+Prima di rilanciarlo, guarda dove sta il nuovo nome:
+
+- **Un altro sottodominio dello stesso dominio** (da `easylab.iltuodominio.it` a `lab.iltuodominio.it`): basta rilanciare lo script.
+- **Un dominio diverso, nello stesso account Cloudflare**: cancella prima `ops/cloudflared/cert.pem`. Quel certificato autorizza un solo dominio, e finché c'è lo script salta il login: il tunnel si riconfigura, ma il record DNS del nuovo dominio non si crea. Senza il file lo script rifà il login, e lì si sceglie il dominio nuovo.
+- **Un altro account Cloudflare**: cancella tutto il contenuto di `ops/cloudflared/` (anche `easylab.json`, le credenziali del tunnel, che appartengono al vecchio account). Lo script rifà login e tunnel da zero.
+
+Dopo il cambio:
+
+- **tutti devono rifare l'accesso**: i cookie di sessione e del dispositivo sono legati al vecchio nome. La 2FA resta valida e non partono email di nuovo dispositivo (si basano sul browser, non sul cookie), ma i nomi dati ai dispositivi in **Impostazioni > Sicurezza** non si ritrovano più: vanno ridati;
+- **il vecchio nome risponde 404**, perché non è più nell'ingress del tunnel, ma il suo record DNS resta: cancellalo a mano dal pannello di Cloudflare.
+
 ### Se il tunnel non funziona
 
 ```bash

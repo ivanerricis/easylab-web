@@ -34,16 +34,18 @@ describe("collegamento account-collaboratore: con un database vero", () => {
         expect(unlinked.collaboratorId).toBeNull();
     });
 
-    it("lo stesso collaboratore non si collega a due utenti (UNIQUE)", async () => {
+    it("lo stesso collaboratore si collega a più utenti", async () => {
         const first = await insertUser();
         const second = await insertUser();
         const collaborator = await insertCollaborator();
 
         await setUserCollaborator(first.id, collaborator.id);
 
-        await expect(setUserCollaborator(second.id, collaborator.id)).rejects.toMatchObject({
-            cause: { code: "23505", constraint: "user_collaborator_id_unique" },
+        await expect(setUserCollaborator(second.id, collaborator.id)).resolves.toMatchObject({
+            collaboratorId: collaborator.id,
         });
+        const listed = (await listUsers()).filter((user) => user.collaboratorId === collaborator.id);
+        expect(listed.map((user) => user.id).sort()).toEqual([first.id, second.id].sort());
     });
 
     it("ricollegare lo stesso utente allo stesso collaboratore non è un conflitto", async () => {

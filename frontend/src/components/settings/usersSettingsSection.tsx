@@ -194,9 +194,10 @@ const UsersSettingsSection = () => {
     };
 
     /**
-     * Collega l'account a un collaboratore, o lo scollega ("Nessuno"). Con un collaboratore già
-     * di un altro account il server risponde 409 con il motivo, e il menu torna com'era: il valore
-     * mostrato è quello dell'utente in elenco, che si aggiorna solo a risposta riuscita.
+     * Collega l'account a un collaboratore, o lo scollega ("Nessuno"). Lo stesso collaboratore può
+     * stare su più account. Se il server rifiuta (es. collaboratore eliminato nel frattempo) il menu
+     * torna com'era: il valore mostrato è quello dell'utente in elenco, che si aggiorna solo a
+     * risposta riuscita.
      */
     const handleCollaboratorChange = async (user: UserDto, value: string) => {
         if (linkingUserId !== null) {

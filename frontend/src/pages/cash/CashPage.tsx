@@ -294,7 +294,7 @@ const CashPage = () => {
                 <SearchInput
                     value={searchText}
                     onValueChange={setSearchText}
-                    placeholder="Cerca motivazione, cliente o n°..."
+                    placeholder="Cerca movimento..."
                 />
                 <DateRangeFilter
                     dateFrom={dateFrom}

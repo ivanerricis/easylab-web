@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { pickDate } from "@/test/pickDate";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const navigate = vi.fn();
@@ -177,7 +178,7 @@ describe("CustomersPage", () => {
 
         await userEvent.click(within(table()).getByRole("button", { name: "Stampa resoconto cliente 3" }));
         const dialog = screen.getByRole("dialog", { name: "Stampa resoconto cliente" });
-        fireEvent.change(within(dialog).getByLabelText("Da"), { target: { value: "2026-01-01" } });
+        await pickDate(userEvent.setup(), within(dialog).getByLabelText("Da"), "2026-01-01");
         await userEvent.click(within(dialog).getByRole("button", { name: "Stampa" }));
 
         expect(openPrintWindow).toHaveBeenCalledWith('reports:3:{"dateFrom":"2026-01-01","dateTo":""}');
@@ -189,7 +190,7 @@ describe("CustomersPage", () => {
         await userEvent.click(within(table()).getByRole("button", { name: "Stampa resoconto cliente 3" }));
         await userEvent.click(screen.getByRole("combobox", { name: "Cosa stampare" }));
         await userEvent.click(await screen.findByRole("option", { name: "Interventi" }));
-        fireEvent.change(screen.getByLabelText("A"), { target: { value: "2026-06-30" } });
+        await pickDate(userEvent.setup(), screen.getByLabelText("A"), "2026-06-30");
         await userEvent.click(screen.getByRole("button", { name: "Stampa" }));
 
         expect(openPrintWindow).toHaveBeenCalledWith('interventions:3:{"dateFrom":"","dateTo":"2026-06-30"}');

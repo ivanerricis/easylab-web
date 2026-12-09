@@ -7,8 +7,7 @@ import {
     SettingsLoadingBox,
     SettingsSection,
     SettingsStatusBadge,
-    SettingsTile,
-    SettingsTileGrid,
+    SettingsStatusHero,
     SettingsWarningNote,
     type SettingsRunStatus,
 } from "@/components/settings/settingsUi";
@@ -32,7 +31,7 @@ import {
 import { cn, formatDateTime } from "@/lib/utils";
 import { updateBusyState, updatePhaseSteps, updateSubtitle } from "@/lib/updatePhases";
 import { formatScheduledMoment } from "@/lib/updateSchedule";
-import { CalendarClock, Download, RefreshCw } from "lucide-react";
+import { CalendarClock, CheckCircle2, CircleDashed, Download, RefreshCw } from "lucide-react";
 
 const outcomeLabels = {
     success: "completato",
@@ -363,35 +362,19 @@ La versione installata prima resta attiva.`
                     <SettingsLoadingBox label="Caricamento stato aggiornamento..." />
                 ) : (
                     <>
-                        <SettingsTileGrid>
-                            <SettingsTile
-                                label="Versione installata"
-                                value={status?.currentVersion ?? status?.currentCommit ?? "-"}
-                            />
-                            <SettingsTile
-                                label="Ultima verifica"
-                                value={formatDateTime(status?.lastCheckedAt ?? null)}
-                            />
-                            <SettingsTile
-                                label="Aggiornamento disponibile"
-                                value={
-                                    status?.updateAvailable
-                                        ? `Sì (${status.remoteVersion ?? status.remoteCommit ?? "-"})`
-                                        : "No"
-                                }
-                                highlight={status?.updateAvailable}
-                            />
-                            <SettingsTile
-                                label="Ultimo aggiornamento"
-                                value={formatDateTime(status?.lastUpdateAt ?? null)}
-                                status={status?.lastUpdateStatus ?? "idle"}
-                            />
-                        </SettingsTileGrid>
+                        <UpdateHero status={status} />
 
-                        {status?.state === "unknown" ? (
-                            <p className="text-xs text-muted-foreground">
-                                Servizio di aggiornamento non ancora configurato su questo server.
-                            </p>
+                        {status?.lastUpdateAt ? (
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-sm">
+                                <span className="text-xs text-muted-foreground">Ultimo aggiornamento</span>
+                                <span className="inline-flex flex-wrap items-center gap-2">
+                                    {formatDateTime(status.lastUpdateAt)}
+                                    {status.lastUpdateStatus === "success" && status.currentVersion
+                                        ? ` → ${status.currentVersion}`
+                                        : null}
+                                    <SettingsStatusBadge status={status.lastUpdateStatus ?? "idle"} />
+                                </span>
+                            </div>
                         ) : null}
 
                         {scheduledAt ? (
@@ -516,6 +499,52 @@ La versione installata prima resta attiva.`
                 onConfirm={() => void handleCancelSchedule()}
             />
         </SettingsSection>
+    );
+};
+
+/**
+ * Versione installata e se ce n'è una più nuova, in una frase: prima erano quattro tessere
+ * uguali, e "Aggiornamento disponibile: Sì" pesava quanto la data dell'ultima verifica.
+ */
+const UpdateHero = ({ status }: { status: (UpdateInfoDto & Partial<UpdateStatusDto>) | null }) => {
+    const installed = status?.currentVersion ?? status?.currentCommit ?? "-";
+    const lastCheck = status?.lastCheckedAt
+        ? `ultima verifica ${formatDateTime(status.lastCheckedAt)}`
+        : "mai verificato";
+
+    if (status?.updateAvailable) {
+        return (
+            <SettingsStatusHero
+                tone="info"
+                icon={<Download className="size-5" />}
+                title={`È disponibile la ${status.remoteVersion ?? status.remoteCommit ?? "nuova versione"}`}
+            >
+                Installata: {installed} · {lastCheck}
+            </SettingsStatusHero>
+        );
+    }
+
+    // Sul server di sviluppo, o prima che lo script di installazione lo abbia attivato.
+    if (status?.state === "unknown") {
+        return (
+            <SettingsStatusHero
+                tone="neutral"
+                icon={<CircleDashed className="size-5" />}
+                title="Servizio di aggiornamento non configurato su questo server"
+            >
+                {installed === "-" ? "Versione installata sconosciuta" : `Versione installata: ${installed}`}
+            </SettingsStatusHero>
+        );
+    }
+
+    return (
+        <SettingsStatusHero
+            tone="success"
+            icon={<CheckCircle2 className="size-5" />}
+            title={`Versione ${installed} · è l'ultima`}
+        >
+            {lastCheck.charAt(0).toUpperCase() + lastCheck.slice(1)}
+        </SettingsStatusHero>
     );
 };
 

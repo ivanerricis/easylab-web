@@ -68,11 +68,35 @@ const FilterSelect = <TValue extends string>({
                         ? "min-w-0 flex-1 text-sm data-[size=default]:h-10 sm:w-56 sm:flex-none"
                         : variant === "sheet"
                           ? "w-full data-[size=default]:h-10"
-                          : cn("data-[size=default]:h-10", isCompact ? "w-auto px-2" : "w-56")
+                          : cn("w-auto data-[size=default]:h-10", isCompact && "px-2")
                 }
                 aria-label={label}
             >
-                {isCompact ? <Icon className="size-4" /> : <SelectValue placeholder={label} />}
+                {isCompact ? (
+                    <Icon className="size-4" />
+                ) : variant === "toolbar" ? (
+                    // Largo quanto la voce più lunga dell'elenco, non un `w-56` fisso: le voci
+                    // invisibili, sovrapposte nella stessa cella della griglia, danno la larghezza
+                    // al menu, così la scritta entra sempre e il menu non cambia misura quando si
+                    // sceglie un'altra voce. Prima i 224px fissi di ogni menu non lasciavano stare
+                    // i filtri di Interventi in una riga sola.
+                    <span className="grid">
+                        <span className="col-start-1 row-start-1 flex min-w-0">
+                            <SelectValue placeholder={label} />
+                        </span>
+                        {[...(allOption ? [allOption] : []), ...options].map((option) => (
+                            <span
+                                key={option.value}
+                                aria-hidden="true"
+                                className="invisible col-start-1 row-start-1 h-0"
+                            >
+                                {option.label}
+                            </span>
+                        ))}
+                    </span>
+                ) : (
+                    <SelectValue placeholder={label} />
+                )}
             </SelectTrigger>
             <SelectContent position="popper">
                 {allOption ? <SelectItem value={allOption.value}>{allOption.label}</SelectItem> : null}

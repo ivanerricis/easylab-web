@@ -14,6 +14,20 @@ import { defaultSmbPort } from "./backupSmb";
 import { decryptSecret } from "./secretCrypto";
 import { isEmailConfigured, isStoredEmailPasswordUsable } from "./emailManager";
 
+/**
+ * Un'esecuzione del backup, per la striscia degli ultimi 30 giorni nelle impostazioni. `nas` è
+ * l'esito della copia sul NAS, `null` se quella volta la copia non era attiva.
+ */
+export type BackupRunRecord = {
+    at: string;
+    status: "success" | "failed";
+    origin: "manual" | "auto";
+    nas: "success" | "failed" | null;
+};
+
+/** Quante esecuzioni tenere: 30 giorni con un backup automatico al giorno e un po' di manuali. */
+export const maxRunHistory = 60;
+
 export type BackupSettingsState = {
     autoEnabled: boolean;
     frequencyDays: number;
@@ -44,6 +58,8 @@ export type BackupSettingsState = {
     lastRestoreStatus: "idle" | "success" | "failed";
     lastRestoreError: string | null;
     lastRestoreFileName: string | null;
+    /** Le ultime esecuzioni, dalla più vecchia alla più recente (al massimo `maxRunHistory`). */
+    runHistory: BackupRunRecord[];
 };
 
 export const defaultState: BackupSettingsState = {
@@ -74,6 +90,32 @@ export const defaultState: BackupSettingsState = {
     lastRestoreStatus: "idle",
     lastRestoreError: null,
     lastRestoreFileName: null,
+    runHistory: [],
+};
+
+const sanitizeRunHistory = (input: unknown): BackupRunRecord[] => {
+    if (!Array.isArray(input)) {
+        return [];
+    }
+
+    return input
+        .filter(
+            (entry): entry is BackupRunRecord =>
+                typeof entry === "object" &&
+                entry !== null &&
+                typeof entry.at === "string" &&
+                !Number.isNaN(new Date(entry.at).getTime()) &&
+                (entry.status === "success" || entry.status === "failed") &&
+                (entry.origin === "manual" || entry.origin === "auto") &&
+                (entry.nas === "success" || entry.nas === "failed" || entry.nas === null)
+        )
+        .map(({ at, status, origin, nas }) => ({ at, status, origin, nas }))
+        .slice(-maxRunHistory);
+};
+
+/** Aggiunge un'esecuzione allo storico, scartando le più vecchie oltre `maxRunHistory`. */
+export const recordRun = (state: BackupSettingsState, run: BackupRunRecord) => {
+    state.runHistory = [...state.runHistory, run].slice(-maxRunHistory);
 };
 
 const timePattern = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -213,6 +255,7 @@ export const sanitizeState = (input: Partial<BackupSettingsState>): BackupSettin
                 : defaultState.lastRestoreStatus,
         lastRestoreError: typeof input.lastRestoreError === "string" ? input.lastRestoreError : null,
         lastRestoreFileName: typeof input.lastRestoreFileName === "string" ? input.lastRestoreFileName : null,
+        runHistory: sanitizeRunHistory(input.runHistory),
     };
 };
 

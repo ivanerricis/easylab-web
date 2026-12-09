@@ -1,6 +1,14 @@
 import { api } from "./client";
 import type { PaginatedResponse } from "./client";
 
+/** Un'esecuzione del backup; `nas` è `null` se quella volta la copia sul NAS non era attiva. */
+export type BackupRunRecordDto = {
+    at: string;
+    status: "success" | "failed";
+    origin: "manual" | "auto";
+    nas: "success" | "failed" | null;
+};
+
 export type BackupSettingsDto = {
     autoEnabled: boolean;
     frequencyDays: number;
@@ -35,6 +43,8 @@ export type BackupSettingsDto = {
     lastRestoreFileName: string | null;
     /** Segreti che il ripristino non ha potuto rileggere e vanno reinseriti a mano. */
     restoreSecretsToReconfigure: string[];
+    /** Le ultime esecuzioni, dalla più vecchia: la striscia degli ultimi 30 giorni. */
+    runHistory: BackupRunRecordDto[];
 };
 
 export type BackupSettingsInput = Pick<

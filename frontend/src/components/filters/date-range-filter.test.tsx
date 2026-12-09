@@ -1,7 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
+import { pickDate } from "@/test/pickDate";
+import { renderWithProviders as render } from "@/test/render";
 import DateRangeFilter from "./date-range-filter";
 
 /** Wrapper con stato reale: il vincolo min/max dipende dai valori correnti dei due campi. */
@@ -23,28 +25,37 @@ const Harness = ({ initialFrom, initialTo }: { initialFrom?: string; initialTo?:
     );
 };
 
-const startInput = () => screen.getByLabelText("Data di inizio");
-const endInput = () => screen.getByLabelText("Data di fine");
+const startField = () => screen.getByRole("button", { name: "Data di inizio" });
+const endField = () => screen.getByRole("button", { name: "Data di fine" });
+const dayCell = (isoDate: string) => document.querySelector(`[data-day="${isoDate}"] button`);
 
 describe("DateRangeFilter", () => {
-    it("impedisce di scegliere un inizio successivo alla fine, e viceversa", () => {
-        render(<Harness initialFrom="2026-03-01" initialTo="2026-03-31" />);
+    it("impedisce di scegliere un inizio successivo alla fine, e viceversa", async () => {
+        const user = userEvent.setup();
+        render(<Harness initialFrom="2026-03-10" initialTo="2026-03-20" />);
 
         // È il vincolo che giustifica l'esistenza del componente: prima viveva in due
         // copie identiche, in reports-filters e interventions-filters.
-        expect(startInput()).toHaveAttribute("max", "2026-03-31");
-        expect(endInput()).toHaveAttribute("min", "2026-03-01");
+        await user.click(startField());
+        expect(dayCell("2026-03-21")).toBeDisabled();
+        expect(dayCell("2026-03-20")).toBeEnabled();
+        await user.keyboard("{Escape}");
+
+        await user.click(endField());
+        expect(dayCell("2026-03-09")).toBeDisabled();
+        expect(dayCell("2026-03-10")).toBeEnabled();
     });
 
     it("aggiorna il vincolo quando una delle due date cambia", async () => {
         const user = userEvent.setup();
         render(<Harness />);
 
-        expect(startInput()).not.toHaveAttribute("max");
+        await pickDate(user, endField(), "2026-06-15");
+        expect(endField()).toHaveTextContent("15/06/2026");
 
-        await user.type(endInput(), "2026-06-15");
-
-        expect(startInput()).toHaveAttribute("max", "2026-06-15");
+        await user.click(startField());
+        expect(dayCell("2026-06-16")).toBeDisabled();
+        expect(dayCell("2026-06-15")).toBeEnabled();
     });
 
     it("mostra il pulsante di pulizia solo quando almeno una data è impostata", () => {
@@ -62,8 +73,20 @@ describe("DateRangeFilter", () => {
 
         await user.click(screen.getByRole("button", { name: "Pulisci date" }));
 
-        expect(startInput()).toHaveValue("");
-        expect(endInput()).toHaveValue("");
+        expect(startField()).toHaveTextContent("Data inizio");
+        expect(endField()).toHaveTextContent("Data fine");
         expect(screen.queryByRole("button", { name: "Pulisci date" })).not.toBeInTheDocument();
+    });
+
+    /** «Cancella» in fondo al calendario, come in quello del browser: toglie una data sola. */
+    it("«Cancella» nel calendario toglie solo quella data", async () => {
+        const user = userEvent.setup();
+        render(<Harness initialFrom="2026-03-01" initialTo="2026-03-31" />);
+
+        await user.click(endField());
+        await user.click(screen.getByRole("button", { name: "Cancella" }));
+
+        expect(endField()).toHaveTextContent("Data fine");
+        expect(startField()).toHaveTextContent("01/03/2026");
     });
 });

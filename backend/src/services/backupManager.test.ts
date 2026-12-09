@@ -405,6 +405,8 @@ describe("runBackupNow", () => {
             lastError: null,
             lastDumpPath: archivePath,
         });
+        // Senza NAS l'esito della copia è `null`, non un fallimento.
+        expect(state.runHistory).toEqual([{ at: state.lastRunAt, status: "success", origin: "manual", nas: null }]);
         expect(persistState).toHaveBeenCalled();
         expect(result.message).toBe("Dump completato con successo");
         expect(uploadDumpToSmb).not.toHaveBeenCalled();
@@ -439,9 +441,18 @@ describe("runBackupNow", () => {
         await expect(runBackupNow("manual")).rejects.toThrow("pg_dump terminato con codice 1");
 
         expect(state).toMatchObject({ lastRunStatus: "failed", lastError: "pg_dump terminato con codice 1" });
+        expect(state.runHistory.at(-1)).toMatchObject({ status: "failed", origin: "manual", nas: null });
         expect(persistState).toHaveBeenCalled();
         expect(recordNotification).not.toHaveBeenCalled();
         await expect(runBackupNow("manual")).resolves.toBeDefined();
+    });
+
+    it("se la pulizia dei vecchi dump fallisce, lo storico ha una voce sola, fallita", async () => {
+        pruneOldBackups.mockRejectedValueOnce(new Error("permesso negato"));
+
+        await expect(runBackupNow("manual")).rejects.toThrow("permesso negato");
+
+        expect(state.runHistory).toEqual([{ at: state.lastRunAt, status: "failed", origin: "manual", nas: null }]);
     });
 
     describe("fallimento del backup automatico", () => {

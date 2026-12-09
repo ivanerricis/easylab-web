@@ -628,6 +628,8 @@ Il dump è comunque salvato sul server.`.trim(),
         lastRestoreError: settings?.lastRestoreError ?? null,
         lastRestoreFileName: settings?.lastRestoreFileName ?? null,
         secretsToReconfigure: settings?.restoreSecretsToReconfigure ?? [],
+        // `?? []` anche per un backend ancora senza storico (aggiornamento a metà).
+        runHistory: settings?.runHistory ?? [],
         restoreBackupKeyInput,
         setRestoreBackupKeyInput,
         restorePassword,

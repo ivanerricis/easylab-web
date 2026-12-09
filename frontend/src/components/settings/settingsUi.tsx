@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { Save, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import StatusBadge from "@/components/status-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -305,4 +307,95 @@ export const SettingsUnsavedBar = ({
 
 export const SettingsActions = ({ children }: { children: ReactNode }) => (
     <div className="flex flex-wrap justify-end gap-2">{children}</div>
+);
+
+/**
+ * Un'opzione sì/no come riga: etichetta (e una riga di spiegazione) a sinistra, interruttore a
+ * destra. Prende il posto delle caselle con l'etichetta accanto, che in Backup si perdevano fra
+ * i campi: con l'interruttore allineato a destra si vede subito cosa è acceso e cosa no.
+ */
+export const SettingsSwitchRow = ({
+    id,
+    label,
+    hint,
+    checked,
+    disabled,
+    onCheckedChange,
+    className,
+    ...aria
+}: {
+    id: string;
+    label: ReactNode;
+    hint?: ReactNode;
+    checked: boolean;
+    disabled?: boolean;
+    onCheckedChange: (checked: boolean) => void;
+    className?: string;
+    "aria-invalid"?: boolean;
+    "aria-describedby"?: string;
+}) => (
+    <div className={cn("flex items-center justify-between gap-4", className)}>
+        <div className="grid min-w-0 gap-0.5">
+            <Label
+                htmlFor={id}
+                className={cn("cursor-pointer leading-snug", disabled && "cursor-not-allowed text-muted-foreground")}
+            >
+                {label}
+            </Label>
+            {hint ? <div className="text-xs text-muted-foreground">{hint}</div> : null}
+        </div>
+        <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onCheckedChange} {...aria} />
+    </div>
+);
+
+export type SettingsTone = "success" | "warning" | "danger" | "info" | "neutral";
+
+const toneClasses: Record<SettingsTone, string> = {
+    success: "bg-status-green/15 text-status-green-foreground",
+    warning: "bg-status-yellow/20 text-status-yellow-foreground",
+    danger: "bg-status-red/15 text-status-red-foreground",
+    info: "bg-primary/10 text-primary-text",
+    neutral: "bg-muted text-muted-foreground",
+};
+
+/**
+ * In cima a una card di stato (Backup, Aggiornamenti): un'icona nel cerchio colorato e una frase
+ * che dice com'è andata, con sotto i particolari. Prende il posto delle quattro tessere uguali,
+ * dove per capire se c'era un problema bisognava leggerle tutte.
+ */
+export const SettingsStatusHero = ({
+    tone,
+    icon,
+    title,
+    children,
+}: {
+    tone: SettingsTone;
+    icon: ReactNode;
+    title: ReactNode;
+    children?: ReactNode;
+}) => (
+    <div className="flex items-center gap-3">
+        <span
+            aria-hidden="true"
+            className={cn("flex size-10 shrink-0 items-center justify-center rounded-full", toneClasses[tone])}
+        >
+            {icon}
+        </span>
+        <div className="grid min-w-0 gap-0.5">
+            <p className="text-base font-semibold">{title}</p>
+            {children ? <div className="text-xs text-muted-foreground">{children}</div> : null}
+        </div>
+    </div>
+);
+
+/**
+ * Campi che servono solo con un interruttore acceso (frequenza e orario del backup automatico,
+ * i dati del NAS): spento l'interruttore restano al loro posto, grigi e disattivati (`fieldset
+ * disabled` spegne in un colpo tutti i controlli dentro). Prima sparivano, e accendendo
+ * l'interruttore il riquadro si allungava di colpo e spostava tutto quello che c'era sotto.
+ */
+export const SettingsReservedSpace = ({ shown, children }: { shown: boolean; children: ReactNode }) => (
+    <fieldset disabled={!shown} className={cn("contents", !shown && "[&>*]:opacity-50")}>
+        {children}
+    </fieldset>
 );

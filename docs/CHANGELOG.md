@@ -24,6 +24,8 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-09 — Schede Backup e Aggiornamenti rifatte, con lo storico dei backup](changelog/2026-12.md#2026-12-09-schede-backup-e-aggiornamenti-rifatte-con-lo-storico-dei-backup)
+- [2026-12-09 — Un solo calendario per tutte le date, filtri su una riga](changelog/2026-12.md#2026-12-09-un-solo-calendario-per-tutte-le-date-filtri-su-una-riga)
 - [2026-12-07 — Finestre di avanzamento per aggiornamento, backup e ripristino](changelog/2026-12.md#2026-12-07-finestre-di-avanzamento-per-aggiornamento-backup-e-ripristino)
 - [2026-12-07 — Lo stesso collaboratore su più account](changelog/2026-12.md#2026-12-07-lo-stesso-collaboratore-su-piu-account)
 - [2026-12-07 — Account collegato al collaboratore e preferenze sul server](changelog/2026-12.md#2026-12-07-account-collegato-al-collaboratore-e-preferenze-sul-server)

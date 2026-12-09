@@ -1,5 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { pickDate } from "@/test/pickDate";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
@@ -71,12 +72,13 @@ describe("ExportSettingsSection", () => {
         await userEvent.click(card.getByRole("combobox", { name: /Stato/ }));
         // Il menù del Select vive in un portale, fuori dalla card: si cerca su tutto lo schermo.
         await userEvent.click(screen.getByRole("option", { name: "Solo chiusi" }));
-        await userEvent.type(card.getByLabelText("Data di inizio"), "2026-01-01");
-        await userEvent.type(card.getByLabelText("Data di fine"), "2026-01-31");
+        await pickDate(userEvent.setup(), card.getByRole("button", { name: "Data di inizio" }), "2026-01-01");
+        await pickDate(userEvent.setup(), card.getByRole("button", { name: "Data di fine" }), "2026-01-31");
         await userEvent.click(screen.getByRole("button", { name: "Esporta report" }));
 
         expect(location.href).toBe('report:{"visibility":"closed","dateFrom":"2026-01-01","dateTo":"2026-01-31"}');
-    });
+        // Due date in mesi passati: quattro menu di Radix, lenti con la suite in parallelo.
+    }, 15_000);
 
     it("passa stato, tipo e periodo scelti nella card degli interventi", async () => {
         const location = stubLocation();
@@ -87,7 +89,7 @@ describe("ExportSettingsSection", () => {
         await userEvent.click(screen.getByRole("option", { name: "Pagato" }));
         await userEvent.click(card.getByRole("combobox", { name: /Tipo/ }));
         await userEvent.click(screen.getByRole("option", { name: "Intervento in sede" }));
-        await userEvent.type(card.getByLabelText("Data di inizio"), "2026-02-01");
+        await pickDate(userEvent.setup(), card.getByRole("button", { name: "Data di inizio" }), "2026-02-01");
         await userEvent.click(screen.getByRole("button", { name: "Esporta interventi" }));
 
         expect(location.href).toBe('interventi:{"status":"paid","type":"customer_site","dateFrom":"2026-02-01"}');

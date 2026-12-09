@@ -76,6 +76,13 @@ const settings = {
     lastRestoreError: null,
     lastRestoreFileName: null,
     restoreSecretsToReconfigure: ["Password SMTP"],
+    runHistory: [],
+};
+
+/** Il Ripristino è chiuso di serie: i test che lo usano lo aprono prima. */
+const openRestore = async () => {
+    await userEvent.click(await screen.findByRole("button", { name: "Apri" }));
+    await within(await screen.findByRole("table")).findByRole("button", { name: "Ripristina db-backup-1.tar.gz" });
 };
 
 const renderPanel = async () => {
@@ -84,7 +91,7 @@ const renderPanel = async () => {
             <BackupSettingsPanel />
         </AuthProviderContext.Provider>
     );
-    await within(await screen.findByRole("table")).findByRole("button", { name: "Ripristina db-backup-1.tar.gz" });
+    await openRestore();
 };
 
 // Il pulsante c'è due volte, in tabella e nella scheda per il telefono (nascosta via CSS, che
@@ -112,12 +119,51 @@ describe("BackupSettingsPanel", () => {
                 <BackupSettingsPanel onDirtyChange={onDirtyChange} />
             </AuthProviderContext.Provider>
         );
-        await within(await screen.findByRole("table")).findByRole("button", { name: "Ripristina db-backup-1.tar.gz" });
+        await openRestore();
         expect(onDirtyChange).toHaveBeenLastCalledWith(false);
 
-        await userEvent.click(screen.getByLabelText("Esegui dump in automatico"));
+        await userEvent.click(screen.getByLabelText("Backup automatico"));
 
         expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    });
+
+    it("tiene chiuso il Ripristino finché non lo si apre", async () => {
+        renderWithProviders(
+            <AuthProviderContext.Provider value={{ ...initialAuthProviderState, isLoading: false, logout }}>
+                <BackupSettingsPanel />
+            </AuthProviderContext.Provider>
+        );
+
+        const toggle = await screen.findByRole("button", { name: "Apri" });
+        expect(toggle).toHaveAttribute("aria-expanded", "false");
+        expect(screen.queryByRole("button", { name: "Ripristina da questo file" })).not.toBeInTheDocument();
+
+        await userEvent.click(toggle);
+
+        expect(screen.getByRole("button", { name: "Chiudi" })).toHaveAttribute("aria-expanded", "true");
+        expect(screen.getByRole("button", { name: "Ripristina da questo file" })).toBeInTheDocument();
+    });
+
+    it("colora nella striscia dei 30 giorni il giorno di un backup fallito", async () => {
+        const today = new Date();
+        api.getBackupSettings.mockResolvedValue({
+            ...settings,
+            lastRunAt: today.toISOString(),
+            lastRunStatus: "failed",
+            lastError: "pg_dump non trovato",
+            runHistory: [{ at: today.toISOString(), status: "failed", origin: "auto", nas: null }],
+        });
+        renderWithProviders(
+            <AuthProviderContext.Provider value={{ ...initialAuthProviderState, isLoading: false, logout }}>
+                <BackupSettingsPanel />
+            </AuthProviderContext.Provider>
+        );
+
+        expect(await screen.findByText("L'ultimo backup non è riuscito")).toBeInTheDocument();
+        const cells = screen.getAllByRole("img", { name: /: (fallito|nessun backup)$/ });
+        expect(cells).toHaveLength(30);
+        expect(cells[29]).toHaveAccessibleName(/fallito$/);
+        expect(cells[28]).toHaveAccessibleName(/nessun backup$/);
     });
 
     it("elenca i dump con la loro dimensione", async () => {
@@ -216,7 +262,7 @@ describe("BackupSettingsPanel: campi della pianificazione e del NAS", () => {
         fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
     const fillNasFields = async () => {
-        await userEvent.click(screen.getByLabelText("Copia ogni backup su una condivisione SMB/CIFS"));
+        await userEvent.click(screen.getByLabelText("Copia ogni backup su un NAS (SMB/CIFS)"));
         // Con la copia attiva host, condivisione, utente e password hanno l'asterisco
         // (`RequiredMark`), che è parte del testo dell'etichetta: da qui le espressioni regolari.
         change(/^Host \/ IP del NAS/, " nas.locale ");
@@ -228,13 +274,14 @@ describe("BackupSettingsPanel: campi della pianificazione e del NAS", () => {
         change(/^Password/, "segreta");
     };
 
-    it("i campi del NAS compaiono solo quando la copia viene attivata", async () => {
+    it("i campi del NAS compaiono solo quando la copia viene attivata, senza cambiare l'altezza", async () => {
         await renderPanel();
 
-        expect(screen.queryByLabelText(/Host \/ IP del NAS/)).not.toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Testa connessione" })).not.toBeInTheDocument();
+        // Ci sono già, grigi e disattivati: il riquadro ha la stessa altezza acceso o spento.
+        expect(screen.getByLabelText(/Host \/ IP del NAS/)).toBeDisabled();
+        expect(screen.getByRole("button", { name: "Testa connessione" })).toBeDisabled();
 
-        await userEvent.click(screen.getByLabelText("Copia ogni backup su una condivisione SMB/CIFS"));
+        await userEvent.click(screen.getByLabelText("Copia ogni backup su un NAS (SMB/CIFS)"));
 
         expect(screen.getByLabelText("Host / IP del NAS*(obbligatorio)")).toBeEnabled();
         expect(screen.getByRole("button", { name: "Testa connessione" })).toBeEnabled();
@@ -249,8 +296,8 @@ describe("BackupSettingsPanel: campi della pianificazione e del NAS", () => {
         change("Orario", "03:30");
         // Il campo orario conferma quello che è scritto quando lo si lascia.
         fireEvent.blur(screen.getByLabelText("Orario"));
-        await userEvent.click(screen.getByLabelText("Esegui dump in automatico"));
-        expect(screen.queryByLabelText("Ogni quanti giorni")).not.toBeInTheDocument();
+        await userEvent.click(screen.getByLabelText("Backup automatico"));
+        expect(screen.getByLabelText("Ogni quanti giorni")).toBeDisabled();
         change("Numero di backup da mantenere", "7");
         await fillNasFields();
         await userEvent.click(screen.getByRole("button", { name: "Salva" }));
@@ -299,7 +346,7 @@ describe("BackupSettingsPanel: campi della pianificazione e del NAS", () => {
     it("mostra gli errori del NAS sotto i campi e li toglie correggendoli", async () => {
         await renderPanel();
 
-        await userEvent.click(screen.getByLabelText("Copia ogni backup su una condivisione SMB/CIFS"));
+        await userEvent.click(screen.getByLabelText("Copia ogni backup su un NAS (SMB/CIFS)"));
         change(/^Nome condivisione/, "backup");
         await userEvent.click(screen.getByRole("button", { name: "Salva" }));
 
@@ -322,14 +369,14 @@ describe("BackupSettingsPanel: campi della pianificazione e del NAS", () => {
     /** Senza email configurata l'avviso non partirebbe: la casella resta spenta e lo spiega. */
     it("l'avviso email si può attivare solo con l'invio email configurato", async () => {
         await renderPanel();
-        expect(screen.getByLabelText("Invia una email se il backup automatico non va a buon fine")).toBeDisabled();
+        expect(screen.getByLabelText("Email se il backup automatico non riesce")).toBeDisabled();
 
         cleanup();
         api.getBackupSettings.mockResolvedValue({ ...settings, emailConfigured: true });
         api.updateBackupSettings.mockResolvedValue({ ...settings, emailConfigured: true });
         await renderPanel();
 
-        await userEvent.click(screen.getByLabelText("Invia una email se il backup automatico non va a buon fine"));
+        await userEvent.click(screen.getByLabelText("Email se il backup automatico non riesce"));
         await userEvent.click(screen.getByRole("button", { name: "Salva" }));
 
         await waitFor(() => {
@@ -345,7 +392,7 @@ describe("BackupSettingsPanel: campi della pianificazione e del NAS", () => {
         api.updateBackupSettings.mockResolvedValue({ ...settings, restoreSecretsToReconfigure: [] });
         await renderPanel();
 
-        const checkbox = screen.getByLabelText("Invia una email se il backup automatico non va a buon fine");
+        const checkbox = screen.getByLabelText("Email se il backup automatico non riesce");
         expect(checkbox).toBeEnabled();
 
         await userEvent.click(checkbox);

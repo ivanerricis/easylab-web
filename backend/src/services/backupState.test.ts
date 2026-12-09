@@ -34,9 +34,11 @@ import {
     loadState,
     moveNextRunToNewTimeZone,
     persistState,
+    recordRun,
     sanitizeState,
     setNextRunIfNeeded,
     toPublicState,
+    type BackupSettingsState,
 } from "./backupState";
 
 beforeEach(() => {
@@ -82,6 +84,45 @@ describe("sanitizeState", () => {
         // Cast deliberato: simula un file di stato corrotto o di una versione precedente.
         const result = sanitizeState({ lastRunStatus: "boh" as unknown as "idle" });
         expect(result.lastRunStatus).toBe("idle");
+    });
+
+    it("tiene dello storico solo le voci valide, al massimo le ultime 60", () => {
+        const valid = { at: "2026-12-01T02:00:00.000Z", status: "success", origin: "auto", nas: null };
+        const runHistory = [
+            { at: "non una data", status: "success", origin: "auto", nas: null },
+            { ...valid, status: "boh" },
+            ...Array.from({ length: 70 }, (_, day) => ({
+                ...valid,
+                at: new Date(Date.UTC(2026, 9, day + 1)).toISOString(),
+            })),
+        ];
+
+        // Cast deliberato: simula un file di stato scritto a mano o corrotto.
+        const result = sanitizeState({ runHistory } as unknown as Partial<BackupSettingsState>);
+
+        expect(result.runHistory).toHaveLength(60);
+        expect(result.runHistory.at(-1)?.at).toBe(new Date(Date.UTC(2026, 9, 70)).toISOString());
+    });
+
+    it("senza storico nel file (versioni precedenti) parte da uno storico vuoto", () => {
+        expect(sanitizeState({}).runHistory).toEqual([]);
+    });
+});
+
+describe("recordRun", () => {
+    it("aggiunge in fondo e scarta le esecuzioni più vecchie oltre il limite", () => {
+        const state = sanitizeState({});
+        for (let i = 0; i < 61; i++) {
+            recordRun(state, {
+                at: new Date(Date.UTC(2026, 0, i + 1)).toISOString(),
+                status: "success",
+                origin: "auto",
+                nas: null,
+            });
+        }
+
+        expect(state.runHistory).toHaveLength(60);
+        expect(state.runHistory[0].at).toBe(new Date(Date.UTC(2026, 0, 2)).toISOString());
     });
 });
 

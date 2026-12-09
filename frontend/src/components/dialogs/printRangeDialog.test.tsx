@@ -1,9 +1,10 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import DatePickerField from "@/components/date-picker-field";
 import PrintRangeDialog from "./printRangeDialog";
 import { renderWithProviders } from "@/test/render";
+import { pickDate } from "@/test/pickDate";
 
 describe("PrintRangeDialog", () => {
     it("stampa l'intervallo indicato e chiude", async () => {
@@ -13,20 +14,26 @@ describe("PrintRangeDialog", () => {
             <PrintRangeDialog open onOpenChange={onOpenChange} title="Stampa report" onConfirm={onConfirm} />
         );
 
-        fireEvent.change(screen.getByLabelText("Da"), { target: { value: "2026-01-01" } });
-        fireEvent.change(screen.getByLabelText("A"), { target: { value: "2026-03-31" } });
+        const user = userEvent.setup();
+        await pickDate(user, screen.getByLabelText("Da"), "2026-01-01");
+        await pickDate(user, screen.getByLabelText("A"), "2026-03-31");
         await userEvent.click(screen.getByRole("button", { name: "Stampa" }));
 
         expect(onConfirm).toHaveBeenCalledWith({ dateFrom: "2026-01-01", dateTo: "2026-03-31" });
         expect(onOpenChange).toHaveBeenCalledWith(false);
-    });
+        // Due date in mesi diversi da quello corrente: quattro menu di Radix aperti e chiusi,
+        // che con tutta la suite in parallelo sforano i 5 secondi di serie.
+    }, 15_000);
 
-    it("impedisce nel selettore una fine precedente all'inizio", () => {
+    it("impedisce nel selettore una fine precedente all'inizio", async () => {
+        const user = userEvent.setup();
         renderWithProviders(<PrintRangeDialog open onOpenChange={() => {}} title="Stampa" onConfirm={() => {}} />);
 
-        fireEvent.change(screen.getByLabelText("Da"), { target: { value: "2026-02-01" } });
+        await pickDate(user, screen.getByLabelText("Da"), "2026-02-10");
+        await user.click(screen.getByLabelText("A"));
 
-        expect(screen.getByLabelText("A")).toHaveAttribute("min", "2026-02-01");
+        expect(document.querySelector('[data-day="2026-02-09"] button')).toBeDisabled();
+        expect(document.querySelector('[data-day="2026-02-10"] button')).toBeEnabled();
     });
 
     /** Senza date si stampa tutto lo storico: può essere lungo, quindi lo si chiede prima. */
@@ -55,15 +62,17 @@ describe("PrintRangeDialog", () => {
         expect(onConfirm).not.toHaveBeenCalled();
     });
 
-    it("riaprendo il dialogo le date ripartono vuote", () => {
+    it("riaprendo il dialogo le date ripartono vuote", async () => {
+        const user = userEvent.setup();
         const props = { onOpenChange: () => {}, title: "Stampa", onConfirm: () => {} };
         const { rerender } = renderWithProviders(<PrintRangeDialog open {...props} />);
-        fireEvent.change(screen.getByLabelText("Da"), { target: { value: "2026-02-01" } });
+        await pickDate(user, screen.getByLabelText("Da"), "2026-02-01");
+        expect(screen.getByLabelText("Da")).toHaveTextContent("01/02/2026");
 
         rerender(<PrintRangeDialog open={false} {...props} />);
         rerender(<PrintRangeDialog open {...props} />);
 
-        expect(screen.getByLabelText("Da")).toHaveValue("");
+        expect(screen.getByLabelText("Da")).toHaveTextContent("Seleziona data");
     });
 });
 
@@ -85,5 +94,26 @@ describe("DatePickerField", () => {
         await userEvent.click(screen.getByRole("button", { name: /^martedì 1 settembre 2026$/i }));
 
         expect(onValueChange).toHaveBeenCalledWith("2026-09-01");
+    });
+
+    /** «Oggi» e «Cancella» in fondo, come nel calendario del browser. */
+    it("«Oggi» sceglie la data di oggi; «Cancella» c'è solo se il campo può restare vuoto", async () => {
+        const onValueChange = vi.fn();
+        const { rerender } = renderWithProviders(<DatePickerField value="2026-09-11" onValueChange={onValueChange} />);
+
+        await userEvent.click(screen.getByRole("button", { name: /11\/09\/2026/ }));
+        expect(screen.queryByRole("button", { name: "Cancella" })).not.toBeInTheDocument();
+        await userEvent.click(screen.getByRole("button", { name: "Oggi" }));
+
+        const today = new Date();
+        const pad = (n: number) => String(n).padStart(2, "0");
+        expect(onValueChange).toHaveBeenCalledWith(
+            `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`
+        );
+
+        rerender(<DatePickerField value="2026-09-11" onValueChange={onValueChange} clearable />);
+        await userEvent.click(screen.getByRole("button", { name: /11\/09\/2026/ }));
+        await userEvent.click(screen.getByRole("button", { name: "Cancella" }));
+        expect(onValueChange).toHaveBeenLastCalledWith("");
     });
 });

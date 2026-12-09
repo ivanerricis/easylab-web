@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import CustomDialog from "@/components/dialogs/customDialog";
-import { Input } from "@/components/ui/input";
+import DatePickerField from "@/components/date-picker-field";
 import { Label } from "@/components/ui/label";
 import { Printer } from "lucide-react";
 
@@ -75,24 +75,26 @@ const PrintRangeDialog = ({
                                 <Label htmlFor="print-range-date-from" className="text-lg">
                                     Da
                                 </Label>
-                                <Input
+                                {/* Lo stesso calendario dei dialoghi: prima era il campo data nativo,
+                                    che apriva quello del browser. */}
+                                <DatePickerField
                                     id="print-range-date-from"
-                                    type="date"
                                     value={dateFrom}
                                     max={dateTo || undefined}
-                                    onChange={(event) => setDateFrom(event.target.value)}
+                                    clearable
+                                    onValueChange={setDateFrom}
                                 />
                             </div>
                             <div className="grid gap-1">
                                 <Label htmlFor="print-range-date-to" className="text-lg">
                                     A
                                 </Label>
-                                <Input
+                                <DatePickerField
                                     id="print-range-date-to"
-                                    type="date"
                                     value={dateTo}
                                     min={dateFrom || undefined}
-                                    onChange={(event) => setDateTo(event.target.value)}
+                                    clearable
+                                    onValueChange={setDateTo}
                                 />
                             </div>
                         </div>

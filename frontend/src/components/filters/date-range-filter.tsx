@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import DatePickerField from "@/components/date-picker-field";
 import { FilterX } from "lucide-react";
 
 type DateRangeFilterProps = {
@@ -33,8 +34,9 @@ type DateRangeFilterProps = {
  * Intervallo di date per filtrare un elenco, con il pulsante che lo azzera.
  *
  * Il vincolo "inizio ≤ fine" è espresso con `max`/`min` incrociati fra i due campi, così è
- * il selettore del browser stesso a impedire la combinazione impossibile invece di
- * segnalarla dopo. È il motivo per cui questo componente esiste: report e interventi ne
+ * il calendario stesso a impedire la combinazione impossibile (i giorni fuori restano grigi)
+ * invece di segnalarla dopo. Il calendario è `DatePickerField`, lo stesso dei dialoghi: prima
+ * era il campo data nativo, che apriva il calendario del browser, diverso da quello dell'app. È il motivo per cui questo componente esiste: report e interventi ne
  * avevano due copie identiche carattere per carattere, e quella regola è comportamento,
  * non impaginazione — due copie di una regola sono due occasioni perché una cambi da sola.
  */
@@ -53,24 +55,26 @@ const DateRangeFilter = ({
                 <div className="grid grid-cols-2 gap-3">
                     <label className="grid gap-1.5 text-sm font-medium">
                         {stackedLabels.from}
-                        <Input
-                            type="date"
+                        <DatePickerField
                             aria-label="Data di inizio"
+                            placeholder="Data inizio"
                             value={dateFrom ?? ""}
                             max={dateTo}
-                            onChange={(event) => onDateFromChange(event.target.value || undefined)}
-                            className="h-10 w-full"
+                            clearable
+                            onValueChange={(value) => onDateFromChange(value || undefined)}
+                            className="text-base md:text-sm"
                         />
                     </label>
                     <label className="grid gap-1.5 text-sm font-medium">
                         {stackedLabels.to}
-                        <Input
-                            type="date"
+                        <DatePickerField
                             aria-label="Data di fine"
+                            placeholder="Data fine"
                             value={dateTo ?? ""}
                             min={dateFrom}
-                            onChange={(event) => onDateToChange(event.target.value || undefined)}
-                            className="h-10 w-full"
+                            clearable
+                            onValueChange={(value) => onDateToChange(value || undefined)}
+                            className="text-base md:text-sm"
                         />
                     </label>
                 </div>
@@ -92,46 +96,43 @@ const DateRangeFilter = ({
 
     return (
         <>
-            <div className="flex flex-wrap items-center gap-2">
-                <Input
-                    type="date"
+            <div className="flex items-center gap-1.5">
+                <DatePickerField
                     aria-label="Data di inizio"
+                    placeholder="Data inizio"
                     value={dateFrom ?? ""}
                     max={dateTo}
-                    onChange={(event) => onDateFromChange(event.target.value || undefined)}
-                    // Sotto `md` il testo è a 16px (vedi `Input`, evita lo zoom automatico di
-                    // iOS): misurato via `getComputedStyle` sul campo reale, a quella dimensione
-                    // il controllo nativo riserva da solo ~32px di padding a destra per la sua
-                    // icona, oltre al testo "31/12/2026" (~126px) — 144px fisse tagliavano
-                    // cifre e icona. `flex-wrap` sul contenitore lascia che il secondo campo vada
-                    // a capo da solo sui telefoni più stretti, invece di restringersi sotto la
-                    // soglia leggibile.
-                    className="h-10 w-44 md:w-40"
+                    clearable
+                    onValueChange={(value) => onDateFromChange(value || undefined)}
+                    fitContent
+                    className="w-auto text-base md:text-sm"
                 />
                 <span className="text-sm text-muted-foreground">-</span>
-                <Input
-                    type="date"
+                <DatePickerField
                     aria-label="Data di fine"
+                    placeholder="Data fine"
                     value={dateTo ?? ""}
                     min={dateFrom}
-                    onChange={(event) => onDateToChange(event.target.value || undefined)}
-                    className="h-10 w-44 md:w-40"
+                    clearable
+                    onValueChange={(value) => onDateToChange(value || undefined)}
+                    fitContent
+                    className="w-auto text-base md:text-sm"
                 />
             </div>
 
             {dateFrom || dateTo ? (
-                <Button
-                    variant="ghost"
-                    size="lg"
-                    className="gap-2 px-2 sm:ml-auto sm:px-4"
-                    onClick={onClearDates}
-                    aria-label="Pulisci date"
-                >
-                    <FilterX className="size-4" />
-                    {/* Sempre visibile: sotto `sm` questo pulsante può finire da solo a
-                        capo (vedi i commit di questo file), e senza testo sembra rotto. */}
-                    <span>Pulisci date</span>
-                </Button>
+                // Solo l'icona, con il nome nel tooltip: in Interventi i filtri devono stare in
+                // una riga sola, e con la scritta "Pulisci date" (127px) non ci stavano. Subito
+                // dopo le date, senza `ml-auto`: "Colonne" ha già il suo, e con due lo spazio
+                // libero si divideva a metà e il pulsante finiva da solo in mezzo alla riga.
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Button variant="ghost" size="icon-lg" onClick={onClearDates} aria-label="Pulisci date">
+                            <FilterX className="size-5" />
+                        </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Pulisci date</TooltipContent>
+                </Tooltip>
             ) : null}
         </>
     );

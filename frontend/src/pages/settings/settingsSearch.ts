@@ -151,6 +151,12 @@ export const settingsRevealEvent = "settings:reveal";
 export const revealSettingsAnchor = (anchor: string) => {
     let attempts = 0;
     const timer = window.setInterval(() => {
+        // La pagina può essere già stata smontata e il documento non esserci più (nei test,
+        // l'ambiente chiuso mentre il timer gira ancora): ci si ferma.
+        if (typeof document === "undefined") {
+            window.clearInterval(timer);
+            return;
+        }
         const element = document.getElementById(anchor);
         attempts += 1;
 

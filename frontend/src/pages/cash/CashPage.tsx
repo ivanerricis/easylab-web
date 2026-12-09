@@ -262,6 +262,7 @@ const CashPage = () => {
                         text="Saldo in cassa"
                         icon={Wallet}
                         iconColor="text-primary"
+                        numberColor="text-primary-text"
                         number={money(summary.data?.balance)}
                         isLoading={summary.isLoading}
                     />

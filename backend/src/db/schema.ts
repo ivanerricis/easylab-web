@@ -540,6 +540,57 @@ export const purchaseItemTable = pgTable(
     ]
 );
 
+// I movimenti di cassa: report e interventi pagati in contanti entrano da soli (una riga per
+// report o intervento, tolta o aggiornata se cambiano), aggiunte e prelievi li scrivono gli utenti.
+export const cashMovementKinds = ["report", "intervention", "deposit", "withdrawal"] as const;
+export type CashMovementKind = (typeof cashMovementKinds)[number];
+
+/**
+ * Il registro di cassa (migration 0062). L'importo è sempre positivo, in centesimi: il segno lo dà
+ * il tipo (il prelievo toglie, gli altri aggiungono). Eliminare il report o l'intervento porta via
+ * la sua riga (CASCADE); le FK verso `user` sono SET NULL, come in `purchase_item`.
+ */
+export const cashMovementTable = pgTable(
+    "cash_movement",
+    {
+        id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+        kind: varchar("kind", { length: 20 }).$type<CashMovementKind>().notNull(),
+        amountCents: integer("amount_cents").notNull(),
+        /** Per i movimenti automatici è il momento in cui il report o l'intervento è entrato in cassa. */
+        occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
+        /** Obbligatoria (non vuota) per aggiunte e prelievi, NULL per i movimenti automatici. */
+        reason: text("reason"),
+        reportId: integer("report_id")
+            .unique()
+            .references(() => reportTable.id, { onDelete: "cascade" }),
+        interventionId: integer("intervention_id")
+            .unique()
+            .references(() => interventionTable.id, { onDelete: "cascade" }),
+        createdByUserId: integer("created_by_user_id").references(() => userTable.id, { onDelete: "set null" }),
+        ...timestamps,
+    },
+    (table) => [
+        // Un report o un intervento sta in cassa una volta sola: lo garantiscono i due UNIQUE
+        // (`report_id`, `intervention_id`) qui sopra, che sono anche gli indici per il join.
+        index("cash_movement_occurred_at_idx").on(table.occurredAt, table.id),
+        check("cash_movement_kind_check", sql`${table.kind} IN ('report', 'intervention', 'deposit', 'withdrawal')`),
+        check("cash_movement_amount_check", sql`${table.amountCents} > 0`),
+        // Il tipo dice a cosa rimanda: report e intervento a uno solo dei due, aggiunta e prelievo a nessuno.
+        check(
+            "cash_movement_reference_check",
+            sql`(${table.kind} = 'report' AND ${table.reportId} IS NOT NULL AND ${table.interventionId} IS NULL)
+                OR (${table.kind} = 'intervention' AND ${table.interventionId} IS NOT NULL AND ${table.reportId} IS NULL)
+                OR (${table.kind} IN ('deposit', 'withdrawal') AND ${table.reportId} IS NULL AND ${table.interventionId} IS NULL)`
+        ),
+        // La motivazione c'è (non vuota) solo per i movimenti manuali.
+        check(
+            "cash_movement_reason_check",
+            sql`(${table.kind} IN ('deposit', 'withdrawal') AND ${table.reason} IS NOT NULL AND length(btrim(${table.reason})) > 0)
+                OR (${table.kind} IN ('report', 'intervention') AND ${table.reason} IS NULL)`
+        ),
+    ]
+);
+
 export const contractTable = pgTable(
     "contract",
     {

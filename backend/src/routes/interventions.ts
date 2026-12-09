@@ -732,7 +732,8 @@ interventionsRouter.post(
             return;
         }
 
-        const createdIntervention = await createIntervention(normalizedIntervention);
+        // `req.user` c'è sempre (`requireAuth` in app.ts): serve alla cassa.
+        const createdIntervention = await createIntervention(normalizedIntervention, req.user!.id);
 
         await recheckAssistanceHours([
             { contractId: createdIntervention[0].contractId, month: monthOf(createdIntervention[0].interventionDate) },
@@ -841,17 +842,21 @@ interventionsRouter.put(
             }
         }
 
-        const updatedIntervention = await updateInterventionById(id, {
-            ...req.body,
-            ...nextSettlementFields,
-            customerDeviceId: nextCustomerDeviceId,
-            interventionDate: nextInterventionDate,
-            description: nextDescription,
-            problem: isOnSite ? nextProblem : null,
-            note: nextNote,
-            startTime: isOnSite ? nextStartTime : null,
-            endTime: isOnSite ? nextEndTime : null,
-        });
+        const updatedIntervention = await updateInterventionById(
+            id,
+            {
+                ...req.body,
+                ...nextSettlementFields,
+                customerDeviceId: nextCustomerDeviceId,
+                interventionDate: nextInterventionDate,
+                description: nextDescription,
+                problem: isOnSite ? nextProblem : null,
+                note: nextNote,
+                startTime: isOnSite ? nextStartTime : null,
+                endTime: isOnSite ? nextEndTime : null,
+            },
+            req.user!.id
+        );
 
         if (updatedIntervention.length === 0) {
             res.status(404).json({ message: "Intervento non trovato" });

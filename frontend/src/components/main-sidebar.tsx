@@ -37,6 +37,7 @@ import {
     Settings,
     ShoppingCart,
     Users,
+    Wallet,
     Wrench,
     type LucideIcon,
 } from "lucide-react";
@@ -92,6 +93,7 @@ const sidebarEntries: (SidebarItem | SidebarGroupDef)[] = [
     },
 ];
 
+const cashItem: SidebarItem = { label: "Cassa", path: "/cash", icon: Wallet };
 const purchasesItem: SidebarItem = { label: "Da acquistare", path: "/purchases", icon: ShoppingCart };
 
 const isPathActive = (pathname: string, itemPath: string) => {
@@ -239,6 +241,7 @@ const MainSidebar = () => {
     const { pathname } = useLocation();
     const { setOpenMobile } = useSidebar();
     const isSettingsActive = pathname.startsWith("/settings");
+    const isCashActive = isPathActive(pathname, cashItem.path);
     const isPurchasesActive = isPathActive(pathname, purchasesItem.path);
 
     // Su mobile la barra è un pannello sopra la pagina: scelta una voce, si chiude.
@@ -303,6 +306,24 @@ const MainSidebar = () => {
 
             <SidebarFooter className="border-t border-sidebar-border p-2">
                 <SidebarMenu className="gap-0.5">
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            tooltip={cashItem.label}
+                            isActive={isCashActive}
+                            className={menuButtonClassName}
+                        >
+                            <Link
+                                to={cashItem.path}
+                                onClick={closeMobile}
+                                aria-current={isCashActive ? "page" : undefined}
+                            >
+                                <cashItem.icon />
+                                <span className="group-data-[collapsible=icon]:hidden">{cashItem.label}</span>
+                            </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+
                     <SidebarMenuItem>
                         <SidebarMenuButton
                             asChild

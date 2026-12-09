@@ -183,6 +183,10 @@ const CHECK_MESSAGES: Record<string, string> = {
     purchase_item_quantity_check: "La quantità deve essere almeno 1",
     purchase_item_material_check: "Il materiale non può essere vuoto",
     intervention_device_contract_check: "Il dispositivo si può indicare solo per un intervento con contratto",
+    cash_movement_kind_check: "Tipo di movimento di cassa non valido",
+    cash_movement_amount_check: "L'importo deve essere maggiore di zero",
+    cash_movement_reference_check: "Il movimento di cassa non è coerente con il report o l'intervento collegato",
+    cash_movement_reason_check: "La motivazione è obbligatoria per aggiunte e prelievi",
 };
 
 const GENERIC_CHECK_MESSAGE = "I dati inseriti non sono validi.";

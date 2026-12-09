@@ -49,6 +49,11 @@ import { ExportTooLargeError, exportRowLimit } from "../db/queries/pagination";
 const buildApp = () => {
     const app = express();
     app.use(express.json());
+    // Fa le veci di `requireAuth` (app.ts): le rotte di scrittura passano l'utente alla cassa.
+    app.use((req, _res, next) => {
+        req.user = { id: 7, username: "Ivan" } as never;
+        next();
+    });
     app.use("/api/reports", reportsRouter);
     app.use(errorHandler);
     return app;
@@ -451,7 +456,7 @@ describe("reports router", () => {
                 .send({ ...minimalBody, pickedUp: true });
 
             expect(response.status).toBe(201);
-            expect(createReport).toHaveBeenCalledWith(expect.objectContaining({ pickedUp: true }), undefined);
+            expect(createReport).toHaveBeenCalledWith(expect.objectContaining({ pickedUp: true }), undefined, 7);
         });
 
         it("rifiuta un pickedUp che non è un booleano", async () => {
@@ -472,7 +477,8 @@ describe("reports router", () => {
             // Nessun tecnico nel corpo: il secondo argomento resta vuoto e la riga del tecnico non si tocca.
             expect(createReport).toHaveBeenCalledWith(
                 expect.objectContaining({ paymentMethod: "non_paid", price: 0 }),
-                undefined
+                undefined,
+                7
             );
         });
 
@@ -567,7 +573,7 @@ describe("reports router", () => {
 
             await request(buildApp()).post("/api/reports").send(minimalBody);
 
-            expect(createReport).toHaveBeenCalledWith(expect.objectContaining({ toInvoice: false }), undefined);
+            expect(createReport).toHaveBeenCalledWith(expect.objectContaining({ toInvoice: false }), undefined, 7);
         });
 
         it("crea un report da fatturare", async () => {
@@ -578,7 +584,7 @@ describe("reports router", () => {
                 .send({ ...minimalBody, toInvoice: true });
 
             expect(response.status).toBe(201);
-            expect(createReport).toHaveBeenCalledWith(expect.objectContaining({ toInvoice: true }), undefined);
+            expect(createReport).toHaveBeenCalledWith(expect.objectContaining({ toInvoice: true }), undefined, 7);
         });
 
         it("accetta un pagamento con carta con prezzo maggiore di zero", async () => {
@@ -601,7 +607,8 @@ describe("reports router", () => {
             expect(response.status).toBe(201);
             expect(createReport).toHaveBeenCalledWith(
                 expect.objectContaining({ closed: true, collaboratorId: 3 }),
-                undefined
+                undefined,
+                7
             );
         });
 
@@ -641,7 +648,7 @@ describe("reports router", () => {
             const response = await request(buildApp()).put("/api/reports/1").send({ pickedUp: true });
 
             expect(response.status).toBe(200);
-            expect(updateReportById).toHaveBeenCalledWith(1, { pickedUp: true }, undefined);
+            expect(updateReportById).toHaveBeenCalledWith(1, { pickedUp: true }, undefined, 7);
         });
 
         it("inoltra il flag toInvoice all'aggiornamento", async () => {
@@ -651,7 +658,7 @@ describe("reports router", () => {
             const response = await request(buildApp()).put("/api/reports/1").send({ toInvoice: true });
 
             expect(response.status).toBe(200);
-            expect(updateReportById).toHaveBeenCalledWith(1, { toInvoice: true }, undefined);
+            expect(updateReportById).toHaveBeenCalledWith(1, { toInvoice: true }, undefined, 7);
         });
 
         it("aggiorna un campo mantenendo il resto della riga esistente", async () => {
@@ -661,7 +668,7 @@ describe("reports router", () => {
             const response = await request(buildApp()).put("/api/reports/1").send({ note: "Richiamare" });
 
             expect(response.status).toBe(200);
-            expect(updateReportById).toHaveBeenCalledWith(1, { note: "Richiamare" }, undefined);
+            expect(updateReportById).toHaveBeenCalledWith(1, { note: "Richiamare" }, undefined, 7);
         });
 
         // D5, sulla riga *risultante* della PUT (unione del corpo parziale con quella esistente,
@@ -739,7 +746,7 @@ describe("reports router", () => {
             const response = await request(buildApp()).put("/api/reports/1").send(body);
 
             expect(response.status).toBe(200);
-            expect(updateReportById).toHaveBeenCalledWith(1, {}, expectedTechnician);
+            expect(updateReportById).toHaveBeenCalledWith(1, {}, expectedTechnician, 7);
         });
 
         // Il pagamento resta "cash" perché non viene toccato dal corpo: solo il prezzo

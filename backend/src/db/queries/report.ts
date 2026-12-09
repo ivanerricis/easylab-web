@@ -13,6 +13,8 @@ import {
 import type { NewReport, UpdateReport } from "../types";
 import { takeUnpaginated, type UnpaginatedLimit } from "./pagination";
 import { customerName, customerNameOrDash, personName, personNameOrDash } from "./personName";
+import { syncReportCash } from "./cashMovement";
+import { issueTextExpr } from "./reportExpressions";
 import { containsText, parseIdSearch } from "./search";
 import { currentLocalDay, currentMonthKey, localDayStartUtc, onLocalDays, toLocalTimestamp } from "./timeZone";
 
@@ -26,17 +28,6 @@ type ReportSortBy = "createdAt" | "customer";
  * in SQL.
  */
 const totalPriceExpr = sql<number>`(${reportTable.price} + coalesce(${reportTechnicianTable.price}, 0))`;
-
-/**
- * Il problema del report: la descrizione scritta a mano se c'è, altrimenti l'etichetta del
- * difetto dal catalogo. Prima questa regola viveva solo in JS nella rotta della ricevuta
- * (`report.issueDescription?.trim() || report.issueName`): il resoconto PDF (`summaryPrint.ts`)
- * stampava invece sempre l'etichetta del catalogo, anche quando c'era una descrizione più
- * precisa (tipicamente col difetto "Altro", dove l'etichetta da sola non dice niente). Un'unica
- * espressione SQL, usata sia da `listReports` (il resoconto) sia da `getReportDetailById` (la
- * ricevuta), rende impossibile che le due tornino a dire cose diverse.
- */
-const issueTextExpr = sql<string>`coalesce(nullif(trim(${reportTable.issueDescription}), ''), ${IssueTable.description})`;
 
 type ListReportsParams = {
     page?: number;
@@ -443,13 +434,20 @@ const setReportTechnician = async (tx: Transaction, reportId: number, technician
         .onConflictDoUpdate({ target: reportTechnicianTable.reportId, set: { ...values, updated_at: sql`now()` } });
 };
 
-export const createReport = (data: NewReport, technician?: ReportTechnicianInput) =>
+/**
+ * `userId` è chi sta scrivendo: se il report nasce già chiuso e pagato in contanti entra in cassa a
+ * suo nome (vedi `syncReportCash`).
+ */
+export const createReport = (data: NewReport, technician?: ReportTechnicianInput, userId: number | null = null) =>
     db.transaction(async (tx) => {
         const createdReport = await tx.insert(reportTable).values(data).returning();
 
         if (technician) {
             await setReportTechnician(tx, createdReport[0].id, technician);
         }
+
+        // Dopo il tecnico: l'importo in cassa è il prezzo più il suo compenso.
+        await syncReportCash(tx, null, createdReport[0], userId);
 
         return createdReport;
     });
@@ -459,13 +457,29 @@ export const createReport = (data: NewReport, technician?: ReportTechnicianInput
  * non ha campi da scrivere, e drizzle rifiuta un `set` vuoto ("No values to set"): lì si scrive
  * `updated_at` e basta, che è anche giusto, perché il report è cambiato.
  */
-export const updateReportById = (id: number, data: UpdateReport, technician?: ReportTechnicianInput) =>
+export const updateReportById = (
+    id: number,
+    data: UpdateReport,
+    technician?: ReportTechnicianInput,
+    userId: number | null = null
+) =>
     db.transaction(async (tx) => {
+        // La riga com'era prima, bloccata: la cassa distingue "entra adesso" da "c'era già" (vedi
+        // `syncReportCash`), e due modifiche in parallelo non devono leggere lo stesso "prima".
+        const [before] = await tx
+            .select({ closed: reportTable.closed, paymentMethod: reportTable.paymentMethod })
+            .from(reportTable)
+            .where(eq(reportTable.id, id))
+            .for("update");
         const fields = Object.keys(data).length > 0 ? data : { updated_at: new Date() };
         const updatedReport = await tx.update(reportTable).set(fields).where(eq(reportTable.id, id)).returning();
 
         if (technician && updatedReport.length > 0) {
             await setReportTechnician(tx, id, technician);
+        }
+
+        if (updatedReport.length > 0) {
+            await syncReportCash(tx, before ?? null, updatedReport[0], userId);
         }
 
         return updatedReport;

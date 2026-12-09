@@ -12,6 +12,7 @@ import {
 } from "../schema";
 import type { NewIntervention, UpdateIntervention } from "../types";
 import { takeUnpaginated, type UnpaginatedLimit } from "./pagination";
+import { syncInterventionCash } from "./cashMovement";
 import { customerName, customerNameOrDash, personName, personNameOrDash } from "./personName";
 import { containsText, parseIdSearch } from "./search";
 import { onLocalDays } from "./timeZone";
@@ -364,10 +365,40 @@ export const findInvoiceConflict = async (invoice: {
     return (conflict as typeof conflict | undefined) ?? null;
 };
 
-export const createIntervention = (data: NewIntervention) => db.insert(interventionTable).values(data).returning();
+/**
+ * `userId` è chi sta scrivendo: se l'intervento nasce già pagato in contanti entra in cassa a suo
+ * nome (vedi `syncInterventionCash`). Create e modifica sono in una transazione perché la riga di
+ * cassa si scrive insieme all'intervento.
+ */
+export const createIntervention = (data: NewIntervention, userId: number | null = null) =>
+    db.transaction(async (tx) => {
+        const created = await tx.insert(interventionTable).values(data).returning();
 
-export const updateInterventionById = (id: number, data: UpdateIntervention) =>
-    db.update(interventionTable).set(data).where(eq(interventionTable.id, id)).returning();
+        await syncInterventionCash(tx, null, created[0], userId);
+
+        return created;
+    });
+
+export const updateInterventionById = (id: number, data: UpdateIntervention, userId: number | null = null) =>
+    db.transaction(async (tx) => {
+        // La riga com'era prima, bloccata: vedi `updateReportById`.
+        const [before] = await tx
+            .select({
+                settlement: interventionTable.settlement,
+                paymentMethod: interventionTable.paymentMethod,
+                price: interventionTable.price,
+            })
+            .from(interventionTable)
+            .where(eq(interventionTable.id, id))
+            .for("update");
+        const updated = await tx.update(interventionTable).set(data).where(eq(interventionTable.id, id)).returning();
+
+        if (updated.length > 0) {
+            await syncInterventionCash(tx, before ?? null, updated[0], userId);
+        }
+
+        return updated;
+    });
 
 export const deleteInterventionById = (id: number) =>
     db.delete(interventionTable).where(eq(interventionTable.id, id)).returning();

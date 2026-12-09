@@ -79,6 +79,11 @@ import { consumeEmailSendSlot, emailSendMaxPerWindow, resetEmailSendRateLimit } 
 const buildApp = () => {
     const app = express();
     app.use(express.json());
+    // Fa le veci di `requireAuth` (app.ts): le rotte di scrittura passano l'utente alla cassa.
+    app.use((req, _res, next) => {
+        req.user = { id: 7, username: "Ivan" } as never;
+        next();
+    });
     app.use("/api/interventions", interventionsRouter);
     app.use(errorHandler);
     return app;
@@ -352,7 +357,7 @@ describe("interventions router", () => {
         it("oltre il tetto orario risponde 429 senza nemmeno caricare l'intervento", async () => {
             // Questa app di prova non ha `requireAuth`: gli invii finiscono nel contatore di ripiego.
             for (let sent = 0; sent < emailSendMaxPerWindow; sent += 1) {
-                consumeEmailSendSlot("senza-utente");
+                consumeEmailSendSlot("7");
             }
 
             const response = await request(buildApp()).post("/api/interventions/1/send-email");
@@ -501,7 +506,8 @@ describe("interventions router", () => {
                     problem: null,
                     startTime: null,
                     endTime: null,
-                })
+                }),
+                7
             );
         });
 
@@ -527,7 +533,8 @@ describe("interventions router", () => {
                     startTime: "09:00",
                     endTime: "10:00",
                     description: "Sostituita batteria",
-                })
+                }),
+                7
             );
         });
 
@@ -536,7 +543,7 @@ describe("interventions router", () => {
 
             await request(buildApp()).post("/api/interventions").send(minimalBody);
 
-            expect(createIntervention).toHaveBeenCalledWith(expect.objectContaining({ price: null }));
+            expect(createIntervention).toHaveBeenCalledWith(expect.objectContaining({ price: null }), 7);
         });
 
         it("crea un intervento pagato con il prezzo indicato", async () => {
@@ -553,7 +560,7 @@ describe("interventions router", () => {
                 });
 
             expect(response.status).toBe(201);
-            expect(createIntervention).toHaveBeenCalledWith(expect.objectContaining({ price: 45 }));
+            expect(createIntervention).toHaveBeenCalledWith(expect.objectContaining({ price: 45 }), 7);
         });
 
         it("senza chiusura l'intervento è aperto, senza pagamento né fattura", async () => {
@@ -568,7 +575,8 @@ describe("interventions router", () => {
                     paymentMethod: "non_paid",
                     invoiceNumber: null,
                     invoiceDate: null,
-                })
+                }),
+                7
             );
         });
 
@@ -583,7 +591,8 @@ describe("interventions router", () => {
 
             expect(response.status).toBe(201);
             expect(createIntervention).toHaveBeenCalledWith(
-                expect.objectContaining({ status: "completed", settlement: "paid", paymentMethod: "card", price: 40 })
+                expect.objectContaining({ status: "completed", settlement: "paid", paymentMethod: "card", price: 40 }),
+                7
             );
         });
 
@@ -618,7 +627,8 @@ describe("interventions router", () => {
 
             expect(response.status).toBe(201);
             expect(createIntervention).toHaveBeenCalledWith(
-                expect.objectContaining({ settlement: "to_invoice", paymentMethod: "card", price: 30 })
+                expect.objectContaining({ settlement: "to_invoice", paymentMethod: "card", price: 30 }),
+                7
             );
         });
 
@@ -632,10 +642,11 @@ describe("interventions router", () => {
                 .post("/api/interventions")
                 .send({ ...closedDelivery, settlement: "not_due", paymentMethod: "cash", price: 30 });
 
-            expect(createIntervention).toHaveBeenNthCalledWith(1, expect.objectContaining({ price: null }));
+            expect(createIntervention).toHaveBeenNthCalledWith(1, expect.objectContaining({ price: null }), 7);
             expect(createIntervention).toHaveBeenNthCalledWith(
                 2,
-                expect.objectContaining({ price: null, paymentMethod: "non_paid" })
+                expect.objectContaining({ price: null, paymentMethod: "non_paid" }),
+                7
             );
         });
 
@@ -663,10 +674,11 @@ describe("interventions router", () => {
                 .post("/api/interventions")
                 .send({ ...closedDelivery, settlement: "to_invoice", ...invoice });
 
-            expect(createIntervention).toHaveBeenNthCalledWith(1, expect.objectContaining(invoice));
+            expect(createIntervention).toHaveBeenNthCalledWith(1, expect.objectContaining(invoice), 7);
             expect(createIntervention).toHaveBeenNthCalledWith(
                 2,
-                expect.objectContaining({ invoiceNumber: null, invoiceDate: null })
+                expect.objectContaining({ invoiceNumber: null, invoiceDate: null }),
+                7
             );
         });
 
@@ -888,7 +900,8 @@ describe("interventions router", () => {
                     settlement: "to_invoice",
                     paymentMethod: "card",
                     price: 50,
-                })
+                }),
+                7
             );
         });
 
@@ -918,7 +931,8 @@ describe("interventions router", () => {
                     price: null,
                     invoiceNumber: null,
                     invoiceDate: null,
-                })
+                }),
+                7
             );
         });
 
@@ -937,7 +951,8 @@ describe("interventions router", () => {
                     note: "Richiamare",
                     description: storedIntervention.description,
                     problem: null,
-                })
+                }),
+                7
             );
         });
 
@@ -950,7 +965,7 @@ describe("interventions router", () => {
             const response = await request(buildApp()).put("/api/interventions/1").send({ price: 60 });
 
             expect(response.status).toBe(200);
-            expect(updateInterventionById).toHaveBeenCalledWith(1, expect.objectContaining({ price: 60 }));
+            expect(updateInterventionById).toHaveBeenCalledWith(1, expect.objectContaining({ price: 60 }), 7);
         });
 
         it("rifiuta di azzerare la data dell'intervento", async () => {
@@ -1003,7 +1018,8 @@ describe("interventions router", () => {
             expect(response.status).toBe(200);
             expect(updateInterventionById).toHaveBeenCalledWith(
                 1,
-                expect.objectContaining({ settlement: "invoiced", invoiceNumber: "12", invoiceDate: "2026-12-03" })
+                expect.objectContaining({ settlement: "invoiced", invoiceNumber: "12", invoiceDate: "2026-12-03" }),
+                7
             );
             expect(findInvoiceConflict).toHaveBeenCalledWith(
                 expect.objectContaining({ excludeId: 1, customerId: storedIntervention.customerId })
@@ -1170,7 +1186,7 @@ describe("interventions router", () => {
 
                 expect(response.status).toBe(201);
                 expect(listContractDeviceIds).toHaveBeenCalledWith(5);
-                expect(createIntervention).toHaveBeenCalledWith(expect.objectContaining({ customerDeviceId: 11 }));
+                expect(createIntervention).toHaveBeenCalledWith(expect.objectContaining({ customerDeviceId: 11 }), 7);
             });
 
             it("POST rifiuta un dispositivo che non è del contratto", async () => {
@@ -1201,7 +1217,7 @@ describe("interventions router", () => {
 
                 expect(response.status).toBe(201);
                 expect(listContractDeviceIds).not.toHaveBeenCalled();
-                expect(createIntervention).toHaveBeenCalledWith(expect.objectContaining({ customerDeviceId: null }));
+                expect(createIntervention).toHaveBeenCalledWith(expect.objectContaining({ customerDeviceId: null }), 7);
             });
 
             it("PUT cambiando contratto rifiuta il dispositivo di prima se non è del nuovo contratto", async () => {
@@ -1229,7 +1245,8 @@ describe("interventions router", () => {
                 expect(response.status).toBe(200);
                 expect(updateInterventionById).toHaveBeenCalledWith(
                     1,
-                    expect.objectContaining({ contractId: 5, customerDeviceId: 12 })
+                    expect.objectContaining({ contractId: 5, customerDeviceId: 12 }),
+                    7
                 );
             });
 
@@ -1294,7 +1311,7 @@ describe("interventions router", () => {
 
             expect(response.status).toBe(201);
             expect(getContractById).toHaveBeenCalledWith(5, "Europe/Rome");
-            expect(createIntervention).toHaveBeenCalledWith(expect.objectContaining({ contractId: 5 }));
+            expect(createIntervention).toHaveBeenCalledWith(expect.objectContaining({ contractId: 5 }), 7);
             expect(recheckAssistanceHours).toHaveBeenCalledWith([{ contractId: 5, month: "2026-01" }]);
         });
 
@@ -1307,7 +1324,7 @@ describe("interventions router", () => {
 
             expect(response.status).toBe(201);
             expect(getContractById).not.toHaveBeenCalled();
-            expect(createIntervention).toHaveBeenCalledWith(expect.objectContaining({ contractId: null }));
+            expect(createIntervention).toHaveBeenCalledWith(expect.objectContaining({ contractId: null }), 7);
         });
 
         it.each([
@@ -1417,7 +1434,7 @@ describe("interventions router", () => {
             const response = await request(buildApp()).put("/api/interventions/1").send({ contractId: 5 });
 
             expect(response.status).toBe(200);
-            expect(updateInterventionById).toHaveBeenCalledWith(1, expect.objectContaining({ contractId: 5 }));
+            expect(updateInterventionById).toHaveBeenCalledWith(1, expect.objectContaining({ contractId: 5 }), 7);
         });
 
         it("PUT di un campo estraneo non ricontrolla il contratto (può essere scaduto nel frattempo)", async () => {
@@ -1454,7 +1471,7 @@ describe("interventions router", () => {
 
             expect(response.status).toBe(200);
             expect(getContractById).not.toHaveBeenCalled();
-            expect(updateInterventionById).toHaveBeenCalledWith(1, expect.objectContaining({ contractId: null }));
+            expect(updateInterventionById).toHaveBeenCalledWith(1, expect.objectContaining({ contractId: null }), 7);
         });
 
         it("DELETE ricalcola le ore del contratto e del mese dell'intervento tolto", async () => {

@@ -44,6 +44,11 @@ import { errorHandler } from "../middleware/errorHandler";
 const buildApp = () => {
     const app = express();
     app.use(express.json());
+    // Fa le veci di `requireAuth` (app.ts): le rotte di scrittura passano l'utente alla cassa.
+    app.use((req, _res, next) => {
+        req.user = { id: 7, username: "Ivan" } as never;
+        next();
+    });
     app.use("/api/reports", reportsRouter);
     app.use("/api/interventions", interventionsRouter);
     app.use(errorHandler);

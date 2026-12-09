@@ -19,6 +19,29 @@ export const formatDateLabel = (value: Date, timeZone: string) => {
     return formatter.format(value);
 };
 
+const dateTimeFormattersByTimeZone = new Map<string, Intl.DateTimeFormat>();
+
+/** Data e ora di un istante nel fuso del laboratorio, come `09/12/2026 14:30` (il resoconto di cassa). */
+export const formatDateTimeLabel = (value: Date, timeZone: string) => {
+    let formatter = dateTimeFormattersByTimeZone.get(timeZone);
+
+    if (!formatter) {
+        formatter = new Intl.DateTimeFormat("it-IT", {
+            timeZone,
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+            hourCycle: "h23",
+        });
+        dateTimeFormattersByTimeZone.set(timeZone, formatter);
+    }
+
+    // it-IT separa data e ora con una virgola: nel PDF basta lo spazio.
+    return formatter.format(value).replace(", ", " ");
+};
+
 /**
  * Le date "solo giorno" arrivano come stringhe YYYY-MM-DD e non hanno fuso: si leggono e si
  * scrivono entrambe in UTC, così il giorno resta quello.

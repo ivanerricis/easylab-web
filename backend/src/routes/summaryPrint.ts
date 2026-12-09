@@ -17,7 +17,7 @@ import { validate } from "./validation";
  * incompleto senza che nessuno lo sappia. Duemila righe sono una cinquantina di pagine; oltre, la
  * richiesta si rifiuta e il messaggio chiede di restringere il periodo.
  */
-const summaryRowLimit: UnpaginatedLimit = {
+export const summaryRowLimit: UnpaginatedLimit = {
     maxRows: 2000,
     onOverflow: "reject",
     tooLargeMessage: "Il resoconto supera le 2000 righe: scegli un periodo più breve e stampalo in più parti.",

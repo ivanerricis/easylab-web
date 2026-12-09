@@ -435,6 +435,13 @@
       "when": 1777234027000,
       "tag": "0061_user_collaborator_not_unique",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1777320427000,
+      "tag": "0062_cash_movement",
+      "breakpoints": true
     }
   ]
 }

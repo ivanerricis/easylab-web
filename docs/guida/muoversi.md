@@ -10,17 +10,20 @@ Il menu laterale ti porta a tutte le pagine:
 | **Report** | I dispositivi lasciati in laboratorio per una riparazione. |
 | **Interventi** | I lavori da fare o fatti: in sede dal cliente, da remoto, consegne di materiale. |
 | **Clienti** | L'anagrafica dei clienti e la loro storia. |
+| **Contratti** | I contratti di assistenza e di noleggio dei clienti ([Contratti](contratti.md)). |
+| **Fornitori** | Chi fornisce l'assistenza o il noleggio di un contratto. |
 | **Collaboratori** | Le persone del laboratorio che seguono i lavori. |
 | **Tecnici esterni** | I tecnici esterni a cui si affida un lavoro. |
 | **Dispositivi** | L'elenco dei tipi di dispositivo (notebook, smartphone…). |
 | **Difetti** | L'elenco dei difetti più comuni. |
-| **Da acquistare** | La lista condivisa dei materiali da comprare, in fondo al menu. |
+| **Cassa** | Il conto dei contanti: incassi, aggiunte e prelievi ([Cassa](cassa.md)). |
+| **Da acquistare** | La lista condivisa dei materiali da comprare. |
 | **Documentazione** | Apre questa guida. |
 | **Impostazioni** | Tema, sicurezza, e per l'amministratore la gestione del laboratorio. |
 
-Alcune voci stanno in due gruppi che si aprono e si chiudono con un clic sul nome: **Contratti** (Contratti e Fornitori) e **Anagrafiche** (Collaboratori, Tecnici esterni, Dispositivi e Difetti). Un gruppo si apre da solo quando sei in una delle sue pagine, e il menu ricorda come l'hai lasciato. Con il menu chiuso a icone, un clic sul gruppo apre un piccolo elenco a lato.
+**Contratti** e **Fornitori** stanno nel gruppo **Contratti**; **Collaboratori**, **Tecnici esterni**, **Dispositivi** e **Difetti** nel gruppo **Anagrafiche**. I gruppi si aprono e si chiudono con un clic sul nome. Un gruppo si apre da solo quando sei in una delle sue pagine, e il menu ricorda come l'hai lasciato (su ogni dispositivo, perché la scelta segue il tuo account). Con il menu chiuso a icone, un clic sul gruppo apre un piccolo elenco a lato. **Cassa**, **Da acquistare**, **Documentazione** e **Impostazioni** stanno in fondo al menu.
 
-Il pulsante con il quadrato in alto a sinistra **chiude o riapre** il menu per lasciare più spazio alla pagina. Sul telefono il menu compare sopra la pagina.
+Il pulsante con il quadrato in alto a sinistra **chiude o riapre** il menu per lasciare più spazio alla pagina (da tastiera ++ctrl+b++). Sul telefono il menu compare sopra la pagina.
 
 ## La barra in alto
 
@@ -30,17 +33,22 @@ Da sinistra a destra:
 
 - **Cerca…** apre la [ricerca su tutta l'app](ricerca.md) (scorciatoia: ++ctrl+k++).
 - La **campanella** mostra le [notifiche](#le-notifiche).
-- Il tuo **pulsante account** (le iniziali): **Cambia password**, **Esci** e, per l'amministratore, la gestione degli utenti.
+- Il tuo **pulsante account** (le iniziali): **Cambia password**, **Esci** e, per l'amministratore, **Gestisci utenti**.
 
 ## Le notifiche
 
-La campanella ha un numero rosso quando c'è qualcosa da vedere. Aprendola trovi gli **interventi di oggi**, con cliente, stato e orario. Ogni voce si può chiudere con la **×**, oppure puoi usare **Rimuovi tutte**.
+La campanella ha un numero rosso quando c'è qualcosa da vedere. Aprendola trovi due elenchi:
+
+- **Avvisi di sistema**: cose che l'app ti segnala e che restano finché non le chiudi, per esempio un backup non riuscito, il disco in esaurimento, le ore di un contratto di assistenza quasi finite (all'80% e a ore esaurite), la fattura di un noleggio da emettere nei prossimi giorni, un accesso da un nuovo dispositivo o l'esito di un aggiornamento programmato. Un avviso che si ripete resta una voce sola, con il numero di volte;
+- **Interventi di oggi**: cliente, stato e orario di ogni intervento in programma oggi.
+
+Ogni voce si può chiudere con la **×**, oppure puoi usare **Rimuovi tutte**.
 
 ![Le notifiche](img/notifications.png)
 
 ## Tema chiaro e scuro, colori
 
-In **Impostazioni → Tema** scegli se l'app è **chiara**, **scura** o segue il **sistema** del computer, il **colore principale** (blu, verde, viola…), quanto sono **arrotondati** gli angoli e altro ancora. La scelta resta salvata su quel computer.
+In **Impostazioni → Tema** scegli se l'app è **chiara**, **scura** o segue il **sistema** del computer, il **colore principale** (blu, verde, viola…), quanto sono **arrotondati** gli angoli e altro ancora. Le scelte sono **tue**: restano salvate sul tuo account e le ritrovi su ogni computer e telefono da cui entri.
 
 ![L'app con il tema scuro](img/dashboard-dark.png)
 
@@ -51,9 +59,10 @@ Premi ++question++ da qualunque pagina per vedere l'elenco. Le principali:
 | Tasto | Cosa fa |
 |---|---|
 | ++ctrl+k++ | Cerca clienti, report e interventi (su Mac ++cmd+k++) |
+| ++ctrl+b++ | Apre o chiude il menu a sinistra (su Mac ++cmd+b++) |
 | ++question++ | Mostra l'elenco delle scorciatoie |
 | ++slash++ | Va alla casella di ricerca della pagina |
-| ++esc++ | Svuota la ricerca; chiude una finestra |
+| ++esc++ | Svuota la ricerca (se è già vuota, toglie il cursore dalla casella); chiude una finestra |
 | ++n++ | Crea un nuovo elemento (report, intervento, cliente, dispositivo…) |
 | ++r++ / ++i++ | Nella dashboard: nuovo **r**eport / nuovo **i**ntervento |
 | ++ctrl+enter++ | Salva nella finestra aperta |

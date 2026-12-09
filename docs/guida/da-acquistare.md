@@ -1,6 +1,6 @@
 # Da acquistare
 
-**Da acquistare** è la lista dei materiali da comprare, **la stessa per tutti**: quello che aggiungi tu lo vede subito chi apre la pagina dopo di te. La trovi nel menu a sinistra, in fondo, sopra **Documentazione**.
+**Da acquistare** è la lista dei materiali da comprare, **la stessa per tutti**: quello che aggiungi tu lo vede subito chi apre la pagina dopo di te. La trovi nel menu a sinistra, in fondo, sotto **Cassa** e sopra **Documentazione**. Di serie mostra **tutte** le righe (vedi anche il pulsante per [tornare in cima](elenchi.md#tornare-in-cima-con-tutte)).
 
 ## Aggiungere un materiale
 
@@ -17,7 +17,7 @@ Il tasto ++n++ porta il cursore su quella riga da qualunque punto della pagina. 
 | **Quantità** | Quanti pezzi (almeno 1). |
 | **Cliente** | Il cliente per cui serve, se c'è: è un link alla sua scheda. |
 | **Note** | Marca, modello, dove comprarlo… |
-| **Aggiunto da / il** | Chi l'ha inserito e quando, in automatico. |
+| **Aggiunto da** e **Aggiunto il** | Chi l'ha inserito e quando, in automatico. |
 
 ## Togliere dalla lista
 
@@ -35,4 +35,4 @@ Non ti viene chiesto di confermare, perché **non si perde niente**: le voci pas
 - **Rimetti in lista** riporta la voce nella lista.
 - **Elimina definitivamente** la cancella per sempre (devi digitare ++e++ ++l++ ++i++ ++m++ ++i++ ++n++ ++a++ per confermare).
 
-Le voci tolte **si cancellano da sole** dopo un certo numero di giorni, che trovi scritto sopra l'elenco. L'amministratore lo sceglie in **Impostazioni › Sistema** («Storico Da acquistare: giorni», da 1 a 365; di serie 90).
+Le voci tolte **si cancellano da sole** dopo un certo numero di giorni, che trovi scritto sopra l'elenco. L'amministratore lo sceglie in **Impostazioni › Sistema**, nella scheda **Storico «Da acquistare»** («Storico Da acquistare: giorni», da 1 a 365; di serie 90).

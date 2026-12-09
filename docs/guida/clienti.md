@@ -6,7 +6,7 @@ La pagina **Clienti** è l'anagrafica: ogni persona o azienda che ti porta un di
 
 Un cliente è un **privato** oppure un'**azienda**. L'azienda ha il suo nome e, se vuoi, **un referente**, la persona da chiamare: nome e cognome sono i suoi. Il telefono è sempre obbligatorio. In tutta l'app (elenchi di report, interventi, contratti e acquisti, scelta del cliente, PDF ed email) un'azienda si legge con il referente tra parentesi, per esempio «Studio Rossi & Figli (Luca Rossi)».
 
-L'elenco ha le colonne **Tipo**, **Azienda**, **Nome**, **Cognome**, **Telefono 1**, **Telefono 2**, **Email**, **Località** e la data di creazione. Il filtro del tipo (**Tutti i tipi**, **Privati**, **Aziende**) ti fa vedere solo i privati o solo le aziende. Per cercare, filtrare e ordinare vedi [Elenchi e filtri](elenchi.md). La ricerca trova anche il nome dell'azienda, e gli **accenti non contano**: «Nicolo» trova anche «Nicolò». Ordinando per nome, le aziende stanno in ordine alfabetico per nome dell'azienda insieme ai privati.
+L'elenco ha le colonne **ID**, **Tipo**, **Azienda**, **Nome**, **Cognome**, **Telefono 1**, **Telefono 2**, **Email**, **Località** e la data di creazione. Il filtro del tipo (**Tutti i tipi**, **Privati**, **Aziende**) ti fa vedere solo i privati o solo le aziende. Per cercare, filtrare e ordinare vedi [Elenchi e filtri](elenchi.md). La ricerca trova anche il nome dell'azienda, e gli **accenti non contano**: «Nicolo» trova anche «Nicolò». Ordinando per nome, le aziende stanno in ordine alfabetico per nome dell'azienda insieme ai privati.
 
 ## Aggiungere un cliente
 
@@ -38,21 +38,23 @@ Cliccando il nome di un cliente (in qualunque elenco) si apre la sua scheda.
 
 ![La scheda di un cliente](img/customer-detail.png)
 
-In alto trovi telefono, email, località e **Cliente dal** (la data di creazione). Sotto, due schede da scegliere:
+In alto trovi telefono, email, località e **Cliente dal** (la data di creazione). Sotto, quattro schede da scegliere:
 
-- **Report**: tutti i suoi dispositivi, con un filtro per vedere solo gli aperti o i chiusi;
-- **Interventi**: tutti i suoi lavori, con il filtro per stato.
+- **Report**: tutti i suoi dispositivi in riparazione, con un filtro per vedere solo gli aperti o i chiusi;
+- **Interventi**: tutti i suoi lavori, con il filtro per stato;
+- **Contratti**: i suoi contratti di assistenza e di noleggio, con un filtro per stato;
+- **Dispositivi**: i dispositivi del cliente, con **Nome**, **Tipo**, **Marca e modello**, **Numero di serie** e **Note**. Sono quelli che poi scegli come «coperti» in un [contratto](contratti.md).
 
 I pulsanti in alto:
 
-- **Nuovo** apre la finestra per creare un **report** o un **intervento** con **quel cliente già selezionato**;
+- **Nuovo** apre un menu per creare un **report**, un **intervento**, un **contratto** o un **dispositivo** con **quel cliente già selezionato**. Nuovo dispositivo chiede **Nome**, **Tipo** e **Numero di serie** (obbligatori), più **Marca e modello** e **Note**;
 - **Modifica** cambia i suoi dati;
-- **Stampa** crea il **resoconto** del cliente (vedi sotto);
+- **Stampa** crea il **resoconto** del cliente (vedi sotto). Nella scheda **Dispositivi** non c'è;
 - **Elimina** cancella il cliente. Non si può se ha ancora report o interventi: prima vanno eliminati.
 
 ## Stampare il resoconto
 
-Premendo **Stampa** si apre la finestra «Stampa resoconto report» (o «interventi», a seconda della scheda in cui sei).
+Premendo **Stampa** nella scheda **Report** o **Interventi** si apre la finestra «Stampa resoconto report» (o «interventi»). Nella scheda **Contratti**, **Stampa** apre subito il PDF con tutti i contratti del cliente, senza chiedere un periodo.
 
 ![La finestra del resoconto](img/customer-print.png)
 

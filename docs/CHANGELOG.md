@@ -24,6 +24,10 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-09 — Pacchetto di assistenza personalizzato (Trello 95)](changelog/2026-12.md#2026-12-09-pacchetto-di-assistenza-personalizzato-trello-95)
+- [2026-12-09 — Animazioni a scelta e colore principale personalizzato](changelog/2026-12.md#2026-12-09-animazioni-a-scelta-e-colore-principale-personalizzato)
+- [2026-12-09 — Torna in cima con «Tutte» e via «I miei interventi» dalla dashboard (Trello 96 e 97)](changelog/2026-12.md#2026-12-09-torna-in-cima-con-tutte-e-via-i-miei-interventi-dalla-dashboard-trello-96-e-97)
+- [2026-12-09 — Guida aggiornata: pagina Cassa e allineamento con l'app](changelog/2026-12.md#2026-12-09-guida-aggiornata-pagina-cassa-e-allineamento-con-lapp)
 - [2026-12-09 — Pagina Cassa: incassi in contanti, aggiunte e prelievi](changelog/2026-12.md#2026-12-09-pagina-cassa-incassi-in-contanti-aggiunte-e-prelievi)
 - [2026-12-09 — Schede Backup e Aggiornamenti rifatte, con lo storico dei backup](changelog/2026-12.md#2026-12-09-schede-backup-e-aggiornamenti-rifatte-con-lo-storico-dei-backup)
 - [2026-12-09 — Un solo calendario per tutte le date, filtri su una riga](changelog/2026-12.md#2026-12-09-un-solo-calendario-per-tutte-le-date-filtri-su-una-riga)

@@ -657,7 +657,10 @@ describe("contracts router", () => {
 
                 const response = await request(buildApp())
                     .post("/api/contracts")
-                    .send({ ...assistanceBody, assistance: { package: "custom", custom: { ...custom, includedHours: null } } });
+                    .send({
+                        ...assistanceBody,
+                        assistance: { package: "custom", custom: { ...custom, includedHours: null } },
+                    });
 
                 expect(response.status).toBe(201);
                 expect(createContract).toHaveBeenCalledWith(
@@ -699,7 +702,10 @@ describe("contracts router", () => {
 
                 const response = await request(buildApp())
                     .put("/api/contracts/7")
-                    .send({ termMonths: 9, assistance: { package: "custom", custom: { ...custom, includedHours: 40 } } });
+                    .send({
+                        termMonths: 9,
+                        assistance: { package: "custom", custom: { ...custom, includedHours: 40 } },
+                    });
 
                 expect(response.status).toBe(200);
                 expect(updateContractById).toHaveBeenCalledWith(

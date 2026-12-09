@@ -386,9 +386,7 @@ const loadContractPrintData = async (id: number): Promise<ContractPrintData | nu
     const [[customer], [provider], hoursSummary, devicesByContract] = await Promise.all([
         getCustomerById(contract.customerId),
         getProviderById(contract.providerId),
-        pack
-            ? getContractHoursSummary(id, pack, currentMonthKey(timeZone))
-            : Promise.resolve(null),
+        pack ? getContractHoursSummary(id, pack, currentMonthKey(timeZone)) : Promise.resolve(null),
         listDevicesOfContracts([id]),
     ]);
     const providerContact = [provider.firstName, provider.lastName].filter(Boolean).join(" ");
@@ -782,9 +780,7 @@ contractsRouter.put(
         // Con un altro pacchetto le soglie sono altre: via tutti gli avvisi, poi si ricontrolla. Anche
         // lo spostamento della data di inizio di un Supporto cambia la chiave fissa dei suoi avvisi.
         const supportStartMoved =
-            resultingPackage !== null &&
-            data.startDate !== undefined &&
-            data.startDate !== current.startDate;
+            resultingPackage !== null && data.startDate !== undefined && data.startDate !== current.startDate;
 
         if (packageChanged || supportStartMoved) {
             await resetAssistanceAlerts(id, currentMonthKey(timeZone));

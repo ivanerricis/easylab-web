@@ -12,12 +12,7 @@ import {
 } from "./pdf/shared";
 import type { ContractStatus, ContractType } from "../db/schema";
 import { resolvePackage, type AssistancePackageRow, type AssistancePeriod } from "./assistancePackages";
-import {
-    formatContractStatus,
-    formatContractType,
-    formatIncludedHours,
-    formatPackagePrice,
-} from "./contractLabels";
+import { formatContractStatus, formatContractType, formatIncludedHours, formatPackagePrice } from "./contractLabels";
 
 /**
  * "Preventivo" è un contratto in bozza: non ancora accettato dal cliente. Ogni altro stato

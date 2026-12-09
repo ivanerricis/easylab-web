@@ -570,7 +570,11 @@ describe("getContractHoursSummary", () => {
         await addIntervention(contract, { interventionDate: "2026-09-10", hours: 3 });
         await addIntervention(contract, { interventionDate: "2026-10-10", hours: 4 });
 
-        const { hours, monthlyHours } = await getContractHoursSummary(contract.id, getPackageInfo("ready_20"), "2026-10");
+        const { hours, monthlyHours } = await getContractHoursSummary(
+            contract.id,
+            getPackageInfo("ready_20"),
+            "2026-10"
+        );
 
         expect(hours).toEqual({
             period: "contract",
@@ -593,7 +597,11 @@ describe("getContractHoursSummary", () => {
         await addIntervention(contract, { interventionDate: "2026-09-10", hours: 22 });
         await addIntervention(contract, { interventionDate: "2026-10-10", hours: 22 });
 
-        const { hours, monthlyHours } = await getContractHoursSummary(contract.id, getPackageInfo("support_base"), "2026-10");
+        const { hours, monthlyHours } = await getContractHoursSummary(
+            contract.id,
+            getPackageInfo("support_base"),
+            "2026-10"
+        );
 
         expect(hours).toEqual({
             period: "contract",

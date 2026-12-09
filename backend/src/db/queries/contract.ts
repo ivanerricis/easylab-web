@@ -215,11 +215,7 @@ export const getContractById = (id: number, timeZone: string) =>
  * fa rispettare la totalità della specializzazione, che SQL da solo non esprime. Se la riga
  * di assistenza viene rifiutata (pacchetto non valido) il contratto non resta orfano.
  */
-export const createContract = (
-    data: NewContract,
-    assistance?: AssistanceValues,
-    deviceIds: number[] = []
-) =>
+export const createContract = (data: NewContract, assistance?: AssistanceValues, deviceIds: number[] = []) =>
     db.transaction(async (tx) => {
         const [contract] = await tx.insert(contractTable).values(data).returning();
 

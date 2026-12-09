@@ -9,7 +9,10 @@ import CreateCustomerDialog from "@/components/dialogs/create/createCustomerDial
 import CreateProviderDialog from "@/components/dialogs/create/createProviderDialog";
 import CreateCustomerDeviceDialog from "@/components/dialogs/create/createCustomerDeviceDialog";
 import DeviceMultiSelect from "@/components/device-multi-select";
+import EuroInput from "@/components/euro-input";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -23,27 +26,35 @@ import {
     listCustomerDevices,
     listCustomers,
     listProviders,
+    type CustomPackageInput,
 } from "@/lib/api";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
     contractEndDate,
     contractStatusOptions,
     contractTypeOptions,
+    coveredTypesOptionValue,
+    coveredTypesOptions,
+    customPackageKey,
     formatBillingPeriod,
     formatPackageHours,
     formatPackagePrice,
     formatPackagePriority,
+    packagePriorityOptions,
     supportTermMonths,
 } from "@/lib/contracts";
 import {
     contractFieldOrder,
     emptyContractFormState,
+    emptyCustomPackageFormState,
     toContractSubmitValues,
     validateContractForm,
     type ContractFieldErrors,
     type ContractFormField,
     type ContractFormState,
+    type CustomPackageFormState,
 } from "@/lib/contractForm";
+import { parseEuroAmount } from "@/lib/euroAmount";
 import { resolveCustomerId } from "@/lib/customerLookup";
 import { formatCustomerOption, toCustomerPayload } from "@/lib/customers";
 import { fieldErrorAria, hasFormChanged, reportFieldErrors } from "@/lib/formField";
@@ -76,8 +87,8 @@ export type ContractSubmitValues = {
     startDate: string;
     customerId: number;
     providerId: number;
-    /** Solo per l'assistenza: ore e prezzo li copia il server dal listino. */
-    assistance: { package: AssistancePackage } | null;
+    /** Solo per l'assistenza: ore e prezzo li copia il server dal listino, tranne per il personalizzato. */
+    assistance: { package: AssistancePackage; custom?: CustomPackageInput } | null;
 };
 
 type Props = {
@@ -131,7 +142,36 @@ const toFormState = (contract: ContractDto): ContractFormState => ({
     customer: contract.customerName,
     provider: contract.providerName,
     package: contract.assistance?.package ?? emptyContractFormState("").package,
+    custom:
+        contract.assistance?.package === customPackageKey
+            ? {
+                  hours: contract.assistance.includedHours === null ? "" : String(contract.assistance.includedHours),
+                  unlimitedHours: contract.assistance.includedHours === null,
+                  price: (contract.assistance.priceCents / 100).toFixed(2).replace(".", ","),
+                  priority: String(contract.assistance.priority),
+                  typology: contract.assistance.typology,
+                  coveredTypes: contract.assistance.coveredInterventionTypes,
+              }
+            : emptyCustomPackageFormState(),
 });
+
+/**
+ * Il pacchetto personalizzato visto come una voce del listino, per la descrizione e il riepilogo:
+ * ore e prezzo letti dalle caselle, `null`/0 finché non sono validi.
+ */
+const toCustomPackageDto = (custom: CustomPackageFormState): ContractPackageDto => {
+    const price = parseEuroAmount(custom.price);
+
+    return {
+        key: customPackageKey,
+        name: "Personalizzato",
+        includedHours: custom.unlimitedHours ? null : Number(custom.hours) || 0,
+        priceCents: price && price > 0 ? Math.round(price * 100) : 0,
+        period: "contract",
+        priority: Number(custom.priority),
+        typology: custom.typology.trim(),
+    };
+};
 
 const CreateContractDialog = ({
     open,
@@ -170,7 +210,10 @@ const CreateContractDialog = ({
     const contractSteps: { title: string; fields: readonly ContractFormField[] }[] = [
         { title: "Parti", fields: ["customer", "provider"] },
         { title: "Condizioni", fields: ["termMonths", "billingMonths", "startDate"] },
-        { title: formValues.type === "assistance" ? "Pacchetto" : "Note", fields: ["package"] },
+        {
+            title: formValues.type === "assistance" ? "Pacchetto" : "Note",
+            fields: ["package", "customHours", "customPrice", "customCoveredTypes"],
+        },
         { title: "Riepilogo", fields: [] },
     ];
     const isLastStep = !isStepped || step === contractSteps.length - 1;
@@ -274,10 +317,15 @@ const CreateContractDialog = ({
         });
     };
 
-    const selectedPackage = packages.find((item) => item.key === formValues.package) ?? null;
-    // Un pacchetto di assistenza dura sempre 12 mesi (dal 2026-12-03 anche Remota e Ready, non più
-    // mensili): si imposta e si blocca la durata. Il nome resta `isSupportPackage` perché valeva solo per i Supporto.
-    const isSupportPackage = formValues.type === "assistance" && selectedPackage?.period === "contract";
+    const isCustomPackage = formValues.package === customPackageKey;
+    const selectedPackage = isCustomPackage
+        ? toCustomPackageDto(formValues.custom)
+        : (packages.find((item) => item.key === formValues.package) ?? null);
+    // Un pacchetto del listino dura sempre 12 mesi (dal 2026-12-03 anche Remota e Ready, non più
+    // mensili): si imposta e si blocca la durata. Il personalizzato no: la durata la sceglie l'utente.
+    // Il nome resta `isSupportPackage` perché valeva solo per i Supporto.
+    const isSupportPackage =
+        formValues.type === "assistance" && !isCustomPackage && selectedPackage?.period === "contract";
 
     const handlePackageChange = (key: AssistancePackage) =>
         handleChange({
@@ -286,6 +334,19 @@ const CreateContractDialog = ({
                 ? { termMonths: String(supportTermMonths) }
                 : {}),
         });
+
+    /** Cambia i campi del personalizzato e toglie l'errore di quello toccato. */
+    const handleCustomChange = (patch: Partial<CustomPackageFormState>, field?: ContractFormField) => {
+        setFormValues((prev) => ({ ...prev, custom: { ...prev.custom, ...patch } }));
+
+        if (field) {
+            setErrors((prev) => {
+                const next = { ...prev };
+                delete next[field];
+                return next;
+            });
+        }
+    };
 
     const searchCustomers = useCallback(async (query: string, signal: AbortSignal) => {
         const customers = await listCustomers({ pageSize: 8, search: query || undefined, signal });
@@ -559,7 +620,9 @@ const CreateContractDialog = ({
             className="gap-1"
             error={errors.package}
             description={
-                selectedPackage ? (
+                isCustomPackage ? (
+                    "Scegli tu ore, prezzo, priorità e interventi coperti; la durata è libera. Vale solo per questo contratto."
+                ) : selectedPackage ? (
                     <span className="grid gap-0.5">
                         <span>
                             {formatPackageHours(selectedPackage)} · {formatPackagePrice(selectedPackage)}
@@ -598,11 +661,121 @@ const CreateContractDialog = ({
                                 {item.name}
                             </SelectItem>
                         ))}
+                        <SelectItem value={customPackageKey}>Personalizzato</SelectItem>
                     </SelectContent>
                 </Select>
             )}
         </FormField>
     ) : null;
+
+    const customPackageFields =
+        isAssistance && isCustomPackage ? (
+            // Su desktop una griglia regolare di campi della stessa altezza (etichetta più un controllo su
+            // una riga): prezzo, ore e priorità sopra; interventi coperti e tipologia (larga) sotto.
+            <ContractFormSection
+                title="Pacchetto personalizzato"
+                className="sm:grid-cols-2 lg:grid-cols-3 [&>h3]:col-span-full"
+            >
+                <FormField id="customHours" label="Ore incluse" className="gap-1" error={errors.customHours}>
+                    {/* «Ore illimitate» accanto alla casella e non sotto: sotto la copriva il messaggio d'errore. */}
+                    <div className="flex items-center gap-3">
+                        <Input
+                            id="customHours"
+                            {...fieldErrorAria("customHours", errors.customHours)}
+                            className="min-w-0 flex-1"
+                            inputMode="numeric"
+                            value={formValues.custom.unlimitedHours ? "" : formValues.custom.hours}
+                            disabled={formValues.custom.unlimitedHours}
+                            placeholder={formValues.custom.unlimitedHours ? "Illimitate" : "Es. 30"}
+                            onChange={(event) => handleCustomChange({ hours: event.target.value }, "customHours")}
+                        />
+                        <label className="flex shrink-0 items-center gap-2 text-sm whitespace-nowrap">
+                            <Checkbox
+                                checked={formValues.custom.unlimitedHours}
+                                onCheckedChange={(checked) =>
+                                    handleCustomChange({ unlimitedHours: checked === true }, "customHours")
+                                }
+                            />
+                            Illimitate
+                        </label>
+                    </div>
+                </FormField>
+                <FormField
+                    id="customPrice"
+                    label="Prezzo (IVA esclusa)"
+                    className="gap-1"
+                    required
+                    error={errors.customPrice}
+                >
+                    <EuroInput
+                        id="customPrice"
+                        {...fieldErrorAria("customPrice", errors.customPrice)}
+                        value={formValues.custom.price}
+                        placeholder="0,00"
+                        onChange={(event) => handleCustomChange({ price: event.target.value }, "customPrice")}
+                    />
+                </FormField>
+                <FormField id="customPriority" label="Priorità d'intervento" className="gap-1">
+                    <Select
+                        value={formValues.custom.priority}
+                        onValueChange={(priority) => priority && handleCustomChange({ priority })}
+                    >
+                        <SelectTrigger id="customPriority" className="w-full">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {packagePriorityOptions.map((priority) => (
+                                <SelectItem key={priority} value={String(priority)}>
+                                    {formatPackagePriority(priority)}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </FormField>
+                <FormField
+                    id="customCoveredTypes"
+                    label="Interventi coperti"
+                    className="gap-1"
+                    required
+                    error={errors.customCoveredTypes}
+                >
+                    <Select
+                        value={coveredTypesOptionValue(formValues.custom.coveredTypes)}
+                        onValueChange={(value) => {
+                            const option = coveredTypesOptions.find((item) => item.value === value);
+
+                            if (option) {
+                                handleCustomChange({ coveredTypes: option.types }, "customCoveredTypes");
+                            }
+                        }}
+                    >
+                        <SelectTrigger
+                            id="customCoveredTypes"
+                            {...fieldErrorAria("customCoveredTypes", errors.customCoveredTypes)}
+                            className="w-full"
+                        >
+                            <SelectValue placeholder="Scegli gli interventi coperti" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {coveredTypesOptions.map((option) => (
+                                <SelectItem key={option.value} value={option.value}>
+                                    {option.label}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </FormField>
+                <FormField id="customTypology" label="Tipologia" className="gap-1 lg:col-span-2">
+                    <Input
+                        id="customTypology"
+                        value={formValues.custom.typology}
+                        maxLength={500}
+                        placeholder="Es. Teleassistenza e interventi in laboratorio"
+                        onChange={(event) => handleCustomChange({ typology: event.target.value })}
+                    />
+                </FormField>
+            </ContractFormSection>
+        ) : null;
 
     const startDateField = (
         <FormField id="startDate" label="Data inizio" className="gap-1" required error={errors.startDate}>
@@ -724,7 +897,7 @@ const CreateContractDialog = ({
                   {
                       label: "Pacchetto",
                       value: selectedPackage
-                          ? `${selectedPackage.name}, ${formatPackageHours(selectedPackage)}, ${formatPackagePrice(selectedPackage)}`
+                          ? `${selectedPackage.name}, ${formatPackageHours(selectedPackage, Number(formValues.termMonths))}, ${formatPackagePrice(selectedPackage)}`
                           : "-",
                   },
                   ...(selectedPackage
@@ -804,6 +977,7 @@ const CreateContractDialog = ({
                                 {step === 2 ? (
                                     <>
                                         {assistanceFields}
+                                        {customPackageFields}
                                         {noteField}
                                     </>
                                 ) : null}
@@ -837,6 +1011,11 @@ const CreateContractDialog = ({
                                         </div>
                                         {periodSummary}
                                     </ContractFormSection>
+                                    {/* Il pacchetto personalizzato ha sei campi: nella colonna stretta del
+                                        Pacchetto non ci stanno, quindi vanno su tutta la riga sotto le sezioni. */}
+                                    {customPackageFields ? (
+                                        <div className="grid sm:col-span-2 lg:col-span-3">{customPackageFields}</div>
+                                    ) : null}
                                 </div>
                                 {noteField}
                                 {draftHint}

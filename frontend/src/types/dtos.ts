@@ -163,9 +163,23 @@ export type ContractStatus = "draft" | "active" | "cancelled";
 /** Lo stato "reale": un contratto `active` oltre la fine è `expired`, calcolato dal server. */
 export type ContractEffectiveStatus = ContractStatus | "expired";
 
-/** Le chiavi del listino dei pacchetti di assistenza (il listino lo serve `GET /contracts/packages`). */
+/**
+ * Le chiavi dei pacchetti di assistenza: quelle del listino (lo serve `GET /contracts/packages`) e
+ * `custom`, il pacchetto personalizzato i cui dati li sceglie l'utente (card 95).
+ */
 export type AssistancePackage =
-    "remote_20" | "remote_40" | "ready_20" | "ready_40" | "ready_60" | "support_base" | "support_plus" | "firewall";
+    | "remote_20"
+    | "remote_40"
+    | "ready_20"
+    | "ready_40"
+    | "ready_60"
+    | "support_base"
+    | "support_plus"
+    | "firewall"
+    | "custom";
+
+/** I tipi di intervento che un pacchetto può coprire: la consegna di materiale non è assistenza. */
+export type CoverableInterventionType = "remote" | "customer_site" | "lab";
 
 /** `month`: le ore valgono per mese di calendario; `contract`: per tutta la durata (12 mesi). */
 export type AssistancePeriod = "month" | "contract";
@@ -187,6 +201,8 @@ export type ContractPackageDto = {
 /** Il pacchetto di un contratto: ore e prezzo sono la copia fatta alla scelta del pacchetto. */
 export type ContractAssistanceDto = Omit<ContractPackageDto, "key"> & {
     package: AssistancePackage;
+    /** I tipi di intervento che consumano le ore: dal listino, o scelti per il personalizzato. */
+    coveredInterventionTypes: CoverableInterventionType[];
 };
 
 /** Le ore di un contratto di assistenza: del mese corrente o, per il Supporto, di tutto il contratto. */

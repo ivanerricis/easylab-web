@@ -45,12 +45,12 @@ import {
     recheckAssistanceHours,
     resetAssistanceAlerts,
 } from "./assistanceHours";
-import { packageSnapshot, type AssistancePackage } from "./assistancePackages";
+import { getPackageInfo, packageSnapshot, resolvePackage, type CatalogPackage } from "./assistancePackages";
 
 type Contract = Awaited<ReturnType<typeof insertAssistanceContract>>;
 
 /** Il pacchetto con ore e prezzo del listino, come li copia la rotta. */
-const pack = (key: AssistancePackage) => ({ package: key, ...packageSnapshot(key) });
+const pack = (key: CatalogPackage) => ({ package: key, ...packageSnapshot(key) });
 
 /**
  * Un intervento collegato al contratto: completato e da remoto, di `hours` ore intere (fino a 23,
@@ -98,12 +98,25 @@ beforeEach(() => {
 
 describe("consumingInterventionTypes", () => {
     it("ogni pacchetto consuma i suoi tipi e la consegna di materiale mai", () => {
-        expect(consumingInterventionTypes("remote_20")).toEqual(["remote"]);
-        expect(consumingInterventionTypes("remote_40")).toEqual(["remote"]);
+        expect(consumingInterventionTypes(getPackageInfo("remote_20"))).toEqual(["remote"]);
+        expect(consumingInterventionTypes(getPackageInfo("remote_40"))).toEqual(["remote"]);
 
         for (const key of ["ready_20", "ready_40", "ready_60", "support_base", "support_plus"] as const) {
-            expect(consumingInterventionTypes(key)).toEqual(["remote", "customer_site", "lab"]);
+            expect(consumingInterventionTypes(getPackageInfo(key))).toEqual(["remote", "customer_site", "lab"]);
         }
+    });
+
+    it("il pacchetto personalizzato consuma i tipi scelti dall'utente", () => {
+        const custom = resolvePackage({
+            package: "custom",
+            includedHours: 10,
+            priceCents: 30000,
+            customPriority: 2,
+            customTypology: null,
+            customCoveredTypes: ["lab"],
+        });
+
+        expect(consumingInterventionTypes(custom)).toEqual(["lab"]);
     });
 });
 
@@ -511,13 +524,36 @@ describe("recheckAssistanceHours", () => {
 });
 
 describe("getContractHoursSummary", () => {
+    it("un pacchetto personalizzato conta solo i tipi scelti, sulle sue ore", async () => {
+        const contract = await createContract({
+            package: "custom",
+            includedHours: 10,
+            priceCents: 30000,
+            customPriority: 2,
+            customCoveredTypes: ["lab"],
+        });
+
+        await addIntervention(contract, { interventionDate: "2026-10-05", hours: 3, type: "lab" });
+        await addIntervention(contract, { interventionDate: "2026-10-06", hours: 5 });
+
+        const { hours } = await getContractHoursSummary(contract.id, resolvePackage(contract.assistance), "2026-10");
+
+        expect(hours).toEqual({
+            period: "contract",
+            month: null,
+            usedHours: 3,
+            includedHours: 10,
+            remainingHours: 7,
+        });
+    });
+
     it("un firewall conta le ore usate sul contratto e non ha ore rimaste: sono illimitate", async () => {
         const contract = await createContract(pack("firewall"));
 
         await addIntervention(contract, { interventionDate: "2026-09-10", hours: 3 });
         await addIntervention(contract, { interventionDate: "2026-10-10", hours: 4, type: "lab" });
 
-        const { hours } = await getContractHoursSummary(contract.id, "firewall", null, "2026-10");
+        const { hours } = await getContractHoursSummary(contract.id, getPackageInfo("firewall"), "2026-10");
 
         expect(hours).toEqual({
             period: "contract",
@@ -534,7 +570,7 @@ describe("getContractHoursSummary", () => {
         await addIntervention(contract, { interventionDate: "2026-09-10", hours: 3 });
         await addIntervention(contract, { interventionDate: "2026-10-10", hours: 4 });
 
-        const { hours, monthlyHours } = await getContractHoursSummary(contract.id, "ready_20", 20, "2026-10");
+        const { hours, monthlyHours } = await getContractHoursSummary(contract.id, getPackageInfo("ready_20"), "2026-10");
 
         expect(hours).toEqual({
             period: "contract",
@@ -557,7 +593,7 @@ describe("getContractHoursSummary", () => {
         await addIntervention(contract, { interventionDate: "2026-09-10", hours: 22 });
         await addIntervention(contract, { interventionDate: "2026-10-10", hours: 22 });
 
-        const { hours, monthlyHours } = await getContractHoursSummary(contract.id, "support_base", 80, "2026-10");
+        const { hours, monthlyHours } = await getContractHoursSummary(contract.id, getPackageInfo("support_base"), "2026-10");
 
         expect(hours).toEqual({
             period: "contract",

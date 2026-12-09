@@ -336,19 +336,22 @@ cls("assistance", "Assistance", C2, 1160, [
     "+ package: AssistancePackage [1]",
     "+ included_hours: int  {copia del listino; null = illimitate}",
     "+ price_cents: int [1]  {copia del listino, IVA esclusa}",
+    "+ custom_priority: int  {solo custom, 1-4}",
+    "+ custom_typology: text  {solo custom, facoltativa}",
+    "+ custom_covered_types: InterventionType[]",
     "+ created_at: datetime [1]",
     "+ updated_at: datetime",
     "+ /used_hours: decimal  {mese o contratto}",
     "+ /remaining_hours: decimal",
-], color=NEW)
-enum("asstype", "AssistancePackage", C1, 1540, ["remote_20", "remote_40", "ready_20", "ready_40", "ready_60", "support_base", "support_plus", "firewall"])
-cls("alert", "AssistanceHoursAlert", C2, 1410, [
+], color=NEW, new_rows=(5, 6, 7))
+enum("asstype", "AssistancePackage", C1, 1540, ["remote_20", "remote_40", "ready_20", "ready_40", "ready_60", "support_base", "support_plus", "firewall", "custom"])
+cls("alert", "AssistanceHoursAlert", C2, 1470, [
     "+ contract_id: int PK FK [1]",
     "+ month: date PK [1]",
     "+ kind: AlertKind PK [1]",
     "+ notified_at: datetime [1]",
 ], color=NEW)
-enum("alertkind", "AlertKind", C2, 1580, ["warning", "exhausted"])
+enum("alertkind", "AlertKind", C2, 1640, ["warning", "exhausted"])
 
 note_id = nid("n")
 note = (
@@ -362,12 +365,16 @@ note = (
     "• support_base → 80 h nei 12 mesi → 1.600 € → 2 → idem&lt;br&gt;"
     "• support_plus → 150 h nei 12 mesi → 2.500 € → 1 → idem&lt;br&gt;"
     "• firewall → ore illimitate → 150 € → 2 → idem&lt;br&gt;"
+    "• custom → «Personalizzato», una tantum: ore (o illimitate), prezzo,&lt;br&gt;"
+    "  priorità e interventi coperti scelti per il contratto, durata libera&lt;br&gt;"
+    "  (custom_priority e custom_covered_types obbligatori solo con custom,&lt;br&gt;"
+    "  custom_* NULL per gli altri: CHECK)&lt;br&gt;"
     "included_hours e price_cents sono una copia del listino, scritta dal&lt;br&gt;"
     "server alla creazione e a ogni cambio di pacchetto (nessun CHECK).&lt;br&gt;&lt;br&gt;"
     "&lt;b&gt;Ore usate&lt;/b&gt;&lt;br&gt;"
     "/used_hours = somma (end_time − start_time) degli interventi&lt;br&gt;"
     "&lt;i&gt;completed&lt;/i&gt; collegati e coperti dal pacchetto:&lt;br&gt;"
-    "• ogni pacchetto: su tutto il contratto (12 mesi)&lt;br&gt;"
+    "• ogni pacchetto: su tutto il contratto (12 mesi; custom: term_months)&lt;br&gt;"
     "• firewall: contate ma senza limite, nessun avviso&lt;br&gt;"
     "/remaining_hours = included_hours − used_hours (anche negativo)&lt;br&gt;&lt;br&gt;"
     "&lt;b&gt;Email al provider&lt;/b&gt;, una volta per periodo ciascuna&lt;br&gt;"
@@ -385,12 +392,12 @@ note = (
     " e uno dei suoi dispositivi (contract_device)}&lt;br&gt;"
     "{intervention.type compatibile con package}&lt;br&gt;"
     "{contratto active e start_date ≤ intervention_date &lt; end_date}&lt;br&gt;"
-    "{package support_*: term_months = 12}"
+    "{package di listino: term_months = 12}"
 )
 cells.append(
     f'<mxCell id="{note_id}" value="{note}" style="shape=note;whiteSpace=wrap;html=1;size=16;align=left;'
     f'verticalAlign=top;spacingLeft=8;spacingTop=4;fontSize=11;fillColor=#ffffff;strokeColor=#82b366;" vertex="1" parent="1">'
-    f'<mxGeometry x="{C3}" y="1160" width="420" height="500" as="geometry"/></mxCell>'
+    f'<mxGeometry x="{C3}" y="1160" width="420" height="560" as="geometry"/></mxCell>'
 )
 
 # --- Cassa (migration 0062): nel vuoto sotto Technician (sotto la linea Collaborator-User); CASCADE su report e intervention. Il legame con Report non ha una linea

@@ -19,6 +19,7 @@ import {
     contractStoredStatuses,
     contractTermMonthsRange,
     contractTypes,
+    customPackageLimits,
     signedContractMaxBytes,
 } from "../db/schema";
 import { getAppTimeZone, getLabConfig } from "../config/lab";
@@ -38,11 +39,13 @@ import {
 import {
     assistancePackageKeys,
     assistancePackages,
-    getPackageInfo,
-    isContractPeriodPackage,
+    hasFixedTerm,
+    isCatalogPackage,
     packageSnapshot,
+    resolvePackage,
     supportTermMonths,
     type AssistancePackage,
+    type AssistancePackageInfo,
 } from "../services/assistancePackages";
 import {
     formatBillingPeriod,
@@ -50,7 +53,6 @@ import {
     formatHours,
     formatIncludedHours,
     formatMonthLabel,
-    formatPackageName,
     formatPackagePrice,
     formatPriority,
 } from "../services/contractLabels";
@@ -124,8 +126,46 @@ const contractListQuerySchema = listQuerySchema.extend({
     providerId: z.coerce.number().int().positive().optional(),
 });
 
-// Solo la chiave: ore e prezzo li copia il server dal listino (`services/assistancePackages.ts`).
-const assistanceBodySchema = z.object({ package: z.enum(assistancePackageKeys) }).strict();
+/**
+ * I dati del pacchetto personalizzato (card 95): quello che per gli altri pacchetti dice il listino.
+ * `includedHours: null` = ore illimitate, come l'Assistenza Firewall.
+ */
+const customPackageSchema = z
+    .object({
+        includedHours: z.number().int().positive().max(100000).nullable(),
+        priceCents: z.number().int().positive().max(100_000_000),
+        priority: z.number().int().min(customPackageLimits.priorityMin).max(customPackageLimits.priorityMax),
+        typology: z.string().trim().max(customPackageLimits.typologyMax).nullable().optional(),
+        coveredInterventionTypes: z
+            .array(z.enum(["remote", "customer_site", "lab"]))
+            .min(1, "Scegli almeno un tipo di intervento coperto")
+            .refine((types) => new Set(types).size === types.length, { message: "Un tipo è indicato più volte" }),
+    })
+    .strict();
+
+// La chiave del pacchetto; ore e prezzo li copia il server dal listino (`services/assistancePackages.ts`),
+// tranne per il pacchetto personalizzato, che li porta in `custom`.
+const assistanceBodySchema = z
+    .object({ package: z.enum(assistancePackageKeys), custom: customPackageSchema.optional() })
+    .strict();
+
+const customPackageMissingMessage = "Indica i dati del pacchetto personalizzato";
+const customPackageOnlyMessage = "Solo il pacchetto personalizzato ha dati personalizzati";
+
+/** I valori della riga `assistance` per un pacchetto: snapshot del listino, o i dati personalizzati. */
+const assistanceValuesFor = (pack: AssistancePackage, custom: z.infer<typeof customPackageSchema> | undefined) =>
+    isCatalogPackage(pack)
+        ? { package: pack, ...packageSnapshot(pack) }
+        : custom
+          ? {
+                package: pack,
+                includedHours: custom.includedHours,
+                priceCents: custom.priceCents,
+                customPriority: custom.priority,
+                customTypology: custom.typology?.trim() || null,
+                customCoveredTypes: custom.coveredInterventionTypes,
+            }
+          : null;
 
 const monthsSchema = z.coerce.number().int().min(contractTermMonthsRange.min).max(contractTermMonthsRange.max);
 
@@ -200,40 +240,54 @@ const contractUpdateBodySchema = z
         message: "È necessario specificare almeno un campo",
     });
 
+/** Il pacchetto effettivo di una riga contratto, se è un'assistenza con tutti i dati (prezzo non nullo). */
+const assistanceOf = (contract: ContractRow): AssistancePackageInfo | null =>
+    contract.package && contract.priceCents !== null
+        ? resolvePackage({
+              package: contract.package,
+              includedHours: contract.includedHours,
+              priceCents: contract.priceCents,
+              customPriority: contract.customPriority,
+              customTypology: contract.customTypology,
+              customCoveredTypes: contract.customCoveredTypes,
+          })
+        : null;
+
 /**
  * Il JSON della API per un contratto. Parte dalla riga piatta delle query e la ripiega in
- * `assistance`, con nome, periodo, priorità e tipologia presi dal listino per chiave.
+ * `assistance`, con nome, periodo, priorità e tipologia del pacchetto effettivo (`resolvePackage`).
  */
-export const toContractDto = (
-    {
-        package: assistancePackage,
-        includedHours,
-        priceCents,
+export const toContractDto = (contract: ContractRow, devices: ContractDevice[]) => {
+    const info = assistanceOf(contract);
+    const {
+        package: _package,
+        includedHours: _includedHours,
+        priceCents: _priceCents,
+        customPriority: _customPriority,
+        customTypology: _customTypology,
+        customCoveredTypes: _customCoveredTypes,
         signedFileName,
         signedSizeBytes,
         signedUploadedAt,
         ...row
-    }: ContractRow,
-    devices: ContractDevice[]
-) => {
-    const info = assistancePackage ? getPackageInfo(assistancePackage) : null;
+    } = contract;
 
     return {
         ...row,
         customerName: row.customerName ?? "",
         devices,
-        assistance:
-            info && priceCents !== null
-                ? {
-                      package: info.key,
-                      name: info.name,
-                      includedHours,
-                      priceCents,
-                      period: info.period,
-                      priority: info.priority,
-                      typology: info.typology,
-                  }
-                : null,
+        assistance: info
+            ? {
+                  package: info.key,
+                  name: info.name,
+                  includedHours: info.includedHours,
+                  priceCents: info.priceCents,
+                  period: info.period,
+                  priority: info.priority,
+                  typology: info.typology,
+                  coveredInterventionTypes: info.coveredInterventionTypes,
+              }
+            : null,
         // Solo i dati del file: il PDF si scarica da `/:id/signed-contract`.
         signedContract:
             signedFileName !== null && signedSizeBytes !== null && signedUploadedAt !== null
@@ -246,12 +300,6 @@ export const toContractDto = (
 const areDevicesOfCustomer = async (customerId: number, deviceIds: number[]) =>
     deviceIds.length === 0 ||
     (await findCustomerDeviceIdsOfCustomer(customerId, deviceIds)).length === deviceIds.length;
-
-/** Il pacchetto di una riga contratto, se è un'assistenza con tutti i dati (ore e prezzo non nulli). */
-const assistanceOf = (contract: ContractRow) =>
-    contract.package && contract.priceCents !== null
-        ? { package: contract.package, includedHours: contract.includedHours, priceCents: contract.priceCents }
-        : null;
 
 contractsRouter.get("/", validate({ query: contractListQuerySchema }), async (req, res) => {
     const query = req.query as unknown as z.infer<typeof contractListQuerySchema>;
@@ -296,9 +344,9 @@ contractsRouter.get("/packages", (_req, res) => {
  */
 const buildPrintHours = (
     monthlyHours: { month: string; usedHours: number }[],
-    pack: { package: AssistancePackage; includedHours: number | null }
+    pack: AssistancePackageInfo
 ): ContractPrintData["monthlyHours"] => {
-    const perContract = isContractPeriodPackage(pack.package);
+    const perContract = pack.period === "contract";
     const cumulative = new Map<string, number>();
     let running = 0;
 
@@ -339,7 +387,7 @@ const loadContractPrintData = async (id: number): Promise<ContractPrintData | nu
         getCustomerById(contract.customerId),
         getProviderById(contract.providerId),
         pack
-            ? getContractHoursSummary(id, pack.package, pack.includedHours, currentMonthKey(timeZone))
+            ? getContractHoursSummary(id, pack, currentMonthKey(timeZone))
             : Promise.resolve(null),
         listDevicesOfContracts([id]),
     ]);
@@ -372,14 +420,14 @@ const loadContractPrintData = async (id: number): Promise<ContractPrintData | nu
         note: contract.note?.trim() || null,
         assistance: pack
             ? {
-                  period: getPackageInfo(pack.package).period,
-                  packageName: formatPackageName(pack.package),
-                  includedHoursLabel: formatIncludedHours(pack.includedHours, getPackageInfo(pack.package).period),
+                  period: pack.period,
+                  packageName: pack.name,
+                  includedHoursLabel: formatIncludedHours(pack.includedHours, pack.period, contract.termMonths),
                   unlimitedHours: pack.includedHours === null,
-                  priceLabel: formatPackagePrice(pack.priceCents, getPackageInfo(pack.package).period),
-                  priorityLabel: formatPriority(getPackageInfo(pack.package).priority),
-                  typology: getPackageInfo(pack.package).typology,
-                  coveredInterventionTypes: consumingInterventionTypes(pack.package).map(formatInterventionType),
+                  priceLabel: formatPackagePrice(pack.priceCents, pack.period),
+                  priorityLabel: formatPriority(pack.priority),
+                  typology: pack.typology,
+                  coveredInterventionTypes: consumingInterventionTypes(pack).map(formatInterventionType),
               }
             : null,
         monthlyHours:
@@ -578,7 +626,7 @@ contractsRouter.get("/:id", validate({ params: idParamsSchema }), async (req, re
     // solo per l'assistenza; il noleggio ha `hours: null` e nessuno storico.
     const pack = assistanceOf(contract);
     const hours = pack
-        ? await getContractHoursSummary(id, pack.package, pack.includedHours, currentMonthKey(timeZone))
+        ? await getContractHoursSummary(id, pack, currentMonthKey(timeZone))
         : { hours: null, monthlyHours: [] };
 
     const devicesByContract = await listDevicesOfContracts([id]);
@@ -593,9 +641,21 @@ contractsRouter.post(
     async (req, res) => {
         const { assistance, deviceIds, ...data } = req.body as z.infer<typeof contractCreateBodySchema>;
 
-        // Il Supporto dura sempre 12 mesi: l'unico vincolo fra pacchetto e durata.
-        if (assistance && isContractPeriodPackage(assistance.package) && data.termMonths !== supportTermMonths) {
+        // I pacchetti del listino durano sempre 12 mesi: l'unico vincolo fra pacchetto e durata.
+        if (assistance && hasFixedTerm(assistance.package) && data.termMonths !== supportTermMonths) {
             res.status(400).json({ message: supportTermMessage, field: "termMonths" });
+            return;
+        }
+
+        if (assistance && isCatalogPackage(assistance.package) && assistance.custom) {
+            res.status(400).json({ message: customPackageOnlyMessage, field: "package" });
+            return;
+        }
+
+        const assistanceValues = assistance ? assistanceValuesFor(assistance.package, assistance.custom) : undefined;
+
+        if (assistanceValues === null) {
+            res.status(400).json({ message: customPackageMissingMessage, field: "package" });
             return;
         }
 
@@ -608,8 +668,9 @@ contractsRouter.post(
         // specializzazione non è espressa in SQL, la garantisce questa chiamata.
         const created = await createContract(
             data,
-            // Ore e prezzo non arrivano dal client: le copia il server dal listino (snapshot).
-            assistance ? { package: assistance.package, ...packageSnapshot(assistance.package) } : undefined,
+            // Ore e prezzo non arrivano dal client: le copia il server dal listino (snapshot), tranne
+            // che per il pacchetto personalizzato.
+            assistanceValues,
             deviceIds
         );
         const [contract] = await getContractById(created.id, await getAppTimeZone());
@@ -687,16 +748,29 @@ contractsRouter.put(
         const resultingPackage = (assistance?.package ?? current.package) as AssistancePackage | null;
         const resultingTerm = data.termMonths ?? current.termMonths;
 
-        if (resultingPackage && isContractPeriodPackage(resultingPackage) && resultingTerm !== supportTermMonths) {
+        if (resultingPackage && hasFixedTerm(resultingPackage) && resultingTerm !== supportTermMonths) {
             res.status(400).json({ message: supportTermMessage, field: "termMonths" });
+            return;
+        }
+
+        if (assistance?.custom && resultingPackage && isCatalogPackage(resultingPackage)) {
+            res.status(400).json({ message: customPackageOnlyMessage, field: "package" });
             return;
         }
 
         // Cambiando pacchetto, ore e prezzo si copiano di nuovo dal listino (il client non li manda).
         // Lo stesso pacchetto ripetuto non cambia niente: non si riscrive lo snapshot di un firmato.
+        // Il personalizzato si riscrive ogni volta che arrivano i suoi dati (si possono correggere).
         const newPackage = assistance?.package;
-        const packageChanged = newPackage !== undefined && newPackage !== current.package;
-        const assistanceChanges = packageChanged ? { package: newPackage, ...packageSnapshot(newPackage) } : undefined;
+        const packageChanged =
+            (newPackage !== undefined && newPackage !== current.package) || assistance?.custom !== undefined;
+        const assistanceChanges =
+            packageChanged && resultingPackage ? assistanceValuesFor(resultingPackage, assistance?.custom) : undefined;
+
+        if (assistanceChanges === null) {
+            res.status(400).json({ message: customPackageMissingMessage, field: "package" });
+            return;
+        }
 
         // `type` è già uguale a quello attuale (controllo qui sopra): non si riscrive.
         const { type: _type, ...changes } = data;
@@ -709,7 +783,6 @@ contractsRouter.put(
         // lo spostamento della data di inizio di un Supporto cambia la chiave fissa dei suoi avvisi.
         const supportStartMoved =
             resultingPackage !== null &&
-            isContractPeriodPackage(resultingPackage) &&
             data.startDate !== undefined &&
             data.startDate !== current.startDate;
 

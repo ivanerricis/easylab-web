@@ -15,7 +15,7 @@ import { getContractById } from "../db/queries/contract";
 import { listContractDeviceIds } from "../db/queries/customerDevice";
 import { formatDeviceLine } from "../services/customerDeviceLabels";
 import { consumingInterventionTypes, recheckAssistanceHours } from "../services/assistanceHours";
-import type { AssistancePackage } from "../services/assistancePackages";
+import { resolvePackage, type AssistancePackageRow } from "../services/assistancePackages";
 import { sendEmail } from "../services/emailManager";
 import { consumeEmailSendSlot } from "../services/emailSendRateLimit";
 import { buildInterventionEmail } from "../services/interventionEmail";
@@ -338,8 +338,9 @@ type LinkableContract = {
     effectiveStatus: string;
     startDate: string;
     endDate: string;
-    package: string | null;
-};
+    package: AssistancePackageRow["package"] | null;
+    priceCents: number | null;
+} & Omit<AssistancePackageRow, "package" | "priceCents">;
 
 /**
  * Le regole per collegare un intervento a un contratto, sulla riga risultante. Il cliente è già
@@ -379,7 +380,9 @@ const validateContractLink = (
         return fail("La data dell'intervento non rientra nel periodo del contratto");
     }
 
-    if (!consumingInterventionTypes(contract.package as AssistancePackage).includes(row.type)) {
+    const pack = resolvePackage({ ...contract, package: contract.package, priceCents: contract.priceCents ?? 0 });
+
+    if (!consumingInterventionTypes(pack).includes(row.type)) {
         return fail("Questo tipo di intervento non consuma le ore del pacchetto del contratto selezionato");
     }
 

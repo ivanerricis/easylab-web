@@ -6,7 +6,6 @@ import {
     formatHours,
     formatIncludedHours,
     formatMonthLabel,
-    formatPackageName,
     formatPackagePrice,
     formatPriority,
 } from "./contractLabels";
@@ -30,15 +29,11 @@ describe("contractLabels", () => {
         expect(formatContractTerm(18)).toBe("18 mesi");
     });
 
-    it("scrive il nome del pacchetto dal listino", () => {
-        expect(formatPackageName("remote_20")).toBe("Assistenza Remota Pack 20");
-        expect(formatPackageName("ready_60")).toBe("Pronti Via 60");
-        expect(formatPackageName("support_plus")).toBe("Supporto Plus");
-    });
-
-    it("scrive le ore incluse al mese o in 12 mesi", () => {
+    it("scrive le ore incluse al mese o nella durata del contratto", () => {
         expect(formatIncludedHours(20, "month")).toBe("20 ore al mese");
         expect(formatIncludedHours(80, "contract")).toBe("80 ore in 12 mesi");
+        // Il pacchetto personalizzato può durare altri mesi.
+        expect(formatIncludedHours(30, "contract", 6)).toBe("30 ore in 6 mesi");
         // Senza monte ore (firewall): mai "0 ore".
         expect(formatIncludedHours(null, "contract")).toBe("ore illimitate");
     });

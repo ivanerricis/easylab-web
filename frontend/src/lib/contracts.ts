@@ -2,10 +2,12 @@ import { euroFormatter, formatDate } from "@/lib/utils";
 import type {
     AssistancePackage,
     AssistancePeriod,
+    ContractAssistanceDto,
     ContractDto,
     ContractEffectiveStatus,
     ContractStatus,
     ContractType,
+    CoverableInterventionType,
     InterventionType,
 } from "@/types/dtos";
 import type { StatusKey } from "@/lib/statusColors";
@@ -40,24 +42,42 @@ export const supportTermMonths = 12;
 /** Il pacchetto con cui parte un contratto di assistenza nuovo: il primo del listino. */
 export const defaultAssistancePackage: AssistancePackage = "remote_20";
 
-/**
- * I tipi di intervento che consumano le ore di un pacchetto (lo specchio del listino del backend,
- * che li riapplica): l'assistenza remota solo gli interventi da remoto, gli altri anche quelli dal
- * cliente e in laboratorio. La consegna di materiale non ne consuma mai: non è assistenza.
- */
-const consumedInterventionTypes: Record<AssistancePackage, readonly InterventionType[]> = {
-    remote_20: ["remote"],
-    remote_40: ["remote"],
-    ready_20: ["remote", "customer_site", "lab"],
-    ready_40: ["remote", "customer_site", "lab"],
-    ready_60: ["remote", "customer_site", "lab"],
-    support_base: ["remote", "customer_site", "lab"],
-    support_plus: ["remote", "customer_site", "lab"],
-    firewall: ["remote", "customer_site", "lab"],
-};
+/** La chiave del pacchetto personalizzato: non è nel listino, i suoi dati li sceglie l'utente. */
+export const customPackageKey = "custom" satisfies AssistancePackage;
 
-export const interventionTypesForAssistance = (pack: AssistancePackage): readonly InterventionType[] =>
-    consumedInterventionTypes[pack];
+/** Le priorità d'intervento che si possono dare al pacchetto personalizzato (1 = la più alta). */
+export const packagePriorityOptions = [1, 2, 3, 4] as const;
+
+/**
+ * Le combinazioni di interventi che il pacchetto personalizzato può coprire, per la select del
+ * modulo: tutte e sette quelle non vuote, la più comune (tutto) per prima. `value` è la chiave
+ * della voce, `types` quello che si salva.
+ */
+export const coveredTypesOptions: { value: string; label: string; types: CoverableInterventionType[] }[] = (
+    [
+        [["remote", "customer_site", "lab"], "Da remoto, dal cliente e in laboratorio"],
+        [["remote"], "Solo da remoto"],
+        [["remote", "customer_site"], "Da remoto e dal cliente"],
+        [["remote", "lab"], "Da remoto e in laboratorio"],
+        [["customer_site", "lab"], "Dal cliente e in laboratorio"],
+        [["customer_site"], "Solo dal cliente"],
+        [["lab"], "Solo in laboratorio"],
+    ] as const
+).map(([types, label]) => ({ value: types.join("+"), label, types: [...types] }));
+
+/** La voce della select per i tipi coperti salvati, in qualunque ordine arrivino. */
+export const coveredTypesOptionValue = (types: readonly CoverableInterventionType[]) =>
+    coveredTypesOptions.find(
+        (option) => option.types.length === types.length && option.types.every((type) => types.includes(type))
+    )?.value ?? "";
+
+/**
+ * I tipi di intervento che consumano le ore del pacchetto di un contratto: li dice il server, dal
+ * listino o dai dati del personalizzato. La consegna di materiale non ne consuma mai.
+ */
+export const interventionTypesForAssistance = (
+    assistance: Pick<ContractAssistanceDto, "coveredInterventionTypes">
+): readonly InterventionType[] => assistance.coveredInterventionTypes;
 
 export const formatContractType = (value: ContractType) =>
     contractTypeOptions.find((option) => option.value === value)?.label ?? value;
@@ -102,12 +122,16 @@ export const formatPackagePrice = ({ priceCents, period }: Pick<PackageTerms, "p
 
 /**
  * Le ore incluse con il loro periodo: "20 ore al mese", "80 ore in 12 mesi"; "ore illimitate" per il
- * pacchetto senza monte ore (`null`, il firewall), mai "0 ore".
+ * pacchetto senza monte ore (`null`, il firewall), mai "0 ore". `termMonths` è la durata del
+ * contratto: 12 per il listino, libera per il pacchetto personalizzato.
  */
-export const formatPackageHours = ({ includedHours, period }: Pick<PackageTerms, "includedHours" | "period">) =>
+export const formatPackageHours = (
+    { includedHours, period }: Pick<PackageTerms, "includedHours" | "period">,
+    termMonths: number = supportTermMonths
+) =>
     includedHours === null
         ? "ore illimitate"
-        : `${formatHourNumber(includedHours)} ore ${period === "month" ? "al mese" : `in ${supportTermMonths} mesi`}`;
+        : `${formatHourNumber(includedHours)} ore ${period === "month" ? "al mese" : `in ${termMonths} mesi`}`;
 
 /** La priorità d'intervento: la 1 è la più alta ("1 (massima)"), le altre solo il numero. */
 export const formatPackagePriority = (priority: number) => (priority === 1 ? "1 (massima)" : String(priority));
@@ -173,7 +197,7 @@ export const isContractLinkable = (
     date !== "" &&
     contract.startDate <= date &&
     date < contract.endDate &&
-    interventionTypesForAssistance(contract.assistance.package).includes(type);
+    interventionTypesForAssistance(contract.assistance).includes(type);
 
 /**
  * `keepContractId`: il contratto già collegato a un intervento in modifica. Se nel frattempo è
@@ -208,8 +232,7 @@ export const explainNoLinkableContract = (
     }
 
     const consuming = contracts.filter(
-        (contract) =>
-            contract.assistance != null && interventionTypesForAssistance(contract.assistance.package).includes(type)
+        (contract) => contract.assistance != null && interventionTypesForAssistance(contract.assistance).includes(type)
     );
 
     if (consuming.length === 0) {

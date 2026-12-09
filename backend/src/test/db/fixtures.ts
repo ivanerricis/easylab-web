@@ -213,7 +213,7 @@ export const insertContract = async (values: Partial<NewContract> = {}) => {
 /** Un contratto di assistenza con la sua riga, come li crea la rotta: predefinito Pronti Via 20 (20 ore, 500,00 euro). */
 export const insertAssistanceContract = async (
     values: Partial<NewContract> = {},
-    assistance: Partial<Pick<NewAssistance, "package" | "includedHours" | "priceCents">> = {}
+    assistance: Partial<Omit<NewAssistance, "contractId" | "contractType">> = {}
 ) => {
     const contract = await insertContract({ ...values, type: "assistance" });
     const [assistanceRow] = await db

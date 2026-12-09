@@ -477,7 +477,8 @@ describe("CreateContractDialog", () => {
 
         await userEvent.click(screen.getByRole("combobox", { name: "Pacchetto" }));
         expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(
-            packagesList.map((item) => item.name)
+            // In fondo al listino, il pacchetto personalizzato (card 95).
+            [...packagesList.map((item) => item.name), "Personalizzato"]
         );
         await userEvent.click(screen.getByRole("option", { name: "Supporto Plus" }));
 
@@ -727,6 +728,7 @@ describe("CreateContractDialog", () => {
                 period: "contract",
                 priority: 3,
                 typology: hardwareTypology,
+                coveredInterventionTypes: ["remote", "customer_site", "lab"],
             },
             signedContract: null,
             createdAt: "2026-06-01T00:00:00.000Z",

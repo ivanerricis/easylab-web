@@ -134,6 +134,7 @@ beforeEach(() => {
                     period: "month",
                     priority: 4,
                     typology: "Teleassistenza, solo software",
+                    coveredInterventionTypes: ["remote"],
                 },
                 createdAt: "2026-06-01T10:00:00.000Z",
                 updatedAt: null,

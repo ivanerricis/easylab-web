@@ -77,6 +77,7 @@ const remote20: ContractAssistanceDto = {
     period: "month",
     priority: 4,
     typology: "Teleassistenza, solo software",
+    coveredInterventionTypes: ["remote"],
 };
 
 const supportBase: ContractAssistanceDto = {
@@ -87,6 +88,7 @@ const supportBase: ContractAssistanceDto = {
     period: "contract",
     priority: 2,
     typology: "Teleassistenza, on site e in laboratorio: hardware, software, formazione",
+    coveredInterventionTypes: ["remote", "customer_site", "lab"],
 };
 
 const firewall: ContractAssistanceDto = {
@@ -97,6 +99,7 @@ const firewall: ContractAssistanceDto = {
     period: "contract",
     priority: 2,
     typology: "Assistenza firewall: teleassistenza, on site e in laboratorio",
+    coveredInterventionTypes: ["remote", "customer_site", "lab"],
 };
 
 const contract = (overrides: Partial<ContractDto> = {}): ContractDto => ({

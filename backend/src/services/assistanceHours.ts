@@ -10,7 +10,7 @@ import {
 } from "../db/queries/assistanceHours";
 import type { AssistanceAlertKind, InterventionType } from "../db/schema";
 import { getLabConfig } from "../config/lab";
-import { getPackageInfo, type AssistancePackage, type AssistancePeriod } from "./assistancePackages";
+import { resolvePackage, type AssistancePackageInfo, type AssistancePeriod } from "./assistancePackages";
 import { formatHourNumber, formatMonthLabel } from "./contractLabels";
 import { isEmailConfigured, sendEmail } from "./emailManager";
 import { recordNotification } from "./notificationManager";
@@ -27,8 +27,8 @@ import { recordNotification } from "./notificationManager";
  * Quali tipi di intervento consuma un pacchetto (dal listino): da qui dipendono sia il conteggio
  * sia la validazione del collegamento. La consegna di materiale non consuma mai.
  */
-export const consumingInterventionTypes = (pack: AssistancePackage): readonly InterventionType[] =>
-    getPackageInfo(pack).coveredInterventionTypes;
+export const consumingInterventionTypes = (pack: AssistancePackageInfo): readonly InterventionType[] =>
+    pack.coveredInterventionTypes;
 
 export type MonthlyHours = { month: string; usedHours: number };
 
@@ -43,7 +43,7 @@ export const getMonthlyHours = async (contractId: number, currentMonth: string):
         return [];
     }
 
-    const months = await sumUsedHoursByMonth(contractId, consumingInterventionTypes(assistance.package));
+    const months = await sumUsedHoursByMonth(contractId, consumingInterventionTypes(resolvePackage(assistance)));
 
     if (!months.some((entry) => entry.month === currentMonth)) {
         months.push({ month: currentMonth, usedHours: 0 });
@@ -78,17 +78,19 @@ const buildAlertContent = (input: {
     /** I nomi dei dispositivi coperti dal contratto: vuoto se il contratto non ne ha. */
     deviceNames: string[];
     contractId: number;
-    package: AssistancePackage;
+    package: AssistancePackageInfo;
+    /** La durata del contratto, per «in 12 mesi»: il pacchetto personalizzato può averne un'altra. */
+    termMonths: number;
     month: string;
     usedHours: number;
     includedHours: number;
 }): AlertContent => {
-    const { name, period } = getPackageInfo(input.package);
+    const { name, period } = input.package;
     const perContract = period === "contract";
     const monthLabel = formatMonthLabel(input.month);
     const used = formatHourNumber(input.usedHours);
     const included = formatHourNumber(input.includedHours);
-    const pack = `${name} da ${included} ore ${perContract ? "in 12 mesi" : "al mese"}`;
+    const pack = `${name} da ${included} ore ${perContract ? `in ${input.termMonths} mesi` : "al mese"}`;
     const exhausted = input.kind === "exhausted";
     const devices = input.deviceNames.join(", ");
     // Il Supporto conta sull'intero contratto: niente mese nei testi.
@@ -134,7 +136,8 @@ const buildAlertContent = (input: {
 const notifyThreshold = async (input: {
     kind: AssistanceAlertKind;
     contractId: number;
-    package: AssistancePackage;
+    package: AssistancePackageInfo;
+    termMonths: number;
     month: string;
     usedHours: number;
     includedHours: number;
@@ -211,8 +214,9 @@ export const checkAssistanceThresholds = async (contractId: number, requestedMon
         return;
     }
 
-    const types = consumingInterventionTypes(assistance.package);
-    const perContract = getPackageInfo(assistance.package).period === "contract";
+    const pack = resolvePackage(assistance);
+    const types = consumingInterventionTypes(pack);
+    const perContract = pack.period === "contract";
     const month = perContract ? assistance.startDate.slice(0, 7) : requestedMonth;
     const usedHours = perContract
         ? await sumUsedHoursTotal(contractId, types)
@@ -244,7 +248,8 @@ export const checkAssistanceThresholds = async (contractId: number, requestedMon
         await notifyThreshold({
             kind: toNotify,
             contractId,
-            package: assistance.package,
+            package: pack,
+            termMonths: assistance.termMonths,
             month,
             usedHours,
             includedHours,
@@ -311,11 +316,10 @@ export type ContractHours = {
  */
 export const getContractHoursSummary = async (
     contractId: number,
-    pack: AssistancePackage,
-    includedHours: number | null,
+    pack: AssistancePackageInfo,
     currentMonth: string
 ) => {
-    const { period } = getPackageInfo(pack);
+    const { period, includedHours } = pack;
     const monthlyHours = await getMonthlyHours(contractId, currentMonth);
     const usedHours =
         period === "contract"

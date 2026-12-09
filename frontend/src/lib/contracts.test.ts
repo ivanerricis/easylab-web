@@ -32,6 +32,7 @@ const remote20: ContractAssistanceDto = {
     period: "month",
     priority: 4,
     typology: "Teleassistenza, solo software",
+    coveredInterventionTypes: ["remote"],
 };
 
 const supportBase: ContractAssistanceDto = {
@@ -42,6 +43,7 @@ const supportBase: ContractAssistanceDto = {
     period: "contract",
     priority: 2,
     typology: "Teleassistenza, on site e in laboratorio: hardware, software, formazione",
+    coveredInterventionTypes: ["remote", "customer_site", "lab"],
 };
 
 const contract = (overrides: Partial<ContractDto> = {}): ContractDto => ({
@@ -67,23 +69,9 @@ const contract = (overrides: Partial<ContractDto> = {}): ContractDto => ({
 });
 
 describe("pacchetti", () => {
-    it("dice quali tipi di intervento consuma ogni pacchetto", () => {
-        expect(interventionTypesForAssistance("remote_20")).toEqual(["remote"]);
-        expect(interventionTypesForAssistance("remote_40")).toEqual(["remote"]);
-        for (const key of ["ready_20", "ready_40", "ready_60", "support_base", "support_plus", "firewall"] as const) {
-            expect(interventionTypesForAssistance(key)).toEqual(["remote", "customer_site", "lab"]);
-        }
-        for (const key of [
-            "remote_20",
-            "remote_40",
-            "ready_20",
-            "ready_40",
-            "ready_60",
-            "support_base",
-            "support_plus",
-        ] as const) {
-            expect(interventionTypesForAssistance(key)).not.toContain("material_delivery");
-        }
+    it("i tipi di intervento che consumano le ore sono quelli del pacchetto, anche personalizzato", () => {
+        expect(interventionTypesForAssistance(remote20)).toEqual(["remote"]);
+        expect(interventionTypesForAssistance({ coveredInterventionTypes: ["lab"] })).toEqual(["lab"]);
     });
 });
 
@@ -266,6 +254,62 @@ describe("modulo del contratto", () => {
         expect(validateContractForm({ ...filled, termMonths: "6" })).toEqual({});
         // Il noleggio non ha pacchetto: la durata è libera.
         expect(validateContractForm({ ...filled, type: "rental", termMonths: "6" }, support)).toEqual({});
+    });
+
+    it("il pacchetto personalizzato vuole ore (o illimitate), prezzo e almeno un tipo coperto", () => {
+        const custom = { ...filled, package: "custom" as const };
+
+        expect(validateContractForm(custom)).toEqual({
+            customHours: "Indica le ore (un numero intero) o scegli Illimitate",
+            customPrice: "Indica il prezzo",
+        });
+        expect(
+            validateContractForm({
+                ...custom,
+                custom: { ...custom.custom, unlimitedHours: true, price: "12,5x", coveredTypes: [] },
+            })
+        ).toEqual({
+            customPrice: "Importo non valido",
+            customCoveredTypes: "Scegli almeno un tipo di intervento coperto",
+        });
+        // Durata libera: nessun errore sui 6 mesi.
+        expect(
+            validateContractForm({
+                ...custom,
+                termMonths: "6",
+                custom: { ...custom.custom, hours: "30", price: "900,50" },
+            })
+        ).toEqual({});
+    });
+
+    it("manda i dati del personalizzato, in centesimi, con ore null se illimitate", () => {
+        const values = toContractSubmitValues(
+            {
+                ...filled,
+                package: "custom",
+                custom: {
+                    hours: "",
+                    unlimitedHours: true,
+                    price: "900,50",
+                    priority: "2",
+                    typology: "",
+                    coveredTypes: ["lab"],
+                },
+            },
+            3,
+            8
+        );
+
+        expect(values.assistance).toEqual({
+            package: "custom",
+            custom: {
+                includedHours: null,
+                priceCents: 90050,
+                priority: 2,
+                typology: null,
+                coveredInterventionTypes: ["lab"],
+            },
+        });
     });
 
     it("costruisce i corpi di creazione e modifica", () => {

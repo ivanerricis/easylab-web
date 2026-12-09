@@ -439,8 +439,14 @@ export const assistancePackageKeys = [
     "support_base",
     "support_plus",
     "firewall",
+    // Pacchetto personalizzato (card 95): nome, ore, prezzo, durata, priorità, tipologia e
+    // interventi coperti li sceglie l'utente e stanno sulla riga `assistance`, non nel listino.
+    "custom",
 ] as const;
 export type AssistancePackage = (typeof assistancePackageKeys)[number];
+
+/** Limiti dei campi del pacchetto personalizzato, ripetuti dai CHECK e dalla validazione della rotta. */
+export const customPackageLimits = { typologyMax: 500, priorityMin: 1, priorityMax: 4 } as const;
 
 export type AssistanceAlertKind = "warning" | "exhausted";
 
@@ -686,6 +692,15 @@ export const assistanceTable = pgTable(
          */
         includedHours: integer("included_hours"),
         priceCents: integer("price_cents").notNull(),
+        /**
+         * Solo per il pacchetto `custom` (e obbligatori lì, tranne la tipologia; CHECK
+         * `assistance_custom_check`): quello che per gli altri pacchetti dice il listino. È una tantum,
+         * sta solo su questo contratto, e non ha un nome: si chiama sempre «Personalizzato». La durata è `contract.term_months`, libera.
+         * Gli interventi coperti sono valori di `interventionTypes`, senza la consegna di materiale.
+         */
+        customPriority: integer("custom_priority"),
+        customTypology: varchar("custom_typology", { length: 500 }),
+        customCoveredTypes: varchar("custom_covered_types", { length: 20 }).array().$type<InterventionType[]>(),
         ...timestamps,
     },
     (table) => [
@@ -697,7 +712,18 @@ export const assistanceTable = pgTable(
         check("assistance_contract_type_check", sql`${table.contractType} = 'assistance'`),
         check(
             "assistance_package_check",
-            sql`${table.package} IN ('remote_20', 'remote_40', 'ready_20', 'ready_40', 'ready_60', 'support_base', 'support_plus', 'firewall')`
+            sql`${table.package} IN ('remote_20', 'remote_40', 'ready_20', 'ready_40', 'ready_60', 'support_base', 'support_plus', 'firewall', 'custom')`
+        ),
+        // I dati personalizzati ci sono se e solo se il pacchetto è `custom`; la tipologia è facoltativa.
+        // Nessun nome: il pacchetto personalizzato si chiama sempre «Personalizzato».
+        check(
+            "assistance_custom_check",
+            sql`(${table.package} = 'custom' AND ${table.customPriority} IS NOT NULL AND ${table.customCoveredTypes} IS NOT NULL
+                AND ${table.customPriority} BETWEEN 1 AND 4
+                AND cardinality(${table.customCoveredTypes}) > 0
+                AND ${table.customCoveredTypes} <@ ARRAY['remote', 'customer_site', 'lab']::varchar[])
+            OR (${table.package} <> 'custom' AND ${table.customPriority} IS NULL
+                AND ${table.customTypology} IS NULL AND ${table.customCoveredTypes} IS NULL)`
         ),
         check("assistance_included_hours_check", sql`${table.includedHours} IS NULL OR ${table.includedHours} > 0`),
         check("assistance_price_cents_check", sql`${table.priceCents} > 0`),

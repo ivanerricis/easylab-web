@@ -185,8 +185,12 @@ const customersRouter = createCrudRouter({
                                   package: contract.package,
                                   includedHours: contract.includedHours,
                                   priceCents: contract.priceCents,
+                                  customPriority: contract.customPriority,
+                                  customTypology: contract.customTypology,
+                                  customCoveredTypes: contract.customCoveredTypes,
                               }
                             : null,
+                    termMonths: contract.termMonths,
                     startDateLabel: formatDayLabel(contract.startDate),
                     endDateLabel: formatDayLabel(contract.endDate),
                 })),

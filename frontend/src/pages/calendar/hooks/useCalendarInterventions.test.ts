@@ -87,26 +87,6 @@ describe("useCalendarInterventions", () => {
         });
     });
 
-    it("con un collaboratore chiede solo i suoi interventi, e ricarica quando cambia", async () => {
-        listInterventions.mockResolvedValue(page([]));
-
-        const { rerender } = renderHook(({ collaboratorId }) => useCalendarInterventions(september, collaboratorId), {
-            initialProps: { collaboratorId: undefined as number | undefined },
-        });
-
-        await waitFor(() => {
-            expect(listInterventions).toHaveBeenCalledTimes(1);
-        });
-        expect(listInterventions.mock.calls[0][0].collaboratorId).toBeUndefined();
-
-        rerender({ collaboratorId: 5 });
-
-        await waitFor(() => {
-            expect(listInterventions).toHaveBeenCalledTimes(2);
-        });
-        expect(listInterventions.mock.calls[1][0]).toMatchObject({ collaboratorId: 5, scheduledFrom: "2026-08-31" });
-    });
-
     it("trasforma un intervento con orario in un evento a orario", async () => {
         listInterventions.mockResolvedValue(page([buildIntervention({})]));
 

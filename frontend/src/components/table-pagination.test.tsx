@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import TablePagination from "./table-pagination";
@@ -178,5 +178,51 @@ describe("TablePagination", () => {
 
         // Il valore arriva come numero, non come la stringa del select.
         expect(onPageSizeChange).toHaveBeenCalledWith(50);
+    });
+});
+
+describe("TablePagination: torna in cima con «Tutte» (card 96)", () => {
+    const renderList = (pageSize: number) => {
+        render(
+            <div>
+                <div data-testid="list">
+                    <div data-slot="table-container" data-testid="scroller" />
+                </div>
+                <TablePagination
+                    currentPage={1}
+                    totalPages={1}
+                    totalItems={3000}
+                    pageSize={pageSize}
+                    onPageChange={() => {}}
+                />
+            </div>
+        );
+
+        return screen.getByTestId("scroller");
+    };
+
+    const scrollTo = (element: HTMLElement, top: number) => {
+        element.scrollTop = top;
+        fireEvent.scroll(element);
+    };
+
+    it("compare dopo aver sceso la lista e la riporta in cima", async () => {
+        const scroller = renderList(5000);
+        expect(screen.queryByRole("button", { name: "Torna in cima alla lista" })).not.toBeInTheDocument();
+
+        scrollTo(scroller, 1200);
+        await userEvent.click(await screen.findByRole("button", { name: "Torna in cima alla lista" }));
+
+        // Risale a fotogrammi (animazione propria), quindi non subito ma entro mezzo secondo.
+        expect(scroller.scrollTop).toBeGreaterThan(0);
+        await waitFor(() => expect(scroller.scrollTop).toBe(0), { timeout: 2000 });
+    });
+
+    it("con le pagine normali non c'è", () => {
+        const scroller = renderList(50);
+
+        scrollTo(scroller, 1200);
+
+        expect(screen.queryByRole("button", { name: "Torna in cima alla lista" })).not.toBeInTheDocument();
     });
 });

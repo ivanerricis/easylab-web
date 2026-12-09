@@ -14,8 +14,9 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { PHONE_LIST_BREAKPOINT } from "@/hooks/usePhoneLoadMore";
 import { Button } from "@/components/ui/button";
 import { scrollListToTop } from "@/lib/listScroll";
+import ScrollToTopButton from "@/components/scroll-to-top-button";
 import { useCallback, useRef, useState } from "react";
-import type { TableRowsPerPageKey } from "@/lib/theme";
+import { allTableRowsPageSize, type TableRowsPerPageKey } from "@/lib/theme";
 
 /**
  * Sotto questa larghezza conteggio, pagine e righe-per-pagina non hanno spazio per stare
@@ -123,10 +124,11 @@ const TablePagination = ({
 
     // La lista sta sempre subito prima di questo controllo, nello stesso contenitore: è la
     // forma di tutte le pagine con una tabella. Vedi `scrollListToTop`.
+    const getList = useCallback(() => (wrapperRef.current ?? rootRef.current)?.previousElementSibling, []);
     const changePage = (page: number) => {
         onPageChange(page);
 
-        const list = (wrapperRef.current ?? rootRef.current)?.previousElementSibling;
+        const list = getList();
         if (list) {
             scrollListToTop(list);
         }
@@ -271,12 +273,21 @@ const TablePagination = ({
         </div>
     );
 
+    // Con «Tutte» non ci sono pagine da sfogliare e la lista può essere lunghissima (card 96).
+    const scrollToTop = pageSize >= allTableRowsPageSize ? <ScrollToTopButton getList={getList} /> : null;
+
     if (!legend) {
-        return controls;
+        return (
+            <>
+                {controls}
+                {scrollToTop}
+            </>
+        );
     }
 
     return (
         <div ref={wrapperRef} className="grid gap-2">
+            {scrollToTop}
             {/* Solo dove c'è la tabella: le schede su telefono (`sm:hidden`) dicono il significato
             nel badge, e la legenda lì occupava due righe del fondo fisso. */}
             <StatusLegend items={legend} className="max-sm:hidden" />

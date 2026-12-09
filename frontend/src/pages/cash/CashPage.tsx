@@ -292,11 +292,7 @@ const CashPage = () => {
 
             <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <RefreshButton onRefresh={reloadAll} isRefreshing={isLoading} />
-                <SearchInput
-                    value={searchText}
-                    onValueChange={setSearchText}
-                    placeholder="Cerca movimento..."
-                />
+                <SearchInput value={searchText} onValueChange={setSearchText} placeholder="Cerca movimento..." />
                 <DateRangeFilter
                     dateFrom={dateFrom}
                     onDateFromChange={(value) =>

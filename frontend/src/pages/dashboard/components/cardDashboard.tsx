@@ -40,7 +40,16 @@ export const dashboardCardIconClassName =
     "col-start-2 row-start-2 size-4 shrink-0 sm:row-start-1 sm:size-5 sm:@max-[80rem]:size-4";
 export const dashboardCardValueClassName = "row-start-2 text-lg font-bold sm:text-2xl sm:@max-[80rem]:text-xl";
 
-const CardDashboard = ({ text, mobileText, icon: Icon, number, iconColor, numberColor, isLoading = false, onClick }: Props) => {
+const CardDashboard = ({
+    text,
+    mobileText,
+    icon: Icon,
+    number,
+    iconColor,
+    numberColor,
+    isLoading = false,
+    onClick,
+}: Props) => {
     const isInteractive = onClick != null;
 
     return (

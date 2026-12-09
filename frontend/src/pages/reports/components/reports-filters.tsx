@@ -78,7 +78,7 @@ const ReportsFilters = ({
         // stringe per farci spazio — qui la sua larghezza dipende solo dal refresh accanto,
         // uguale su ogni pagina a elenco a prescindere da quanti filtri ha. Su mobile i filtri
         // veri e propri stanno dietro il pulsante "Filtri" (vedi `MobileFiltersSheet`).
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-1.5">
             <div className="flex items-center gap-2 sm:contents">
                 <RefreshButton onRefresh={onRefresh} isRefreshing={isRefreshing} />
                 <SearchInput value={searchText} onValueChange={onSearchTextChange} placeholder="Cerca report..." />
@@ -109,7 +109,7 @@ const ReportsFilters = ({
                         "Colonne" finiva da solo su una seconda riga, a sinistra. `flex-[1_0_auto]`
                         e non `flex-1`: con base zero il gruppo si farebbe stringere sulla prima
                         riga invece di andare a capo intero. */}
-                    <div className="flex flex-[1_0_auto] items-center gap-3">
+                    <div className="flex flex-[1_0_auto] items-center gap-1.5">
                         <DateRangeFilter
                             dateFrom={dateFrom}
                             onDateFromChange={onDateFromChange}

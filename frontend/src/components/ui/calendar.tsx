@@ -1,8 +1,9 @@
 import * as React from "react";
-import { DayPicker, getDefaultClassNames, type DayButton, type Locale } from "react-day-picker";
+import { DayPicker, getDefaultClassNames, type DayButton, type DropdownProps, type Locale } from "react-day-picker";
 
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon } from "lucide-react";
 
 function Calendar({
@@ -58,7 +59,9 @@ function Calendar({
                     defaultClassNames.month_caption
                 ),
                 dropdowns: cn(
-                    "flex h-(--cell-size) w-full items-center justify-center gap-1.5 text-sm font-medium",
+                    // `relative z-10`: la barra delle frecce (`nav`) è assoluta e larga tutta la riga,
+                    // e senza questo si prendeva i clic diretti ai menu di mese e anno.
+                    "relative z-10 flex h-(--cell-size) w-full items-center justify-center gap-1.5 text-sm font-medium",
                     defaultClassNames.dropdowns
                 ),
                 dropdown_root: cn("relative rounded-(--cell-radius)", defaultClassNames.dropdown_root),
@@ -120,6 +123,7 @@ function Calendar({
                     return <ChevronDownIcon className={cn("size-4", className)} {...props} />;
                 },
                 DayButton: ({ ...props }) => <CalendarDayButton locale={locale} {...props} />,
+                Dropdown: CalendarDropdown,
                 WeekNumber: ({ children, ...props }) => {
                     return (
                         <td {...props}>
@@ -133,6 +137,39 @@ function Calendar({
             }}
             {...props}
         />
+    );
+}
+
+/**
+ * Menu di mese e anno (`captionLayout="dropdown"`) con il `Select` dell'app, lo stesso dei
+ * filtri: quello di serie di react-day-picker è un `<select>` nativo, e l'elenco che apriva
+ * era quello grigio del sistema operativo, fuori dallo stile del resto.
+ */
+function CalendarDropdown({ options, value, onChange, disabled, "aria-label": ariaLabel }: DropdownProps) {
+    return (
+        <Select
+            value={value === undefined ? undefined : String(value)}
+            disabled={disabled}
+            onValueChange={(next) =>
+                // react-day-picker legge solo `target.value` dall'evento del suo `<select>`.
+                onChange?.({ target: { value: next } } as React.ChangeEvent<HTMLSelectElement>)
+            }
+        >
+            <SelectTrigger
+                size="sm"
+                aria-label={ariaLabel}
+                className="h-7 gap-1 border-0 bg-transparent px-2 text-sm font-medium shadow-none hover:bg-accent data-[size=sm]:h-7 dark:bg-transparent"
+            >
+                <SelectValue />
+            </SelectTrigger>
+            <SelectContent position="popper" className="max-h-64 min-w-20">
+                {options?.map((option) => (
+                    <SelectItem key={option.value} value={String(option.value)} disabled={option.disabled}>
+                        {option.label}
+                    </SelectItem>
+                ))}
+            </SelectContent>
+        </Select>
     );
 }
 

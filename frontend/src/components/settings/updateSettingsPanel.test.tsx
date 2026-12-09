@@ -94,8 +94,8 @@ describe("UpdateSettingsPanel", () => {
     it("mostra versione installata e aggiornamento disponibile", async () => {
         await renderPanel();
 
-        expect(screen.getByText("v1.0.0")).toBeInTheDocument();
-        expect(screen.getByText("Sì (v1.1.0)")).toBeInTheDocument();
+        expect(screen.getByText("È disponibile la v1.1.0")).toBeInTheDocument();
+        expect(screen.getByText(/Installata: v1\.0\.0/)).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Aggiorna adesso" })).toBeEnabled();
     });
 
@@ -104,8 +104,8 @@ describe("UpdateSettingsPanel", () => {
         api.getUpdateStatus.mockResolvedValue({ ...status, currentVersion: null, remoteVersion: null });
         await renderPanel();
 
-        expect(screen.getByText("abc1234")).toBeInTheDocument();
-        expect(screen.getByText("Sì (def5678)")).toBeInTheDocument();
+        expect(screen.getByText("È disponibile la def5678")).toBeInTheDocument();
+        expect(screen.getByText(/Installata: abc1234/)).toBeInTheDocument();
     });
 
     it("senza aggiornamenti non lascia avviare l'aggiornamento", async () => {

@@ -138,6 +138,9 @@ export const searchSettings = <TEntry extends SettingsSearchEntry>(
     });
 };
 
+/** Mandato alla voce cercata appena la si trova, per chi la tiene chiusa finché non serve. */
+export const settingsRevealEvent = "settings:reveal";
+
 /**
  * Porta alla voce cercata, una volta che la sezione è comparsa: le sezioni si caricano con `lazy`,
  * quindi l'ancora si aspetta per qualche istante invece di cercarla una volta sola. Lo scorrimento
@@ -153,6 +156,8 @@ export const revealSettingsAnchor = (anchor: string) => {
 
         if (element) {
             window.clearInterval(timer);
+            // Una voce chiusa di serie (il Ripristino del backup) si apre da sé: vedi `settingsRevealEvent`.
+            element.dispatchEvent(new CustomEvent(settingsRevealEvent));
             element.scrollIntoView?.({ block: "start" });
             window.setTimeout(() => document.getElementById(anchor)?.scrollIntoView?.({ block: "start" }), 400);
             element.animate?.([{ boxShadow: "0 0 0 3px var(--ring)" }, { boxShadow: "0 0 0 3px transparent" }], {

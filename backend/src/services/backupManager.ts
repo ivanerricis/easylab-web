@@ -14,6 +14,7 @@ import { assertNoOperationInProgress, beginDump, endDump, isDumpInProgress } fro
 import { createBackupArchive } from "./backupProcess";
 import { pruneOldSmbBackups, uploadDumpToSmb, type SmbConnectionConfig } from "./backupSmb";
 import {
+    recordRun,
     loadState,
     moveNextRunToNewTimeZone,
     persistState,
@@ -168,6 +169,10 @@ const notifyAutoBackupFailure = async (
 /** Le fasi di un dump, nell'ordine: le mostra la finestra di avanzamento (vedi `backupRun.ts`). */
 export type BackupPhase = "export" | "archive" | "smb" | "cleanup";
 
+// Dopo il tentativo sul NAS `smbLastStatus` è già quello di questa esecuzione.
+const smbStatusOf = (state: { smbLastStatus: "idle" | "success" | "failed" }) =>
+    state.smbLastStatus === "idle" ? null : state.smbLastStatus;
+
 export const runBackupNow = async (origin: "manual" | "auto", onPhase?: (phase: BackupPhase) => void) => {
     const state = await loadState();
 
@@ -251,6 +256,15 @@ export const runBackupNow = async (origin: "manual" | "auto", onPhase?: (phase: 
         onPhase?.("cleanup");
         await pruneOldBackups(getConfiguredOutputDir(), state.maxBackupsToKeep);
 
+        // Dopo la pulizia e non prima: se questa fallisce, il catch registra l'esecuzione come
+        // fallita, e un successo già registrato avrebbe lasciato due voci per un backup solo.
+        recordRun(state, {
+            at: now.toISOString(),
+            status: "success",
+            origin,
+            nas: state.smbEnabled && state.smbPasswordEncrypted ? smbStatusOf(state) : null,
+        });
+
         setNextRunIfNeeded(state, now);
         await persistState(state);
 
@@ -264,6 +278,7 @@ export const runBackupNow = async (origin: "manual" | "auto", onPhase?: (phase: 
         state.lastRunStatus = "failed";
         state.lastRunOrigin = origin;
         state.lastError = message;
+        recordRun(state, { at: now.toISOString(), status: "failed", origin, nas: null });
         setNextRunIfNeeded(state, now);
         await persistState(state);
 

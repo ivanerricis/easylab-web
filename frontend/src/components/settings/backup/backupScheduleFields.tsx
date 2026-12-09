@@ -1,13 +1,10 @@
 import { Link } from "react-router-dom";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import TimeField from "@/components/time-field";
 import FormField, { FieldError } from "@/components/form-field";
 import DetailItem, { DetailGrid } from "@/components/detail-item";
-import { SettingsField, SettingsFieldRow, SettingsGroup } from "@/components/settings/settingsUi";
+import { SettingsField, SettingsFieldRow, SettingsGroup, SettingsSwitchRow } from "@/components/settings/settingsUi";
 import { fieldErrorAria, fieldProps } from "@/lib/formField";
-import { cn } from "@/lib/utils";
 import type { BackupPanel } from "./useBackupPanel";
 
 const BackupScheduleFields = ({ panel }: { panel: BackupPanel }) => {
@@ -15,19 +12,12 @@ const BackupScheduleFields = ({ panel }: { panel: BackupPanel }) => {
 
     return (
         <SettingsGroup id="search-backup-schedule" title="Pianificazione">
-            {/* `items-start` e `leading-snug` sulle caselle, come nel dialogo di ripristino: su un
-                telefono le etichette vanno a capo, e con `leading-none` le righe si toccavano e la
-                casella finiva a metà testo. */}
-            <div className="flex items-start gap-3">
-                <Checkbox
-                    id="autoEnabled"
-                    checked={formValues.autoEnabled}
-                    onCheckedChange={(checked) => changeFormValues({ autoEnabled: Boolean(checked) })}
-                />
-                <Label htmlFor="autoEnabled" className="cursor-pointer leading-snug">
-                    Esegui dump in automatico
-                </Label>
-            </div>
+            <SettingsSwitchRow
+                id="autoEnabled"
+                label="Backup automatico"
+                checked={formValues.autoEnabled}
+                onCheckedChange={(autoEnabled) => changeFormValues({ autoEnabled })}
+            />
 
             {formValues.autoEnabled ? (
                 <>
@@ -108,24 +98,14 @@ const BackupScheduleFields = ({ panel }: { panel: BackupPanel }) => {
                         se era stato salvato acceso e poi l'invio email è stato disattivato, la casella
                         restava spuntata e bloccata, e il salvataggio rifiutato per un errore che non
                         si poteva correggere. Spenta, si blocca. */}
-                    <div className="flex items-start gap-3">
-                        <Checkbox
-                            id="notifyEmailOnFailure"
-                            {...fieldErrorAria("notifyEmailOnFailure", errors.notifyEmailOnFailure)}
-                            checked={formValues.notifyEmailOnFailure}
-                            disabled={!emailConfigured && !formValues.notifyEmailOnFailure}
-                            onCheckedChange={(checked) => changeFormValues({ notifyEmailOnFailure: Boolean(checked) })}
-                        />
-                        <Label
-                            htmlFor="notifyEmailOnFailure"
-                            className={cn(
-                                "cursor-pointer leading-snug",
-                                !emailConfigured && !formValues.notifyEmailOnFailure && "text-muted-foreground"
-                            )}
-                        >
-                            Invia una email se il backup automatico non va a buon fine
-                        </Label>
-                    </div>
+                    <SettingsSwitchRow
+                        id="notifyEmailOnFailure"
+                        {...fieldErrorAria("notifyEmailOnFailure", errors.notifyEmailOnFailure)}
+                        label="Email se il backup automatico non riesce"
+                        checked={formValues.notifyEmailOnFailure}
+                        disabled={!emailConfigured && !formValues.notifyEmailOnFailure}
+                        onCheckedChange={(notifyEmailOnFailure) => changeFormValues({ notifyEmailOnFailure })}
+                    />
                     <FieldError id="notifyEmailOnFailure" error={errors.notifyEmailOnFailure} />
                     <p className="text-xs text-muted-foreground">
                         {emailConfigured ? (

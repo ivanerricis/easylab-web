@@ -123,6 +123,7 @@ const makeState = (overrides: Partial<BackupSettingsState> = {}): BackupSettings
     lastRestoreStatus: "idle",
     lastRestoreError: null,
     lastRestoreFileName: null,
+    runHistory: [],
     ...overrides,
 });
 

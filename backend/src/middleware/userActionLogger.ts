@@ -48,6 +48,7 @@ const actionLabelRules: { method: string; match: string | RegExp; label: string 
     // proprio il tipo di scarico che vale la pena tracciare.
     { method: "GET", match: "/api/reports/export.csv", label: "esportazione CSV report" },
     { method: "GET", match: "/api/interventions/export.csv", label: "esportazione CSV interventi" },
+    { method: "GET", match: "/api/cash/print", label: "stampa resoconto cassa" },
     { method: "GET", match: "/api/customers/export.csv", label: "esportazione CSV clienti" },
     {
         method: "GET",

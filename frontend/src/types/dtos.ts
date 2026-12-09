@@ -262,3 +262,38 @@ export type PurchaseItemDto = {
     createdAt: string;
     updatedAt: string | null;
 };
+
+export type CashMovementKind = "report" | "intervention" | "deposit" | "withdrawal";
+
+/**
+ * Un movimento della cassa dei contanti. Report e interventi pagati in contanti entrano da soli
+ * (`reportId` / `interventionId` valorizzati, `reason` vuota); aggiunte e prelievi sono manuali, con
+ * una motivazione obbligatoria. `balance` è il saldo dopo questo movimento, calcolato dal server su
+ * tutti i movimenti: resta giusto anche quando la lista è filtrata.
+ */
+export type CashMovementDto = {
+    id: number;
+    kind: CashMovementKind;
+    /** In euro, sempre positivo: il verso lo dà `kind`. */
+    amount: number;
+    occurredAt: string;
+    reason: string | null;
+    reportId: number | null;
+    interventionId: number | null;
+    customer: string | null;
+    description: string | null;
+    createdBy: string | null;
+    balance: number;
+    createdAt: string;
+    updatedAt: string | null;
+};
+
+export type CashSummaryTotalDto = { amount: number; count: number };
+
+export type CashSummaryDto = {
+    /** I contanti presenti oggi, dopo tutti i movimenti. */
+    balance: number;
+    openingBalance: number;
+    closingBalance: number;
+    totals: Record<CashMovementKind, CashSummaryTotalDto>;
+};

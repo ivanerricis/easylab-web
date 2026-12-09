@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-09 — Pagina Cassa: incassi in contanti, aggiunte e prelievi](changelog/2026-12.md#2026-12-09-pagina-cassa-incassi-in-contanti-aggiunte-e-prelievi)
 - [2026-12-09 — Schede Backup e Aggiornamenti rifatte, con lo storico dei backup](changelog/2026-12.md#2026-12-09-schede-backup-e-aggiornamenti-rifatte-con-lo-storico-dei-backup)
 - [2026-12-09 — Un solo calendario per tutte le date, filtri su una riga](changelog/2026-12.md#2026-12-09-un-solo-calendario-per-tutte-le-date-filtri-su-una-riga)
 - [2026-12-07 — Finestre di avanzamento per aggiornamento, backup e ripristino](changelog/2026-12.md#2026-12-07-finestre-di-avanzamento-per-aggiornamento-backup-e-ripristino)

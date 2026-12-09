@@ -297,7 +297,9 @@ reportsRouter.post("/", auditAs("creato report"), validate({ body: reportCreateB
     // Postgres sia questa sia la PUT qui sotto: vedi il commento su `reportCreateBodySchema`.
     const createdReport = await createReport(
         { ...report, paymentMethod, price, toInvoice: report.toInvoice ?? false },
-        technician
+        technician,
+        // `req.user` c'è sempre: la rotta sta dietro `requireAuth` (app.ts). Serve alla cassa.
+        req.user!.id
     );
 
     setAuditSubject(res, describeSubject(createdReport[0].id));
@@ -339,7 +341,7 @@ reportsRouter.put(
         // vede al momento dell'UPDATE, e il CHECK di riga della migration 0035_report_domain_checks
         // la rifiuta da solo se viola una delle due regole. `errorHandler.ts` traduce la violazione
         // nello stesso messaggio italiano che questa rotta dava prima a mano.
-        const updatedReport = await updateReportById(id, report, technician);
+        const updatedReport = await updateReportById(id, report, technician, req.user!.id);
 
         if (updatedReport.length === 0) {
             res.status(404).json({ message: "Report non trovato" });

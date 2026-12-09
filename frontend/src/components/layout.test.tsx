@@ -77,6 +77,7 @@ describe("MainSidebar", () => {
         renderSidebar("/dashboard");
 
         expect(screen.getByRole("link", { name: "Clienti" })).toHaveAttribute("href", "/clients");
+        expect(screen.getByRole("link", { name: "Cassa" })).toHaveAttribute("href", "/cash");
         expect(screen.getByRole("link", { name: "Da acquistare" })).toHaveAttribute("href", "/purchases");
         expect(screen.getByRole("link", { name: "Impostazioni" })).toHaveAttribute("href", "/settings");
 
@@ -87,15 +88,21 @@ describe("MainSidebar", () => {
         });
     });
 
-    it("«Da acquistare» sta subito sopra «Documentazione», in fondo alla barra", () => {
+    it("«Cassa» e «Da acquistare» stanno sopra «Documentazione», in fondo alla barra", () => {
         renderSidebar("/dashboard");
 
         const footerLinks = screen
             .getAllByRole("link")
             .map((link) => link.textContent)
-            .slice(-3);
+            .slice(-4);
 
-        expect(footerLinks).toEqual(["Da acquistare", "Documentazione", "Impostazioni"]);
+        expect(footerLinks).toEqual(["Cassa", "Da acquistare", "Documentazione", "Impostazioni"]);
+    });
+
+    it("evidenzia «Cassa» quando è la pagina aperta", () => {
+        renderSidebar("/cash");
+
+        expect(currentLinks().map((link) => link.textContent)).toEqual(["Cassa"]);
     });
 
     it("evidenzia «Da acquistare» quando è la pagina aperta", () => {

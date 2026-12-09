@@ -11,6 +11,8 @@ type PrintRangeDialogProps = {
     description?: string;
     /** Campi in più prima dell'intervallo di date, es. la scelta di cosa stampare. */
     extraFields?: ReactNode;
+    /** Le date con cui il dialogo si apre (di serie vuote): la Cassa parte dal periodo che si sta guardando. */
+    initialRange?: { dateFrom?: string; dateTo?: string };
     onConfirm: (range: { dateFrom?: string; dateTo?: string }) => void;
 };
 
@@ -20,6 +22,7 @@ const PrintRangeDialog = ({
     title,
     description = "Specifica un intervallo di date oppure lascia i campi vuoti per stampare tutto lo storico.",
     extraFields,
+    initialRange,
     onConfirm,
 }: PrintRangeDialogProps) => {
     const [dateFrom, setDateFrom] = useState("");
@@ -32,8 +35,8 @@ const PrintRangeDialog = ({
     if (open !== wasOpen) {
         setWasOpen(open);
         if (open) {
-            setDateFrom("");
-            setDateTo("");
+            setDateFrom(initialRange?.dateFrom ?? "");
+            setDateTo(initialRange?.dateTo ?? "");
             setConfirmingAll(false);
         }
     }

@@ -246,9 +246,9 @@ cls("intervention", "Intervention", C2, 490, [
     "+ contract_id: int FK",
     "+ customer_device_id: int FK",
 ], new_rows=(6, 7, 8, 9, 18, 19))
-enum("inttype", "InterventionType", C3, 490, ["material_delivery", "customer_site", "remote", "lab"])
-enum("intstatus", "InterventionStatus", C3, 660, ["scheduled", "completed"])
-enum("intsettle", "InterventionSettlement", C3, 780, ["{NULL = aperto, sse status = scheduled}", "paid  {payment_method <> non_paid}", "to_invoice", "invoiced  {sse invoice_number e invoice_date}", "not_due  {payment_method = non_paid}", "contract  {sse contract_id; non_paid}"])
+enum("inttype", "InterventionType", C3, 530, ["material_delivery", "customer_site", "remote", "lab"])
+enum("intstatus", "InterventionStatus", C3, 700, ["scheduled", "completed"])
+enum("intsettle", "InterventionSettlement", C3, 820, ["{NULL = aperto, sse status = scheduled}", "paid  {payment_method <> non_paid}", "to_invoice", "invoiced  {sse invoice_number e invoice_date}", "not_due  {payment_method = non_paid}", "contract  {sse contract_id; non_paid}"])
 
 # --- Contratti (nuovo) ---
 cls("provider", "Provider", C0, 800, [
@@ -393,6 +393,22 @@ cells.append(
     f'<mxGeometry x="{C3}" y="1160" width="420" height="500" as="geometry"/></mxCell>'
 )
 
+# --- Cassa (migration 0062): nel vuoto sotto Technician (sotto la linea Collaborator-User); CASCADE su report e intervention. Il legame con Report non ha una linea
+# (non si può tirare senza incroci): sta nella riga report_id. ---
+cls("cash", "CashMovement", C3, 270, [
+    "+ id: int PK",
+    "+ kind: CashMovementKind [1]",
+    "+ amount_cents: int [1]  {> 0; il segno lo dà il tipo}",
+    "+ occurred_at: datetime [1]",
+    "+ reason: text  {solo aggiunta e prelievo, non vuota}",
+    "+ report_id: int FK UQ  {→ Report}",
+    "+ intervention_id: int FK UQ  {→ Intervention}",
+    "+ created_by_user_id: int FK  {→ User, SET NULL}",
+    "+ created_at: datetime [1]",
+    "+ updated_at: datetime",
+], color=NEW, new_rows=tuple(range(10)))
+enum("cashkind", "CashMovementKind", C4, 760, ["report  {report_id; chiuso in contanti}", "intervention  {intervention_id; pagato in contanti}", "deposit  {aggiunta manuale}", "withdrawal  {prelievo manuale}"])
+
 # --- Autenticazione e sistema ---
 cls("user", "User", C4, 40, [
     "+ id: int PK",
@@ -485,6 +501,8 @@ edge("user", "right", "session", "left", 100, "1", "0..*", style=COMPOSITION)
 edge("user", "right", "userdevice", "left", 290, "1", "0..*", style=COMPOSITION)
 edge("user", "bottom", "recovery", "top", mid("user"), "1", "0..*", style=COMPOSITION)
 edge("collaborator", "right", "user", "left", 260, "0..1", "0..*")
+# Dal lato destro di Intervention al lato sinistro di CashMovement, con un piccolo scarto nel corridoio.
+edge("intervention", "right", "cash", "left", 520, "0..1", "0..1", tgt_at=440)
 
 # ================= Legenda =================
 legend = [("Tabella esistente", EXISTING), ("Nuovo (contratti)", NEW), ("Enumerazione", ENUM), ("Autenticazione / sistema", AUTH)]

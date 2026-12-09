@@ -19,8 +19,8 @@ Per chiudere un report serve il **Collaboratore**: aprilo con **Modifica**, sceg
 **Non riesco a segnare «Contanti» o «Carta».**
 Il **prezzo** deve essere maggiore di zero. Scrivi il **Prezzo interno** e riprova.
 
-**Non riesco a mettere «Completato» a un intervento.**
-Servono la descrizione di cosa è stato fatto (**Assistenza effettuata** o i materiali consegnati) e, per gli interventi in sede o da remoto, **Ora inizio** e **Ora fine**.
+**Non riesco a chiudere un intervento (Pagato, Da fatturare, Fatturato…).**
+Servono la descrizione di cosa è stato fatto (**Assistenza effettuata** o i materiali consegnati) e, per gli interventi in sede, in laboratorio o da remoto, **Ora inizio** e **Ora fine**. Un intervento **Aperto** si salva anche senza.
 
 **Ho sbagliato cliente in un report.**
 Il cliente di un report già creato non si può cambiare. Elimina il report e creane uno nuovo con il cliente giusto.
@@ -30,6 +30,17 @@ L'eliminazione non si annulla. Se serve davvero recuperare dei dati, l'amministr
 
 **Non posso eliminare un cliente, un collaboratore, un dispositivo o un difetto.**
 È ancora collegato a dei report o interventi. Elimina o sistema prima quelli, oppure lascia l'elemento dov'è.
+
+## Cassa
+
+**Un report pagato in contanti non compare in Cassa.**
+Entra solo quando il report è **chiuso** e il pagamento è **Contanti**. Gli interventi entrano quando sono **Pagati** in contanti: **Da fatturare** e **Fatturato** no. I report chiusi in contanti **prima** dell'arrivo della Cassa non sono stati inseriti: la cassa è partita da un'aggiunta con i contanti di quel giorno. Vedi [Cassa](cassa.md).
+
+**Non riesco a salvare un prelievo.**
+Controlla che la **Motivazione** sia scritta, che l'importo sia maggiore di zero e che in cassa ci siano abbastanza contanti: il prelievo non può portare il saldo sotto zero. Se hai scritto `#` e un numero nella motivazione, quel report deve esistere.
+
+**Devo correggere un incasso della Cassa.**
+Le righe di report e interventi si correggono dal report o dall'intervento (prezzo, pagamento, stato): la cassa le segue da sola. Solo le aggiunte e i prelievi si modificano dalla Cassa.
 
 ## Email e stampe
 
@@ -57,7 +68,10 @@ Premi il pulsante con le due frecce (**ricarica**) a sinistra della ricerca. Se 
 Sono le [scorciatoie a un tasto](muoversi.md#le-scorciatoie-da-tastiera). Non scattano mentre scrivi in un campo, ma puoi spegnerle in Impostazioni → Tema.
 
 **Vorrei l'app più scura o con un altro colore.**
-Impostazioni → Tema.
+Impostazioni → Tema. La scelta resta sul tuo account e ti segue su ogni dispositivo.
+
+**Non trovo «I miei interventi».**
+Compare solo se l'amministratore ha collegato il tuo account a un collaboratore (Impostazioni → Utenti), ed è nell'elenco degli **Interventi**, non nel calendario della dashboard.
 
 ## Non trovi la risposta?
 

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import CustomAccentPanel from "@/components/settings/customAccentPanel";
 import StatusColorsCard from "@/components/settings/statusColorsCard";
 import SegmentedControl from "@/components/segmented-control";
 import { SettingsCard, SettingsSection } from "@/components/settings/settingsUi";
@@ -15,8 +16,11 @@ import {
     applyPreference,
     cornerRadiusPresets,
     fontSizes,
+    getStoredCustomAccent,
     getStoredKeyboardShortcutsEnabled,
     getStoredPreference,
+    motionOptions,
+    setStoredCustomAccent,
     setStoredKeyboardShortcutsEnabled,
     setStoredPreference,
     tableDensities,
@@ -24,6 +28,7 @@ import {
     themeAccentPresets,
     type AppearancePreferenceName,
 } from "@/lib/theme";
+import { analyzeAccent, isAccentHex } from "@/lib/colorContrast";
 import { cn, modifierKey } from "@/lib/utils";
 
 // Le righe d'anteprima riusano la legenda dei colori degli interventi (`lib/statusLegends.ts`)
@@ -82,6 +87,7 @@ const ThemeSettingsSection = () => {
         rowIntensity: getStoredPreference("rowIntensity") ?? "default",
         density: getStoredPreference("density") ?? "default",
         fontSize: getStoredPreference("fontSize") ?? "default",
+        motion: getStoredPreference("motion") ?? "default",
         radius: getStoredPreference("radius") ?? "default",
     }));
     const [shortcutsEnabled, setShortcutsEnabled] = useState(getStoredKeyboardShortcutsEnabled);
@@ -96,6 +102,23 @@ const ThemeSettingsSection = () => {
         applyPreference(name, value);
     };
 
+    // Parte dal colore personalizzato già salvato, o da quello della preimpostazione che si lascia
+    // se regge la verifica del contrasto: così il passaggio a "Personalizzato" non cambia l'aspetto.
+    const handleSelectCustomAccent = () => {
+        const fromPreset = themeAccentPresets.find((preset) => preset.key === selected.accent)?.primary.toLowerCase();
+        const start =
+            getStoredCustomAccent() ??
+            (isAccentHex(fromPreset) && analyzeAccent(fromPreset).ok ? fromPreset : "#2a75b9");
+
+        setStoredCustomAccent(start);
+        handleSelect("accent", "custom");
+    };
+
+    const handleCustomAccentChange = (hex: string) => {
+        setStoredCustomAccent(hex);
+        applyPreference("accent", "custom");
+    };
+
     const handleToggleShortcuts = (enabled: boolean) => {
         setShortcutsEnabled(enabled);
         setStoredKeyboardShortcutsEnabled(enabled);
@@ -105,10 +128,12 @@ const ThemeSettingsSection = () => {
     // personalizzazioni d'aspetto qui sotto.
     const handleResetDefaults = () => {
         handleSelect("accent", "default");
+        setStoredCustomAccent(null);
         handleSelect("radius", "default");
         handleSelect("rowIntensity", "default");
         handleSelect("density", "default");
         handleSelect("fontSize", "default");
+        handleSelect("motion", "default");
         toast.success("Aspetto ripristinato ai valori predefiniti");
     };
 
@@ -121,7 +146,7 @@ const ThemeSettingsSection = () => {
                 della card che azzera, e la descrizione dice che la modalità resta com'è. */}
             <SettingsCard
                 title="Aspetto"
-                description="Valgono solo per questo browser. «Ripristina predefiniti» non cambia la modalità chiara o scura."
+                description="Seguono il tuo account su ogni dispositivo. «Ripristina predefiniti» non cambia la modalità chiara o scura."
                 action={
                     <Button type="button" variant="outline" onClick={handleResetDefaults}>
                         <RotateCcw className="size-4" />
@@ -149,7 +174,7 @@ const ThemeSettingsSection = () => {
                         <SettingRow
                             id="search-accent"
                             label="Colore principale"
-                            description={`${selectedAccent?.label ?? "Predefinito"}: pulsanti, barra laterale e accenti.`}
+                            description={`${selected.accent === "custom" ? "Personalizzato" : (selectedAccent?.label ?? "Predefinito")}: pulsanti, barra laterale e accenti.`}
                         >
                             <div role="radiogroup" aria-label="Colore principale" className="flex flex-wrap gap-1.5">
                                 {themeAccentPresets.map((preset) => {
@@ -183,8 +208,40 @@ const ThemeSettingsSection = () => {
                                         </button>
                                     );
                                 })}
+                                <button
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={selected.accent === "custom"}
+                                    aria-label="Personalizzato"
+                                    title="Personalizzato - scegli un colore a piacere, con verifica del contrasto"
+                                    onClick={handleSelectCustomAccent}
+                                    className={cn(
+                                        "flex size-7 cursor-pointer items-center justify-center rounded-full ring-offset-2 ring-offset-card transition-shadow outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                        selected.accent === "custom"
+                                            ? "ring-2 ring-foreground"
+                                            : "hover:ring-2 hover:ring-foreground/40"
+                                    )}
+                                    style={{
+                                        background:
+                                            "conic-gradient(#ef4444, #f59e0b, #22c55e, #06b6d4, #6366f1, #d946ef, #ef4444)",
+                                    }}
+                                >
+                                    {selected.accent === "custom" ? (
+                                        <Check
+                                            aria-hidden="true"
+                                            className="size-4 text-white drop-shadow"
+                                            strokeWidth={3}
+                                        />
+                                    ) : null}
+                                </button>
                             </div>
                         </SettingRow>
+                        {selected.accent === "custom" ? (
+                            <CustomAccentPanel
+                                initialHex={getStoredCustomAccent() ?? "#2a75b9"}
+                                onChange={handleCustomAccentChange}
+                            />
+                        ) : null}
                         <SettingRow
                             id="search-radius"
                             label="Angoli"
@@ -211,6 +268,23 @@ const ThemeSettingsSection = () => {
                                 value={selected.fontSize}
                                 options={toSegmentOptions(fontSizes)}
                                 onChange={(value) => handleSelect("fontSize", value)}
+                            />
+                        </SettingRow>
+                        <SettingRow
+                            id="search-motion"
+                            label="Animazioni"
+                            description={
+                                motionOptions.find((option) => option.key === selected.motion)?.description ??
+                                "Transizioni e animazioni dell'interfaccia."
+                            }
+                        >
+                            <SegmentedControl
+                                id="theme-motion"
+                                aria-label="Animazioni"
+                                className={segmentClasses}
+                                value={selected.motion}
+                                options={toSegmentOptions(motionOptions)}
+                                onChange={(value) => handleSelect("motion", value)}
                             />
                         </SettingRow>
                     </div>

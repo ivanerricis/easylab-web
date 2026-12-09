@@ -1,6 +1,10 @@
 # Impostazioni
 
-Le **Impostazioni** (in fondo al menu a sinistra) sono divise in tre gruppi: **Preferenze**, **Laboratorio** e **Dati e sistema**. A sinistra scegli la sezione, a destra vedi cosa contiene. Sul telefono la scelta è un menu a tendina in cima alla pagina.
+Le **Impostazioni** (in fondo al menu a sinistra) sono divise in tre gruppi: **Preferenze**, **Laboratorio** e **Dati e sistema**. A sinistra scegli la sezione, a destra vedi cosa contiene. Sul telefono la scelta è un elenco: tocchi una sezione per aprirla e il tasto indietro ti riporta all'elenco.
+
+- La casella **Cerca…** in cima al menu trova una singola impostazione per nome o per parola chiave (per esempio «smtp», «nas», «password») e ti porta direttamente alla sezione giusta. Se un'impostazione è dentro un riquadro chiuso, come il Ripristino dei backup, il riquadro si apre da solo.
+- Accanto ad alcune sezioni compare una piccola **etichetta di stato**, così non devi aprirle per sapere se c'è qualcosa da fare: **Backup** mostra «Fallito» se l'ultimo backup non è riuscito, **Sistema** mostra «Disco N%» se un disco sta per riempirsi, **Aggiornamenti** mostra la versione nuova disponibile.
+- Nelle sezioni che si salvano con un pulsante (**Azienda**, **Email**, **Backup**) appena cambi qualcosa compare in basso la barra **Modifiche non salvate**, con **Annulla** e **Salva**. Se cambi sezione con modifiche in sospeso l'app te lo chiede.
 
 Non tutti vedono tutto:
 
@@ -16,13 +20,33 @@ L'amministratore è l'account creato per primo, quello con il bollino **admin** 
 
 ## Tema
 
-Scegli **Modalità** (chiaro, scuro, oppure come il sistema), **Colore principale** (Predefinito, Oceano, Bosco, Oliva, Ambra, Mattone, Rosa, Viola o Grafite), **Raggio degli angoli** (squadrato, normale, arrotondato) e altri dettagli grafici. Qui puoi anche spegnere le [scorciatoie a un tasto](muoversi.md#le-scorciatoie-da-tastiera). Le scelte sono **personali** e ti seguono su ogni computer e telefono da cui entri con il tuo account: tema, colori, larghezza, ordine e colonne nascoste delle tabelle, vista del calendario e gruppi aperti nella barra laterale. Quando entri da un dispositivo nuovo ritrovi le stesse impostazioni.
+La card **Aspetto** ha due gruppi di scelte, una per riga.
+
+**Generale**
+
+- **Modalità**: **Chiaro**, **Scuro** oppure **Sistema** (come il computer o il telefono).
+- **Colore principale**: Predefinito, Oceano, Bosco, Oliva, Ambra, Mattone, Rosa, Viola, Grafite oppure **Personalizzato**. Si sceglie cliccando il pallino del colore. Con **Personalizzato** scegli un colore qualsiasi (dal selettore o scrivendo il codice, per esempio `#2563eb`): l'app controlla subito il **contrasto** del testo sui pulsanti e del colore sulla pagina chiara. Se il colore renderebbe l'app poco leggibile **non viene salvato** e ti propone un colore vicino con **Usa colore suggerito**; se è troppo scuro per il tema scuro, lì viene schiarito in automatico. Il colore si vede subito su tutta l'app.
+- **Angoli**: quanto sono arrotondati schede, pulsanti e campi (**Squadrato**, **Normale**, **Arrotondato**).
+- **Dimensione testo**: **Piccolo**, **Medio** o **Grande**; scala il testo e gli elementi di tutta l'app.
+- **Animazioni**: **Presenti** (di serie: finestre, menu e scorrimenti animati), **Assenti** (tutto istantaneo) oppure **Sistema** (segue «Riduci movimento» o «Effetti di animazione» del computer o del telefono).
+
+**Tabelle**
+
+- **Colore delle righe**: quanto sono marcati i colori di stato: **Cella ID** (solo la cella dell'ID), **Tenue**, **Media** o **Intensa**.
+- **Densità**: quanto sono ravvicinate le righe (**Compatta**, **Normale**, **Comoda**).
+- **Anteprima**: una piccola tabella che mostra subito l'effetto delle due scelte.
+
+**Ripristina predefiniti** riporta le scelte di Aspetto ai valori di serie **senza cambiare** la modalità chiaro/scuro.
+
+Più sotto c'è la card **Scorciatoie da tastiera**, con la casella **Attiva le scorciatoie a un tasto**: spegnila se le [scorciatoie a un tasto](muoversi.md#le-scorciatoie-da-tastiera) scattano per sbaglio.
+
+Le scelte sono **personali** e ti seguono su ogni computer e telefono da cui entri con il tuo account: tema, colori, larghezza, ordine e colonne nascoste delle tabelle, righe per pagina, vista del calendario e gruppi aperti nella barra laterale. Quando entri da un dispositivo nuovo ritrovi le stesse impostazioni.
 
 ![La sezione Tema](img/settings-theme.png)
 
 ### Colori di stato
 
-Nella sezione **Tema**, sotto **Righe delle tabelle**, c'è **Colori di stato**: per ogni stato di **Interventi**, **Report** e **Contratti** (per esempio «Da fatturare» o «Aperto») si sceglie uno di otto colori: rosso, arancione, giallo, verde, azzurro, blu, viola, grigio. Sotto ogni gruppo c'è la legenda, che fa da anteprima. **Ripristina predefiniti** riporta i colori di serie.
+Nella sezione **Tema**, in una card a parte sotto **Aspetto**, c'è **Colori di stato**: per ogni stato di **Interventi**, **Report** e **Contratti** (per esempio «Da fatturare» o «Aperto») si sceglie uno di otto colori: rosso, arancione, giallo, verde, azzurro, blu, viola, grigio. Sotto ogni gruppo c'è la legenda, che fa da anteprima. **Ripristina predefiniti** riporta i colori di serie.
 
 A differenza del resto del Tema, questa scelta vale per **tutti gli utenti** e la fa solo l'**amministratore**; gli altri vedono i colori ma non li cambiano. Si applica a tabelle, schede su telefono, calendario e legende.
 
@@ -42,7 +66,7 @@ Per tutti: attivare o disattivare la **verifica in due passaggi**, **rigenerare 
 - Accanto a ogni nome vedi dei bollini: **tu** (sei tu), **admin**, **2FA** (ha la verifica in due passaggi), **disabilitato**.
 - **Sessioni** mostra dove quella persona è collegata.
 - **Collaboratore** collega l'account al collaboratore che è la stessa persona (**Nessuno** lo scollega). Serve per **I miei interventi** e per compilare in anticipo il collaboratore dei nuovi interventi. Lo stesso collaboratore può essere collegato a **più account** (per esempio al tuo account personale e ad admin): ognuno vede gli stessi «miei interventi». Se il collaboratore viene eliminato, il collegamento si scioglie da solo.
-- Il menu **…** di ogni utente permette di **rigenerare la password** (per chi l'ha dimenticata), **disabilitare** l'account senza cancellarlo, **disattivare la 2FA** (per chi ha perso telefono e codici) ed **eliminare** l'utente. Sul tuo stesso account non puoi rigenerare la password, disabilitarti o eliminarti: per cambiare la tua password usa **Cambia password** dal pulsante account.
+- Il menu **…** di ogni utente permette di **rigenerare la password** (per chi l'ha dimenticata), **disabilitare** l'account senza cancellarlo (e poi **riabilitarlo**), **disattivare la 2FA** (per chi ha perso telefono e codici) ed **eliminare** l'utente. Sul tuo stesso account non puoi rigenerare la password, disabilitarti o eliminarti: per cambiare la tua password usa **Cambia password** dal pulsante account.
 
 !!! warning "Un utente che lascia il laboratorio"
     Meglio **disabilitarlo** che eliminarlo: l'accesso si chiude subito e resta traccia di cosa ha fatto nel [log](#log).
@@ -82,34 +106,63 @@ Scarica i tuoi dati in file **CSV**, che si aprono con Excel: **Clienti**, **Rep
 
 ![La sezione Backup](img/settings-backup.png)
 
-In alto vedi lo **Stato backup**: l'ultimo backup, la prossima esecuzione, l'ultima copia sul NAS e i backup presenti sul server. **Esegui dump adesso** fa subito un backup.
+### Stato backup
 
-Nella **Configurazione**:
+In alto una frase colorata dice com'è andato l'ultimo backup: **L'ultimo backup è riuscito** (verde), **Backup riuscito, ma la copia sul NAS no** (giallo), **L'ultimo backup non è riuscito** (rosso) oppure **Nessun backup eseguito finora**. Sotto c'è la data, e con **Dettagli** leggi l'errore completo e il percorso dell'ultimo archivio.
 
-- **Pianificazione**: spunta **Esegui dump in automatico**, scegli **Ogni quanti giorni**, l'**Orario** e **Quanti backup mantenere** (i più vecchi vengono eliminati da soli). Puoi chiedere un'**email se il backup automatico non va a buon fine** (serve aver configurato l'[email](#email)).
-- **Destinazione di rete (NAS)**: facoltativa. Copia ogni backup su una condivisione di rete (SMB/CIFS) indicando host, nome della condivisione, sottocartella, porta e credenziali.
+La striscia **Ultimi 30 giorni** ha un quadratino per giorno, colorato con l'esito **peggiore** di quel giorno: verde = riuscito, giallo = riuscito ma copia sul NAS fallita, rosso = fallito, grigio = nessun backup. Passandoci sopra vedi gli orari, l'esito e se il backup era **automatico** o **manuale**. Così un buco nei backup notturni si nota a colpo d'occhio. Lo storico parte da quando l'app è stata aggiornata a questa versione.
 
-Altre cose che trovi:
+In fondo tre dati: **Prossimo automatico** (o «Spento»), **Copia sul NAS** (l'ultima, o «Mai eseguita») e **Backup sul server** (quanti e quanto spazio occupano).
 
-- **Chiave di cifratura dei backup**: i backup sono cifrati. Esporta la chiave **una volta** e **conservala altrove** (per esempio in un gestore di password): senza, un backup può diventare illeggibile se si perde anche il server.
-- **Archivio dump**: l'elenco dei backup, con nome, data e dimensione.
-- **Ripristino**: riporta i dati a un backup precedente, da un file già sul server o caricato da te. **Cancella i dati attuali**, quindi chiede di scrivere una parola di conferma e la tua password. Fallo solo se sai cosa stai facendo e, se puoi, chiedi prima a chi gestisce il server. Dettagli in [Backup, restore e migrazione](../BACKUP.md).
+**Esegui backup adesso** fa subito un backup. Mentre lavora vedi la [finestra di avanzamento](#le-finestre-di-avanzamento).
+
+### Configurazione
+
+Le opzioni sono **interruttori**. I campi che dipendono da un interruttore restano sempre al loro posto, in grigio e non modificabili finché è spento, così la pagina non si sposta.
+
+- **Pianificazione**: accendi **Backup automatico**, poi scegli **Ogni quanti giorni** e l'**Orario** (a mezz'ore), e quanti backup tenere in **Numero di backup da mantenere** (i più vecchi vengono eliminati da soli a ogni nuovo backup). **Email se il backup automatico non riesce** manda un avviso all'email dell'azienda: serve aver configurato l'[email](#email). La **Cartella dump sul server** si legge ma non si cambia da qui.
+- **Destinazione di rete (NAS)**: facoltativa. Accendi **Copia ogni backup su un NAS (SMB/CIFS)** e compila **Host / IP del NAS**, **Nome condivisione**, **Sottocartella**, **Porta**, **Dominio/Workgroup**, **Utente** e **Password**.
+- **Chiave di cifratura**: i backup sono cifrati. Premi **Mostra ed esporta la chiave**, conferma con la tua password e **conservala altrove** (per esempio in un gestore di password): senza, un backup può diventare illeggibile se si perde anche il server.
+
+Dopo ogni cambio compare la barra **Modifiche non salvate**: premi **Salva**.
+
+### Ripristino
+
+Il riquadro **Ripristino** è **chiuso** di serie (si ripristina di rado): premi **Apri**. Dentro trovi:
+
+- **Dump sul server**: l'elenco dei backup, con nome, data e dimensione, e per ognuno **Scarica** e **Ripristina**;
+- **Da un file esterno**: scegli un file `.tar.gz` o `.sql` e premi **Ripristina da questo file**;
+- l'esito dell'**ultimo ripristino** e il dump usato.
+
+Ripristinare **cancella i dati attuali** e non si può annullare, quindi la finestra di conferma chiede di scrivere **RESTORE**, la tua **password** e, solo se il backup viene da un altro server, la **chiave di backup**. Dopo un ripristino riuscito l'app ti porta alla pagina di accesso. Fallo solo se sai cosa stai facendo e, se puoi, chiedi prima a chi gestisce il server. Dettagli in [Backup, restore e migrazione](../BACKUP.md).
+
+### Le finestre di avanzamento
+
+Backup, ripristino e aggiornamento coprono la pagina con una finestra al centro: **non si può fare altro finché non finisce**, e se provi a chiudere la scheda del browser l'avviso ti ricorda che interromperesti l'operazione. La finestra mostra un cronometro e, per backup e aggiornamento, la barra **Passo N di M** con il nome della fase in corso e i secondi di ogni fase passata.
+
+- **Backup**: «Esportazione del database», «Compressione e cifratura», «Copia sul NAS» (solo se è attiva) e «Pulizia dei dump vecchi». Il backup lavora **in background** sul server: se il server si riavvia a metà, la finestra dice «Backup interrotto». A fine corsa vedi il riepilogo (per esempio la dimensione e se è stato copiato sul NAS) e premi **Chiudi**.
+- **Aggiornamento**: «Verifica della firma del commit», «Aggiornamento del codice», «Ricostruzione dei container» e «Pulizia delle immagini vecchie». Il sottotitolo dice da quale versione a quale si passa. Durante il riavvio la pagina può non rispondere per qualche secondo: è normale. Quando finisce, la finestra mostra la spunta e un conto alla rovescia, poi la pagina si ricarica da sola.
+- **Ripristino**: cronometro e una barra che scorre, poi «Ripristino completato» e la pagina di accesso.
+
+Se qualcosa va storto, l'errore **resta nella finestra** (con la fase in cui si è fermato) finché non lo chiudi con **Chiudi**; **Copia dettagli** copia il messaggio completo, utile se devi chiedere aiuto.
 
 ## Sistema
 
-*(Amministratore)* Una scheda **Spazio su disco** con l'occupazione del **disco del server** (dati e backup), con una barra e i GB usati sul totale, e la **dimensione del database**. In fondo c'è l'ora dell'**ultimo controllo**; il pulsante con le due frecce lo ripete. Se il disco sta per riempirsi, l'app avvisa via email all'indirizzo degli [avvisi tecnici](#email).
+*(Amministratore)* La scheda **Spazio su disco** mostra l'occupazione dei **dischi del server** (dati e backup), ognuno con una barra e i GB usati sul totale, più la **dimensione del database** e lo spazio dei **Contratti firmati** caricati (con il numero di PDF). In fondo c'è l'ora dell'**ultimo controllo**; il pulsante con le due frecce lo ripete. Se un disco sta per riempirsi (meno del 10% o di 2 GB liberi), la scheda lo segnala, l'avviso compare nella campanella e arriva via email all'indirizzo degli [avvisi tecnici](#email).
 
 ![La sezione Sistema (i valori sono d'esempio)](img/settings-system.png)
 
+La scheda **Storico «Da acquistare»** sceglie dopo quanti giorni le voci tolte dalla lista si cancellano da sole (da 1 a 365): vedi [Da acquistare](da-acquistare.md#lo-storico).
+
 ## Aggiornamenti
 
-Quattro riquadri: la **versione installata**, la data dell'**ultima verifica**, se c'è un **aggiornamento disponibile** (Sì o No) e la data dell'**ultimo aggiornamento**, con l'esito (**Riuscito**, oppure **Mai eseguito**). Tutti gli utenti li vedono; solo l'amministratore ha i pulsanti.
+In alto una frase dice a che punto sei: **Versione X · è l'ultima** (verde) oppure **È disponibile la Y** (azzurro), con la versione installata e la data dell'ultima verifica. Sotto, la riga **Ultimo aggiornamento** mostra la data, la versione raggiunta e l'esito (**Riuscito**, **Fallito** o **Mai eseguito**). Tutti gli utenti vedono questa scheda; solo l'amministratore ha i pulsanti.
 
 ![La sezione Aggiornamenti (i valori sono d'esempio)](img/settings-update.png)
 
-L'amministratore può premere **Verifica aggiornamenti** per controllare se esiste una versione nuova. Se c'è, **Aggiorna adesso** si attiva: l'app ricostruisce e riavvia i servizi, quindi per qualche istante **non è raggiungibile**. Conviene aggiornare quando nessuno sta lavorando, e dopo un backup.
+L'amministratore può premere **Verifica aggiornamenti** per controllare se esiste una versione nuova. Se c'è, **Aggiorna adesso** si attiva: prima di partire l'app ti ricorda di fare un backup e ti mostra la data dell'**Ultimo backup**. Poi ricostruisce e riavvia i servizi, quindi per qualche istante **non è raggiungibile**; intanto una [finestra di avanzamento](#le-finestre-di-avanzamento) mostra le fasi. Conviene aggiornare quando nessuno sta lavorando, e dopo un backup.
 
-Per non dover restare davanti allo schermo c'è **Programma**: scegli data e ora (per esempio le 03:00 di stanotte) e il server si aggiorna da solo. Il riquadro «Aggiornamento programmato per…» mostra quando, con **Modifica** e **Annulla programmazione**; **Aggiorna adesso** annulla la programmazione e aggiorna subito. Fino a quell'ora tutti gli utenti vedono in cima alla pagina un avviso. Se all'ora fissata è in corso un backup, l'aggiornamento aspetta che finisca; se il server era spento e sono passate più di un'ora, la programmazione viene annullata. L'esito (riuscito, non riuscito, annullato) arriva come notifica, e se non è riuscito anche per email all'amministratore. Chi non è amministratore vede solo quando è programmato.
+Per non dover restare davanti allo schermo, quando c'è un aggiornamento disponibile e nessuno programmato compare **Programma**: scegli data e ora (per esempio le 03:00 di stanotte) e il server si aggiorna da solo. Il riquadro «Aggiornamento programmato per…» mostra quando, con **Modifica** e **Annulla programmazione**; **Aggiorna adesso** annulla la programmazione e aggiorna subito. Fino a quell'ora tutti gli utenti vedono in cima alla pagina un avviso. Se all'ora fissata è in corso un backup, l'aggiornamento aspetta che finisca; se il server era spento e sono passate più di un'ora, la programmazione viene annullata. L'esito (riuscito, non riuscito, annullato) arriva come notifica, e se non è riuscito anche per email all'amministratore. Chi non è amministratore vede solo quando è programmato.
 
 Se la sezione dice che il servizio di aggiornamento non è configurato, l'aggiornamento si fa dal server: vedi [Deploy e configurazione server](../DEPLOY.md#aggiornamento-applicazione).
 

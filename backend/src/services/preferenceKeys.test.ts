@@ -10,7 +10,9 @@ describe("isAllowedPreferenceKey", () => {
     it.each([
         "vite-ui-theme",
         "easylab-web-theme-accent",
+        "easylab-web-theme-accent-custom",
         "easylab-web-calendar-view",
+        "easylab-web-motion",
         "easylab-web-table-rows-per-page",
         "easylab-web-table-rows-per-page:interventions",
         "easylab-web-table-column-widths:reports",
@@ -56,6 +58,17 @@ describe("preferencesPatchSchema", () => {
         expect(preferencesPatchSchema.safeParse({ set: { [key]: "a".repeat(4097) } }).success).toBe(false);
         // 2049 caratteri da 2 byte = 4098 byte.
         expect(preferencesPatchSchema.safeParse({ set: { [key]: "\u00e8".repeat(2049) } }).success).toBe(false);
+    });
+
+    it("accetta come colore principale solo #rrggbb", () => {
+        const key = "easylab-web-theme-accent-custom";
+
+        expect(preferencesPatchSchema.safeParse({ set: { [key]: "#1a2B3c" } }).success).toBe(true);
+        for (const value of ["", "red", "#fff", "1a2b3c", "#1a2b3cff", "#gggggg", "url(x)"]) {
+            expect(preferencesPatchSchema.safeParse({ set: { [key]: value } }).success).toBe(false);
+        }
+        // Togliere il colore (ripristino) resta sempre possibile.
+        expect(preferencesPatchSchema.safeParse({ remove: [key] }).success).toBe(true);
     });
 
     it("limita il numero di voci per richiesta", () => {

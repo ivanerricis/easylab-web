@@ -8,7 +8,7 @@ Nell'elenco dei report premi la **stampante** sulla riga, oppure **Stampa** nell
 
 ![Il PDF di un report](img/pdf-report.png)
 
-Contiene i dati del **cliente**, del **dispositivo** (con password, backup dati e alimentatore) e i **dettagli** del problema e delle note. In fondo alla pagina c'è la nota sul ritiro dei dispositivi.
+Contiene i dati del **cliente**, del **dispositivo** (con password, backup dati e alimentatore) e i **dettagli** del problema e delle note. In fondo alla pagina c'è la nota sul ritiro dei dispositivi e una riga con **Completato/Avvisato**, **Importo** e **Pagamento** (**Contanti**, **Carta**, **Da fatturare**, con la voce scelta già evidenziata se il report è da fatturare).
 
 !!! tip "Due copie nella stessa pagina"
     Il modulo è ripetuto due volte nella pagina, separato da una **linea tratteggiata**: una copia può restare in laboratorio e l'altra andare al cliente.
@@ -19,11 +19,16 @@ Contiene i dati del **cliente**, del **dispositivo** (con password, backup dati 
 
 ![Il PDF di un intervento](img/pdf-intervento.png)
 
-Riporta cliente, tipo e data, prezzo, se è da fatturare, il problema riscontrato e l'assistenza effettuata, e una tabella con **tecnico, orario e ore lavorate**. In fondo ci sono lo spazio per la **firma del tecnico** e per la **firma del cliente**.
+Riporta cliente, tipo e data, prezzo, il pagamento, la fattura (da emettere, oppure numero e data), il problema riscontrato e l'assistenza effettuata, e una tabella con **tecnico, orario e ore lavorate**. In fondo ci sono lo spazio per la **firma del tecnico** e per la **firma del cliente**.
 
 ## Stampare un resoconto
 
 Dalla scheda di un [cliente](clienti.md#stampare-il-resoconto) o di un [collaboratore](collaboratori-tecnici.md) il pulsante **Stampa** crea l'elenco di report o interventi di un periodo, con la data di inizio e di fine che scegli.
+
+## Altri PDF
+
+- Dalla [Cassa](cassa.md), **Stampa resoconto** crea il resoconto dei movimenti di un periodo.
+- Dalla scheda di un [contratto](contratti.md), **Stampa** crea il contratto (o il preventivo, se è in bozza); dalle schede di un cliente o di un fornitore puoi stampare tutti i loro contratti in un solo PDF.
 
 ## Inviare un intervento per email
 

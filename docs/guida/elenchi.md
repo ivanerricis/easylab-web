@@ -1,6 +1,6 @@
 # Elenchi e filtri
 
-Report, interventi, clienti, collaboratori, tecnici, dispositivi e difetti sono tutti elenchi fatti allo stesso modo: imparandone uno li sai usare tutti.
+Report, interventi, clienti, contratti, fornitori, collaboratori, tecnici, dispositivi, difetti, la [Cassa](cassa.md) e [Da acquistare](da-acquistare.md) sono tutti elenchi fatti allo stesso modo: imparandone uno li sai usare tutti.
 
 ![L'elenco dei report](img/reports-list.png)
 
@@ -14,9 +14,10 @@ Per portarti subito nella casella premi ++slash++. Per svuotarla premi ++esc++.
 
 Accanto alla ricerca trovi i filtri di quella pagina:
 
-- il **filtro di stato**: nei report «Tutti i report», «Report aperti» (quello iniziale) e «Report chiusi»; negli interventi i sei stati («Aperto», «Pagato», «Da fatturare», «Fatturato», «Non dovuto», «Completato (contratto)»);
-- l'**ordinamento**: per esempio «Più recenti», «Meno recenti», «Cliente (A-Z)»;
-- le due date **Dal** e **Al** per guardare solo un periodo.
+- il **filtro di stato**: nei report «Tutti i report», «Report aperti» (quello iniziale) e «Report chiusi»; negli interventi «Tutti gli stati» e i sei stati («Aperto», «Pagato», «Da fatturare», «Fatturato», «Non dovuto», «Completato (contratto)»). Cliccando «Interventi completati» nella dashboard vedi anche «Tutti i chiusi»;
+- negli interventi, il filtro del **tipo** («Tutti i tipi», in sede, in laboratorio, da remoto, consegna materiale) e **I miei interventi**, se il tuo account è collegato a un collaboratore;
+- l'**ordinamento**: per esempio «Più recenti», «Meno recenti», «Cliente (A-Z)»; negli interventi anche per data dell'intervento e per stato;
+- le due date **Dal** e **Al** per guardare solo un periodo. Cliccando una data si apre il **calendario** dell'app, lo stesso di tutti i campi data: i menu del **mese** e dell'**anno** cambiano subito periodo, **Oggi** salta al giorno corrente e, dove la data può restare vuota, **Cancella** la svuota. Il giorno di fine non può precedere quello di inizio. **Pulisci date** (un'icona, il nome compare passandoci sopra) toglie entrambe le date.
 
 ![Il filtro di stato dei report](img/reports-filter.png)
 
@@ -29,7 +30,7 @@ Puoi anche **ordinare cliccando l'intestazione** di una colonna che ha le frecce
 
 Il pulsante **Colonne** apre un menu con la spunta su ogni colonna: togli quelle che non ti servono (per esempio la password) o aggiungi quelle nascoste (come **Stato**). **Mostra tutte** le riaccende. La colonna del cliente non si può nascondere.
 
-Puoi anche cambiare l'**ordine delle colonne**: trascina l'intestazione di una colonna dove la vuoi, oppure usa le frecce **su** e **giù** accanto a ogni voce del menu **Colonne**. **Ripristina ordine** riporta l'ordine di partenza. L'ordine resta salvato in quel browser.
+Puoi anche cambiare l'**ordine delle colonne**: trascina l'intestazione di una colonna dove la vuoi, oppure usa le frecce **su** e **giù** accanto a ogni voce del menu **Colonne**. **Ripristina ordine** riporta l'ordine di partenza. Colonne, ordine e larghezze restano salvati sul tuo account, quindi le ritrovi su ogni computer e telefono.
 
 Per **allargare o stringere** una colonna passa il mouse sull'intestazione: a destra di ogni colonna compare un trattino. Trascinalo; diventa blu quando ci sei sopra.
 
@@ -58,7 +59,13 @@ Prima di eliminare qualcosa l'app chiede conferma: nella finestra devi scrivere 
 
 ## Pagine e righe per pagina
 
-In fondo alla tabella vedi quante righe stai guardando («Visualizzati 1-7 di 7»), i numeri delle pagine e **Righe per pagina**: scegli quante ne vuoi vedere insieme. L'app si ricorda la scelta per ogni elenco.
+In fondo alla tabella vedi quante righe stai guardando («Visualizzati 1-7 di 7»), i numeri delle pagine e **Righe per pagina**: scegli **10**, **20**, **50** oppure **Tutte**. L'app si ricorda la scelta per ogni elenco e la ritrovi su ogni dispositivo.
+
+### Tornare in cima con «Tutte»
+
+Con **Tutte** l'elenco non ha pagine e può diventare lunghissimo. Dopo che sei sceso di un po' (circa una schermata) compare in basso a destra, all'altezza della legenda dei colori, un **pulsante rotondo con la freccia in su** (**Torna in cima alla lista**). Cliccandolo la lista risale da sola, con un'animazione, fino alle prime righe e ai filtri (con **Animazioni: Assenti** in [Impostazioni → Tema](impostazioni.md#tema) salta subito in cima). Sparisce quando sei di nuovo in cima.
+
+Il pulsante c'è solo con **Tutte**: con le pagine numerate, cambiando pagina l'elenco riparte già dall'alto. Sul telefono, dove al posto delle pagine c'è **Carica altri**, non serve e non compare. In [Da acquistare](da-acquistare.md), che mostra tutte le righe di serie, lo trovi senza cambiare niente.
 
 ## Aggiornare
 

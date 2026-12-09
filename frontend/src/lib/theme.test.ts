@@ -2,12 +2,15 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
     allTableRowsPageSize,
     applyPreference,
+    applyStoredAppearance,
     getStoredColumnOrder,
+    getStoredCustomAccent,
     getStoredKeyboardShortcutsEnabled,
     getStoredPreference,
     getStoredTableColumnWidths,
     getStoredTableRowsPerPage,
     setStoredColumnOrder,
+    setStoredCustomAccent,
     setStoredKeyboardShortcutsEnabled,
     setStoredPreference,
     setStoredTableColumnWidths,
@@ -20,6 +23,7 @@ beforeEach(() => {
     document.documentElement.removeAttribute("style");
     document.documentElement.removeAttribute("data-table-density");
     document.documentElement.removeAttribute("data-font-size");
+    document.documentElement.removeAttribute("data-motion");
     document.documentElement.removeAttribute("data-table-row-intensity");
 });
 
@@ -241,6 +245,33 @@ describe("applicazione del tema al DOM", () => {
         expect(document.documentElement.getAttribute("data-font-size")).toBeNull();
     });
 
+    it("le animazioni scrivono sempre data-motion: on è il default", () => {
+        const root = document.documentElement;
+
+        applyPreference("motion", "off");
+        expect(root.getAttribute("data-motion")).toBe("off");
+
+        applyPreference("motion", "system");
+        expect(root.getAttribute("data-motion")).toBe("system");
+
+        applyPreference("motion", "default");
+        expect(root.getAttribute("data-motion")).toBe("on");
+
+        applyPreference("motion", null);
+        expect(root.getAttribute("data-motion")).toBe("on");
+    });
+
+    it("le animazioni salvate non valide si ignorano e il default non occupa una voce", () => {
+        localStorage.setItem("easylab-web-motion", "forse");
+        expect(getStoredPreference("motion")).toBeNull();
+
+        setStoredPreference("motion", "off");
+        expect(getStoredPreference("motion")).toBe("off");
+
+        setStoredPreference("motion", "default");
+        expect(localStorage.getItem("easylab-web-motion")).toBeNull();
+    });
+
     it("il raggio degli angoli scrive la variabile --radius", () => {
         applyPreference("radius", "round");
 
@@ -356,5 +387,67 @@ describe("ordine delle colonne salvato", () => {
 
         localStorage.setItem("easylab-web-table-column-order:t", '["a", 3, null, "b"]');
         expect(getStoredColumnOrder("t")).toEqual(["a", "b"]);
+    });
+});
+
+describe("colore principale personalizzato", () => {
+    const root = document.documentElement;
+
+    beforeEach(() => {
+        localStorage.clear();
+        root.removeAttribute("style");
+        root.removeAttribute("data-accent");
+    });
+
+    it("scrive le variabili chiaro e scuro e l'attributo che le attiva", () => {
+        setStoredCustomAccent("#1A1A40");
+        applyPreference("accent", "custom");
+
+        expect(root.getAttribute("data-accent")).toBe("custom");
+        expect(root.style.getPropertyValue("--custom-primary")).toBe("#1a1a40");
+        expect(root.style.getPropertyValue("--custom-primary-foreground")).toBe("#ffffff");
+        // Troppo scuro per lo sfondo scuro: la variante è più chiara.
+        expect(root.style.getPropertyValue("--custom-primary-dark")).not.toBe("#1a1a40");
+        // --primary resta a index.css (regola su data-accent): niente valore fisso in linea.
+        expect(root.style.getPropertyValue("--primary")).toBe("");
+    });
+
+    it("senza un colore valido salvato vale il predefinito", () => {
+        localStorage.setItem("easylab-web-theme-accent-custom", "rosso");
+        applyPreference("accent", "custom");
+
+        expect(root.hasAttribute("data-accent")).toBe(false);
+        expect(getStoredCustomAccent()).toBeNull();
+    });
+
+    it("passare a una preimpostazione o al predefinito toglie il colore personalizzato", () => {
+        setStoredCustomAccent("#1a1a40");
+        applyPreference("accent", "custom");
+        applyPreference("accent", "ocean");
+
+        expect(root.hasAttribute("data-accent")).toBe(false);
+        expect(root.style.getPropertyValue("--custom-primary")).toBe("");
+        expect(root.style.getPropertyValue("--primary")).toBe("#0F766E");
+
+        applyPreference("accent", "custom");
+        applyPreference("accent", "default");
+
+        expect(root.style.getPropertyValue("--custom-primary")).toBe("");
+        expect(root.style.getPropertyValue("--primary")).toBe("");
+    });
+
+    it("applyStoredAppearance riapplica il colore personalizzato salvato", () => {
+        setStoredPreference("accent", "custom");
+        setStoredCustomAccent("#b34432");
+        applyStoredAppearance();
+
+        expect(root.style.getPropertyValue("--custom-primary")).toBe("#b34432");
+    });
+
+    it("setStoredCustomAccent(null) o un valore non valido toglie la chiave", () => {
+        setStoredCustomAccent("#b34432");
+        setStoredCustomAccent("non-un-colore");
+
+        expect(localStorage.getItem("easylab-web-theme-accent-custom")).toBeNull();
     });
 });

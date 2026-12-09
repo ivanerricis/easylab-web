@@ -9,10 +9,12 @@
 const exactKeys: readonly string[] = [
     "vite-ui-theme",
     "easylab-web-theme-accent",
+    "easylab-web-theme-accent-custom",
     "easylab-web-table-row-intensity",
     "easylab-web-corner-radius",
     "easylab-web-table-density",
     "easylab-web-font-size",
+    "easylab-web-motion",
     "easylab-web-keyboard-shortcuts",
     "easylab-web-calendar-view",
     "easylab-web-table-rows-per-page",

@@ -1,3 +1,5 @@
+import { prefersReducedMotion } from "@/lib/motion";
+
 /**
  * Le voci che la ricerca delle Impostazioni trova. Ognuna porta a un'ancora (`id`) messa sulla
  * card, sul gruppo o sulla riga corrispondente, e non a un testo da cercare nella pagina: un titolo
@@ -25,6 +27,12 @@ export const settingsSearchEntries = [
         label: "Dimensione testo",
         anchor: "search-font-size",
         keywords: "carattere font grande piccolo zoom",
+    },
+    {
+        section: "theme",
+        label: "Animazioni",
+        anchor: "search-motion",
+        keywords: "movimento transizioni ridurre riduci motion animazione presenti assenti",
     },
     {
         section: "theme",
@@ -166,10 +174,13 @@ export const revealSettingsAnchor = (anchor: string) => {
             element.dispatchEvent(new CustomEvent(settingsRevealEvent));
             element.scrollIntoView?.({ block: "start" });
             window.setTimeout(() => document.getElementById(anchor)?.scrollIntoView?.({ block: "start" }), 400);
-            element.animate?.([{ boxShadow: "0 0 0 3px var(--ring)" }, { boxShadow: "0 0 0 3px transparent" }], {
-                duration: 1800,
-                easing: "ease-out",
-            });
+            // L'alone che si spegne è un'animazione JavaScript: non lo ferma il CSS, lo salta chi ha le animazioni assenti.
+            if (!prefersReducedMotion()) {
+                element.animate?.([{ boxShadow: "0 0 0 3px var(--ring)" }, { boxShadow: "0 0 0 3px transparent" }], {
+                    duration: 1800,
+                    easing: "ease-out",
+                });
+            }
         } else if (attempts > 40) {
             window.clearInterval(timer);
         }

@@ -1,8 +1,34 @@
 import type { ContractSubmitValues } from "@/components/dialogs/create/createContractDialog";
 import type { ContractCreateInput, ContractUpdateInput } from "@/lib/api";
-import { defaultAssistancePackage, maxContractMonths, supportTermMonths } from "@/lib/contracts";
+import { customPackageKey, defaultAssistancePackage, maxContractMonths, supportTermMonths } from "@/lib/contracts";
+import { invalidEuroAmountMessage, parseEuroAmount } from "@/lib/euroAmount";
 import { trimOrNull } from "@/lib/utils";
-import type { AssistancePackage, ContractStatus, ContractType } from "@/types/dtos";
+import type { AssistancePackage, ContractStatus, ContractType, CoverableInterventionType } from "@/types/dtos";
+
+/**
+ * I campi del pacchetto personalizzato (card 95, una tantum e senza nome: si chiama sempre
+ * «Personalizzato») come li tiene il modulo: ore e prezzo come testo,
+ * come arrivano dalle caselle. Si usano solo con il pacchetto `custom`.
+ */
+export type CustomPackageFormState = {
+    hours: string;
+    /** Ore illimitate, come l'Assistenza Firewall: allora `hours` non conta. */
+    unlimitedHours: boolean;
+    /** In euro, IVA esclusa ("900" o "900,00"). */
+    price: string;
+    priority: string;
+    typology: string;
+    coveredTypes: CoverableInterventionType[];
+};
+
+export const emptyCustomPackageFormState = (): CustomPackageFormState => ({
+    hours: "",
+    unlimitedHours: false,
+    price: "",
+    priority: "3",
+    typology: "",
+    coveredTypes: ["remote", "customer_site", "lab"],
+});
 
 /**
  * I campi del contratto come li tiene il modulo (testo, come arrivano dai controlli). I clienti e i
@@ -21,11 +47,21 @@ export type ContractFormState = {
     startDate: string;
     customer: string;
     provider: string;
-    /** La chiave del pacchetto del listino; ore e prezzo le copia il server. */
+    /** La chiave del pacchetto del listino (ore e prezzo le copia il server), o `custom`. */
     package: AssistancePackage;
+    custom: CustomPackageFormState;
 };
 
-export type ContractFormField = "customer" | "provider" | "startDate" | "termMonths" | "billingMonths" | "package";
+export type ContractFormField =
+    | "customer"
+    | "provider"
+    | "startDate"
+    | "termMonths"
+    | "billingMonths"
+    | "package"
+    | "customHours"
+    | "customPrice"
+    | "customCoveredTypes";
 
 export type ContractFieldErrors = Partial<Record<ContractFormField, string>>;
 
@@ -37,6 +73,9 @@ export const contractFieldOrder = [
     "termMonths",
     "billingMonths",
     "package",
+    "customHours",
+    "customPrice",
+    "customCoveredTypes",
 ] as const;
 
 /** Mesi interi da 1 a `maxContractMonths`, scritti come testo. */
@@ -59,7 +98,12 @@ export const emptyContractFormState = (startDate: string, customer = ""): Contra
     customer,
     provider: "",
     package: defaultAssistancePackage,
+    custom: emptyCustomPackageFormState(),
 });
+
+/** Le ore incluse del personalizzato: intere e positive, o `null` se illimitate. */
+const parseCustomHours = (custom: CustomPackageFormState) =>
+    custom.unlimitedHours ? null : /^[0-9]+$/.test(custom.hours.trim()) ? Number(custom.hours) : Number.NaN;
 
 /**
  * Gli errori dei campi del contratto, ciascuno accanto al proprio. Cliente e fornitore li controlla
@@ -94,6 +138,28 @@ export const validateContractForm = (
         errors.billingMonths = monthsError;
     }
 
+    if (values.type === "assistance" && values.package === customPackageKey) {
+        const { custom } = values;
+        const hours = parseCustomHours(custom);
+        const price = parseEuroAmount(custom.price);
+
+        if (hours !== null && !(hours > 0)) {
+            errors.customHours = "Indica le ore (un numero intero) o scegli Illimitate";
+        }
+
+        if (price === null) {
+            errors.customPrice = "Indica il prezzo";
+        } else if (Number.isNaN(price)) {
+            errors.customPrice = invalidEuroAmountMessage;
+        } else if (price <= 0) {
+            errors.customPrice = "Il prezzo deve essere maggiore di zero";
+        }
+
+        if (custom.coveredTypes.length === 0) {
+            errors.customCoveredTypes = "Scegli almeno un tipo di intervento coperto";
+        }
+    }
+
     return errors;
 };
 
@@ -114,7 +180,21 @@ export const toContractSubmitValues = (
     startDate: values.startDate,
     customerId,
     providerId,
-    assistance: values.type === "assistance" ? { package: values.package } : null,
+    assistance:
+        values.type !== "assistance"
+            ? null
+            : values.package === customPackageKey
+              ? {
+                    package: values.package,
+                    custom: {
+                        includedHours: parseCustomHours(values.custom),
+                        priceCents: Math.round((parseEuroAmount(values.custom.price) ?? 0) * 100),
+                        priority: Number(values.custom.priority),
+                        typology: trimOrNull(values.custom.typology),
+                        coveredInterventionTypes: values.custom.coveredTypes,
+                    },
+                }
+              : { package: values.package },
 });
 
 /** I campi comuni a creazione e modifica: tutto tranne il tipo, che non si cambia. */

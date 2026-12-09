@@ -39,8 +39,8 @@ Cliccando un report si apre la sua scheda.
 
 In alto vedi lo **stato** (Aperto o Chiuso), il **prezzo interno** (quello del laboratorio), il **prezzo dei tecnici** esterni, il **totale** e il **pagamento**. Sotto, le sezioni:
 
-- **Anagrafica**: cliente, telefono, collaboratore, dispositivo e difetto.
-- **Stato e gestione**: alimentatore, backup dati, **Avvisato** (il cliente è stato contattato, in qualunque modo) e **Ritirato** (il dispositivo è stato ritirato dal cliente), e le date di creazione e di ultimo aggiornamento.
+- **Anagrafica**: cliente, telefono, collaboratore, dispositivo e difetto del catalogo.
+- **Stato e gestione**: alimentatore, backup dati, **Avvisato** (il cliente è stato contattato, in qualunque modo), **Ritirato** (il dispositivo è stato ritirato dal cliente), **Da fatturare**, e le date di creazione e di ultimo aggiornamento.
 - **Dettagli intervento**: il problema riscontrato, la descrizione di cosa hai fatto, la password e le note.
 - **Tecnici associati**: l'eventuale tecnico esterno e quanto costa.
 
@@ -57,8 +57,11 @@ Man mano che il lavoro va avanti la aggiorni:
 - scrivi nella **Descrizione intervento** cosa hai fatto;
 - spunta **Avvisato** quando hai contattato il cliente (per telefono o in qualunque altro modo), e **Ritirato** quando il cliente ha ritirato il dispositivo. Sono due spunte a sé: non chiudono il report da sole, che si chiude solo con **Report chiuso**;
 - se il lavoro è stato affidato a un tecnico esterno, scegli il **Tecnico** e scrivi il **Prezzo lavoro tecnico**;
-- scrivi il **Prezzo interno** e scegli il **pagamento**: **Non pagato**, **Contanti** o **Carta**;
+- nel riquadro **Pagamento** scrivi il **Prezzo interno**, scegli il metodo (**Non pagato**, **Contanti** o **Carta**) e dì se il report è **Da fatturare** o **Non da fatturare**: sono due scelte indipendenti, si fattura anche un report pagato in contanti;
 - quando tutto è finito, spunta **Report chiuso**.
+
+!!! info "Contanti e Cassa"
+    Un report **chiuso** e pagato in **Contanti** entra da solo in [Cassa](cassa.md), per il prezzo interno più l'eventuale compenso del tecnico esterno. Se lo riapri o cambi il pagamento, la riga di cassa sparisce.
 
 !!! warning "Regole da conoscere"
     - Per **chiudere** un report serve indicare il **Collaboratore** che l'ha seguito.

@@ -87,6 +87,9 @@ const buildApp = () => {
     return app;
 };
 
+/** Le colonne del pacchetto personalizzato, vuote per i pacchetti del listino. */
+const noCustom = { customPriority: null, customTypology: null, customCoveredTypes: null };
+
 const flatRow = {
     id: 7,
     type: "assistance",
@@ -104,6 +107,7 @@ const flatRow = {
     package: "ready_20",
     includedHours: 20,
     priceCents: 50000,
+    ...noCustom,
     signedFileName: null,
     signedSizeBytes: null,
     signedUploadedAt: null,
@@ -134,6 +138,7 @@ const dto = {
         period: "contract",
         priority: 3,
         typology: "Teleassistenza, on site e in laboratorio: hardware, software, formazione",
+        coveredInterventionTypes: ["remote", "customer_site", "lab"],
     },
     signedContract: null,
     created_at: "2026-10-01T08:00:00.000Z",
@@ -189,8 +194,7 @@ describe("contracts router", () => {
             // Il mese corrente è quello del laboratorio, nel formato YYYY-MM.
             expect(getContractHoursSummary).toHaveBeenCalledWith(
                 7,
-                "ready_20",
-                20,
+                expect.objectContaining({ key: "ready_20", includedHours: 20 }),
                 expect.stringMatching(/^\d{4}-\d{2}$/)
             );
         });
@@ -242,8 +246,7 @@ describe("contracts router", () => {
             expect(response.body.hours).toMatchObject({ period: "contract", month: null });
             expect(getContractHoursSummary).toHaveBeenCalledWith(
                 7,
-                "support_base",
-                80,
+                expect.objectContaining({ key: "support_base", includedHours: 80 }),
                 expect.stringMatching(/^\d{4}-\d{2}$/)
             );
         });
@@ -269,8 +272,7 @@ describe("contracts router", () => {
             expect(response.body.hours).toMatchObject({ includedHours: null, remainingHours: null });
             expect(getContractHoursSummary).toHaveBeenCalledWith(
                 7,
-                "firewall",
-                null,
+                expect.objectContaining({ key: "firewall", includedHours: null }),
                 expect.stringMatching(/^\d{4}-\d{2}$/)
             );
         });
@@ -424,8 +426,7 @@ describe("contracts router", () => {
             expect(getProviderById).toHaveBeenCalledWith(2);
             expect(getContractHoursSummary).toHaveBeenCalledWith(
                 7,
-                "ready_20",
-                20,
+                expect.objectContaining({ key: "ready_20", includedHours: 20 }),
                 expect.stringMatching(/^\d{4}-\d{2}$/)
             );
 
@@ -574,7 +575,7 @@ describe("contracts router", () => {
                     providerId: 2,
                 },
                 // Ore e prezzo li copia il server dal listino: il corpo ha solo la chiave.
-                { package: "ready_20", includedHours: 20, priceCents: 50000 },
+                { package: "ready_20", includedHours: 20, priceCents: 50000, ...noCustom },
                 // Senza `deviceIds` nel corpo: nessun dispositivo.
                 undefined
             );
@@ -593,9 +594,145 @@ describe("contracts router", () => {
             expect(response.status).toBe(201);
             expect(createContract).toHaveBeenCalledWith(
                 expect.anything(),
-                { package: "firewall", includedHours: null, priceCents: 15000 },
+                { package: "firewall", includedHours: null, priceCents: 15000, ...noCustom },
                 undefined
             );
+        });
+
+        describe("pacchetto personalizzato (card 95)", () => {
+            const custom = {
+                includedHours: 30,
+                priceCents: 90000,
+                priority: 2,
+                typology: "Solo laboratorio",
+                coveredInterventionTypes: ["lab"],
+            };
+            const customRow = {
+                ...flatRow,
+                termMonths: 6,
+                package: "custom",
+                includedHours: 30,
+                priceCents: 90000,
+                customPriority: 2,
+                customTypology: "Solo laboratorio",
+                customCoveredTypes: ["lab"],
+            };
+
+            it("crea un personalizzato con i suoi dati e una durata libera", async () => {
+                vi.mocked(createContract).mockResolvedValue({ id: 7 } as never);
+                vi.mocked(getContractById).mockResolvedValue([customRow] as never);
+
+                const response = await request(buildApp())
+                    .post("/api/contracts")
+                    .send({ ...assistanceBody, termMonths: 6, assistance: { package: "custom", custom } });
+
+                expect(response.status).toBe(201);
+                expect(createContract).toHaveBeenCalledWith(
+                    expect.objectContaining({ termMonths: 6 }),
+                    {
+                        package: "custom",
+                        includedHours: 30,
+                        priceCents: 90000,
+                        customPriority: 2,
+                        customTypology: "Solo laboratorio",
+                        customCoveredTypes: ["lab"],
+                    },
+                    undefined
+                );
+                expect(response.body.assistance).toEqual({
+                    package: "custom",
+                    name: "Personalizzato",
+                    includedHours: 30,
+                    priceCents: 90000,
+                    period: "contract",
+                    priority: 2,
+                    typology: "Solo laboratorio",
+                    coveredInterventionTypes: ["lab"],
+                });
+            });
+
+            it("ore illimitate: includedHours null", async () => {
+                vi.mocked(createContract).mockResolvedValue({ id: 7 } as never);
+                vi.mocked(getContractById).mockResolvedValue([{ ...customRow, includedHours: null }] as never);
+
+                const response = await request(buildApp())
+                    .post("/api/contracts")
+                    .send({
+                        ...assistanceBody,
+                        assistance: { package: "custom", custom: { ...custom, includedHours: null } },
+                    });
+
+                expect(response.status).toBe(201);
+                expect(createContract).toHaveBeenCalledWith(
+                    expect.anything(),
+                    expect.objectContaining({ package: "custom", includedHours: null }),
+                    undefined
+                );
+            });
+
+            it("rifiuta un personalizzato senza i suoi dati, o senza tipi coperti", async () => {
+                const missing = await request(buildApp())
+                    .post("/api/contracts")
+                    .send({ ...assistanceBody, assistance: { package: "custom" } });
+                const noTypes = await request(buildApp())
+                    .post("/api/contracts")
+                    .send({
+                        ...assistanceBody,
+                        assistance: { package: "custom", custom: { ...custom, coveredInterventionTypes: [] } },
+                    });
+
+                expect(missing.status).toBe(400);
+                expect(missing.body.message).toBe("Indica i dati del pacchetto personalizzato");
+                expect(noTypes.status).toBe(400);
+                expect(createContract).not.toHaveBeenCalled();
+            });
+
+            it("rifiuta dati personalizzati su un pacchetto del listino", async () => {
+                const response = await request(buildApp())
+                    .post("/api/contracts")
+                    .send({ ...assistanceBody, assistance: { package: "ready_20", custom } });
+
+                expect(response.status).toBe(400);
+                expect(createContract).not.toHaveBeenCalled();
+            });
+
+            it("in modifica i dati si riscrivono e gli avvisi si azzerano; la durata resta libera", async () => {
+                vi.mocked(getContractById).mockResolvedValue([customRow] as never);
+                vi.mocked(updateContractById).mockResolvedValue({ id: 7 } as never);
+
+                const response = await request(buildApp())
+                    .put("/api/contracts/7")
+                    .send({
+                        termMonths: 9,
+                        assistance: { package: "custom", custom: { ...custom, includedHours: 40 } },
+                    });
+
+                expect(response.status).toBe(200);
+                expect(updateContractById).toHaveBeenCalledWith(
+                    7,
+                    { termMonths: 9 },
+                    expect.objectContaining({ package: "custom", includedHours: 40 }),
+                    undefined
+                );
+                expect(resetAssistanceAlerts).toHaveBeenCalled();
+            });
+
+            it("passando dal personalizzato al listino i dati personalizzati si svuotano", async () => {
+                vi.mocked(getContractById).mockResolvedValue([{ ...customRow, termMonths: 12 }] as never);
+                vi.mocked(updateContractById).mockResolvedValue({ id: 7 } as never);
+
+                const response = await request(buildApp())
+                    .put("/api/contracts/7")
+                    .send({ assistance: { package: "ready_40" } });
+
+                expect(response.status).toBe(200);
+                expect(updateContractById).toHaveBeenCalledWith(
+                    7,
+                    {},
+                    { package: "ready_40", includedHours: 40, priceCents: 90000, ...noCustom },
+                    undefined
+                );
+            });
         });
 
         it("crea un Supporto di 12 mesi con lo snapshot del listino", async () => {
@@ -609,7 +746,7 @@ describe("contracts router", () => {
             expect(response.status).toBe(201);
             expect(createContract).toHaveBeenCalledWith(
                 expect.anything(),
-                { package: "support_base", includedHours: 80, priceCents: 160000 },
+                { package: "support_base", includedHours: 80, priceCents: 160000, ...noCustom },
                 undefined
             );
         });
@@ -743,7 +880,7 @@ describe("contracts router", () => {
             expect(updateContractById).toHaveBeenCalledWith(
                 7,
                 {},
-                { package: "ready_40", includedHours: 40, priceCents: 90000 },
+                { package: "ready_40", includedHours: 40, priceCents: 90000, ...noCustom },
                 undefined
             );
             expect(resetAssistanceAlerts).toHaveBeenCalledWith(7, expect.stringMatching(/^\d{4}-\d{2}$/));
@@ -774,7 +911,7 @@ describe("contracts router", () => {
             expect(updateContractById).toHaveBeenCalledWith(
                 7,
                 { termMonths: 12 },
-                { package: "support_plus", includedHours: 150, priceCents: 250000 },
+                { package: "support_plus", includedHours: 150, priceCents: 250000, ...noCustom },
                 undefined
             );
         });

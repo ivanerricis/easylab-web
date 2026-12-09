@@ -11,14 +11,8 @@ import {
     type CustomerSummaryHeaderData,
 } from "./pdf/shared";
 import type { ContractStatus, ContractType } from "../db/schema";
-import { getPackageInfo, type AssistancePackage, type AssistancePeriod } from "./assistancePackages";
-import {
-    formatContractStatus,
-    formatContractType,
-    formatIncludedHours,
-    formatPackageName,
-    formatPackagePrice,
-} from "./contractLabels";
+import { resolvePackage, type AssistancePackageRow, type AssistancePeriod } from "./assistancePackages";
+import { formatContractStatus, formatContractType, formatIncludedHours, formatPackagePrice } from "./contractLabels";
 
 /**
  * "Preventivo" è un contratto in bozza: non ancora accettato dal cliente. Ogni altro stato
@@ -425,7 +419,13 @@ export type CustomerContractSummaryItem = {
     /** Una riga per dispositivo coperto ("Nome – Tipo – S/N xxx"); vuoto = "-". */
     devices: string[];
     /** Solo per i contratti di assistenza. */
-    assistance: { package: AssistancePackage; includedHours: number | null; priceCents: number } | null;
+    /** I dati personalizzati servono solo al pacchetto `custom`. */
+    assistance:
+        | (Pick<AssistancePackageRow, "package" | "includedHours" | "priceCents"> &
+              Partial<Omit<AssistancePackageRow, "package" | "includedHours" | "priceCents">>)
+        | null;
+    /** La durata, per «in N mesi» del pacchetto personalizzato; senza, 12. */
+    termMonths?: number;
     startDateLabel: string;
     /** La data di fine esclusiva, come la mostra la pagina ("Data fine"). */
     endDateLabel: string;
@@ -446,14 +446,19 @@ export type CustomerContractsPrintData = CustomerSummaryHeaderData & {
 const formatSummaryStatus = (status: ContractStatus) =>
     status === "draft" ? `${formatContractStatus(status)} (preventivo)` : formatContractStatus(status);
 
-const formatPackage = (assistance: CustomerContractSummaryItem["assistance"]) => {
+const formatPackage = ({ assistance, termMonths }: CustomerContractSummaryItem) => {
     if (!assistance) {
         return "-";
     }
 
-    const { period } = getPackageInfo(assistance.package);
+    const { name, period, includedHours, priceCents } = resolvePackage({
+        customPriority: null,
+        customTypology: null,
+        customCoveredTypes: null,
+        ...assistance,
+    });
 
-    return `${formatPackageName(assistance.package)} - ${formatIncludedHours(assistance.includedHours, period)} - ${formatPackagePrice(assistance.priceCents, period)}`;
+    return `${name} - ${formatIncludedHours(includedHours, period, termMonths)} - ${formatPackagePrice(priceCents, period)}`;
 };
 
 const statusSummaryOrder: [ContractStatus, string, string][] = [
@@ -519,7 +524,7 @@ const buildContractsSummaryTable = (contracts: CustomerContractSummaryItem[], is
                 { text: formatSummaryStatus(contract.status) },
                 { text: counterpart(contract) },
                 { text: contract.devices.length > 0 ? contract.devices.join("\n") : "-", bold: true },
-                { text: formatPackage(contract.assistance), fontSize: 8.5 },
+                { text: formatPackage(contract), fontSize: 8.5 },
                 { text: contract.startDateLabel, alignment: "center" },
                 { text: contract.endDateLabel, alignment: "center" },
             ]);

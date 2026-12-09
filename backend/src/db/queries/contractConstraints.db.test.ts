@@ -48,6 +48,8 @@ describe("assistance_package_check", () => {
                 package: key,
                 includedHours: 20,
                 priceCents: 40000,
+                // Il personalizzato vuole anche i suoi dati (assistance_custom_check).
+                ...(key === "custom" ? { customPriority: 1, customCoveredTypes: ["remote"] } : {}),
             })
         ).resolves.toBeDefined();
     });
@@ -185,6 +187,55 @@ describe("ore e prezzo del pacchetto", () => {
                 .insert(assistanceTable)
                 .values({ contractId: contract.id, package: "ready_20", includedHours: null, priceCents: 50000 })
         ).resolves.toBeDefined();
+    });
+});
+
+describe("pacchetto personalizzato (assistance_custom_check)", () => {
+    const customValues = {
+        package: "custom" as const,
+        includedHours: 10,
+        priceCents: 30000,
+        customPriority: 2,
+        customCoveredTypes: ["lab" as const],
+    };
+
+    it("un personalizzato con priorità e tipi coperti è accettato, anche senza tipologia", async () => {
+        const contract = await insertContract({ type: "assistance" });
+
+        await expect(
+            db.insert(assistanceTable).values({ ...customValues, contractId: contract.id })
+        ).resolves.toBeDefined();
+    });
+
+    it("rifiuta un personalizzato senza priorità, senza tipi, con un tipo non valido o una priorità fuori scala", async () => {
+        for (const values of [
+            { customPriority: null },
+            { customCoveredTypes: [] },
+            { customCoveredTypes: ["material_delivery"] },
+            { customPriority: 5 },
+        ]) {
+            const contract = await insertContract({ type: "assistance" });
+            const constraint = await violation(() =>
+                db.insert(assistanceTable).values({ ...customValues, ...values, contractId: contract.id } as never)
+            );
+
+            expect(constraint).toBe("assistance_custom_check");
+        }
+    });
+
+    it("rifiuta dati personalizzati su un pacchetto del listino", async () => {
+        const contract = await insertContract({ type: "assistance" });
+        const constraint = await violation(() =>
+            db.insert(assistanceTable).values({
+                contractId: contract.id,
+                package: "ready_20",
+                includedHours: 20,
+                priceCents: 50000,
+                customPriority: 2,
+            })
+        );
+
+        expect(constraint).toBe("assistance_custom_check");
     });
 });
 

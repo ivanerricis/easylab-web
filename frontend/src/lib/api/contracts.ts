@@ -5,6 +5,7 @@ import type {
     ContractPackageDto,
     ContractStatus,
     ContractType,
+    CoverableInterventionType,
     SignedContractDto,
 } from "@/types/dtos";
 import { api, createEntityApi } from "./client";
@@ -26,9 +27,19 @@ export type ContractCreateInput = {
     providerId: number;
     /**
      * Obbligatorio se e solo se il contratto è di assistenza. Ore e prezzo li copia il server dal
-     * listino; i pacchetti Supporto vogliono `termMonths` a 12.
+     * listino, e i pacchetti del listino vogliono `termMonths` a 12; il personalizzato porta i suoi
+     * dati in `custom` e ha una durata libera.
      */
-    assistance?: { package: AssistancePackage };
+    assistance?: { package: AssistancePackage; custom?: CustomPackageInput };
+};
+
+/** I dati del pacchetto personalizzato. `includedHours: null` = ore illimitate. */
+export type CustomPackageInput = {
+    includedHours: number | null;
+    priceCents: number;
+    priority: number;
+    typology: string | null;
+    coveredInterventionTypes: CoverableInterventionType[];
 };
 
 /** Il tipo di un contratto esistente non si cambia: il server lo rifiuta. */

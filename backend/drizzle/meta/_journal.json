@@ -442,6 +442,13 @@
       "when": 1777320427000,
       "tag": "0062_cash_movement",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1777406827000,
+      "tag": "0063_custom_assistance_package",
+      "breakpoints": true
     }
   ]
 }

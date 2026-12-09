@@ -1,5 +1,4 @@
 import type { ContractStatus, ContractType } from "../db/schema";
-import { getPackageInfo, type AssistancePackage } from "./assistancePackages";
 
 /**
  * Le etichette italiane di tipo, stato, durata e pacchetto di un contratto, per il PDF.
@@ -28,9 +27,6 @@ export const formatContractTerm = (months: number) => (months === 1 ? "1 mese" :
 /** Il periodo di fatturazione di un noleggio: "ogni mese", "ogni 3 mesi". */
 export const formatBillingPeriod = (months: number) => (months === 1 ? "ogni mese" : `ogni ${months} mesi`);
 
-/** Il nome del pacchetto dal listino ("Pronti Via 20"). */
-export const formatPackageName = (value: AssistancePackage) => getPackageInfo(value).name;
-
 /** "10", "7,5": le ore in formato italiano, al massimo due decimali. */
 export const formatHourNumber = (hours: number) => hours.toLocaleString("it-IT", { maximumFractionDigits: 2 });
 
@@ -38,10 +34,10 @@ export const formatHourNumber = (hours: number) => hours.toLocaleString("it-IT",
  * "20 ore al mese" per i pacchetti mensili, "80 ore in 12 mesi" per i Supporto, "ore illimitate"
  * per i pacchetti senza monte ore (`null`, firewall): niente "0 ore", che sembrerebbe esaurito.
  */
-export const formatIncludedHours = (hours: number | null, period: "month" | "contract") =>
+export const formatIncludedHours = (hours: number | null, period: "month" | "contract", termMonths = 12) =>
     hours === null
         ? "ore illimitate"
-        : `${formatHourNumber(hours)} ore ${period === "month" ? "al mese" : "in 12 mesi"}`;
+        : `${formatHourNumber(hours)} ore ${period === "month" ? "al mese" : `in ${termMonths} mesi`}`;
 
 // Le migliaia col punto anche a quattro cifre: `toLocaleString("it-IT")` le lascia senza.
 const formatEuros = (cents: number) => {

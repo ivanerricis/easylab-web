@@ -13,6 +13,9 @@ export type { AssistancePackage };
 /** `month`: le ore si azzerano ogni mese di calendario; `contract`: valgono per tutto il contratto. */
 export type AssistancePeriod = "month" | "contract";
 
+/** I pacchetti del listino: tutti tranne quello personalizzato. */
+export type CatalogPackage = Exclude<AssistancePackage, "custom">;
+
 export type AssistancePackageInfo = {
     key: AssistancePackage;
     name: string;
@@ -122,18 +125,62 @@ export const assistancePackages: readonly AssistancePackageInfo[] = [
     },
 ];
 
-export const getPackageInfo = (key: AssistancePackage): AssistancePackageInfo =>
+/** Il nome con cui compare il pacchetto personalizzato: è una tantum, non ha un nome suo. */
+export const customPackageName = "Personalizzato";
+
+export const isCatalogPackage = (key: AssistancePackage): key is CatalogPackage => key !== "custom";
+
+/** La voce del listino di un pacchetto che non è quello personalizzato. */
+export const getPackageInfo = (key: CatalogPackage): AssistancePackageInfo =>
     assistancePackages.find((entry) => entry.key === key) as AssistancePackageInfo;
 
-/** Ore e prezzo da copiare sulla riga del contratto. */
-export const packageSnapshot = (key: AssistancePackage) => {
+/** Ore e prezzo da copiare sulla riga del contratto, con i dati personalizzati vuoti. */
+export const packageSnapshot = (key: CatalogPackage) => {
     const { includedHours, priceCents } = getPackageInfo(key);
 
-    return { includedHours, priceCents };
+    return {
+        includedHours,
+        priceCents,
+        customPriority: null,
+        customTypology: null,
+        customCoveredTypes: null,
+    };
 };
 
-/** Il pacchetto non ha monte ore: copre gli interventi senza limite e non genera avvisi. */
-export const isUnlimitedPackage = (key: AssistancePackage) => getPackageInfo(key).includedHours === null;
+/**
+ * I pacchetti del listino durano sempre 12 mesi (`supportTermMonths`); quello personalizzato
+ * dura quanto sceglie l'utente.
+ */
+export const hasFixedTerm = (key: AssistancePackage) => isCatalogPackage(key);
 
-/** I pacchetti che durano sempre 12 mesi e contano le ore su tutto il contratto. */
-export const isContractPeriodPackage = (key: AssistancePackage) => getPackageInfo(key).period === "contract";
+/** I dati di pacchetto di una riga `assistance`, come li leggono le query. */
+export type AssistancePackageRow = {
+    package: AssistancePackage;
+    includedHours: number | null;
+    priceCents: number;
+    customPriority: number | null;
+    customTypology: string | null;
+    customCoveredTypes: InterventionType[] | null;
+};
+
+/**
+ * Il pacchetto effettivo di un contratto: per quelli del listino nome, priorità, tipologia e
+ * interventi coperti dal listino, con ore e prezzo dello snapshot della riga; per quello
+ * personalizzato tutto dalla riga. Ogni lettura passa da qui, non da `getPackageInfo`.
+ */
+export const resolvePackage = (row: AssistancePackageRow): AssistancePackageInfo => {
+    if (isCatalogPackage(row.package)) {
+        return { ...getPackageInfo(row.package), includedHours: row.includedHours, priceCents: row.priceCents };
+    }
+
+    return {
+        key: "custom",
+        name: customPackageName,
+        includedHours: row.includedHours,
+        priceCents: row.priceCents,
+        period: "contract",
+        priority: row.customPriority ?? 4,
+        typology: row.customTypology ?? "",
+        coveredInterventionTypes: row.customCoveredTypes ?? [],
+    };
+};

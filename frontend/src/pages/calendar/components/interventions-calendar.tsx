@@ -10,7 +10,6 @@ import { useStatusColors } from "@/components/status-colors-context";
 import type { StatusColor, StatusKey } from "@/lib/statusColors";
 import { interventionLegend } from "@/lib/statusLegends";
 import StatusLegend from "@/components/status-legend";
-import MyInterventionsToggle from "@/components/filters/my-interventions-toggle";
 import { addDays, endOfMonth, endOfWeek, format, getDay, parse, startOfMonth, startOfWeek } from "date-fns";
 import { it } from "date-fns/locale";
 import {
@@ -323,10 +322,6 @@ type Props = Readonly<{
     isInitialLoading: boolean;
     onCreateIntervention: (values: CreateInterventionSubmitValues) => Promise<void> | void;
     onRangeChange: (range: CalendarRange) => void;
-    /** «I miei interventi»: se l'account ha un collaboratore collegato; senza, il pulsante non si mostra. */
-    canFilterMine?: boolean;
-    onlyMine?: boolean;
-    onOnlyMineChange?: (onlyMine: boolean) => void;
 }>;
 
 const InterventionsCalendar = ({
@@ -336,9 +331,6 @@ const InterventionsCalendar = ({
     isInitialLoading,
     onCreateIntervention,
     onRangeChange,
-    canFilterMine = false,
-    onlyMine = false,
-    onOnlyMineChange,
 }: Props) => {
     const navigate = useNavigate();
     const [view, setView] = useState<View>(() => getStoredCalendarView());
@@ -489,13 +481,6 @@ const InterventionsCalendar = ({
                 onPointerDownCapture={handlePointerDownCapture}
                 onClickCapture={handleClickCapture}
             >
-                {canFilterMine && onOnlyMineChange ? (
-                    // In colonna con il calendario: il pulsante prende la sua altezza e il calendario
-                    // (flex-1) il resto, invece di sforare di una riga sotto la legenda.
-                    <div className="mb-3 shrink-0">
-                        <MyInterventionsToggle pressed={onlyMine} onPressedChange={onOnlyMineChange} />
-                    </div>
-                ) : null}
                 <Calendar
                     localizer={localizer}
                     culture="it"

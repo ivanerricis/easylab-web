@@ -19,9 +19,11 @@ Se è la prima volta che entri, leggi nell'ordine:
 |---|---|
 | Vedere cosa c'è da fare oggi e nei prossimi giorni | [Dashboard e calendario](dashboard.md) |
 | Registrare un dispositivo lasciato in laboratorio | [Report](riparazioni.md) |
-| Programmare o registrare un lavoro (in sede, da remoto, consegna di materiale) | [Interventi](interventi.md) |
+| Programmare o registrare un lavoro (in sede, in laboratorio, da remoto, consegna di materiale) | [Interventi](interventi.md) |
 | Trovare un cliente, vedere la sua storia, stamparla | [Clienti](clienti.md) |
 | Seguire un contratto di assistenza o di noleggio e le sue ore | [Contratti](contratti.md) |
+| Tenere il conto dei contanti, registrare un prelievo o un versamento | [Cassa](cassa.md) |
+| Segnare un materiale da comprare | [Da acquistare](da-acquistare.md) |
 | Aggiungere un dispositivo o un difetto che non c'è nell'elenco | [Dispositivi e difetti](dispositivi-difetti.md) |
 | Sapere chi è un collaboratore o un tecnico esterno | [Collaboratori e tecnici esterni](collaboratori-tecnici.md) |
 | Cercare qualcosa in tutta l'app | [Cerca ovunque](ricerca.md) |
@@ -29,7 +31,7 @@ Se è la prima volta che entri, leggi nell'ordine:
 
 ## Per chi amministra l'app
 
-Le [Impostazioni](impostazioni.md) permettono di cambiare tema e colori, gestire gli utenti, impostare i dati e il logo dell'azienda, configurare l'invio delle email, esportare i dati e controllare i backup. Alcune sezioni sono riservate all'account amministratore.
+Le [Impostazioni](impostazioni.md) permettono di cambiare tema e colori, gestire gli utenti, impostare i dati e il logo dell'azienda, configurare l'invio delle email, esportare i dati, controllare i backup e aggiornare l'app. Alcune sezioni sono riservate all'account amministratore.
 
 Se invece devi installare o aggiornare il server, ripristinare un backup o capire come funziona l'accesso dall'esterno, vai alla **[Documentazione tecnica](../tecnica.md)**: è scritta per chi gestisce il server.
 

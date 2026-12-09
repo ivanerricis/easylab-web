@@ -17,9 +17,9 @@ Usa **Crea nuovo contratto** (o ++n++). In alto scegli il **Tipo**: **Assistenza
 | **Cliente** \* | Il cliente del contratto. Con il **+** ne crei uno nuovo senza uscire. |
 | **Fornitore** \* | Chi fornisce l'assistenza o il noleggio. Con il **+** ne crei uno nuovo. |
 | **Dispositivi coperti** | I dispositivi del cliente compresi nel contratto. Con **Nuovo dispositivo** ne aggiungi uno. |
-| **Pacchetto** | Solo per l'assistenza: vedi i pacchetti qui sotto. Sotto il campo leggi ore, prezzo, priorità e cosa copre. |
+| **Pacchetto** | Solo per l'assistenza: vedi i pacchetti qui sotto. Sotto il campo leggi ore, prezzo, priorità e cosa copre. L'ultima voce, **Personalizzato**, apre i campi del [pacchetto personalizzato](#il-pacchetto-personalizzato). |
 | **Data inizio** \* | Da quando vale il contratto. La **fine** la calcola l'app dalla durata. |
-| **Durata** | Per l'assistenza è sempre **12 mesi**. Per il noleggio scegli tu i mesi. |
+| **Durata** | Per i pacchetti di listino è sempre **12 mesi**. Per il pacchetto personalizzato e per il noleggio scegli tu i mesi. |
 | **Periodo di fatturazione** | Solo per il noleggio: ogni quanti mesi si fattura. |
 | **Stato** | **Bozza**, **Attivo** o **Annullato**. **Scaduto** lo mette l'app quando la data di fine è passata. |
 | **Note** | Annotazioni libere. |
@@ -46,6 +46,22 @@ L'**Assistenza Firewall** non ha un monte ore: gli interventi fatti sotto questo
 !!! note "Il listino resta quello della firma"
     Ore e prezzo vengono copiati nel contratto quando lo crei o cambi pacchetto. Se in futuro il listino cambia, i contratti già fatti restano com'erano.
 
+## Il pacchetto personalizzato
+
+Quando nessun pacchetto del listino va bene, scegli **Personalizzato** (l'ultima voce di **Pacchetto**). Sotto i campi del contratto compare la sezione **Pacchetto personalizzato**:
+
+| Campo | Note |
+|---|---|
+| **Ore incluse** \* | Le ore del contratto (un numero intero), oppure spunta **Illimitate** per un pacchetto senza monte ore, come l'Assistenza Firewall. |
+| **Prezzo (IVA esclusa)** \* | Il prezzo del pacchetto, maggiore di zero. |
+| **Priorità d'intervento** \* | Da **1** (la più alta) a **4**. |
+| **Interventi coperti** \* | Quali interventi scalano le ore: per esempio **Da remoto, dal cliente e in laboratorio**, oppure solo **Da remoto**. |
+| **Tipologia** | Una descrizione libera di cosa comprende, se serve. Si legge nella scheda e nel PDF. |
+
+Il pacchetto personalizzato vale **solo per quel contratto** (non si salva per riusarlo) e si chiama sempre **Personalizzato**: nell'elenco, nella scheda e nel PDF. La **durata** la scegli tu, e le ore valgono per tutta la durata. Ore usate, avvisi all'80% e a ore finite, interventi coperti e PDF funzionano come per gli altri pacchetti.
+
+Per cambiare i dati basta modificare il contratto: le nuove ore valgono da subito e gli avvisi già mandati ripartono.
+
 ## La scheda del contratto
 
 Cliccando un contratto si apre la sua scheda.
@@ -55,10 +71,30 @@ Cliccando un contratto si apre la sua scheda.
 In alto lo **stato**, il **tipo**, la **durata** e le date di **inizio** e **fine**. Sotto:
 
 - **Anagrafica**: cliente, fornitore e dispositivi coperti, con i collegamenti alle loro schede.
-- **Dettagli**: pacchetto, **ore incluse** («ore illimitate» per l'Assistenza Firewall), prezzo, priorità d'intervento, tipologia, note e date.
-- **Contratto firmato**: stampa il contratto, fallo firmare al cliente e carica qui la scansione con **Carica PDF firmato**. Da quel momento puoi inviarla al cliente per email, all'indirizzo della sua anagrafica.
+- **Dettagli**: pacchetto, **ore incluse** («ore illimitate» per l'Assistenza Firewall), prezzo, priorità d'intervento, tipologia, e per il noleggio la **fatturazione** (ogni quanti mesi), poi note e date.
+- **Contratto firmato**: stampa il contratto, fallo firmare al cliente e carica qui la scansione con **Carica PDF firmato**. Da quel momento puoi inviarla al cliente per email, all'indirizzo della sua anagrafica, con il pulsante **Invia al cliente** in alto.
 - **Ore del contratto**: quante ore hai usato e, se il pacchetto ha un monte ore, quante ne restano. Quando arrivi all'**80%** e quando le ore finiscono, l'app avvisa il **fornitore** per email; se l'email non è configurata o l'invio non riesce, l'avviso compare nelle notifiche dell'app (vedi [Muoversi nell'app](muoversi.md)). Con l'Assistenza Firewall leggi solo le ore usate, per esempio «3 h usate · ore illimitate».
 - **Storico mensile**: le ore usate mese per mese.
 - **Interventi collegati**: gli interventi fatti sotto questo contratto. Un intervento si collega scegliendo il contratto nella sua finestra: vedi [Interventi](interventi.md).
 
-I pulsanti in alto **aggiornano** la scheda, **modificano** il contratto, lo **stampano** in PDF ed **eliminano** il contratto.
+I pulsanti in alto **aggiornano** la scheda, **modificano** il contratto, lo **stampano** in PDF, **inviano** al cliente il contratto firmato (**Invia al cliente**, solo dopo aver caricato il PDF firmato) ed **eliminano** il contratto.
+
+## Il noleggio e l'avviso di fatturazione
+
+Un noleggio si fattura **a periodi** (il **Periodo di fatturazione** del contratto) e **in arretrato**: si fattura il periodo appena trascorso. Le scadenze si contano sempre dalla data di inizio: un noleggio che parte il 1 gennaio con fatturazione ogni 3 mesi si fattura il 1 aprile, il 1 luglio e così via; se la durata non è un multiplo del periodo, l'ultima fattura cade alla fine del contratto.
+
+**Tre giorni prima** di ogni scadenza il **fornitore** del contratto riceve un'email con il cliente, i dispositivi e il periodo da fatturare. Se l'email non è configurata o l'invio non riesce, l'avviso compare tra le [notifiche](muoversi.md#le-notifiche) dell'app («Fattura noleggio il …»). Gli avvisi partono solo per i contratti **Attivi**: bozze e annullati no. Le scadenze già passate non vengono avvisate.
+
+## I fornitori
+
+Il fornitore è chi dà l'assistenza o il noleggio di un contratto. Li trovi in **Contratti → Fornitori**, un elenco come gli altri (vedi [Elenchi e filtri](elenchi.md)) con le colonne **ID**, **Fornitore**, **Referente**, **Email**, **Telefono** e **Creato il**. Per aggiungerne uno usa **Crea nuovo fornitore** (o ++n++), oppure il **+** accanto al campo **Fornitore** di un contratto.
+
+| Campo | Note |
+|---|---|
+| **Nome fornitore** \* | Il nome che compare nei contratti. |
+| **Nome referente** e **Cognome referente** | La persona da contattare, facoltativi. |
+| **Email** \* | A questo indirizzo arrivano gli avvisi: ore dell'assistenza all'80% e finite, scadenze di fatturazione dei noleggi. |
+| **Telefono** \* | Segue la [regola dei numeri di telefono](clienti.md#come-si-scrive-un-numero-di-telefono). |
+| **Logo** \* | L'immagine che compare in testa ai PDF dei suoi contratti. |
+
+Cliccando un fornitore si apre la sua scheda, con i dati, il logo e l'elenco dei suoi **Contratti**. In alto puoi **modificare** il fornitore, **stampare** in un PDF tutti i suoi contratti ed **eliminarlo** (non si può finché ha dei contratti).

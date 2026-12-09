@@ -40,7 +40,7 @@ import {
 } from "@/lib/contracts";
 import { formatDeviceLine } from "@/lib/customerDevices";
 import { entityPaths } from "@/lib/entityPaths";
-import { getInterventionRowColor } from "@/lib/interventions";
+import { formatInterventionType, getInterventionRowColor } from "@/lib/interventions";
 import { interventionLegend } from "@/lib/statusLegends";
 import StatusLegend from "@/components/status-legend";
 import { getMonthLabel } from "@/lib/monthKey";
@@ -298,13 +298,22 @@ const ContractPage = () => {
                             {contract.assistance ? (
                                 <>
                                     <DetailItem label="Pacchetto" value={contract.assistance.name} />
-                                    <DetailItem label="Ore incluse" value={formatPackageHours(contract.assistance)} />
+                                    <DetailItem
+                                        label="Ore incluse"
+                                        value={formatPackageHours(contract.assistance, contract.termMonths)}
+                                    />
                                     <DetailItem label="Prezzo" value={formatPackagePrice(contract.assistance)} />
                                     <DetailItem
                                         label="Priorità d'intervento"
                                         value={formatPackagePriority(contract.assistance.priority)}
                                     />
-                                    <DetailItem label="Tipologia" value={contract.assistance.typology} />
+                                    <DetailItem label="Tipologia" value={contract.assistance.typology || "-"} />
+                                    <DetailItem
+                                        label="Interventi coperti"
+                                        value={contract.assistance.coveredInterventionTypes
+                                            .map(formatInterventionType)
+                                            .join(", ")}
+                                    />
                                 </>
                             ) : null}
                             {contract.billingMonths != null ? (

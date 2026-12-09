@@ -1,10 +1,11 @@
 # Interventi
 
-Un **intervento** è un lavoro che si programma o si registra, di solito fuori dal banco del laboratorio. Ne esistono tre tipi:
+Un **intervento** è un lavoro che si programma o si registra, di solito fuori dal banco del laboratorio. Ne esistono quattro tipi:
 
 | Tipo | Quando si usa |
 |---|---|
 | **Intervento in sede** | Vai dal cliente a fare un lavoro. |
+| **Intervento in laboratorio** | Fai il lavoro in laboratorio. |
 | **Intervento da remoto** | Fai assistenza a distanza. |
 | **Consegna materiale** | Porti o consegni del materiale (cavi, alimentatori, un nuovo router…). |
 
@@ -23,7 +24,7 @@ Il colore dell'ID dice lo stato, uno per ogni colore, e sotto l'elenco una **leg
 | **Grigio** | **Non dovuto** | Chiuso senza niente da incassare. |
 | **Viola** | **Completato (contratto)** | Chiuso e coperto da un contratto di assistenza: non si paga a parte. |
 
-Se il tuo account è collegato a un collaboratore (lo fa l'amministratore in [Impostazioni → Utenti](impostazioni.md#utenti)), accanto ai filtri c'è **I miei interventi**: mostra solo quelli assegnati a te. Su telefono sta nel pannello **Filtri**. Il filtro resta nell'indirizzo della pagina, come gli altri.
+Se il tuo account è collegato a un collaboratore (lo fa l'amministratore in [Impostazioni → Utenti](impostazioni.md#utenti)), accanto ai filtri c'è **I miei interventi**: mostra solo quelli assegnati a te. Su telefono sta nel pannello **Filtri**. Il filtro resta nell'indirizzo della pagina, come gli altri. Il [calendario](dashboard.md#il-calendario-degli-interventi) della dashboard mostra invece sempre tutti gli interventi.
 
 Gli interventi di oggi compaiono anche nelle [notifiche](muoversi.md#le-notifiche) e nel [calendario](dashboard.md#il-calendario-degli-interventi).
 
@@ -42,7 +43,9 @@ Premi **Crea nuovo intervento** nell'elenco o **Nuovo intervento** nella dashboa
 
 - **Tipo intervento**: uno dei tre di sopra. La finestra cambia a seconda della scelta.
 - **Data intervento** (o **Data consegna** per il materiale).
-- Per gli interventi in sede e da remoto compaiono **Ora inizio** e **Ora fine**, il **Problema** da risolvere (obbligatorio) e **Assistenza effettuata**.
+- **Contratto di assistenza**: compare solo per gli interventi in sede, in laboratorio e da remoto, e solo se il cliente ha un contratto valido per quella data e quel tipo di intervento. Scegliendolo, le ore dell'intervento si scalano dal contratto. Se il cliente ha dei contratti ma nessuno va bene, una riga ti spiega perché (per esempio «la data dell'intervento è fuori da questo periodo»).
+- **Dispositivo**: compare scegliendo un contratto, se copre dei dispositivi; indica su quale hai lavorato.
+- Per gli interventi in sede, in laboratorio e da remoto compaiono **Ora inizio** e **Ora fine**, il **Problema** da risolvere (obbligatorio) e **Assistenza effettuata**.
 - Per la consegna di materiale c'è invece **Materiali da consegnare/consegnati**: elenca cosa porti.
 - **Note**: annotazioni libere (accordi col cliente, promemoria, materiale da riportare).
 
@@ -64,13 +67,16 @@ Un solo controllo, **Stato**, con le voci della tabella qui sopra. Sotto compaio
 !!! tip "Una fattura per più interventi"
     Se fai una sola fattura per più interventi dello stesso cliente, scrivi lo **stesso numero e la stessa data di fattura** su ognuno di loro: per l'app sono la stessa fattura. Gli interventi possono essere di giorni diversi. Lo stesso numero nello stesso anno non si può usare per un altro cliente, né con un'altra data di fattura: la finestra lo segnala al salvataggio.
 
+!!! info "Contanti e Cassa"
+    Un intervento **Pagato** con **Contanti** entra da solo in [Cassa](cassa.md), per il suo prezzo. **Carta**, **Da fatturare** e **Fatturato** non contano come contanti incassati.
+
 Il **Prezzo**, quando c'è, deve essere maggiore di zero. Passando da uno stato all'altro i valori già scritti restano nella finestra finché non salvi: al salvataggio si tiene solo ciò che lo stato prevede.
 
 !!! note "Interventi con un contratto"
-    Se scegli un **Contratto di assistenza**, gli stati diventano solo **Aperto** e **Completato (contratto)**: un intervento coperto dal contratto non ha pagamento né fattura. Se l'intervento era già segnato come pagato, da fatturare o fatturato, la finestra lo avvisa e chiede conferma prima di togliere pagamento e fattura. Togliendo il contratto, un intervento completato col contratto torna **Aperto**.
+    Se scegli un **Contratto di assistenza** (campo qui sopra), gli stati diventano solo **Aperto** e **Completato (contratto)**: un intervento coperto dal contratto non ha pagamento né fattura. Se l'intervento era già segnato come pagato, da fatturare o fatturato, la finestra lo avvisa e propone **Collega e togli pagamento** o **Annulla**. Togliendo il contratto, un intervento completato col contratto torna **Aperto**.
 
 !!! tip "Quando chiudere"
-    Puoi salvare un intervento **Aperto** anche senza orari e senza la descrizione del lavoro fatto: li scrivi alla fine. Per chiuderlo, cioè sceglierne uno qualunque degli altri stati, serve la descrizione di cosa è stato fatto (**Assistenza effettuata**, o i materiali consegnati) e, per gli interventi in sede e da remoto, anche gli orari: un intervento chiuso deve dire cosa è stato fatto e quando.
+    Puoi salvare un intervento **Aperto** anche senza orari e senza la descrizione del lavoro fatto: li scrivi alla fine. Per chiuderlo, cioè sceglierne uno qualunque degli altri stati, serve la descrizione di cosa è stato fatto (**Assistenza effettuata**, o i materiali consegnati) e, per gli interventi in sede, in laboratorio e da remoto, anche gli orari: un intervento chiuso deve dire cosa è stato fatto e quando.
 
 ## La scheda dell'intervento
 
@@ -78,7 +84,7 @@ Cliccando un intervento si apre la sua scheda.
 
 ![La scheda di un intervento](img/intervention-detail.png)
 
-In alto: **Stato**, **Tipo intervento**, **Data**, **Ora inizio** e **Ora fine**. Sotto, **Anagrafica** (cliente, telefono, collaboratore) e **Dettagli** (problema, assistenza effettuata, note, date). Il pagamento, il prezzo e la fattura («N. 12 del 03/12/2026») compaiono solo quando lo stato li prevede.
+In alto: **Stato**, **Tipo intervento**, **Data intervento**, **Ora inizio** e **Ora fine**. Sotto, **Anagrafica** (cliente, telefono, collaboratore e, se c'è, il dispositivo) e **Dettagli** (problema, assistenza effettuata, note, date). Il pagamento, il prezzo e la fattura («N. 12 del 03/12/2026») compaiono solo quando lo stato li prevede.
 
 I pulsanti in alto: **ricarica**, **Modifica**, **Stampa**, **Email** ed **Elimina**.
 

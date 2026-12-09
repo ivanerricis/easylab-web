@@ -38,6 +38,9 @@ Cosa viene contato:
 - un report appartiene al mese in cui è stato **creato** (secondo il fuso orario del laboratorio), non a quello in cui è stato chiuso o pagato. Il metodo di pagamento non conta;
 - gli **interventi non sono compresi**, nemmeno quelli segnati come pagati.
 
+!!! note "Incassi del mese e Cassa non sono la stessa cosa"
+    Gli incassi del mese sommano i prezzi dei report chiusi, con qualunque metodo di pagamento. I **contanti** che ci sono davvero nel cassetto li trovi in [Cassa](cassa.md).
+
 Se il mese precedente ha un totale, la finestra mostra anche la **variazione in percentuale**. Per il mese in corso il confronto è con lo **stesso numero di giorni** del mese prima (per esempio i primi 10 giorni).
 
 ![La finestra degli incassi](img/dashboard-incassi.png)
@@ -48,12 +51,14 @@ Sotto i numeri c'è il calendario con tutti gli interventi. I colori sono quelli
 
 - **Oggi**, **‹** e **›** cambiano il periodo visualizzato.
 - **Mese**, **Settimana**, **Giorno** e **Agenda** cambiano la vista. L'app ricorda l'ultima che hai scelto, su ogni dispositivo.
-- **I miei interventi** (sopra il calendario, solo se il tuo account è collegato a un collaboratore) mostra soltanto gli interventi assegnati a te.
 
 ![La vista settimanale del calendario](img/calendar-week.png)
 
+Nel calendario compaiono **tutti** gli interventi, di tutti i collaboratori. Per vedere solo i tuoi usa **I miei interventi** nell'[elenco degli interventi](interventi.md).
+
 Cosa puoi fare:
 
+- Se in un giorno della vista **Mese** gli interventi sono troppi, in fondo compare **+N altri**, con il conto per colore: cliccalo per aprire l'elenco completo di quel giorno (++esc++ lo chiude).
 - **Passare il mouse** su un intervento mostra un riquadro con cliente, collaboratore, tipo, orario e descrizione.
 - **Cliccare** un intervento apre la sua [scheda](interventi.md#la-scheda-dellintervento).
 - **Fare doppio clic** su un giorno libero apre «Nuovo intervento» con quella **data già compilata**. Su telefono e tablet basta **tenere premuto** sul giorno.

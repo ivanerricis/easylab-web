@@ -14,6 +14,12 @@ import {
     type ContractType,
 } from "../schema";
 import type { NewAssistance, NewContract, UpdateContract } from "../types";
+
+/** I valori di pacchetto della riga `assistance`: ore e prezzo, più i dati del pacchetto personalizzato. */
+type AssistanceValues = Pick<
+    NewAssistance,
+    "package" | "includedHours" | "priceCents" | "customPriority" | "customTypology" | "customCoveredTypes"
+>;
 import { takeUnpaginated } from "./pagination";
 import { customerName } from "./personName";
 import { linkContractDevices, unlinkContractDevices } from "./customerDevice";
@@ -122,6 +128,9 @@ const selectContracts = (timeZone: string) => {
             package: assistanceTable.package,
             includedHours: assistanceTable.includedHours,
             priceCents: assistanceTable.priceCents,
+            customPriority: assistanceTable.customPriority,
+            customTypology: assistanceTable.customTypology,
+            customCoveredTypes: assistanceTable.customCoveredTypes,
             // Solo i dati del contratto firmato, mai il file: la rotta li ripiega in `signedContract`.
             signedFileName: signedContractTable.fileName,
             signedSizeBytes: signedContractTable.sizeBytes,
@@ -206,11 +215,7 @@ export const getContractById = (id: number, timeZone: string) =>
  * fa rispettare la totalità della specializzazione, che SQL da solo non esprime. Se la riga
  * di assistenza viene rifiutata (pacchetto non valido) il contratto non resta orfano.
  */
-export const createContract = (
-    data: NewContract,
-    assistance?: Pick<NewAssistance, "package" | "includedHours" | "priceCents">,
-    deviceIds: number[] = []
-) =>
+export const createContract = (data: NewContract, assistance?: AssistanceValues, deviceIds: number[] = []) =>
     db.transaction(async (tx) => {
         const [contract] = await tx.insert(contractTable).values(data).returning();
 
@@ -231,7 +236,7 @@ export const createContract = (
 export const updateContractById = (
     id: number,
     data: UpdateContract,
-    assistance?: Partial<Pick<NewAssistance, "package" | "includedHours" | "priceCents">>,
+    assistance?: Partial<AssistanceValues>,
     /** Se presente, l'elenco completo dei dispositivi (di `data.customerId` o del cliente attuale) che sostituisce quello di prima. */
     deviceIds?: number[]
 ) =>

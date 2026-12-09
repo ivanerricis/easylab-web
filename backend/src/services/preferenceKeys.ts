@@ -15,10 +15,12 @@ import { z } from "zod";
 export const preferenceExactKeys = [
     "vite-ui-theme",
     "easylab-web-theme-accent",
+    "easylab-web-theme-accent-custom",
     "easylab-web-table-row-intensity",
     "easylab-web-corner-radius",
     "easylab-web-table-density",
     "easylab-web-font-size",
+    "easylab-web-motion",
     "easylab-web-keyboard-shortcuts",
     "easylab-web-calendar-view",
     // La vecchia chiave globale delle righe per pagina: è ancora il ripiego delle tabelle senza scelta.
@@ -57,6 +59,10 @@ const valueSchema = z.string().refine((value) => byteLength(value) <= maxPrefere
     message: "Valore di preferenza troppo grande",
 });
 
+/** Il colore principale scelto a mano: l'unica preferenza con un formato fisso, `#rrggbb`. */
+export const customAccentKey = "easylab-web-theme-accent-custom";
+const customAccentPattern = /^#[0-9a-fA-F]{6}$/;
+
 export const preferencesPatchSchema = z
     .object({
         set: z
@@ -66,6 +72,9 @@ export const preferencesPatchSchema = z
             })
             .refine((entries) => Object.keys(entries).every(isAllowedPreferenceKey), {
                 message: "Chiave di preferenza non ammessa",
+            })
+            .refine((entries) => !(customAccentKey in entries) || customAccentPattern.test(entries[customAccentKey]), {
+                message: "Il colore principale deve essere nel formato #rrggbb",
             })
             .optional(),
         remove: z.array(keySchema).max(maxPreferenceEntriesPerRequest).optional(),

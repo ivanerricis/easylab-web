@@ -787,6 +787,7 @@ describe("contratto di assistenza negli interventi", () => {
                       period: "month",
                       priority: 4,
                       typology: "Teleassistenza, solo software",
+                      coveredInterventionTypes: ["remote"],
                   }
                 : {
                       package: pack,
@@ -796,6 +797,7 @@ describe("contratto di assistenza negli interventi", () => {
                       period: "month",
                       priority: 3,
                       typology: "Teleassistenza, on site e in laboratorio",
+                      coveredInterventionTypes: ["remote", "customer_site", "lab"],
                   },
         createdAt: "2026-09-01T00:00:00.000Z",
         updatedAt: null,

@@ -33,7 +33,12 @@ export const getAssistancePackage = async (contractId: number) => {
         .select({
             package: assistanceTable.package,
             includedHours: assistanceTable.includedHours,
+            priceCents: assistanceTable.priceCents,
+            customPriority: assistanceTable.customPriority,
+            customTypology: assistanceTable.customTypology,
+            customCoveredTypes: assistanceTable.customCoveredTypes,
             startDate: contractTable.startDate,
+            termMonths: contractTable.termMonths,
         })
         .from(assistanceTable)
         .innerJoin(contractTable, eq(contractTable.id, assistanceTable.contractId))

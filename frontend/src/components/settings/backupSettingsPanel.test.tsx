@@ -274,11 +274,12 @@ describe("BackupSettingsPanel: campi della pianificazione e del NAS", () => {
         change(/^Password/, "segreta");
     };
 
-    it("i campi del NAS compaiono solo quando la copia viene attivata", async () => {
+    it("i campi del NAS compaiono solo quando la copia viene attivata, senza cambiare l'altezza", async () => {
         await renderPanel();
 
-        expect(screen.queryByLabelText(/Host \/ IP del NAS/)).not.toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Testa connessione" })).not.toBeInTheDocument();
+        // Ci sono già, grigi e disattivati: il riquadro ha la stessa altezza acceso o spento.
+        expect(screen.getByLabelText(/Host \/ IP del NAS/)).toBeDisabled();
+        expect(screen.getByRole("button", { name: "Testa connessione" })).toBeDisabled();
 
         await userEvent.click(screen.getByLabelText("Copia ogni backup su un NAS (SMB/CIFS)"));
 
@@ -296,7 +297,7 @@ describe("BackupSettingsPanel: campi della pianificazione e del NAS", () => {
         // Il campo orario conferma quello che è scritto quando lo si lascia.
         fireEvent.blur(screen.getByLabelText("Orario"));
         await userEvent.click(screen.getByLabelText("Backup automatico"));
-        expect(screen.queryByLabelText("Ogni quanti giorni")).not.toBeInTheDocument();
+        expect(screen.getByLabelText("Ogni quanti giorni")).toBeDisabled();
         change("Numero di backup da mantenere", "7");
         await fillNasFields();
         await userEvent.click(screen.getByRole("button", { name: "Salva" }));

@@ -387,3 +387,15 @@ export const SettingsStatusHero = ({
         </div>
     </div>
 );
+
+/**
+ * Campi che servono solo con un interruttore acceso (frequenza e orario del backup automatico,
+ * i dati del NAS): spento l'interruttore restano al loro posto, grigi e disattivati (`fieldset
+ * disabled` spegne in un colpo tutti i controlli dentro). Prima sparivano, e accendendo
+ * l'interruttore il riquadro si allungava di colpo e spostava tutto quello che c'era sotto.
+ */
+export const SettingsReservedSpace = ({ shown, children }: { shown: boolean; children: ReactNode }) => (
+    <fieldset disabled={!shown} className={cn("contents", !shown && "[&>*]:opacity-50")}>
+        {children}
+    </fieldset>
+);

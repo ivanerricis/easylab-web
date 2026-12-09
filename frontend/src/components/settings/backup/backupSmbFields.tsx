@@ -8,6 +8,7 @@ import {
     SettingsFieldRow,
     SettingsGroup,
     SettingsSwitchRow,
+    SettingsReservedSpace,
 } from "@/components/settings/settingsUi";
 import { fieldProps } from "@/lib/formField";
 import type { BackupPanel } from "./useBackupPanel";
@@ -28,9 +29,8 @@ const BackupSmbFields = ({ panel }: { panel: BackupPanel }) => {
                 onCheckedChange={(smbEnabled) => changeFormValues({ smbEnabled })}
             />
 
-            {/* I sette campi del NAS solo con la copia attiva: da spenta erano sempre lì, disattivati,
-                e allungavano la sezione Backup di mezza schermata per niente. */}
-            {formValues.smbEnabled ? (
+            {/* Da spenta i campi restano al loro posto, grigi e disattivati: vedi `SettingsReservedSpace`. */}
+            <SettingsReservedSpace shown={formValues.smbEnabled}>
                 <>
                     {/* Etichette piccole e `className="contents"`: vedi i campi di `BackupScheduleFields`. */}
                     <SettingsFieldRow>
@@ -179,11 +179,7 @@ const BackupSmbFields = ({ panel }: { panel: BackupPanel }) => {
                         </Button>
                     </SettingsActions>
                 </>
-            ) : (
-                <p className="text-xs text-muted-foreground">
-                    Attivala per scegliere il NAS: indirizzo, condivisione e credenziali.
-                </p>
-            )}
+            </SettingsReservedSpace>
         </SettingsGroup>
     );
 };

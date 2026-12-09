@@ -3,7 +3,13 @@ import { Input } from "@/components/ui/input";
 import TimeField from "@/components/time-field";
 import FormField, { FieldError } from "@/components/form-field";
 import DetailItem, { DetailGrid } from "@/components/detail-item";
-import { SettingsField, SettingsFieldRow, SettingsGroup, SettingsSwitchRow } from "@/components/settings/settingsUi";
+import {
+    SettingsField,
+    SettingsFieldRow,
+    SettingsGroup,
+    SettingsSwitchRow,
+    SettingsReservedSpace,
+} from "@/components/settings/settingsUi";
 import { fieldErrorAria, fieldProps } from "@/lib/formField";
 import type { BackupPanel } from "./useBackupPanel";
 
@@ -19,13 +25,13 @@ const BackupScheduleFields = ({ panel }: { panel: BackupPanel }) => {
                 onCheckedChange={(autoEnabled) => changeFormValues({ autoEnabled })}
             />
 
-            {formValues.autoEnabled ? (
+            <SettingsReservedSpace shown={formValues.autoEnabled}>
                 <>
                     {/* Le etichette restano piccole come nel resto delle Impostazioni (`FormField` di serie le
-                        fa `text-lg`, la misura dei dialoghi). `contents` toglie il contenitore di
-                        `FormField`: etichetta e blocco controllo+errore diventano le due righe di
-                        `SettingsField`, che le allinea con il campo accanto (subgrid); con un contenitore
-                        in mezzo l'allineamento si perderebbe. */}
+                            fa `text-lg`, la misura dei dialoghi). `contents` toglie il contenitore di
+                            `FormField`: etichetta e blocco controllo+errore diventano le due righe di
+                            `SettingsField`, che le allinea con il campo accanto (subgrid); con un contenitore
+                            in mezzo l'allineamento si perderebbe. */}
                     <SettingsFieldRow>
                         <SettingsField>
                             <FormField
@@ -70,7 +76,7 @@ const BackupScheduleFields = ({ panel }: { panel: BackupPanel }) => {
                         </SettingsField>
                     </SettingsFieldRow>
                 </>
-            ) : null}
+            </SettingsReservedSpace>
 
             <FormField
                 id="maxBackupsToKeep"
@@ -92,12 +98,12 @@ const BackupScheduleFields = ({ panel }: { panel: BackupPanel }) => {
             </FormField>
 
             {/* L'avviso riguarda solo il dump automatico: spento quello, non c'è niente da avvisare. */}
-            {formValues.autoEnabled ? (
+            <SettingsReservedSpace shown={formValues.autoEnabled}>
                 <div className="relative grid gap-2">
                     {/* Senza email configurata l'avviso non si può accendere, ma deve potersi spegnere:
-                        se era stato salvato acceso e poi l'invio email è stato disattivato, la casella
-                        restava spuntata e bloccata, e il salvataggio rifiutato per un errore che non
-                        si poteva correggere. Spenta, si blocca. */}
+                            se era stato salvato acceso e poi l'invio email è stato disattivato, la casella
+                            restava spuntata e bloccata, e il salvataggio rifiutato per un errore che non
+                            si poteva correggere. Spenta, si blocca. */}
                     <SettingsSwitchRow
                         id="notifyEmailOnFailure"
                         {...fieldErrorAria("notifyEmailOnFailure", errors.notifyEmailOnFailure)}
@@ -121,7 +127,7 @@ const BackupScheduleFields = ({ panel }: { panel: BackupPanel }) => {
                         )}
                     </p>
                 </div>
-            ) : null}
+            </SettingsReservedSpace>
 
             <div className="grid gap-1">
                 <DetailGrid layout="rows">

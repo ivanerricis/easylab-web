@@ -12,6 +12,33 @@ body,
 
 @custom-variant dark (&:is(.dark *));
 
+/* `motion-reduce:` e `motion-safe:` di Tailwind seguono l'impostazione «Animazioni» (`data-motion`
+   su <html>) e non la sola media query del sistema: con Presenti `motion-reduce:` non scatta mai,
+   anche se il sistema chiede di ridurre il movimento. Vedi anche il blocco `data-motion` in fondo. */
+@custom-variant motion-reduce {
+    :where(html[data-motion="off"]) & {
+        @slot;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        :where(html[data-motion="system"]) & {
+            @slot;
+        }
+    }
+}
+
+@custom-variant motion-safe {
+    :where(html:not([data-motion="off"], [data-motion="system"])) & {
+        @slot;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        :where(html[data-motion="system"]) & {
+            @slot;
+        }
+    }
+}
+
 @theme inline {
     --font-heading: var(--font-sans);
     --font-sans: "Inter Variable", sans-serif;
@@ -256,6 +283,24 @@ body,
     --sidebar-accent-foreground: oklch(0.975 0.004 var(--neutral-hue));
     --sidebar-border: oklch(1 0 0 / 13%);
     --sidebar-ring: var(--focus-ring);
+}
+
+/* Colore principale personalizzato (Impostazioni > Tema). `lib/theme.ts` scrive su <html> le
+   variabili `--custom-primary*` e l'attributo data-accent: qui diventano `--primary` e compagni,
+   con il colore scelto in chiaro e la sua variante (schiarita se serve) in scuro. Le regole hanno
+   più peso di :root e .dark, e stanno dopo; --primary-text, --focus-ring e --ring ne derivano. */
+:root[data-accent="custom"] {
+    --primary: var(--custom-primary);
+    --primary-foreground: var(--custom-primary-foreground);
+    --sidebar-primary: var(--custom-primary);
+    --sidebar-primary-foreground: var(--custom-primary-foreground);
+}
+
+.dark[data-accent="custom"] {
+    --primary: var(--custom-primary-dark);
+    --primary-foreground: var(--custom-primary-dark-foreground);
+    --sidebar-primary: var(--custom-primary-dark);
+    --sidebar-primary-foreground: var(--custom-primary-dark-foreground);
 }
 
 @layer base {
@@ -808,34 +853,69 @@ input[type="search"]::-webkit-search-decoration {
     appearance: none;
 }
 
-/* Chi ha chiesto al sistema operativo di ridurre le animazioni le riceve quasi azzerate:
-   non "un po' più corte", perché il problema di chi soffre di motion sickness non è la
-   durata ma il movimento in sé. Restano 0.01ms invece di 0 perché gli eventi
-   animationend/transitionend continuano a scattare, e il codice che li aspetta non si
-   blocca. */
+/* L'impostazione «Animazioni» (Impostazioni > Tema) sta nell'attributo `data-motion` di <html>,
+   scritto da `lib/theme.ts`: `on` (Presenti, il default, vale anche senza attributo), `off`
+   (Assenti) o `system` (segue la richiesta del sistema operativo di ridurre il movimento).
+
+   Con le animazioni assenti sono quasi azzerate, non "un po' più corte": il problema di chi soffre
+   di motion sickness non è la durata ma il movimento in sé. Restano 0.01ms invece di 0 perché gli
+   eventi animationend/transitionend continuano a scattare, e il codice che li aspetta (Radix chiude
+   finestre e menu all'animationend) non si blocca. Con Presenti non c'è nessuna regola: le
+   animazioni restano anche se il sistema chiede di ridurle.
+
+   L'eccezione sono gli indicatori di caricamento: lì la rotazione non è decorazione, è l'unica
+   cosa che distingue "sto lavorando" da "sono bloccato". Restano girando, più lentamente: togliere
+   il movimento inutile non vuol dire togliere l'informazione. La classe `animate-spin` è
+   nell'elenco insieme all'attributo perché legare l'eccezione al solo `data-slot` significava
+   ricordarsi di marcare a mano ogni spinner. I discendenti di `[data-slot="spinner"]` perché la
+   luna di `Spinner` (react-spinners) anima degli elementi figli, non il contenitore marcato.
+   Le regole sono scritte due volte (Assenti; Sistema dentro la media query) perché un blocco
+   non può mettere in "o" un attributo e una media query. */
+html[data-motion="off"] *,
+html[data-motion="off"] *::before,
+html[data-motion="off"] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+}
+
+html[data-motion="off"] [data-slot="spinner"],
+html[data-motion="off"] [data-slot="spinner"] *,
+html[data-motion="off"] .animate-spin {
+    animation-duration: 1.5s !important;
+    animation-iteration-count: infinite !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
+    html[data-motion="system"] *,
+    html[data-motion="system"] *::before,
+    html[data-motion="system"] *::after {
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
         scroll-behavior: auto !important;
     }
 
-    /* L'eccezione sono gli indicatori di caricamento: lì la rotazione non è decorazione,
-     è l'unica cosa che distingue "sto lavorando" da "sono bloccato". Restano girando,
-     più lentamente. Motion ridotto vuol dire togliere il movimento inutile, non
-     l'informazione. La classe `animate-spin` è nell'elenco insieme all'attributo
-     perché legare l'eccezione al solo `data-slot` significava ricordarsi di marcare a
-     mano ogni spinner: quello del blocco aggiornamento era rimasto indietro e restava
-     immobile proprio mentre l'app diceva di non chiudere la pagina. I discendenti di
-     `[data-slot="spinner"]` perché la luna di `Spinner` (react-spinners) anima degli
-     elementi figli, non il contenitore marcato. */
-    [data-slot="spinner"],
-    [data-slot="spinner"] *,
-    .animate-spin {
+    html[data-motion="system"] [data-slot="spinner"],
+    html[data-motion="system"] [data-slot="spinner"] *,
+    html[data-motion="system"] .animate-spin {
         animation-duration: 1.5s !important;
         animation-iteration-count: infinite !important;
+    }
+}
+
+/* Sonner spegne da solo le transizioni dei suoi toast quando il sistema chiede di ridurre il
+   movimento (`@media (prefers-reduced-motion)` con `!important`, nel suo CSS). Con Presenti le
+   animazioni devono restare anche allora: qui si rimette la transizione del toast (la stessa del
+   CSS di Sonner), con una specificità maggiore della sua. Con Assenti e Sistema vale il blocco
+   sopra. */
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-motion="off"], [data-motion="system"]) [data-sonner-toast] {
+        transition:
+            transform 400ms,
+            opacity 400ms,
+            height 400ms,
+            box-shadow 200ms !important;
     }
 }

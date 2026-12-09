@@ -1,3 +1,4 @@
+import { analyzeAccent, isAccentHex } from "@/lib/colorContrast";
 import { safeStorage } from "@/lib/safeStorage";
 
 type ThemeAccentPresetKey =
@@ -12,6 +13,9 @@ type ThemeAccentPreset = {
     sidebarPrimary: string;
     sidebarPrimaryForeground: string;
 };
+
+/** Le preimpostazioni più `custom`: il colore scelto a mano, salvato a parte (`getStoredCustomAccent`). */
+export type AccentKey = ThemeAccentPresetKey | "custom";
 
 export type TableRowIntensityKey = "soft" | "default" | "medium" | "strong";
 
@@ -39,6 +43,15 @@ type TableDensity = {
 };
 
 export type FontSizeKey = "sm" | "default" | "lg";
+
+/** Presenti (`default`), Assenti (`off`) o come il sistema operativo (`system`). */
+export type MotionKey = "default" | "off" | "system";
+
+type Motion = {
+    key: MotionKey;
+    label: string;
+    description: string;
+};
 
 type FontSize = {
     key: FontSizeKey;
@@ -73,6 +86,10 @@ type TableRowsPerPage = {
 };
 
 const accentStorageKey = "easylab-web-theme-accent";
+const customAccentStorageKey = "easylab-web-theme-accent-custom";
+// Su <html> quando il colore principale è quello personalizzato: `index.css` ne legge le variabili
+// `--custom-primary*` e le assegna a `--primary` nei due temi (chiaro e variante scura).
+const customAccentAttribute = "data-accent";
 const tableRowIntensityStorageKey = "easylab-web-table-row-intensity";
 const tableRowIntensityAttribute = "data-table-row-intensity";
 const cornerRadiusStorageKey = "easylab-web-corner-radius";
@@ -81,6 +98,8 @@ const tableDensityStorageKey = "easylab-web-table-density";
 const tableDensityAttribute = "data-table-density";
 const fontSizeStorageKey = "easylab-web-font-size";
 const fontSizeAttribute = "data-font-size";
+const motionStorageKey = "easylab-web-motion";
+export const motionAttribute = "data-motion";
 const tableRowsPerPageStorageKey = "easylab-web-table-rows-per-page";
 const tableColumnWidthsStorageKey = "easylab-web-table-column-widths";
 const tableHiddenColumnsStorageKey = "easylab-web-table-hidden-columns";
@@ -141,6 +160,24 @@ export const fontSizes: FontSize[] = [
         key: "lg",
         label: "Grande",
         description: "Testo più leggibile su schermi grandi.",
+    },
+];
+
+export const motionOptions: Motion[] = [
+    {
+        key: "default",
+        label: "Presenti",
+        description: "Transizioni e animazioni sempre attive, anche se il sistema chiede di ridurle.",
+    },
+    {
+        key: "off",
+        label: "Assenti",
+        description: "Nessuna animazione: finestre, menu e scorrimenti sono istantanei.",
+    },
+    {
+        key: "system",
+        label: "Sistema",
+        description: "Segue l'impostazione «Riduci movimento» del sistema operativo.",
     },
 ];
 
@@ -280,11 +317,12 @@ export const themeAccentPresets: ThemeAccentPreset[] = [
 const getThemeRoot = () => document.documentElement;
 
 type AppearancePreferenceValues = {
-    accent: ThemeAccentPresetKey;
+    accent: AccentKey;
     rowIntensity: TableRowIntensityKey;
     radius: CornerRadiusKey;
     density: TableDensityKey;
     fontSize: FontSizeKey;
+    motion: MotionKey;
 };
 
 export type AppearancePreferenceName = keyof AppearancePreferenceValues;
@@ -317,6 +355,55 @@ const accentCssVariables = [
     "--sidebar-primary-foreground",
 ] as const;
 
+const customAccentCssVariables = [
+    "--custom-primary",
+    "--custom-primary-foreground",
+    "--custom-primary-dark",
+    "--custom-primary-dark-foreground",
+] as const;
+
+const clearAccentStyles = () => {
+    const root = getThemeRoot();
+
+    [...accentCssVariables, ...customAccentCssVariables].forEach((variable) => root.style.removeProperty(variable));
+    root.removeAttribute(customAccentAttribute);
+};
+
+/** Il colore principale scelto a mano (`#rrggbb`), o `null` se non ce n'è uno valido. */
+export const getStoredCustomAccent = (): string | null => {
+    const stored = safeStorage.get(customAccentStorageKey);
+
+    return isAccentHex(stored) ? stored.toLowerCase() : null;
+};
+
+export const setStoredCustomAccent = (hex: string | null) => {
+    if (!hex || !isAccentHex(hex)) {
+        safeStorage.remove(customAccentStorageKey);
+        return;
+    }
+
+    safeStorage.set(customAccentStorageKey, hex.toLowerCase());
+};
+
+/**
+ * Scrive le variabili del colore personalizzato su <html>: il chiaro e la variante per il tema
+ * scuro (schiarita da `analyzeAccent` se il colore sullo scuro non si vedrebbe), ognuno con il suo
+ * testo bianco o quasi nero. Non scrive `--primary` direttamente: la regola in `index.css` sceglie
+ * la coppia giusta in base al tema, così il cambio di tema non richiede di rifare niente qui.
+ * `--ring` e `--primary-text` seguono da soli: derivano da `--primary`.
+ */
+const applyCustomAccent = (hex: string) => {
+    const analysis = analyzeAccent(hex);
+    const root = getThemeRoot();
+
+    accentCssVariables.forEach((variable) => root.style.removeProperty(variable));
+    root.style.setProperty("--custom-primary", analysis.hex);
+    root.style.setProperty("--custom-primary-foreground", analysis.foreground);
+    root.style.setProperty("--custom-primary-dark", analysis.darkHex);
+    root.style.setProperty("--custom-primary-dark-foreground", analysis.darkForeground);
+    root.setAttribute(customAccentAttribute, "custom");
+};
+
 // Le cinque preferenze d'aspetto (accento, intensità righe, raggio, densità, dimensione testo)
 // erano quindici funzioni quasi uguali, get/set/apply per ciascuna, che cambiavano solo per
 // chiave di storage e per come si applicano (attributo su <html> o variabili CSS). Ora sono
@@ -326,8 +413,21 @@ const appearancePreferences: {
 } = {
     accent: {
         storageKey: accentStorageKey,
-        keys: themeAccentPresets.map((preset) => preset.key),
+        keys: [...themeAccentPresets.map((preset) => preset.key), "custom"],
         apply: (key) => {
+            if (key === "custom") {
+                // Un valore "custom" senza colore valido (storage manomesso) vale il predefinito.
+                const hex = getStoredCustomAccent();
+
+                if (hex) {
+                    applyCustomAccent(hex);
+                } else {
+                    clearAccentStyles();
+                }
+
+                return;
+            }
+
             const preset = themeAccentPresets.find((item) => item.key === key);
 
             if (!preset) {
@@ -336,16 +436,13 @@ const appearancePreferences: {
 
             const root = getThemeRoot();
 
+            clearAccentStyles();
             root.style.setProperty("--primary", preset.primary);
             root.style.setProperty("--primary-foreground", preset.primaryForeground);
             root.style.setProperty("--sidebar-primary", preset.sidebarPrimary);
             root.style.setProperty("--sidebar-primary-foreground", preset.sidebarPrimaryForeground);
         },
-        reset: () => {
-            const root = getThemeRoot();
-
-            accentCssVariables.forEach((variable) => root.style.removeProperty(variable));
-        },
+        reset: clearAccentStyles,
     },
     rowIntensity: rootAttributeDefinition(
         tableRowIntensityStorageKey,
@@ -376,6 +473,15 @@ const appearancePreferences: {
         fontSizeAttribute,
         fontSizes.map((fontSize) => fontSize.key)
     ),
+    // A differenza delle altre l'attributo c'è sempre ("on" è il default): `index.css` e
+    // `lib/motion.ts` leggono i tre valori `on | off | system` e non devono indovinare cosa
+    // significhi un attributo assente.
+    motion: {
+        storageKey: motionStorageKey,
+        keys: motionOptions.map((option) => option.key),
+        apply: (key) => getThemeRoot().setAttribute(motionAttribute, key),
+        reset: () => getThemeRoot().setAttribute(motionAttribute, "on"),
+    },
 };
 
 // L'indicizzazione con un nome generico dà un'unione di definizioni, non la definizione di
@@ -431,6 +537,7 @@ export const applyStoredAppearance = () => {
     applyPreference("density", getStoredPreference("density"));
     applyPreference("fontSize", getStoredPreference("fontSize"));
     applyPreference("radius", getStoredPreference("radius"));
+    applyPreference("motion", getStoredPreference("motion"));
 };
 
 const parseTableRowsPerPage = (rawValue: string | null): TableRowsPerPageKey | null => {

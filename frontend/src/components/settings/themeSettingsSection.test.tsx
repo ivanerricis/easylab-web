@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -35,6 +35,8 @@ beforeEach(() => {
     root.removeAttribute("data-table-row-intensity");
     root.removeAttribute("data-table-density");
     root.removeAttribute("data-font-size");
+    root.removeAttribute("data-motion");
+    root.removeAttribute("data-accent");
 });
 
 describe("ThemeSettingsSection", () => {
@@ -47,6 +49,23 @@ describe("ThemeSettingsSection", () => {
         expect(isHighlighted(option("Colore delle righe", "Cella ID"))).toBe(true);
         expect(isHighlighted(option("Densità", "Normale"))).toBe(true);
         expect(isHighlighted(option("Dimensione testo", "Medio"))).toBe(true);
+        expect(isHighlighted(option("Animazioni", "Presenti"))).toBe(true);
+    });
+
+    it("la scelta delle animazioni va sull'attributo data-motion e nello storage", async () => {
+        renderSection();
+
+        await userEvent.click(option("Animazioni", "Assenti"));
+        expect(root.getAttribute("data-motion")).toBe("off");
+        expect(localStorage.getItem("easylab-web-motion")).toBe("off");
+
+        await userEvent.click(option("Animazioni", "Sistema"));
+        expect(root.getAttribute("data-motion")).toBe("system");
+        expect(localStorage.getItem("easylab-web-motion")).toBe("system");
+
+        await userEvent.click(option("Animazioni", "Presenti"));
+        expect(root.getAttribute("data-motion")).toBe("on");
+        expect(localStorage.getItem("easylab-web-motion")).toBeNull();
     });
 
     it("riapre con le scelte salvate evidenziate", () => {
@@ -56,6 +75,7 @@ describe("ThemeSettingsSection", () => {
         localStorage.setItem("easylab-web-table-row-intensity", "soft");
         localStorage.setItem("easylab-web-table-density", "compact");
         localStorage.setItem("easylab-web-font-size", "lg");
+        localStorage.setItem("easylab-web-motion", "off");
 
         renderSection();
 
@@ -66,6 +86,7 @@ describe("ThemeSettingsSection", () => {
         expect(isHighlighted(option("Colore delle righe", "Tenue"))).toBe(true);
         expect(isHighlighted(option("Densità", "Compatta"))).toBe(true);
         expect(isHighlighted(option("Dimensione testo", "Grande"))).toBe(true);
+        expect(isHighlighted(option("Animazioni", "Assenti"))).toBe(true);
         expect(root.style.getPropertyValue("--primary")).toBe("#2F855A");
     });
 
@@ -203,5 +224,78 @@ describe("ThemeSettingsSection", () => {
         renderSection();
 
         expect(screen.getByRole("checkbox", { name: "Attiva le scorciatoie a un tasto" })).not.toBeChecked();
+    });
+});
+
+describe("colore principale personalizzato", () => {
+    const customRadio = () => option("Colore principale", "Personalizzato");
+    const hexField = () => screen.getByLabelText("Codice colore esadecimale");
+    const verdicts = () => screen.getByRole("list", { name: "Verifica del contrasto" }).textContent;
+
+    const typeHex = async (value: string) => {
+        await userEvent.clear(hexField());
+        await userEvent.type(hexField(), value);
+    };
+
+    it("scegliendo Personalizzato appare il pannello e il colore resta quello di prima", async () => {
+        renderSection();
+
+        expect(screen.queryByTestId("custom-accent-panel")).toBeNull();
+        await userEvent.click(customRadio());
+
+        expect(isHighlighted(customRadio())).toBe(true);
+        expect(screen.getByTestId("custom-accent-panel")).toBeTruthy();
+        expect(localStorage.getItem("easylab-web-theme-accent")).toBe("custom");
+        expect(localStorage.getItem("easylab-web-theme-accent-custom")).toBe("#2a75b9");
+        expect(root.getAttribute("data-accent")).toBe("custom");
+    });
+
+    it("un colore valido si salva e si applica, con il testo bianco o scuro scelto da solo", async () => {
+        renderSection();
+        await userEvent.click(customRadio());
+        await typeHex("#b34432");
+
+        // Il colore arriva all'app poco dopo (al massimo uno ogni 50 ms mentre si trascina).
+        await waitFor(() => expect(localStorage.getItem("easylab-web-theme-accent-custom")).toBe("#b34432"));
+        expect(root.style.getPropertyValue("--custom-primary")).toBe("#b34432");
+        expect(root.style.getPropertyValue("--custom-primary-foreground")).toBe("#ffffff");
+        expect(verdicts()).toMatch(/Testo sui pulsanti: contrasto \d+,\d:1 — (buono|sufficiente)/);
+    });
+
+    it("un colore che non passa non si salva e offre quello suggerito", async () => {
+        renderSection();
+        await userEvent.click(customRadio());
+        await typeHex("#ffee88");
+
+        expect(localStorage.getItem("easylab-web-theme-accent-custom")).toBe("#2a75b9");
+        expect(verdicts()).toMatch(/insufficiente/);
+
+        await userEvent.click(screen.getByRole("button", { name: "Usa colore suggerito" }));
+
+        await waitFor(() => expect(localStorage.getItem("easylab-web-theme-accent-custom")).not.toBe("#2a75b9"));
+        const saved = localStorage.getItem("easylab-web-theme-accent-custom");
+        expect(saved).toMatch(/^#[0-9a-f]{6}$/);
+        expect(saved).not.toBe("#ffee88");
+        expect(root.style.getPropertyValue("--custom-primary")).toBe(saved);
+    });
+
+    it("un codice incompleto non cambia nulla e segnala l'errore", async () => {
+        renderSection();
+        await userEvent.click(customRadio());
+        await typeHex("#12");
+
+        expect(screen.getByRole("alert").textContent).toMatch(/sei cifre/);
+        expect(localStorage.getItem("easylab-web-theme-accent-custom")).toBe("#2a75b9");
+    });
+
+    it("Ripristina predefiniti toglie il colore personalizzato", async () => {
+        renderSection();
+        await userEvent.click(customRadio());
+        await userEvent.click(screen.getByRole("button", { name: /Ripristina predefiniti/ }));
+
+        expect(isHighlighted(option("Colore principale", "Predefinito"))).toBe(true);
+        expect(localStorage.getItem("easylab-web-theme-accent-custom")).toBeNull();
+        expect(root.hasAttribute("data-accent")).toBe(false);
+        expect(screen.queryByTestId("custom-accent-panel")).toBeNull();
     });
 });

@@ -32,7 +32,8 @@ type MockReport = {
     note: string | null;
     charger: boolean;
     dataBackup: boolean;
-    closed: boolean;
+    /** Come si è chiuso il report: `null` = aperto (0064). */
+    settlement: "paid" | null;
 };
 
 const deviceName = (id: number) => devices.find((device) => device.id === id)?.name ?? "";
@@ -47,6 +48,8 @@ const toListRow = (report: MockReport) => ({
     alerted: false,
     pickedUp: false,
     paymentMethod: "non_paid",
+    invoiceNumber: null,
+    invoiceDate: null,
     price: 0,
     device: deviceName(report.deviceId),
     issue: issueName(report.issueId),
@@ -69,7 +72,9 @@ const toDetail = (report: MockReport) => ({
     charger: report.charger,
     alerted: false,
     pickedUp: false,
-    closed: report.closed,
+    settlement: report.settlement,
+    invoiceNumber: null,
+    invoiceDate: null,
     price: 0,
     paymentMethod: "non_paid",
     deviceId: report.deviceId,
@@ -103,13 +108,13 @@ const reportsBackend = (initial: MockReport[]) => {
     const handlers: Record<string, ApiHandler> = {
         "GET /api/reports": ({ url }) => {
             const search = (url.searchParams.get("search") ?? "").toLowerCase();
-            const visibility = url.searchParams.get("visibility") ?? "all";
+            const status = url.searchParams.get("status") ?? "all";
             const page = Number(url.searchParams.get("page") ?? 1);
             const pageSize = Number(url.searchParams.get("pageSize") ?? 10);
             const matching = reports.filter(
                 (report) =>
                     report.customer.toLowerCase().includes(search) &&
-                    (visibility === "all" || report.closed === (visibility === "closed"))
+                    (status === "all" || (report.settlement !== null) === (status === "closed"))
             );
 
             return {
@@ -141,7 +146,7 @@ const reportsBackend = (initial: MockReport[]) => {
                 note: input.note ?? null,
                 charger: input.charger ?? false,
                 dataBackup: input.dataBackup ?? false,
-                closed: false,
+                settlement: null,
             };
             // In testa, come l'ordinamento predefinito (i più recenti prima).
             reports.unshift(report);
@@ -192,8 +197,8 @@ const seedReports = (): MockReport[] =>
             note: null,
             charger: false,
             dataBackup: false,
-            // Uno su cinque chiuso: col filtro "Tutti i report" devono comparire anche quelli.
-            closed: id % 5 === 3,
+            // Uno su cinque chiuso: col filtro "Tutti gli stati" devono comparire anche quelli.
+            settlement: id % 5 === 3 ? "paid" : null,
         };
     });
 
@@ -309,7 +314,7 @@ test("la lista filtrata si ritrova tornando dal dettaglio, e modifica ed elimina
 
     // Il filtro arriva dall'indirizzo (come dai collegamenti della dashboard), ricerca e pagina
     // dall'interfaccia.
-    await page.goto("/reports?visibility=all");
+    await page.goto("/reports?status=all");
     await page.getByRole("searchbox", { name: "Cerca report..." }).fill("rossi");
     await expect(page).toHaveURL(/[?&]q=rossi/);
     await expect(reportRow(page, 51)).toHaveCount(0);

@@ -1,25 +1,20 @@
 import DatePickerField from "@/components/date-picker-field";
-import EuroInput from "@/components/euro-input";
 import FormField from "@/components/form-field";
 import FormSection, { tintedSectionClassName } from "@/components/dialogs/form-section";
-import InterventionStateSelector from "@/components/intervention-state-selector";
-import OptionSelector, { type SelectorOption } from "@/components/option-selector";
+import SettlementStatePanel from "@/components/dialogs/settlement-fields";
 import TimeField from "@/components/time-field";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { fieldErrorAria, fieldProps } from "@/lib/formField";
 import {
     contractLinkWarning,
-    invoiceNumberMaxLength,
     isInterventionClosed,
     type InterventionFieldErrors,
     type InterventionFormState,
 } from "@/lib/interventionForm";
-import { stateHasPayment, stateHasPrice, type InterventionState } from "@/lib/interventionStates";
+import { interventionStatesFor, type InterventionState } from "@/lib/interventionStates";
 import {
-    getTodayDateString,
     interventionDateLabel,
     interventionDescriptionLabel,
     interventionTypeOptions,
@@ -29,9 +24,8 @@ import { formatContractOption } from "@/lib/contracts";
 import { formatDeviceLine } from "@/lib/customerDevices";
 import { formatPersonName } from "@/lib/people";
 import { cn } from "@/lib/utils";
-import type { CollaboratorDto, ContractDto, InterventionType, LinkedDeviceDto, PaymentMethod } from "@/types/dtos";
+import type { CollaboratorDto, ContractDto, InterventionType, LinkedDeviceDto } from "@/types/dtos";
 import { useState } from "react";
-import { Banknote, CreditCard, ReceiptText } from "lucide-react";
 
 /**
  * I campi dell'intervento, uguali nei dialoghi di creazione e di modifica: prima ciascuno aveva
@@ -228,138 +222,21 @@ const InterventionNoteField = ({
     </FormField>
 );
 
-/** Il prezzo compare solo con contanti o carta (vedi `stateHasPrice`) ed è obbligatorio: lo stato lo decide il pannello. */
-const InterventionPriceField = ({ values, errors, onChange }: FieldsProps) => (
-    <FormField labelSize="sm" id="price" label="Prezzo" className="gap-1" required error={errors.price}>
-        <EuroInput
-            {...fieldProps("price", { error: errors.price })}
-            value={values.price}
-            onChange={(event) => onChange({ price: event.target.value })}
-        />
-    </FormField>
-);
-
-// In una riga sola (`segmented`), con l'icona accanto alla scritta: sopra, come in `stacked`, le
-// voci erano alte il doppio.
-const cashOption: SelectorOption<PaymentMethod> = { value: "cash", label: "Contanti", icon: Banknote };
-const cardOption: SelectorOption<PaymentMethod> = { value: "card", label: "Carta", icon: CreditCard };
-
-/** Un pagato è stato incassato: contanti o carta, e uno dei due va scelto. */
-const paidWithOptions = [cashOption, cardOption];
-/** Da fatturare e Fatturato possono anche non essere stati incassati: si paga con la fattura. */
-const invoicePaymentOptions: SelectorOption<PaymentMethod>[] = [
-    // "Fattura" e non "Con la fattura" come nel dettaglio e nel PDF: tre voci in una riga del
-    // riquadro stretto, e la scritta lunga andava a capo.
-    { value: "non_paid", label: "Fattura", icon: ReceiptText },
-    cashOption,
-    cardOption,
-];
-
 /**
- * Come si è pagato. Con Pagato "Con la fattura" non c'è: se il valore è ancora `non_paid` (si è
- * cambiato stato senza scegliere) nessuna voce è segnata e al salvataggio compare l'errore, invece
- * di partire con una risposta presunta.
+ * Lo stato dell'intervento con i suoi campi (pagamento, prezzo, fattura): il pannello è lo stesso dei
+ * report (`SettlementStatePanel`); qui si decide solo quali stati offrire, che con un contratto sono
+ * Aperto e «Completato (contratto)».
  */
-const InterventionPaymentField = ({ values, errors, onChange }: FieldsProps) => {
-    const isPaid = values.state === "paid";
-
-    return (
-        <FormField
-            labelSize="sm"
-            id="paymentMethod"
-            label={isPaid ? "Pagato con" : "Pagamento"}
-            className="gap-1"
-            required={isPaid}
-            error={errors.paymentMethod}
-        >
-            <OptionSelector
-                id="paymentMethod"
-                value={isPaid && values.paymentMethod === "non_paid" ? null : values.paymentMethod}
-                onValueChange={(paymentMethod) => onChange({ paymentMethod })}
-                options={isPaid ? paidWithOptions : invoicePaymentOptions}
-                ariaLabel={isPaid ? "Pagato con" : "Pagamento"}
-                orientation="segmented"
-                invalid={errors.paymentMethod != null}
-                describedBy={errors.paymentMethod ? "paymentMethod-error" : undefined}
-            />
-        </FormField>
-    );
-};
-
-/** Numero e data della fattura emessa: obbligatori con lo stato Fatturato. */
-const InterventionInvoiceFields = ({ values, errors, onChange }: FieldsProps) => (
-    // Affiancati: uno sotto l'altro allungavano il riquadro di una riga intera.
-    <div className="grid grid-cols-2 items-start gap-3">
-        <FormField
-            labelSize="sm"
-            id="invoiceNumber"
-            label="Numero fattura"
-            className="gap-1"
-            required
-            error={errors.invoiceNumber}
-        >
-            <Input
-                {...fieldProps("invoiceNumber", { error: errors.invoiceNumber })}
-                maxLength={invoiceNumberMaxLength}
-                value={values.invoiceNumber}
-                onChange={(event) => onChange({ invoiceNumber: event.target.value })}
-            />
-        </FormField>
-        <FormField
-            labelSize="sm"
-            id="invoiceDate"
-            label="Data fattura"
-            className="gap-1"
-            required
-            error={errors.invoiceDate}
-        >
-            <DatePickerField
-                id="invoiceDate"
-                {...fieldErrorAria("invoiceDate", errors.invoiceDate)}
-                value={values.invoiceDate}
-                onValueChange={(invoiceDate) => onChange({ invoiceDate })}
-            />
-        </FormField>
-    </div>
+const InterventionStatePanel = ({ values, errors, onChange, className }: FieldsProps & { className?: string }) => (
+    <SettlementStatePanel
+        values={values}
+        errors={errors}
+        onChange={onChange}
+        priceLabel="Prezzo"
+        states={interventionStatesFor(values.contractId !== "")}
+        className={className}
+    />
 );
-
-/**
- * Lo stato dell'intervento e, sotto, solo i campi che quello stato richiede: come si è pagato
- * (Pagato, Da fatturare, Fatturato), il prezzo (solo con contanti o carta) e numero e data della
- * fattura (Fatturato). Cambiando stato gli altri valori restano nel modulo, così un ripensamento non
- * li fa perdere; al salvataggio il server toglie ciò che lo stato non prevede.
- */
-const InterventionStatePanel = (props: FieldsProps & { className?: string }) => {
-    const { values, onChange, className } = props;
-    const { state, paymentMethod } = values;
-
-    const handleStateChange = (nextState: InterventionState) => {
-        // Una fattura emessa di solito è di oggi: si propone la data, che resta modificabile.
-        onChange({
-            state: nextState,
-            ...(nextState === "invoiced" && values.invoiceDate === "" ? { invoiceDate: getTodayDateString() } : {}),
-        });
-    };
-
-    return (
-        // Sempre alto quanto il caso più alto (Fatturato con carta: stato, pagamento, prezzo, numero e
-        // data): i campi qui sotto compaiono e spariscono con lo stato, e senza riservare lo spazio il
-        // dialogo si allungava e si stringeva a ogni scelta. `content-start`: le righe restano in cima.
-        <div className={cn("grid min-h-[31rem] content-start items-start gap-4", className)}>
-            <FormField labelSize="sm" id="state" label="Stato" className="gap-1">
-                <InterventionStateSelector
-                    id="state"
-                    value={state}
-                    onValueChange={handleStateChange}
-                    hasContract={values.contractId !== ""}
-                />
-            </FormField>
-            {stateHasPayment(state) ? <InterventionPaymentField {...props} /> : null}
-            {stateHasPrice(state, paymentMethod) ? <InterventionPriceField {...props} /> : null}
-            {state === "invoiced" ? <InterventionInvoiceFields {...props} /> : null}
-        </div>
-    );
-};
 
 /**
  * Il riquadro tinto con l'avanzamento della pratica, a destra da `lg` in su: stato e, secondo lo

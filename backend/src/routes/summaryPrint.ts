@@ -88,7 +88,7 @@ export const registerSummaryPrintRoutes = (router: Router, options: SummaryPrint
                 // `report.issue`, l'etichetta, anche quando esisteva una descrizione scritta
                 // a mano più precisa (vedi D5 nel CHANGELOG).
                 issueDescription: report.issueText,
-                closed: report.closed,
+                settlement: report.settlement,
                 alerted: report.alerted,
                 paymentMethod: report.paymentMethod,
                 totalPrice: report.totalPrice,

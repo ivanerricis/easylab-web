@@ -42,7 +42,9 @@ const buildReport = (overrides: Partial<ReportPrintData> = {}): ReportPrintData 
     charger: false,
     alerted: false,
     paymentMethod: "non_paid",
-    toInvoice: false,
+    settlement: null,
+    invoiceNumber: null,
+    invoiceDate: null,
     totalPrice: 120,
     createdAtLabel: "10/09/2026",
     ...overrides,
@@ -155,7 +157,16 @@ describe("PADDING_COST_PER_POINT", () => {
             buildReport({ issueDescription: "Non si accende. ".repeat(10), note: "Richiamare. ".repeat(12) }),
         ],
         ["con l'avviso al cliente", buildReport({ alerted: true, dataBackup: true, charger: true })],
-        ["con la ricevuta da fatturare", buildReport({ toInvoice: true })],
+        ["con la ricevuta da fatturare", buildReport({ settlement: "to_invoice", paymentMethod: "card" })],
+        [
+            "con la ricevuta fatturata (riga con numero e data)",
+            buildReport({
+                settlement: "invoiced",
+                paymentMethod: "card",
+                invoiceNumber: "12/A",
+                invoiceDate: "2026-12-03",
+            }),
+        ],
     ])("è quello che misura l'impaginazione vera %s", async (_label, report) => {
         const layout = { workRowHeight: 18, rowPadding: 2.5, valueFontSize: 11.75 };
 

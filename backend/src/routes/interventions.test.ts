@@ -13,6 +13,10 @@ vi.mock("../db/queries/intervention", () => ({
     updateInterventionById: vi.fn(),
     deleteInterventionById: vi.fn(),
     getInterventionStats: vi.fn(),
+}));
+
+// Il controllo della fattura condivisa con i report sta in un modulo suo (0064).
+vi.mock("../db/queries/invoice", () => ({
     findInvoiceConflict: vi.fn(),
 }));
 
@@ -56,13 +60,13 @@ vi.mock("../services/logoManager", () => ({
 import {
     createIntervention,
     deleteInterventionById,
-    findInvoiceConflict,
     getInterventionById,
     getInterventionDetailById,
     getInterventionStats,
     listInterventions,
     updateInterventionById,
 } from "../db/queries/intervention";
+import { findInvoiceConflict } from "../db/queries/invoice";
 import { getContractById } from "../db/queries/contract";
 import { listContractDeviceIds } from "../db/queries/customerDevice";
 import { recheckAssistanceHours } from "../services/assistanceHours";
@@ -692,7 +696,7 @@ describe("interventions router", () => {
 
             expect(response.status).toBe(201);
             expect(findInvoiceConflict).toHaveBeenCalledWith({
-                excludeId: null,
+                exclude: null,
                 customerId: closedDelivery.customerId,
                 invoiceNumber: "12",
                 invoiceDate: "2026-12-03",
@@ -701,6 +705,7 @@ describe("interventions router", () => {
 
         it("rifiuta un numero di fattura già di un altro cliente (0055)", async () => {
             vi.mocked(findInvoiceConflict).mockResolvedValue({
+                kind: "intervention",
                 id: 9,
                 customerId: 999,
                 customerName: "Mario Rossi",
@@ -714,13 +719,14 @@ describe("interventions router", () => {
             expect(response.status).toBe(400);
             expect(response.body).toEqual({
                 field: "invoiceNumber",
-                message: "La fattura N. 12 del 2026 è già di un altro cliente (Mario Rossi)",
+                message: "La fattura N. 12 del 2026 è già di un altro cliente (Mario Rossi, intervento #9)",
             });
             expect(createIntervention).not.toHaveBeenCalled();
         });
 
         it("rifiuta la stessa fattura con un'altra data (0055)", async () => {
             vi.mocked(findInvoiceConflict).mockResolvedValue({
+                kind: "report",
                 id: 9,
                 customerId: closedDelivery.customerId,
                 customerName: "Mario Rossi",
@@ -734,6 +740,8 @@ describe("interventions router", () => {
             expect(response.status).toBe(400);
             expect(response.body.field).toBe("invoiceDate");
             expect(response.body.message).toContain("3 dic 2026");
+            // Il conflitto può essere anche un report: il messaggio lo dice (0064).
+            expect(response.body.message).toContain("report #9");
         });
 
         it("lo stato non si scrive più dal corpo: si manda la chiusura", async () => {
@@ -1022,7 +1030,10 @@ describe("interventions router", () => {
                 7
             );
             expect(findInvoiceConflict).toHaveBeenCalledWith(
-                expect.objectContaining({ excludeId: 1, customerId: storedIntervention.customerId })
+                expect.objectContaining({
+                    exclude: { kind: "intervention", id: 1 },
+                    customerId: storedIntervention.customerId,
+                })
             );
         });
 

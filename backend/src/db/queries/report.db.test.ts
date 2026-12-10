@@ -179,23 +179,54 @@ describe("listReports: ricerca libera", () => {
         // sotto, che non hanno altro a che fare con lui.
         const collaborator = await insertCollaborator();
         const customer = await insertCustomer({ firstName: "Zefiro" });
-        const open = await insertReport({ customerId: customer.id, closed: false });
-        await insertReport({ customerId: customer.id, closed: true, collaboratorId: collaborator.id });
-        await insertReport({ note: "zefiro", closed: true, collaboratorId: collaborator.id });
+        const open = await insertReport({ customerId: customer.id, settlement: null });
+        await insertReport({ customerId: customer.id, settlement: "not_due", collaboratorId: collaborator.id });
+        await insertReport({ note: "zefiro", settlement: "not_due", collaboratorId: collaborator.id });
 
-        expect(await findIds({ search: "zefiro", visibility: "open" })).toEqual([open.id]);
+        expect(await findIds({ search: "zefiro", status: "open" })).toEqual([open.id]);
     });
 });
 
 describe("listReports: filtri", () => {
-    it("filtra per visibilità", async () => {
+    it("filtra per stato: aperti, chiusi (qualunque chiusura), una chiusura sola", async () => {
         const collaborator = await insertCollaborator();
-        const open = await insertReport({ closed: false });
-        const closed = await insertReport({ closed: true, collaboratorId: collaborator.id });
+        const open = await insertReport({ settlement: null });
+        const paid = await insertReport({
+            settlement: "paid",
+            paymentMethod: "cash",
+            price: 50,
+            collaboratorId: collaborator.id,
+        });
+        const toInvoice = await insertReport({ settlement: "to_invoice", collaboratorId: collaborator.id });
+        const invoiced = await insertReport({
+            settlement: "invoiced",
+            invoiceNumber: "12",
+            invoiceDate: "2026-02-03",
+            collaboratorId: collaborator.id,
+        });
+        const notDue = await insertReport({ settlement: "not_due", collaboratorId: collaborator.id });
 
-        expect(await findIds({ visibility: "open" })).toEqual([open.id]);
-        expect(await findIds({ visibility: "closed" })).toEqual([closed.id]);
-        expect(await findIds({ visibility: "all" })).toEqual([open.id, closed.id]);
+        expect(await findIds({ status: "open" })).toEqual([open.id]);
+        expect(await findIds({ status: "closed" })).toEqual([paid.id, toInvoice.id, invoiced.id, notDue.id]);
+        expect(await findIds({ status: "all" })).toEqual([open.id, paid.id, toInvoice.id, invoiced.id, notDue.id]);
+        expect(await findIds({ status: "paid" })).toEqual([paid.id]);
+        expect(await findIds({ status: "to_invoice" })).toEqual([toInvoice.id]);
+        expect(await findIds({ status: "invoiced" })).toEqual([invoiced.id]);
+        expect(await findIds({ status: "not_due" })).toEqual([notDue.id]);
+    });
+
+    it("billing=to_invoice trova solo i report da fatturare", async () => {
+        const collaborator = await insertCollaborator();
+        await insertReport({ settlement: null });
+        const toInvoice = await insertReport({ settlement: "to_invoice", collaboratorId: collaborator.id });
+        await insertReport({
+            settlement: "invoiced",
+            invoiceNumber: "13",
+            invoiceDate: "2026-02-03",
+            collaboratorId: collaborator.id,
+        });
+
+        expect(await findIds({ billing: "to_invoice" })).toEqual([toInvoice.id]);
     });
 
     /**
@@ -338,16 +369,22 @@ describe("listReports: righe e join", () => {
         });
     });
 
-    it("restituisce toInvoice, falso se non indicato", async () => {
-        const toInvoice = await insertReport({ toInvoice: true });
-        const notToInvoice = await insertReport();
+    it("restituisce chiusura, numero e data della fattura, nulli se aperto", async () => {
+        const collaborator = await insertCollaborator();
+        const invoiced = await insertReport({
+            settlement: "invoiced",
+            invoiceNumber: "7",
+            invoiceDate: "2026-03-04",
+            collaboratorId: collaborator.id,
+        });
+        const open = await insertReport();
 
         const result = await listReports({ page: 1, pageSize: 10, sortOrder: "asc", timeZone });
 
         expect(result).toMatchObject({
             items: [
-                { id: toInvoice.id, toInvoice: true },
-                { id: notToInvoice.id, toInvoice: false },
+                { id: invoiced.id, settlement: "invoiced", invoiceNumber: "7", invoiceDate: "2026-03-04" },
+                { id: open.id, settlement: null, invoiceNumber: null, invoiceDate: null },
             ],
         });
     });
@@ -432,14 +469,14 @@ describe("getReportStats: confini del mese nel fuso del laboratorio", () => {
         const collaborator = await insertCollaborator();
         // 23:00 a Roma (UTC+1, fuori dall'ora legale): ancora il 31 gennaio.
         await insertReport({
-            closed: true,
+            settlement: "to_invoice",
             collaboratorId: collaborator.id,
             price: 100,
             created_at: new Date("2026-01-31T22:00:00Z"),
         });
         // 00:00 a Roma: già il 1° febbraio, un'ora dopo in UTC.
         await insertReport({
-            closed: true,
+            settlement: "to_invoice",
             collaboratorId: collaborator.id,
             price: 200,
             created_at: new Date("2026-01-31T23:00:00Z"),
@@ -456,14 +493,14 @@ describe("getReportStats: confini del mese nel fuso del laboratorio", () => {
         const collaborator = await insertCollaborator();
         const technician = await insertTechnician();
         const withTechnician = await insertReport({
-            closed: true,
+            settlement: "to_invoice",
             collaboratorId: collaborator.id,
             price: 100,
             created_at: new Date("2026-02-10T10:00:00Z"),
         });
         await assignTechnician(withTechnician.id, technician.id, 30);
         await insertReport({
-            closed: true,
+            settlement: "to_invoice",
             collaboratorId: collaborator.id,
             price: 50,
             created_at: new Date("2026-02-11T10:00:00Z"),
@@ -477,9 +514,9 @@ describe("getReportStats: confini del mese nel fuso del laboratorio", () => {
 
     it("un report ancora aperto non entra nell'incasso, ma conta fra quelli aperti", async () => {
         const collaborator = await insertCollaborator();
-        await insertReport({ closed: false, price: 999, created_at: new Date("2026-02-10T10:00:00Z") });
+        await insertReport({ settlement: null, price: 999, created_at: new Date("2026-02-10T10:00:00Z") });
         await insertReport({
-            closed: true,
+            settlement: "to_invoice",
             collaboratorId: collaborator.id,
             price: 40,
             created_at: new Date("2026-02-10T10:00:00Z"),
@@ -490,6 +527,8 @@ describe("getReportStats: confini del mese nel fuso del laboratorio", () => {
         expect(stats.monthlyRevenue).toBe(40);
         expect(stats.openCount).toBe(1);
         expect(stats.closedCount).toBe(1);
+        // L'unico chiuso è «da fatturare»: la card della dashboard lo conta.
+        expect(stats.toInvoiceCount).toBe(1);
     });
 });
 
@@ -503,14 +542,14 @@ describe("getReportStats: mese precedente fino allo stesso giorno", () => {
     it("somma il mese prima solo fino al giorno di oggi, compreso", async () => {
         const collaborator = await insertCollaborator();
         await insertReport({
-            closed: true,
+            settlement: "to_invoice",
             collaboratorId: collaborator.id,
             price: 70,
             created_at: new Date("2026-01-15T20:00:00Z"),
         });
         // Il 16 gennaio: oltre il 15, non conta.
         await insertReport({
-            closed: true,
+            settlement: "to_invoice",
             collaboratorId: collaborator.id,
             price: 500,
             created_at: new Date("2026-01-16T09:00:00Z"),

@@ -164,7 +164,7 @@ cls("issue", "Issue", C0, 200, [
     "+ updated_at: datetime",
 ])
 enum("paymethod", "PaymentMethod", C0, 340, ["non_paid", "cash", "card"])
-cls("report", "Report", C1, 40, [
+cls("report", "Report", C1, 20, [
     "+ id: int PK",
     "+ note: text",
     "+ password: text",
@@ -174,17 +174,19 @@ cls("report", "Report", C1, 40, [
     "+ charger: boolean [1]",
     "+ alerted: boolean [1]",
     "+ picked_up: boolean [1]",
-    "+ closed: boolean [1]",
+    "+ settlement: ReportSettlement [0..1]",
     "+ payment_method: PaymentMethod [1]",
     "+ price: int [1]",
-    "+ to_invoice: boolean [1]",
+    "+ invoice_number: string [0..1]  {stesso cliente}",
+    "+ invoice_date: date [0..1]",
     "+ created_at: datetime [1]",
     "+ updated_at: datetime",
     "+ device_id: int FK [1]",
     "+ issue_id: int FK [1]",
-    "+ collaborator_id: int FK",
+    "+ collaborator_id: int FK  {obbligatorio se chiuso}",
     "+ customer_id: int FK [1]",
-], new_rows=(12,))
+], new_rows=(9, 12, 13))
+enum("repsettle", "ReportSettlement", C4, 960, ["{NULL = aperto}", "paid  {payment_method <> non_paid}", "to_invoice", "invoiced  {sse invoice_number e invoice_date}", "not_due  {payment_method = non_paid}"])
 cls("reptech", "ReportTechnician", C2, 40, [
     "+ report_id: int PK FK [1]",
     "+ technician_id: int FK [1]",

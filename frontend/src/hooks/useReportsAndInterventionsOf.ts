@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { listInterventions, listReports } from "@/lib/api";
 import type { InterventionDto, ReportDto } from "@/types/dtos";
-import type { ReportVisibilityFilter } from "@/pages/reports/components/types";
+import type { ReportStatusFilter } from "@/pages/reports/components/types";
 import type { InterventionStatusFilter } from "@/pages/interventions/components/types";
 import { usePaginatedRows } from "@/hooks/usePaginatedRows";
 import { useTablePagination } from "@/hooks/useTablePagination";
@@ -31,12 +31,12 @@ export const useReportsAndInterventionsOf = ({
     ownerLabel,
 }: UseReportsAndInterventionsOfParams) => {
     const ownerId = "customerId" in owner ? owner.customerId : owner.collaboratorId;
-    const [visibilityFilter, setVisibilityFilter] = useState<ReportVisibilityFilter>("all");
+    const [statusFilter, setStatusFilter] = useState<ReportStatusFilter>("all");
     const [interventionStatusFilter, setInterventionStatusFilter] = useState<InterventionStatusFilter>("all");
 
     const [reportsPageSize, setReportsPageSize] = useTableRowsPerPage(`${tableKeyPrefix}-reports`);
     const { currentPage: reportsPage, setCurrentPage: setReportsPage } = useTablePagination({
-        resetDependencies: [visibilityFilter, reportsPageSize],
+        resetDependencies: [statusFilter, reportsPageSize],
     });
 
     const [interventionsPageSize, setInterventionsPageSize] = useTableRowsPerPage(`${tableKeyPrefix}-interventions`);
@@ -49,11 +49,11 @@ export const useReportsAndInterventionsOf = ({
             listReports({
                 page: reportsPage,
                 pageSize: reportsPageSize,
-                visibility: visibilityFilter,
+                status: statusFilter,
                 ...owner,
                 signal,
             }),
-        queryKey: [ownerId, reportsPage, reportsPageSize, visibilityFilter],
+        queryKey: [ownerId, reportsPage, reportsPageSize, statusFilter],
         errorMessage: `Impossibile caricare i report ${ownerLabel}`,
         initialLoading: false,
         // D11: l'unica riga dell'ultima pagina eliminata non deve lasciare la tabella vuota
@@ -81,8 +81,8 @@ export const useReportsAndInterventionsOf = ({
     return {
         reports: {
             ...reports,
-            filter: visibilityFilter,
-            setFilter: setVisibilityFilter,
+            filter: statusFilter,
+            setFilter: setStatusFilter,
             page: reportsPage,
             setPage: setReportsPage,
             pageSize: reportsPageSize,

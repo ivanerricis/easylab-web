@@ -34,7 +34,7 @@ L'eliminazione non si annulla. Se serve davvero recuperare dei dati, l'amministr
 ## Cassa
 
 **Un report pagato in contanti non compare in Cassa.**
-Entra solo quando il report è **chiuso** e il pagamento è **Contanti**. Gli interventi entrano quando sono **Pagati** in contanti: **Da fatturare** e **Fatturato** no. I report chiusi in contanti **prima** dell'arrivo della Cassa non sono stati inseriti: la cassa è partita da un'aggiunta con i contanti di quel giorno. Vedi [Cassa](cassa.md).
+Report e interventi entrano quando sono **Pagati** in **Contanti**: **Da fatturare** e **Fatturato** no. I report chiusi in contanti **prima** dell'arrivo della Cassa non sono stati inseriti: la cassa è partita da un'aggiunta con i contanti di quel giorno. Vedi [Cassa](cassa.md).
 
 **Non riesco a salvare un prelievo.**
 Controlla che la **Motivazione** sia scritta, che l'importo sia maggiore di zero e che in cassa ci siano abbastanza contanti: il prelievo non può portare il saldo sotto zero. Se hai scritto `#` e un numero nella motivazione, quel report deve esistere.

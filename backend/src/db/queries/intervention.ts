@@ -326,46 +326,6 @@ export const getInterventionDetailById = (id: number) =>
         .where(eq(interventionTable.id, id));
 
 /**
- * Un altro intervento con la stessa fattura (stesso numero nello stesso anno) ma di un altro
- * cliente o con un'altra data di fattura. Una fattura può coprire più interventi (0055), purché
- * siano dello stesso cliente e la data della fattura sia la stessa: le date degli interventi
- * possono essere diverse. Così ogni gruppo resta una fattura sola, anche per una futura tabella
- * delle fatture.
- */
-export const findInvoiceConflict = async (invoice: {
-    excludeId: number | null;
-    customerId: number;
-    invoiceNumber: string;
-    invoiceDate: string;
-}) => {
-    const [conflict] = await db
-        .select({
-            id: interventionTable.id,
-            customerId: interventionTable.customerId,
-            customerName: customerName(),
-            invoiceDate: interventionTable.invoiceDate,
-        })
-        .from(interventionTable)
-        .innerJoin(customerTable, eq(customerTable.id, interventionTable.customerId))
-        .where(
-            and(
-                eq(interventionTable.invoiceNumber, invoice.invoiceNumber),
-                sql`date_part('year', ${interventionTable.invoiceDate}) = date_part('year', ${invoice.invoiceDate}::date)`,
-                invoice.excludeId == null ? undefined : sql`${interventionTable.id} <> ${invoice.excludeId}`,
-                or(
-                    sql`${interventionTable.customerId} <> ${invoice.customerId}`,
-                    sql`${interventionTable.invoiceDate} <> ${invoice.invoiceDate}::date`
-                )
-            )
-        )
-        .orderBy(asc(interventionTable.id))
-        .limit(1);
-
-    // Senza righe conflict è undefined, anche se il tipo dell'array non lo dice.
-    return (conflict as typeof conflict | undefined) ?? null;
-};
-
-/**
  * `userId` è chi sta scrivendo: se l'intervento nasce già pagato in contanti entra in cassa a suo
  * nome (vedi `syncInterventionCash`). Create e modifica sono in una transazione perché la riga di
  * cassa si scrive insieme all'intervento.

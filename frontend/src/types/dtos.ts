@@ -16,8 +16,11 @@ export type ReportDto = {
     pickedUp: boolean;
     paymentMethod: PaymentMethod;
     price: number;
-    /** Se per il report va emessa fattura: indipendente da come e se è stato pagato. */
-    toInvoice: boolean;
+    /** Come si è chiuso il report: `null` = aperto. Stesse chiusure degli interventi, senza il contratto. */
+    settlement: ReportSettlement | null;
+    /** Numero e data (YYYY-MM-DD) della fattura emessa: solo con `settlement` = `invoiced`. */
+    invoiceNumber: string | null;
+    invoiceDate: string | null;
     customer: string;
     customerPhone: string | null;
     device: string;
@@ -29,7 +32,6 @@ export type ReportDto = {
     technicianName: string | null;
     technicianPrice: number;
     totalPrice: number;
-    closed: boolean;
     createdAt: string;
     updatedAt: string | null;
 };
@@ -114,6 +116,9 @@ export type InterventionStatus = "scheduled" | "completed";
  * coperto dal contratto. Un intervento aperto non ha chiusura (`null`).
  */
 export type InterventionSettlement = "paid" | "to_invoice" | "invoiced" | "not_due" | "contract";
+
+/** Le chiusure di un report: quelle degli interventi, senza il contratto. */
+export type ReportSettlement = Exclude<InterventionSettlement, "contract">;
 
 export type InterventionDto = {
     id: number;

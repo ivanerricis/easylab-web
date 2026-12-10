@@ -17,6 +17,10 @@ vi.mock("../db/queries/report", () => ({
 
 // La regola D5 ("Altro" ⇒ descrizione non vuota) guarda l'etichetta del difetto scelto: la
 // rotta la legge con `getIssueById`, mockata qui come le altre query.
+vi.mock("../db/queries/invoice", () => ({
+    findInvoiceConflict: vi.fn(),
+}));
+
 vi.mock("../db/queries/issue", () => ({
     getIssueById: vi.fn(),
 }));
@@ -40,6 +44,7 @@ import {
     updateReportById,
 } from "../db/queries/report";
 import { getIssueById } from "../db/queries/issue";
+import { findInvoiceConflict } from "../db/queries/invoice";
 import { getLabConfig } from "../config/lab";
 import { createReportPdfBuffer } from "../services/reportPdf";
 import reportsRouter from "./reports";
@@ -85,7 +90,10 @@ const printReportRow = {
     charger: false,
     alerted: true,
     pickedUp: false,
-    toInvoice: true,
+    settlement: "to_invoice",
+    paymentMethod: "card",
+    invoiceNumber: null,
+    invoiceDate: null,
     price: 50,
     created_at: new Date("2026-01-01T10:00:00Z"),
     customerName: "Mario Rossi",
@@ -110,9 +118,10 @@ const storedReport = {
     charger: false,
     alerted: false,
     pickedUp: false,
-    closed: false,
+    settlement: null,
     paymentMethod: "non_paid",
-    toInvoice: false,
+    invoiceNumber: null,
+    invoiceDate: null,
     price: 0,
     created_at: new Date("2026-01-01T10:00:00Z"),
     updated_at: null,
@@ -141,35 +150,65 @@ describe("reports router", () => {
         // Difetto qualunque, non "Altro": i test che non riguardano la regola D5 non devono
         // preoccuparsi di mockare anche questo. I test di quella regola sovrascrivono.
         vi.mocked(getIssueById).mockResolvedValue([{ id: 1, description: "Schermo rotto" }] as never);
+        vi.mocked(findInvoiceConflict).mockResolvedValue(null);
     });
 
     describe("GET /", () => {
-        it("senza page/pageSize la visibilità di default è 'all'", async () => {
+        it("senza page/pageSize lo stato di default è 'all'", async () => {
             vi.mocked(listReports).mockResolvedValue([storedReport] as never);
 
             const response = await request(buildApp()).get("/api/reports");
 
             expect(response.status).toBe(200);
-            expect(vi.mocked(listReports).mock.calls[0][0]).toMatchObject({ visibility: "all" });
+            expect(vi.mocked(listReports).mock.calls[0][0]).toMatchObject({ status: "all" });
         });
 
         // La scheda cliente/collaboratore chiede la pagina 1 senza dire "aperti": deve
         // vedere comunque solo quelli, non l'intero storico.
-        it("con page/pageSize la visibilità di default diventa 'open'", async () => {
+        it("con page/pageSize lo stato di default diventa 'open'", async () => {
             vi.mocked(listReports).mockResolvedValue({ items: [], totalItems: 0 } as never);
 
             const response = await request(buildApp()).get("/api/reports?page=1&pageSize=10");
 
             expect(response.status).toBe(200);
-            expect(vi.mocked(listReports).mock.calls[0][0]).toMatchObject({ visibility: "open" });
+            expect(vi.mocked(listReports).mock.calls[0][0]).toMatchObject({ status: "open" });
         });
 
-        it("una visibilità esplicita ha sempre la precedenza sul default", async () => {
+        it("uno stato esplicito ha sempre la precedenza sul default", async () => {
+            vi.mocked(listReports).mockResolvedValue({ items: [], totalItems: 0 } as never);
+
+            await request(buildApp()).get("/api/reports?page=1&pageSize=10&status=to_invoice");
+
+            expect(vi.mocked(listReports).mock.calls[0][0]).toMatchObject({ status: "to_invoice" });
+        });
+
+        // I link e i segnalibri di prima della 0064 usano ancora `visibility`.
+        it("accetta ancora visibility come alias di status, e status vince", async () => {
             vi.mocked(listReports).mockResolvedValue({ items: [], totalItems: 0 } as never);
 
             await request(buildApp()).get("/api/reports?page=1&pageSize=10&visibility=closed");
+            await request(buildApp()).get("/api/reports?page=1&pageSize=10&visibility=closed&status=paid");
 
-            expect(vi.mocked(listReports).mock.calls[0][0]).toMatchObject({ visibility: "closed" });
+            expect(vi.mocked(listReports).mock.calls[0][0]).toMatchObject({ status: "closed" });
+            expect(vi.mocked(listReports).mock.calls[0][0]).not.toHaveProperty("visibility");
+            expect(vi.mocked(listReports).mock.calls[1][0]).toMatchObject({ status: "paid" });
+        });
+
+        it("inoltra billing=to_invoice e rifiuta un valore sconosciuto", async () => {
+            vi.mocked(listReports).mockResolvedValue({ items: [], totalItems: 0 } as never);
+
+            await request(buildApp()).get("/api/reports?page=1&pageSize=10&billing=to_invoice");
+            const refused = await request(buildApp()).get("/api/reports?billing=altro");
+
+            expect(vi.mocked(listReports).mock.calls[0][0]).toMatchObject({ billing: "to_invoice" });
+            expect(refused.status).toBe(400);
+        });
+
+        it("rifiuta uno stato sconosciuto", async () => {
+            const response = await request(buildApp()).get("/api/reports?status=contract");
+
+            expect(response.status).toBe(400);
+            expect(listReports).not.toHaveBeenCalled();
         });
 
         it("inoltra l'intervallo di date alla query", async () => {
@@ -211,8 +250,9 @@ describe("reports router", () => {
             technicianPrice: 20,
             totalPrice: 70,
             paymentMethod: "cash",
-            toInvoice: true,
-            closed: true,
+            settlement: "invoiced",
+            invoiceNumber: "12",
+            invoiceDate: "2026-02-03",
             note: "Richiamare",
             password: "1234",
             createdAt: new Date("2026-01-01T10:00:00Z"),
@@ -223,21 +263,20 @@ describe("reports router", () => {
             vi.mocked(listReports).mockResolvedValue([exportReportRow] as never);
 
             const response = await request(buildApp()).get(
-                "/api/reports/export.csv?visibility=closed&dateFrom=2026-01-01&dateTo=2026-01-31"
+                "/api/reports/export.csv?status=closed&dateFrom=2026-01-01&dateTo=2026-01-31"
             );
 
             expect(response.status).toBe(200);
             expect(response.headers["content-type"]).toContain("text/csv");
             expect(response.headers["content-disposition"]).toContain("report.csv");
             expect(vi.mocked(listReports).mock.calls[0][0]).toMatchObject({
-                visibility: "closed",
+                status: "closed",
                 dateFrom: "2026-01-01",
                 dateTo: "2026-01-31",
                 unpaginatedLimit: exportRowLimit,
             });
-            expect(response.text).toContain("Metodo di pagamento");
+            expect(response.text).toContain("Pagamento");
             expect(response.text).toContain("Contanti");
-            expect(response.text).toContain("Da fatturare");
 
             // Colonne per nome, non solo per contenuto: verifica anche l'ordine, così un
             // futuro riordino delle colonne farebbe fallire il test invece di passare per caso.
@@ -254,17 +293,23 @@ describe("reports router", () => {
             expect(columnValue("Prezzo interno")).toBe("50");
             expect(columnValue("Compenso tecnico")).toBe("20");
             expect(columnValue("Prezzo totale")).toBe("70");
-            expect(headers.indexOf("Da fatturare")).toBe(headers.indexOf("Metodo di pagamento") + 1);
-            expect(columnValue("Da fatturare")).toBe("Sì");
+            // Stato, pagamento e fattura al posto di «Da fatturare» e «Chiuso» (0064).
+            expect(headers).not.toContain("Chiuso");
+            expect(headers).not.toContain("Da fatturare");
+            expect(columnValue("Stato")).toBe("Fatturato");
+            expect(columnValue("Pagamento")).toBe("Contanti");
+            // Come per gli interventi: il numero è forzato a testo, così Excel non lo legge come numero.
+            expect(columnValue("Numero fattura")).toBe('"=""12"""');
+            expect(columnValue("Data fattura")).toBe("2026-02-03");
         });
 
-        it("senza filtri la visibilità di default è 'all', a differenza della lista paginata", async () => {
+        it("senza filtri lo stato di default è 'all', a differenza della lista paginata", async () => {
             vi.mocked(listReports).mockResolvedValue({ items: [exportReportRow], totalItems: 1 } as never);
 
             const response = await request(buildApp()).get("/api/reports/export.csv");
 
             expect(response.status).toBe(200);
-            expect(vi.mocked(listReports).mock.calls[0][0]).toMatchObject({ visibility: "all" });
+            expect(vi.mocked(listReports).mock.calls[0][0]).toMatchObject({ status: "all" });
         });
 
         /** Un file troncato sembrerebbe completo: meglio un errore che chieda di restringere i filtri. */
@@ -352,7 +397,10 @@ describe("reports router", () => {
                     issueDescription: "Schermo incrinato sull'angolo",
                     serviceDescription: "Sostituito display",
                     totalPrice: 70,
-                    toInvoice: true,
+                    settlement: "to_invoice",
+                    paymentMethod: "card",
+                    invoiceNumber: null,
+                    invoiceDate: null,
                     createdAtLabel: "1 gen 2026",
                     ...labHeader,
                 })
@@ -549,7 +597,7 @@ describe("reports router", () => {
 
             const response = await request(buildApp())
                 .post("/api/reports")
-                .send({ ...minimalBody, closed: true });
+                .send({ ...minimalBody, settlement: "not_due" });
 
             expect(response.status).toBe(400);
             expect(response.body.message).toBe("Per chiudere un report è necessario indicare un collaboratore");
@@ -560,7 +608,7 @@ describe("reports router", () => {
 
             const response = await request(buildApp())
                 .post("/api/reports")
-                .send({ ...minimalBody, paymentMethod: "cash", price: 0 });
+                .send({ ...minimalBody, settlement: "paid", collaboratorId: 3, paymentMethod: "cash", price: 0 });
 
             expect(response.status).toBe(400);
             expect(response.body.message).toBe(
@@ -568,23 +616,37 @@ describe("reports router", () => {
             );
         });
 
-        it("senza indicarlo il report non è da fatturare", async () => {
+        it("senza indicarlo il report è aperto, senza fattura", async () => {
             vi.mocked(createReport).mockResolvedValue([storedReport] as never);
 
             await request(buildApp()).post("/api/reports").send(minimalBody);
 
-            expect(createReport).toHaveBeenCalledWith(expect.objectContaining({ toInvoice: false }), undefined, 7);
+            expect(createReport).toHaveBeenCalledWith(
+                expect.objectContaining({ settlement: null, invoiceNumber: null, invoiceDate: null }),
+                undefined,
+                7
+            );
         });
 
-        it("crea un report da fatturare", async () => {
+        it("crea un report da fatturare, con il pagamento scelto", async () => {
             vi.mocked(createReport).mockResolvedValue([storedReport] as never);
 
             const response = await request(buildApp())
                 .post("/api/reports")
-                .send({ ...minimalBody, toInvoice: true });
+                .send({
+                    ...minimalBody,
+                    settlement: "to_invoice",
+                    collaboratorId: 3,
+                    paymentMethod: "card",
+                    price: 50,
+                });
 
             expect(response.status).toBe(201);
-            expect(createReport).toHaveBeenCalledWith(expect.objectContaining({ toInvoice: true }), undefined, 7);
+            expect(createReport).toHaveBeenCalledWith(
+                expect.objectContaining({ settlement: "to_invoice", paymentMethod: "card", price: 50 }),
+                undefined,
+                7
+            );
         });
 
         it("accetta un pagamento con carta con prezzo maggiore di zero", async () => {
@@ -592,7 +654,7 @@ describe("reports router", () => {
 
             const response = await request(buildApp())
                 .post("/api/reports")
-                .send({ ...minimalBody, paymentMethod: "card", price: 50 });
+                .send({ ...minimalBody, settlement: "paid", collaboratorId: 3, paymentMethod: "card", price: 50 });
 
             expect(response.status).toBe(201);
         });
@@ -602,14 +664,124 @@ describe("reports router", () => {
 
             const response = await request(buildApp())
                 .post("/api/reports")
-                .send({ ...minimalBody, closed: true, collaboratorId: 3 });
+                .send({ ...minimalBody, settlement: "not_due", collaboratorId: 3 });
 
             expect(response.status).toBe(201);
             expect(createReport).toHaveBeenCalledWith(
-                expect.objectContaining({ closed: true, collaboratorId: 3 }),
+                expect.objectContaining({ settlement: "not_due", collaboratorId: 3 }),
                 undefined,
                 7
             );
+        });
+
+        // La chiusura toglie ciò che lo stato scelto non prevede (come per gli interventi).
+        it("toglie pagamento e fattura che lo stato scelto non prevede, ma tiene il prezzo interno", async () => {
+            vi.mocked(createReport).mockResolvedValue([storedReport] as never);
+
+            await request(buildApp())
+                .post("/api/reports")
+                .send({
+                    ...minimalBody,
+                    paymentMethod: "cash",
+                    price: 50,
+                    invoiceNumber: "9",
+                    invoiceDate: "2026-02-03",
+                });
+
+            expect(createReport).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    settlement: null,
+                    paymentMethod: "non_paid",
+                    price: 50,
+                    invoiceNumber: null,
+                    invoiceDate: null,
+                }),
+                undefined,
+                7
+            );
+        });
+
+        it("rifiuta «pagato» senza contanti né carta", async () => {
+            const response = await request(buildApp())
+                .post("/api/reports")
+                .send({ ...minimalBody, settlement: "paid", collaboratorId: 3, price: 50 });
+
+            expect(response.status).toBe(400);
+            expect(response.body).toMatchObject({ field: "paymentMethod" });
+            expect(createReport).not.toHaveBeenCalled();
+        });
+
+        it("rifiuta «fatturato» senza numero o senza data della fattura", async () => {
+            const withoutNumber = await request(buildApp())
+                .post("/api/reports")
+                .send({ ...minimalBody, settlement: "invoiced", collaboratorId: 3, invoiceDate: "2026-02-03" });
+            const withoutDate = await request(buildApp())
+                .post("/api/reports")
+                .send({ ...minimalBody, settlement: "invoiced", collaboratorId: 3, invoiceNumber: "9" });
+
+            expect(withoutNumber.body).toMatchObject({ field: "invoiceNumber" });
+            expect(withoutDate.body).toMatchObject({ field: "invoiceDate" });
+            expect(createReport).not.toHaveBeenCalled();
+        });
+
+        describe("fattura condivisa con report e interventi", () => {
+            const invoicedBody = {
+                ...minimalBody,
+                settlement: "invoiced",
+                collaboratorId: 3,
+                invoiceNumber: "12",
+                invoiceDate: "2026-02-03",
+            };
+
+            it("controlla il numero nello stesso anno su report e interventi, senza escludere nessuna riga", async () => {
+                vi.mocked(createReport).mockResolvedValue([storedReport] as never);
+
+                const response = await request(buildApp()).post("/api/reports").send(invoicedBody);
+
+                expect(response.status).toBe(201);
+                expect(findInvoiceConflict).toHaveBeenCalledWith({
+                    exclude: null,
+                    customerId: 1,
+                    invoiceNumber: "12",
+                    invoiceDate: "2026-02-03",
+                });
+            });
+
+            it("rifiuta un numero già di un altro cliente, dicendo se è un intervento o un report", async () => {
+                vi.mocked(findInvoiceConflict).mockResolvedValue({
+                    kind: "intervention",
+                    id: 31,
+                    customerId: 2,
+                    customerName: "Mario Rossi",
+                    invoiceDate: "2026-02-03",
+                });
+
+                const response = await request(buildApp()).post("/api/reports").send(invoicedBody);
+
+                expect(response.status).toBe(400);
+                expect(response.body).toEqual({
+                    field: "invoiceNumber",
+                    message: "La fattura N. 12 del 2026 è già di un altro cliente (Mario Rossi, intervento #31)",
+                });
+                expect(createReport).not.toHaveBeenCalled();
+            });
+
+            it("rifiuta un'altra data di fattura sullo stesso numero", async () => {
+                vi.mocked(findInvoiceConflict).mockResolvedValue({
+                    kind: "report",
+                    id: 8,
+                    customerId: 1,
+                    customerName: "Mario Rossi",
+                    invoiceDate: "2026-02-10",
+                });
+
+                const response = await request(buildApp()).post("/api/reports").send(invoicedBody);
+
+                expect(response.status).toBe(400);
+                expect(response.body.field).toBe("invoiceDate");
+                expect(response.body.message).toContain("report #8");
+                expect(createReport).not.toHaveBeenCalled();
+            });
         });
 
         it("rifiuta un campo non previsto dallo schema", async () => {
@@ -651,14 +823,124 @@ describe("reports router", () => {
             expect(updateReportById).toHaveBeenCalledWith(1, { pickedUp: true }, undefined, 7);
         });
 
-        it("inoltra il flag toInvoice all'aggiornamento", async () => {
-            vi.mocked(getReportById).mockResolvedValue([storedReport] as never);
-            vi.mocked(updateReportById).mockResolvedValue([{ ...storedReport, toInvoice: true }] as never);
+        it("scrive la chiusura completa alla modifica dello stato, con i valori ripuliti", async () => {
+            vi.mocked(getReportById).mockResolvedValue([{ ...storedReport, collaboratorId: 3 }] as never);
+            vi.mocked(updateReportById).mockResolvedValue([{ ...storedReport, settlement: "to_invoice" }] as never);
 
-            const response = await request(buildApp()).put("/api/reports/1").send({ toInvoice: true });
+            const response = await request(buildApp()).put("/api/reports/1").send({ settlement: "to_invoice" });
 
             expect(response.status).toBe(200);
-            expect(updateReportById).toHaveBeenCalledWith(1, { toInvoice: true }, undefined, 7);
+            expect(updateReportById).toHaveBeenCalledWith(
+                1,
+                {
+                    settlement: "to_invoice",
+                    paymentMethod: "non_paid",
+                    price: 0,
+                    invoiceNumber: null,
+                    invoiceDate: null,
+                },
+                undefined,
+                7
+            );
+        });
+
+        it("non dovuto azzera il prezzo interno", async () => {
+            vi.mocked(getReportById).mockResolvedValue([{ ...storedReport, collaboratorId: 3, price: 50 }] as never);
+            vi.mocked(updateReportById).mockResolvedValue([storedReport] as never);
+
+            await request(buildApp()).put("/api/reports/1").send({ settlement: "not_due", price: 50 });
+
+            expect(updateReportById).toHaveBeenCalledWith(
+                1,
+                { settlement: "not_due", paymentMethod: "non_paid", price: 0, invoiceNumber: null, invoiceDate: null },
+                undefined,
+                7
+            );
+        });
+
+        it("da fatturare e fatturato con la fattura tengono il prezzo interno", async () => {
+            vi.mocked(getReportById).mockResolvedValue([{ ...storedReport, collaboratorId: 3 }] as never);
+            vi.mocked(updateReportById).mockResolvedValue([storedReport] as never);
+
+            await request(buildApp())
+                .put("/api/reports/1")
+                .send({ settlement: "to_invoice", paymentMethod: "non_paid", price: 40 });
+
+            expect(updateReportById).toHaveBeenCalledWith(
+                1,
+                expect.objectContaining({ settlement: "to_invoice", paymentMethod: "non_paid", price: 40 }),
+                undefined,
+                7
+            );
+        });
+
+        it("riaprire un report fatturato toglie pagamento e fattura ma tiene il prezzo interno", async () => {
+            vi.mocked(getReportById).mockResolvedValue([
+                {
+                    ...storedReport,
+                    collaboratorId: 3,
+                    settlement: "invoiced",
+                    paymentMethod: "card",
+                    price: 50,
+                    invoiceNumber: "12",
+                    invoiceDate: "2026-02-03",
+                },
+            ] as never);
+            vi.mocked(updateReportById).mockResolvedValue([storedReport] as never);
+
+            await request(buildApp()).put("/api/reports/1").send({ settlement: null });
+
+            expect(updateReportById).toHaveBeenCalledWith(
+                1,
+                { settlement: null, paymentMethod: "non_paid", price: 50, invoiceNumber: null, invoiceDate: null },
+                undefined,
+                7
+            );
+        });
+
+        it("fatturare controlla la fattura escludendo il report stesso", async () => {
+            vi.mocked(getReportById).mockResolvedValue([{ ...storedReport, collaboratorId: 3 }] as never);
+            vi.mocked(updateReportById).mockResolvedValue([storedReport] as never);
+
+            await request(buildApp())
+                .put("/api/reports/1")
+                .send({ settlement: "invoiced", invoiceNumber: "12", invoiceDate: "2026-02-03" });
+
+            expect(findInvoiceConflict).toHaveBeenCalledWith({
+                exclude: { kind: "report", id: 1 },
+                customerId: 1,
+                invoiceNumber: "12",
+                invoiceDate: "2026-02-03",
+            });
+        });
+
+        it("rifiuta una fattura già di un altro cliente alla modifica", async () => {
+            vi.mocked(getReportById).mockResolvedValue([{ ...storedReport, collaboratorId: 3 }] as never);
+            vi.mocked(findInvoiceConflict).mockResolvedValue({
+                kind: "report",
+                id: 2,
+                customerId: 5,
+                customerName: "Anna Bianchi",
+                invoiceDate: "2026-02-03",
+            });
+
+            const response = await request(buildApp())
+                .put("/api/reports/1")
+                .send({ settlement: "invoiced", invoiceNumber: "12", invoiceDate: "2026-02-03" });
+
+            expect(response.status).toBe(400);
+            expect(response.body.field).toBe("invoiceNumber");
+            expect(response.body.message).toContain("report #2");
+            expect(updateReportById).not.toHaveBeenCalled();
+        });
+
+        it("non ricontrolla la fattura se la modifica non tocca né la chiusura né il cliente", async () => {
+            vi.mocked(getReportById).mockResolvedValue([storedReport] as never);
+            vi.mocked(updateReportById).mockResolvedValue([storedReport] as never);
+
+            await request(buildApp()).put("/api/reports/1").send({ note: "Richiamare" });
+
+            expect(findInvoiceConflict).not.toHaveBeenCalled();
         });
 
         it("aggiorna un campo mantenendo il resto della riga esistente", async () => {
@@ -757,7 +1039,7 @@ describe("reports router", () => {
         // principale.
         it("propaga un prezzo a zero col metodo di pagamento esistente già 'cash' come 400 tradotto dal CHECK", async () => {
             vi.mocked(getReportById).mockResolvedValue([
-                { ...storedReport, paymentMethod: "cash", price: 50 },
+                { ...storedReport, collaboratorId: 3, settlement: "paid", paymentMethod: "cash", price: 50 },
             ] as never);
             vi.mocked(updateReportById).mockRejectedValue(checkViolationError("report_paid_price_check"));
 
@@ -773,7 +1055,7 @@ describe("reports router", () => {
             vi.mocked(getReportById).mockResolvedValue([{ ...storedReport, collaboratorId: null }] as never);
             vi.mocked(updateReportById).mockRejectedValue(checkViolationError("report_closed_collaborator_check"));
 
-            const response = await request(buildApp()).put("/api/reports/1").send({ closed: true });
+            const response = await request(buildApp()).put("/api/reports/1").send({ settlement: "not_due" });
 
             expect(response.status).toBe(400);
             expect(response.body.message).toBe("Per chiudere un report è necessario indicare un collaboratore");
@@ -783,9 +1065,11 @@ describe("reports router", () => {
         // campo: deve contare come tale anche se il report resta chiuso da prima. La rotta
         // manda comunque l'UPDATE (non calcola più a mano la combinazione risultante): è il
         // CHECK del database a vederla e rifiutarla, perché per Postgres la riga finale ha
-        // `closed = true` e `collaborator_id = NULL`.
+        // una chiusura e `collaborator_id = NULL`.
         it("propaga lo svuotamento del collaboratore di un report già chiuso come 400 tradotto dal CHECK", async () => {
-            vi.mocked(getReportById).mockResolvedValue([{ ...storedReport, closed: true, collaboratorId: 3 }] as never);
+            vi.mocked(getReportById).mockResolvedValue([
+                { ...storedReport, settlement: "not_due", collaboratorId: 3 },
+            ] as never);
             vi.mocked(updateReportById).mockRejectedValue(checkViolationError("report_closed_collaborator_check"));
 
             const response = await request(buildApp()).put("/api/reports/1").send({ collaboratorId: null });

@@ -117,7 +117,7 @@ describe("cassa e report", () => {
                 deviceId: base.deviceId,
                 issueId: base.issueId,
                 collaboratorId: base.collaboratorId,
-                closed: true,
+                settlement: "paid",
                 paymentMethod: "cash",
                 price: 50,
             },
@@ -135,7 +135,7 @@ describe("cassa e report", () => {
         const user = await insertUser();
         const before = Date.now();
 
-        await updateReportById(report.id, { closed: true, paymentMethod: "cash", price: 50 }, undefined, user.id);
+        await updateReportById(report.id, { settlement: "paid", paymentMethod: "cash", price: 50 }, undefined, user.id);
 
         const row = await cashRowOfReport(report.id);
 
@@ -143,28 +143,34 @@ describe("cassa e report", () => {
         expect(row.occurredAt.getTime()).toBeGreaterThanOrEqual(before - 2000);
     });
 
-    it("un report ancora aperto, o chiuso senza contanti, non entra in cassa", async () => {
-        const open = await openReport();
+    it("un report ancora aperto, pagato con la carta o da fatturare (anche con i contanti), non entra in cassa", async () => {
+        await openReport();
         const toCard = await openReport();
+        const toInvoice = await openReport();
 
-        await updateReportById(open.id, { paymentMethod: "cash", price: 50 }, undefined, null);
-        await updateReportById(toCard.id, { closed: true, paymentMethod: "card", price: 50 }, undefined, null);
+        await updateReportById(toCard.id, { settlement: "paid", paymentMethod: "card", price: 50 }, undefined, null);
+        await updateReportById(
+            toInvoice.id,
+            { settlement: "to_invoice", paymentMethod: "cash", price: 50 },
+            undefined,
+            null
+        );
 
         expect(await cashRows()).toEqual([]);
     });
 
     it("riaprire il report toglie la riga", async () => {
         const report = await openReport();
-        await updateReportById(report.id, { closed: true, paymentMethod: "cash", price: 50 });
+        await updateReportById(report.id, { settlement: "paid", paymentMethod: "cash", price: 50 });
 
-        await updateReportById(report.id, { closed: false });
+        await updateReportById(report.id, { settlement: null, paymentMethod: "non_paid", price: 0 });
 
         expect(await cashRows()).toEqual([]);
     });
 
     it("passare alla carta toglie la riga", async () => {
         const report = await openReport();
-        await updateReportById(report.id, { closed: true, paymentMethod: "cash", price: 50 });
+        await updateReportById(report.id, { settlement: "paid", paymentMethod: "cash", price: 50 });
 
         await updateReportById(report.id, { paymentMethod: "card" });
 
@@ -173,7 +179,7 @@ describe("cassa e report", () => {
 
     it("cambiare il prezzo aggiorna l'importo e lascia la data com'era", async () => {
         const report = await openReport();
-        await updateReportById(report.id, { closed: true, paymentMethod: "cash", price: 50 });
+        await updateReportById(report.id, { settlement: "paid", paymentMethod: "cash", price: 50 });
         const oldDate = new Date("2026-01-05T10:00:00Z");
         await db.update(cashMovementTable).set({ occurredAt: oldDate });
 
@@ -192,7 +198,7 @@ describe("cassa e report", () => {
 
         await updateReportById(
             report.id,
-            { closed: true, paymentMethod: "cash", price: 50 },
+            { settlement: "paid", paymentMethod: "cash", price: 50 },
             { technicianId: technician.id, price: 30 }
         );
         expect((await cashRowOfReport(report.id)).amountCents).toBe(8000);
@@ -208,7 +214,7 @@ describe("cassa e report", () => {
         const collaborator = await insertCollaborator();
         const legacy = await insertReport({
             collaboratorId: collaborator.id,
-            closed: true,
+            settlement: "paid",
             paymentMethod: "cash",
             price: 40,
         });
@@ -221,7 +227,7 @@ describe("cassa e report", () => {
 
     it("eliminare il report porta via la riga (CASCADE)", async () => {
         const report = await openReport();
-        await updateReportById(report.id, { closed: true, paymentMethod: "cash", price: 50 });
+        await updateReportById(report.id, { settlement: "paid", paymentMethod: "cash", price: 50 });
         expect(await cashRows()).toHaveLength(1);
 
         await deleteReportById(report.id);
@@ -379,7 +385,7 @@ describe("lista con saldo progressivo", () => {
     it("cerca per motivazione, cliente e numero", async () => {
         const customer = await insertCustomer({ firstName: "Marcello", lastName: "Verdi" });
         const report = await openReport({ customerId: customer.id });
-        await updateReportById(report.id, { closed: true, paymentMethod: "cash", price: 60 }, undefined, null);
+        await updateReportById(report.id, { settlement: "paid", paymentMethod: "cash", price: 60 }, undefined, null);
         await deposit(5000, undefined, "Fondo per il resto");
 
         const byReason = await list({ search: "resto" });
@@ -397,7 +403,7 @@ describe("lista con saldo progressivo", () => {
         const customer = await insertCustomer({ firstName: "Anna", lastName: "Neri" });
         const user = await insertUser({ username: "Ivan" });
         const report = await openReport({ customerId: customer.id, issueDescription: "Non si accende" });
-        await updateReportById(report.id, { closed: true, paymentMethod: "cash", price: 60 }, undefined, user.id);
+        await updateReportById(report.id, { settlement: "paid", paymentMethod: "cash", price: 60 }, undefined, user.id);
 
         const [item] = await list();
 
@@ -520,7 +526,7 @@ describe("aggiunte e prelievi", () => {
 
     it("le righe automatiche non si modificano né si eliminano: 409", async () => {
         const report = await openReport();
-        await updateReportById(report.id, { closed: true, paymentMethod: "cash", price: 50 });
+        await updateReportById(report.id, { settlement: "paid", paymentMethod: "cash", price: 50 });
         const intervention = await insertIntervention();
         await updateInterventionById(
             intervention.id,

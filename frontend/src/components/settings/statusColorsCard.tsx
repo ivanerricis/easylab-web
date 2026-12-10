@@ -18,12 +18,12 @@ import {
     type StatusColorMap,
     type StatusKey,
 } from "@/lib/statusColors";
-import { contractLegend, interventionLegend, reportLegend, type StatusLegendItem } from "@/lib/statusLegends";
+import { contractLegend, interventionLegend, type StatusLegendItem } from "@/lib/statusLegends";
 import { cn } from "@/lib/utils";
 
 const groups: { title: string; legend: StatusLegendItem[] }[] = [
-    { title: "Interventi", legend: interventionLegend },
-    { title: "Report", legend: reportLegend },
+    // I report usano gli stessi significati e gli stessi colori degli interventi (0064): una tabella sola.
+    { title: "Interventi e report", legend: interventionLegend },
     { title: "Contratti", legend: contractLegend },
 ];
 

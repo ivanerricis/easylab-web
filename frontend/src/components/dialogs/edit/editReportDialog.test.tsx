@@ -39,12 +39,13 @@ const baseReport = {
     password: null,
     paymentMethod: "non_paid" as const,
     price: 0,
-    toInvoice: false,
+    invoiceNumber: null,
+    invoiceDate: null,
     dataBackup: false,
     charger: false,
     alerted: false,
     pickedUp: false,
-    closed: false,
+    settlement: null,
 };
 
 const report = (id: number, note: string) => ({ ...baseReport, id, note });
@@ -175,18 +176,44 @@ describe("EditReportDialog: prezzi", () => {
 
 describe("EditReportDialog: fatturazione", () => {
     it("mostra lo stato salvato e lo invia modificato insieme al resto del report", async () => {
-        api.getReport.mockResolvedValue({ ...report(1, ""), toInvoice: true });
+        api.getReport.mockResolvedValue({
+            ...report(1, ""),
+            collaboratorId: 3,
+            settlement: "to_invoice",
+        });
         const onSubmit = vi.fn().mockResolvedValue(undefined);
         renderDialog({ onSubmit });
 
         const daFatturare = await screen.findByRole("radio", { name: "Da fatturare" });
         expect(daFatturare).toBeChecked();
 
-        await userEvent.click(screen.getByRole("radio", { name: "Non da fatturare" }));
+        await userEvent.click(screen.getByRole("radio", { name: "Non dovuto" }));
         await userEvent.click(screen.getByRole("button", { name: "Salva" }));
 
         await waitFor(() => {
-            expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ toInvoice: false }));
+            expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ settlement: "not_due" }));
+        });
+    });
+
+    it("mostra la fattura emessa e la riconsegna", async () => {
+        api.getReport.mockResolvedValue({
+            ...report(1, ""),
+            collaboratorId: 3,
+            settlement: "invoiced",
+            invoiceNumber: "45",
+            invoiceDate: "2026-12-03",
+        });
+        const onSubmit = vi.fn().mockResolvedValue(undefined);
+        renderDialog({ onSubmit });
+
+        expect(await screen.findByLabelText(/^Numero fattura/)).toHaveValue("45");
+
+        await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+
+        await waitFor(() => {
+            expect(onSubmit).toHaveBeenCalledWith(
+                expect.objectContaining({ settlement: "invoiced", invoiceNumber: "45", invoiceDate: "2026-12-03" })
+            );
         });
     });
 });

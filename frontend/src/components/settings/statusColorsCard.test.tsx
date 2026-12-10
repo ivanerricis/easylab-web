@@ -41,9 +41,11 @@ const Harness = ({ user }: { user: UserDto }) => {
 };
 
 const group = (label: string) => screen.getByRole("radiogroup", { name: label });
-// "Aperto" è sia uno stato degli interventi sia dei report: qui si cerca nella tabella degli interventi.
+// Interventi e report condividono stati e colori (0064): una tabella sola, "Interventi e report".
 const interventionGroup = (label: string) =>
-    within(screen.getByRole("table", { name: "Colori di stato: Interventi" })).getByRole("radiogroup", { name: label });
+    within(screen.getByRole("table", { name: "Colori di stato: Interventi e report" })).getByRole("radiogroup", {
+        name: label,
+    });
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -58,8 +60,7 @@ describe("StatusColorsCard", () => {
         expect(within(daFatturare).getAllByRole("radio")).toHaveLength(8);
         expect(within(daFatturare).getByRole("radio", { name: "Giallo" })).toBeChecked();
         expect(within(group("Pagato (contanti o carta)")).getByRole("radio", { name: "Blu" })).toBeChecked();
-        expect(screen.getByText("Interventi")).toBeInTheDocument();
-        expect(screen.getByText("Report")).toBeInTheDocument();
+        expect(screen.getByText("Interventi e report")).toBeInTheDocument();
         expect(screen.getByText("Contratti")).toBeInTheDocument();
     });
 

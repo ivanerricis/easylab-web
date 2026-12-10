@@ -147,7 +147,8 @@ const buildReport = (id: number, overrides: Record<string, unknown> = {}) => ({
     alerted: false,
     pickedUp: false,
     paymentMethod: "non_paid",
-    toInvoice: false,
+    invoiceNumber: null,
+    invoiceDate: null,
     price: 0,
     customer: `Cliente ${id}`,
     customerPhone: "333",
@@ -157,7 +158,7 @@ const buildReport = (id: number, overrides: Record<string, unknown> = {}) => ({
     technicianName: null,
     technicianPrice: 0,
     totalPrice: 0,
-    closed: false,
+    settlement: null,
     createdAt: "2026-09-01T10:00:00.000Z",
     updatedAt: null,
     ...overrides,
@@ -178,12 +179,13 @@ const baseEdit = {
     note: null,
     password: null,
     paymentMethod: "cash",
-    toInvoice: false,
+    invoiceNumber: null,
+    invoiceDate: null,
     dataBackup: false,
     charger: false,
     alerted: false,
     pickedUp: false,
-    closed: false,
+    settlement: null,
     internalPrice: 50,
 };
 
@@ -208,8 +210,8 @@ beforeEach(() => {
     localStorage.clear();
     // I pulsanti di riga sono nascosti di serie (vedi `useHiddenColumns`): questi test li usano, quindi
     // si parte con la colonna Azioni mostrata. Quelli sulle colonne nascoste svuotano la preferenza.
-    setStoredHiddenColumns("reports", ["closed", "toInvoice", "!actions"]);
-    api.listReports.mockResolvedValue(page([buildReport(1), buildReport(2, { closed: true })]));
+    setStoredHiddenColumns("reports", ["settlement", "invoiceNumber", "!actions"]);
+    api.listReports.mockResolvedValue(page([buildReport(1), buildReport(2, { settlement: "paid" })]));
     api.updateReport.mockResolvedValue({});
 });
 
@@ -218,7 +220,7 @@ describe("ReportsPage", () => {
         localStorage.clear();
         await renderPage();
 
-        expect(api.listReports).toHaveBeenCalledWith(expect.objectContaining({ visibility: "open" }));
+        expect(api.listReports).toHaveBeenCalledWith(expect.objectContaining({ status: "open" }));
         expect(within(table()).queryByRole("columnheader", { name: "Stato" })).not.toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Colonne, 3 nascoste" })).toBeInTheDocument();
     });
@@ -231,17 +233,17 @@ describe("ReportsPage", () => {
         await userEvent.keyboard("{Escape}");
 
         expect(within(table()).getAllByText("Aperto")).toHaveLength(1);
-        expect(within(table()).getByText("Chiuso")).toBeInTheDocument();
+        expect(within(table()).getByText("Pagato")).toBeInTheDocument();
     });
 
-    it("la colonna Da fatturare si mostra dal menu", async () => {
+    it("la colonna Fattura si mostra dal menu", async () => {
         await renderPage();
 
         await userEvent.click(screen.getByRole("button", { name: /^Colonne/ }));
-        await userEvent.click(screen.getByRole("menuitemcheckbox", { name: "Da fatturare" }));
+        await userEvent.click(screen.getByRole("menuitemcheckbox", { name: "Fattura" }));
         await userEvent.keyboard("{Escape}");
 
-        expect(within(table()).getByRole("columnheader", { name: "Da fatturare" })).toBeInTheDocument();
+        expect(within(table()).getByRole("columnheader", { name: "Fattura" })).toBeInTheDocument();
     });
 
     it('apre la creazione con "n"', async () => {
@@ -327,12 +329,12 @@ describe("ReportsPage", () => {
         expect(screen.queryByRole("button", { name: "Invia creazione" })).not.toBeInTheDocument();
     });
 
-    /** Dalla dashboard si arriva qui con `?visibility=closed`: il filtro deve rispettarlo. */
+    /** Dalla dashboard si arriva qui con `?status=closed`: il filtro deve rispettarlo. */
     it("legge il filtro di stato dall'indirizzo", async () => {
-        await renderPage("/reports?visibility=closed");
+        await renderPage("/reports?status=closed");
 
-        expect(api.listReports).toHaveBeenCalledWith(expect.objectContaining({ visibility: "closed" }));
-        expect(screen.getByRole("combobox", { name: "Filtra per stato" })).toHaveTextContent("Report chiusi");
+        expect(api.listReports).toHaveBeenCalledWith(expect.objectContaining({ status: "closed" }));
+        expect(screen.getByRole("combobox", { name: "Filtra per stato" })).toHaveTextContent("Chiusi");
     });
 
     /**
@@ -342,7 +344,7 @@ describe("ReportsPage", () => {
     it("riprende ricerca, ordinamento, date e pagina dall'indirizzo", async () => {
         api.listReports.mockResolvedValue({ ...page([buildReport(1)]), totalItems: 40, totalPages: 4 });
         renderWithProviders(<ReportsPage />, {
-            route: "/reports?visibility=all&q=rossi&sort=customer:asc&from=2026-09-01&to=2026-09-30&page=3",
+            route: "/reports?status=all&q=rossi&sort=customer:asc&from=2026-09-01&to=2026-09-30&page=3",
         });
         await within(table()).findByText("Cliente 1");
 
@@ -351,7 +353,7 @@ describe("ReportsPage", () => {
             expect.objectContaining({
                 page: 3,
                 search: "rossi",
-                visibility: "all",
+                status: "all",
                 sortBy: "customer",
                 sortOrder: "asc",
                 dateFrom: "2026-09-01",
@@ -427,10 +429,10 @@ describe("ReportsPage", () => {
         await within(table()).findByText("Cliente 1");
 
         await userEvent.click(screen.getByRole("combobox", { name: "Filtra per stato" }));
-        await userEvent.click(await screen.findByRole("option", { name: "Report chiusi" }));
+        await userEvent.click(await screen.findByRole("option", { name: "Chiusi" }));
 
         await waitFor(() => {
-            expect(currentLocation().params).toEqual({ q: "rossi", visibility: "closed" });
+            expect(currentLocation().params).toEqual({ q: "rossi", status: "closed" });
         });
     });
 
@@ -533,9 +535,9 @@ describe("ReportsPage", () => {
     });
 
     it("ignora un filtro di stato sconosciuto nell'indirizzo", async () => {
-        await renderPage("/reports?visibility=boh");
+        await renderPage("/reports?status=boh");
 
-        expect(api.listReports).toHaveBeenCalledWith(expect.objectContaining({ visibility: "open" }));
+        expect(api.listReports).toHaveBeenCalledWith(expect.objectContaining({ status: "open" }));
     });
 
     /** L'esportazione è passata in Impostazioni → Esportazione: qui non deve ricomparire. */

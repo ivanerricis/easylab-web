@@ -5,7 +5,7 @@ import { formatInterventionCardStatus, formatInterventionState, formatInterventi
 import { DateTimeValue, PhoneLink } from "@/components/table-cells";
 import type { InterventionDto, ReportDto } from "@/types/dtos";
 import type { ReactNode } from "react";
-import { formatReportStatus } from "@/lib/reports";
+import { formatReportStatus, reportStateOf } from "@/lib/reports";
 import InterventionSchedule from "@/components/intervention-schedule";
 
 /**
@@ -68,11 +68,11 @@ export const collaboratorReportColumns: CollaboratorReportColumn[] = [
     {
         // Lo stato in parole e non solo nel colore della riga: stessa scelta dell'elenco
         // report, per chi non distingue verde e rosso.
-        key: "closed",
+        key: "settlement",
         header: "Stato",
         hiddenByDefault: true,
         cardSlot: "badge",
-        render: (row) => formatReportStatus(row.closed),
+        render: (row) => formatReportStatus(reportStateOf(row)),
     },
     {
         key: "createdAt",

@@ -159,7 +159,7 @@ beforeEach(() => {
                 customer: "Mario Rossi",
                 device: "Notebook",
                 issue: "Schermo rotto",
-                closed: false,
+                settlement: null,
                 totalPrice: 0,
                 createdAt: "2026-09-01T10:00:00.000Z",
             },
@@ -189,7 +189,7 @@ describe("CustomerPage", () => {
         expect(document.title).toBe("Mario Rossi · EasyLab");
         expect(screen.getByText("mario@example.com")).toBeInTheDocument();
         expect(screen.getByRole("tab", { name: "Report" })).toHaveAttribute("aria-selected", "true");
-        expect(api.listReports).toHaveBeenCalledWith(expect.objectContaining({ customerId: 3, visibility: "all" }));
+        expect(api.listReports).toHaveBeenCalledWith(expect.objectContaining({ customerId: 3, status: "all" }));
         expect(
             await within(within(screen.getByRole("tabpanel")).getByRole("table")).findByText("Notebook")
         ).toBeInTheDocument();
@@ -449,10 +449,10 @@ describe("CustomerPage", () => {
         await renderPage("/clients/3", "/clients/:id");
 
         await userEvent.click(screen.getByRole("combobox", { name: "Filtra i report per stato" }));
-        await userEvent.click(await screen.findByRole("option", { name: "Report chiusi" }));
+        await userEvent.click(await screen.findByRole("option", { name: "Chiusi" }));
 
         await waitFor(() => {
-            expect(api.listReports).toHaveBeenLastCalledWith(expect.objectContaining({ visibility: "closed" }));
+            expect(api.listReports).toHaveBeenLastCalledWith(expect.objectContaining({ status: "closed" }));
         });
     });
 

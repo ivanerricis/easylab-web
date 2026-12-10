@@ -4,7 +4,7 @@ import { parseSortParams } from "@/lib/tableSort";
 import type { ReportDto } from "@/types/dtos";
 import { usePaginatedRows } from "@/hooks/usePaginatedRows";
 import { DEFAULT_REPORT_SORT_OPTION } from "../components/types";
-import type { ReportSortOption, ReportVisibilityFilter } from "../components/types";
+import type { ReportSortOption, ReportStatusFilter } from "../components/types";
 
 /** I campi per cui l'API dei report sa ordinare: vedi `parseSortOption`. */
 const REPORT_SORT_FIELDS: Record<ReportSortBy, true> = { createdAt: true, customer: true };
@@ -12,7 +12,7 @@ const REPORT_SORT_FIELDS: Record<ReportSortBy, true> = { createdAt: true, custom
 type UseReportsRowsParams = {
     /** Già rallentato dal chiamante (vedi `useUrlSearchText`): qui si cerca subito. */
     searchText: string;
-    visibilityFilter: ReportVisibilityFilter;
+    statusFilter: ReportStatusFilter;
     sortOption: ReportSortOption;
     dateFrom?: string;
     dateTo?: string;
@@ -24,7 +24,7 @@ type UseReportsRowsParams = {
 
 export const useReportsRows = ({
     searchText,
-    visibilityFilter,
+    statusFilter,
     sortOption,
     dateFrom,
     dateTo,
@@ -37,7 +37,7 @@ export const useReportsRows = ({
         page: currentPage,
         pageSize,
         search: searchText,
-        visibility: visibilityFilter,
+        status: statusFilter,
         sortBy,
         sortOrder,
         dateFrom,

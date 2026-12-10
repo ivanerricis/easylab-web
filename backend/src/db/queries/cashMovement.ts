@@ -27,12 +27,16 @@ export type ManualCashKind = "deposit" | "withdrawal";
 // Chi entra in cassa
 // ---------------------------------------------------------------------------------------------
 
-/** Solo i contanti contano: un report chiuso con la carta, o ancora aperto, non entra in cassa. */
-export type ReportCashState = { closed: boolean; paymentMethod: string };
+/**
+ * Solo i contanti contano: un report pagato con la carta, ancora aperto o da fatturare (il
+ * pagamento non è ancora avvenuto, come per gli interventi) non entra in cassa.
+ */
+export type ReportCashState = { settlement: string | null; paymentMethod: string };
 
 export type InterventionCashState = { settlement: string | null; paymentMethod: string; price: number | null };
 
-export const isReportInCash = (report: ReportCashState) => report.closed && report.paymentMethod === "cash";
+export const isReportInCash = (report: ReportCashState) =>
+    report.settlement === "paid" && report.paymentMethod === "cash";
 
 /**
  * Pagato in contanti: contanti e fattura possono convivere (`to_invoice`, `invoiced`), ma lì il

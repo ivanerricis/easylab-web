@@ -35,14 +35,22 @@ describe("colori di stato", () => {
 
     it("un file modificato a mano: chiavi e colori sconosciuti tornano al predefinito, il resto resta", async () => {
         readFile.mockResolvedValueOnce(
-            JSON.stringify({ "report.open": "violet", "report.closed": "fucsia", "altro.significato": "red" })
+            JSON.stringify({
+                "intervention.unpaid": "violet",
+                "intervention.invoiced": "fucsia",
+                "report.open": "violet",
+                "altro.significato": "red",
+            })
         );
 
         const colors = await getStatusColors();
 
-        expect(colors["report.open"]).toBe("violet");
-        expect(colors["report.closed"]).toBe("green");
+        expect(colors["intervention.unpaid"]).toBe("violet");
+        expect(colors["intervention.invoiced"]).toBe("green");
         expect(colors).not.toHaveProperty("altro.significato");
+        // I report usano le chiavi degli interventi (0064): le vecchie `report.*` di un file salvato prima non contano più.
+        expect(colors).not.toHaveProperty("report.open");
+        expect(colors).not.toHaveProperty("report.closed");
     });
 
     it("salva su status-colors-settings.json unendo la scelta al resto", async () => {
@@ -54,7 +62,7 @@ describe("colori di stato", () => {
         expect(await getStatusColors()).toEqual(saved);
     });
 
-    it.each([{ "report.open": "fucsia" }, { "report.sconosciuto": "red" }, { "report.open": 3 }])(
+    it.each([{ "intervention.unpaid": "fucsia" }, { "report.open": "red" }, { "intervention.unpaid": 3 }])(
         "rifiuta %j senza scrivere",
         async (input) => {
             await expect(setStatusColors(input)).rejects.toBeInstanceOf(StatusColorsError);

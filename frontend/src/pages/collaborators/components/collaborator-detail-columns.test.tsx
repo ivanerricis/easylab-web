@@ -37,7 +37,7 @@ const report = {
     device: "iPhone 13",
     issue: "Altro",
     issueDescription: "Non si accende dopo la caduta",
-    closed: false,
+    settlement: null,
     createdAt: "2026-09-10T08:00:00.000Z",
 } as ReportDto;
 
@@ -87,12 +87,12 @@ describe("colonne degli interventi del collaboratore", () => {
 describe("colonne dei report del collaboratore", () => {
     /** Non solo il colore della riga: chi non distingue verde e rosso deve poterlo leggere. */
     it("lo stato si legge in parole", () => {
-        const { unmount } = renderCell(collaboratorReportColumns, "closed", report);
+        const { unmount } = renderCell(collaboratorReportColumns, "settlement", report);
         expect(cell()).toHaveTextContent("Aperto");
         unmount();
 
-        renderCell(collaboratorReportColumns, "closed", { ...report, closed: true });
-        expect(cell()).toHaveTextContent("Chiuso");
+        renderCell(collaboratorReportColumns, "settlement", { ...report, settlement: "invoiced" });
+        expect(cell()).toHaveTextContent("Fatturato");
     });
 
     it("il difetto mostra la voce del catalogo", () => {

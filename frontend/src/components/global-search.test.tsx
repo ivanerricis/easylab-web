@@ -48,7 +48,7 @@ const report = {
     customer: "Mario Rossi",
     device: "Notebook",
     issue: "Schermo rotto",
-    closed: false,
+    settlement: null,
 };
 
 const intervention = {
@@ -125,7 +125,7 @@ describe("GlobalSearch", () => {
         expect(within(dialog()).getByRole("option", { name: /#9.*Mario Rossi.*Aperto/ })).toBeInTheDocument();
         // Nessun report escluso: la ricerca guarda anche quelli chiusi.
         expect(api.listReports).toHaveBeenCalledWith(
-            expect.objectContaining({ search: "rossi", visibility: "all", pageSize: 5 })
+            expect.objectContaining({ search: "rossi", status: "all", pageSize: 5 })
         );
         expect(api.listInterventions).toHaveBeenCalledWith(expect.objectContaining({ search: "rossi", status: "all" }));
 
@@ -150,7 +150,7 @@ describe("GlobalSearch", () => {
 
         await userEvent.click(within(dialog()).getByRole("option", { name: "Vedi tutti i report trovati" }));
 
-        expect(currentLocation()).toEqual({ pathname: "/reports", params: { visibility: "all", q: "12" } });
+        expect(currentLocation()).toEqual({ pathname: "/reports", params: { status: "all", q: "12" } });
     });
 
     it("mostra i contratti con cliente, dispositivo, tipo e stato, e apre quello scelto", async () => {

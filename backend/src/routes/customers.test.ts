@@ -406,7 +406,7 @@ describe("customers router", () => {
                     // descrizione scritta a mano se c'è, altrimenti l'etichetta del difetto.
                     // Qui non c'è una descrizione, quindi coincide con l'etichetta.
                     issueText: "Schermo rotto",
-                    closed: true,
+                    settlement: "paid",
                     alerted: false,
                     paymentMethod: "cash",
                     totalPrice: 8000,
@@ -439,7 +439,7 @@ describe("customers router", () => {
                             id: 42,
                             deviceName: "iPhone 12",
                             issueDescription: "Schermo rotto",
-                            closed: true,
+                            settlement: "paid",
                             paymentMethod: "cash",
                             totalPrice: 8000,
                         }),

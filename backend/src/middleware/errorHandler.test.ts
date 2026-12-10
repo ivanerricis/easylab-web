@@ -168,6 +168,20 @@ describe("errorHandler", () => {
         expect(res.body.message).toBe("Per chiudere un report è necessario indicare un collaboratore");
     });
 
+    it("mappa i CHECK della chiusura del report (0064) sui loro messaggi", () => {
+        const messageOf = (constraint: string) =>
+            run({ code: "23514", constraint, message: `violates check constraint "${constraint}"` }).body.message;
+
+        expect(messageOf("report_not_due_price_check")).toBe("Un report non dovuto non ha un prezzo");
+        expect(messageOf("report_settlement_check")).toBe("Stato di chiusura del report non valido");
+        expect(messageOf("report_settlement_payment_check")).toBe(
+            "Il pagamento non è coerente con lo stato del report"
+        );
+        expect(messageOf("report_invoice_fields_check")).toBe(
+            "Numero e data della fattura si indicano solo per un report fatturato"
+        );
+    });
+
     it("per un CHECK non censito risponde con un messaggio generico, senza il dettaglio Postgres", () => {
         const res = run({
             code: "23514",

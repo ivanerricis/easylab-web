@@ -91,6 +91,8 @@ export const insertReport = async (values: Partial<NewReport> = {}) => {
             customerId: values.customerId ?? (await insertCustomer()).id,
             deviceId: values.deviceId ?? (await insertDevice()).id,
             issueId: values.issueId ?? (await insertIssue()).id,
+            // Un report pagato ha contanti o carta (CHECK della 0064): i test che non scelgono il mezzo hanno i contanti.
+            ...(values.settlement === "paid" && !values.paymentMethod ? { paymentMethod: "cash" as const } : {}),
             ...values,
         })
         .returning();

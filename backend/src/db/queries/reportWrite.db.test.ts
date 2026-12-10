@@ -130,21 +130,113 @@ describe("getReportDetailById: totalPrice e issueText", () => {
     });
 });
 
-describe("toInvoice (migration 0048_report_to_invoice)", () => {
-    it("un report nasce non da fatturare e si può segnare e togliere", async () => {
+describe("chiusura (migration 0064_report_settlement)", () => {
+    it("un report nasce aperto, senza fattura, e si chiude fino a fatturato e si riapre", async () => {
+        const collaborator = await insertCollaborator();
         const report = await insertReport();
 
-        expect(report.toInvoice).toBe(false);
+        expect(report).toMatchObject({ settlement: null, invoiceNumber: null, invoiceDate: null });
 
-        const [marked] = await updateReportById(report.id, { toInvoice: true });
-        expect(marked.toInvoice).toBe(true);
-        expect((await getReportDetailById(report.id))[0].toInvoice).toBe(true);
+        const [toInvoice] = await updateReportById(report.id, {
+            settlement: "to_invoice",
+            collaboratorId: collaborator.id,
+        });
+        expect(toInvoice.settlement).toBe("to_invoice");
+        expect((await getReportDetailById(report.id))[0].settlement).toBe("to_invoice");
 
-        const [unmarked] = await updateReportById(report.id, { toInvoice: false });
-        expect(unmarked.toInvoice).toBe(false);
+        const [invoiced] = await updateReportById(report.id, {
+            settlement: "invoiced",
+            invoiceNumber: "42",
+            invoiceDate: "2026-03-04",
+        });
+        expect(invoiced).toMatchObject({ settlement: "invoiced", invoiceNumber: "42", invoiceDate: "2026-03-04" });
+
+        const [reopened] = await updateReportById(report.id, {
+            settlement: null,
+            invoiceNumber: null,
+            invoiceDate: null,
+        });
+        expect(reopened).toMatchObject({ settlement: null, invoiceNumber: null, invoiceDate: null });
+    });
+
+    const violation = (values: Partial<typeof reportTable.$inferInsert>) => async () => {
+        const base = await insertReport();
+
+        return db.insert(reportTable).values({
+            customerId: base.customerId,
+            deviceId: base.deviceId,
+            issueId: base.issueId,
+            ...values,
+        });
+    };
+
+    it("rifiuta una chiusura sconosciuta", async () => {
+        const collaborator = await insertCollaborator();
+
+        await expect(
+            violation({ settlement: "contract" as never, collaboratorId: collaborator.id })()
+        ).rejects.toMatchObject({ cause: { code: "23514", constraint: "report_settlement_check" } });
+    });
+
+    it("rifiuta un pagamento incoerente con la chiusura", async () => {
+        const collaborator = await insertCollaborator();
+
+        // Aperto o non dovuto non hanno un pagamento; pagato ha contanti o carta. (Non dovuto con
+        // carta non si prova qui: o il prezzo è 0 e vince il CHECK del prezzo con la carta, o è
+        // maggiore di 0 e vince quello del non dovuto; è nel test sotto.)
+        await expect(
+            violation({ settlement: "paid", price: 5, collaboratorId: collaborator.id })()
+        ).rejects.toMatchObject({
+            cause: { code: "23514", constraint: "report_settlement_payment_check" },
+        });
+        await expect(violation({ settlement: null, paymentMethod: "card", price: 5 })()).rejects.toMatchObject({
+            cause: { code: "23514", constraint: "report_settlement_payment_check" },
+        });
+    });
+
+    it("accetta carta o contanti anche su un report da fatturare o fatturato", async () => {
+        const collaborator = await insertCollaborator();
+
+        await expect(
+            insertReport({ settlement: "to_invoice", paymentMethod: "card", price: 5, collaboratorId: collaborator.id })
+        ).resolves.toMatchObject({ settlement: "to_invoice", paymentMethod: "card" });
+    });
+
+    it("il prezzo interno resta in ogni stato tranne non dovuto, che ha prezzo 0", async () => {
+        const collaborator = await insertCollaborator();
+
+        // Aperto, da fatturare e fatturato tengono il prezzo anche senza incasso.
+        await expect(insertReport({ settlement: null, price: 30 })).resolves.toMatchObject({ price: 30 });
+        await expect(
+            insertReport({ settlement: "to_invoice", paymentMethod: "non_paid", price: 30, collaboratorId: collaborator.id })
+        ).resolves.toMatchObject({ price: 30 });
+        await expect(insertReport({ settlement: "not_due", price: 0, collaboratorId: collaborator.id })).resolves.toMatchObject({
+            price: 0,
+        });
+        await expect(
+            violation({ settlement: "not_due", price: 30, collaboratorId: collaborator.id })()
+        ).rejects.toMatchObject({ cause: { code: "23514", constraint: "report_not_due_price_check" } });
+    });
+
+    it("numero e data della fattura ci sono esattamente sul fatturato", async () => {
+        const collaborator = await insertCollaborator();
+
+        await expect(violation({ settlement: "invoiced", collaboratorId: collaborator.id })()).rejects.toMatchObject({
+            cause: { code: "23514", constraint: "report_invoice_fields_check" },
+        });
+        await expect(
+            violation({
+                settlement: "to_invoice",
+                invoiceNumber: "1",
+                invoiceDate: "2026-01-01",
+                collaboratorId: collaborator.id,
+            })()
+        ).rejects.toMatchObject({ cause: { code: "23514", constraint: "report_invoice_fields_check" } });
+        await expect(
+            violation({ settlement: "invoiced", invoiceNumber: "1", collaboratorId: collaborator.id })()
+        ).rejects.toMatchObject({ cause: { code: "23514", constraint: "report_invoice_fields_check" } });
     });
 });
-
 describe("deleteReportById", () => {
     // Il difetto trovato nella revisione del 2026-09-18: la chiave esterna era "no action", e
     // un report con un tecnico non si poteva eliminare. Migration 0032.
@@ -189,30 +281,37 @@ describe("report: i due CHECK di riga (migration 0035_report_domain_checks)", ()
                 customerId: base.customerId,
                 deviceId: base.deviceId,
                 issueId: base.issueId,
-                closed: true,
+                settlement: "not_due",
                 collaboratorId: null,
             })
         ).rejects.toMatchObject({ cause: { code: "23514", constraint: "report_closed_collaborator_check" } });
     });
 
     it("un pagamento in contanti con prezzo positivo è accettato", async () => {
-        await expect(insertReport({ paymentMethod: "cash", price: 10 })).resolves.toMatchObject({
-            paymentMethod: "cash",
-            price: 10,
-        });
+        const collaborator = await insertCollaborator();
+
+        await expect(
+            insertReport({ settlement: "paid", collaboratorId: collaborator.id, paymentMethod: "cash", price: 10 })
+        ).resolves.toMatchObject({ paymentMethod: "cash", price: 10 });
     });
 
     it("un report chiuso con un collaboratore è accettato", async () => {
         const collaborator = await insertCollaborator();
 
-        await expect(insertReport({ closed: true, collaboratorId: collaborator.id })).resolves.toMatchObject({
-            closed: true,
+        await expect(insertReport({ settlement: "not_due", collaboratorId: collaborator.id })).resolves.toMatchObject({
+            settlement: "not_due",
             collaboratorId: collaborator.id,
         });
     });
 
     it("un UPDATE che porta il prezzo a zero con un metodo di pagamento già 'cash' è rifiutato", async () => {
-        const report = await insertReport({ paymentMethod: "cash", price: 50 });
+        const collaborator = await insertCollaborator();
+        const report = await insertReport({
+            settlement: "paid",
+            collaboratorId: collaborator.id,
+            paymentMethod: "cash",
+            price: 50,
+        });
 
         await expect(updateReportById(report.id, { price: 0 })).rejects.toMatchObject({
             cause: { code: "23514", constraint: "report_paid_price_check" },
@@ -221,7 +320,7 @@ describe("report: i due CHECK di riga (migration 0035_report_domain_checks)", ()
 
     it("un UPDATE che svuota il collaboratore di un report già chiuso è rifiutato", async () => {
         const collaborator = await insertCollaborator();
-        const report = await insertReport({ closed: true, collaboratorId: collaborator.id });
+        const report = await insertReport({ settlement: "not_due", collaboratorId: collaborator.id });
 
         await expect(updateReportById(report.id, { collaboratorId: null })).rejects.toMatchObject({
             cause: { code: "23514", constraint: "report_closed_collaborator_check" },

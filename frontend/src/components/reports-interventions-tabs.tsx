@@ -8,7 +8,7 @@ import type { ReportsAndInterventionsLists } from "@/hooks/useReportsAndInterven
 import { interventionLegend, reportLegend } from "@/lib/statusLegends";
 import { getInterventionRowColor } from "@/lib/interventions";
 import { allInterventionStates, interventionStateLabels } from "@/lib/interventionStates";
-import { reportStatusColor, reportVisibilityOptions } from "@/lib/reports";
+import { reportStateOf, reportStatusColor, reportStatusOptions } from "@/lib/reports";
 import type { InterventionDto, ReportDto } from "@/types/dtos";
 import { ListFilter } from "lucide-react";
 import type { RowAction } from "@/components/row-actions";
@@ -130,7 +130,7 @@ const ReportsInterventionsTabs = ({
                         variant="inline"
                         value={reports.filter}
                         onValueChange={reports.setFilter}
-                        options={reportVisibilityOptions}
+                        options={reportStatusOptions}
                         allOption={{ value: "all", label: "Tutti i report" }}
                         label="Filtra i report per stato"
                         icon={ListFilter}
@@ -151,7 +151,7 @@ const ReportsInterventionsTabs = ({
                         getRowActions={getReportActions}
                         getRowKey={(row) => row.id}
                         emptyMessage={`Nessun report associato a questo ${ownerNoun}.`}
-                        getRowStatusColor={(row) => reportStatusColor(row.closed)}
+                        getRowStatusColor={(row) => reportStatusColor(reportStateOf(row))}
                         onRowOpen={(row) => onOpenReport(row.id)}
                         isInitialLoading={reports.isInitialLoading}
                         isRefetching={reports.isRefetching}

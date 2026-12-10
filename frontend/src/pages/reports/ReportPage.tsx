@@ -15,8 +15,8 @@ import { cn, formatDateTime, formatEuro, formatYesNo, openPrintWindow } from "@/
 import { Pencil, Printer } from "lucide-react";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
-import { formatReportStatus, paymentMethodLabels, reportStatusColor } from "@/lib/reports";
-import { formatToInvoiceStatus } from "@/lib/interventions";
+import { formatReportStatus, reportStateOf, reportStatusColor } from "@/lib/reports";
+import { formatInterventionPayment, formatInvoiceLine } from "@/lib/interventionStates";
 
 const ReportPage = () => {
     const { id } = useParams();
@@ -76,6 +76,8 @@ const ReportPage = () => {
     // Un solo tecnico esterno per report, non più un elenco: vedi il commento sul contratto
     // `GET /reports/:id` in `lib/api/reports.ts`. Il totale arriva già calcolato dal server
     // (prezzo interno più compenso tecnico), con la stessa espressione di `listReports`.
+    const state = reportStateOf(report);
+    const payment = formatInterventionPayment(state, report.paymentMethod);
     const hasTechnician = report.technicianId != null;
     const technicianName = report.technicianName ?? `Tecnico #${report.technicianId}`;
 
@@ -139,15 +141,16 @@ const ReportPage = () => {
                         {
                             label: "Stato",
                             value: (
-                                <DetailStatBadge color={reportStatusColor(report.closed)}>
-                                    {formatReportStatus(report.closed)}
+                                <DetailStatBadge color={reportStatusColor(state)}>
+                                    {formatReportStatus(state)}
                                 </DetailStatBadge>
                             ),
                         },
                         { label: "Prezzo interno", value: formatEuro(report.price) },
                         { label: "Prezzo tecnici", value: formatEuro(report.technicianPrice) },
                         { label: "Totale", value: formatEuro(report.totalPrice) },
-                        { label: "Pagamento", value: paymentMethodLabels[report.paymentMethod] },
+                        // Il pagamento solo dove conta (Pagato, Da fatturare, Fatturato), come negli interventi.
+                        ...(payment ? [{ label: "Pagamento", value: payment }] : []),
                     ]}
                 />
 
@@ -166,7 +169,7 @@ const ReportPage = () => {
                     </DetailSection>
 
                     {/*
-                    Stato (aperto/chiuso) e metodo di pagamento non si ripetono qui: stanno già
+                    Stato e metodo di pagamento non si ripetono qui: stanno già
                     nei numeri in alto. Ci sono invece "Avvisato" e "Ritirato", che si impostano
                     dal dialogo di modifica ma in questa pagina non comparivano da nessuna parte.
                 */}
@@ -176,7 +179,13 @@ const ReportPage = () => {
                             <DetailItem label="Backup dati" value={formatYesNo(report.dataBackup)} />
                             <DetailItem label="Avvisato" value={formatYesNo(report.alerted)} />
                             <DetailItem label="Ritirato" value={formatYesNo(report.pickedUp)} />
-                            <DetailItem label="Da fatturare" value={formatToInvoiceStatus(report.toInvoice)} />
+                            {/* La fattura solo da fatturato, con numero e data. */}
+                            {state === "invoiced" && report.invoiceNumber && report.invoiceDate ? (
+                                <DetailItem
+                                    label="Fattura"
+                                    value={formatInvoiceLine(report.invoiceNumber, report.invoiceDate)}
+                                />
+                            ) : null}
                             <DetailItem label="Creato il" value={formatDateTime(report.created_at)} />
                             <DetailItem
                                 label="Ultimo aggiornamento"

@@ -2,7 +2,7 @@ import { ApiError } from "./apiError";
 import { createJsonSettingsStore } from "./jsonSettingsStore";
 
 /**
- * I colori di stato delle righe (interventi, report, contratti), scelti dall'amministratore in
+ * I colori di stato delle righe (interventi e report, che dalla 0064 hanno gli stessi stati, e contratti), scelti dall'amministratore in
  * Impostazioni > Tema. Le chiavi sono i significati, non i colori: sono le stesse di
  * `frontend/src/lib/statusColors.ts`, che è l'altra metà di questo elenco.
  */
@@ -17,8 +17,6 @@ export const statusColorKeys = [
     "intervention.invoiced",
     "intervention.notDue",
     "intervention.contract",
-    "report.open",
-    "report.closed",
     "contract.active",
     "contract.draft",
     "contract.ended",
@@ -36,8 +34,6 @@ export const defaultStatusColors: StatusColorsState = {
     "intervention.invoiced": "green",
     "intervention.notDue": "grey",
     "intervention.contract": "violet",
-    "report.open": "red",
-    "report.closed": "green",
     "contract.active": "green",
     "contract.draft": "yellow",
     "contract.ended": "red",

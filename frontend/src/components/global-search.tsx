@@ -54,7 +54,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { formatCustomerName } from "@/lib/customers";
-import { formatReportStatus } from "@/lib/reports";
+import { formatReportStatus, reportStateOf } from "@/lib/reports";
 
 /** Quanti risultati per gruppo: è una scorciatoia, non un elenco. Per il resto c'è "Vedi tutti". */
 const resultsPerGroup = 5;
@@ -69,7 +69,7 @@ type SearchResults = {
 };
 
 /** Quello che serve alle righe: la lista e il dettaglio lo danno con nomi diversi, qui si uniscono. */
-type ReportRow = Pick<ReportDto, "id" | "customer" | "device" | "issue" | "closed">;
+type ReportRow = Pick<ReportDto, "id" | "customer" | "device" | "issue" | "settlement">;
 type InterventionRow = Pick<InterventionDto, "id" | "customer" | "type" | "settlement" | "interventionDate">;
 
 const pages: { label: string; path: string; icon: LucideIcon }[] = [
@@ -170,7 +170,7 @@ const GlobalSearch = () => {
                       customer: report.customerName ?? "",
                       device: report.deviceName,
                       issue: report.issueName,
-                      closed: report.closed,
+                      settlement: report.settlement,
                   })),
                   findById(getIntervention, (intervention) => ({
                       id: intervention.id,
@@ -182,7 +182,7 @@ const GlobalSearch = () => {
                   findById(getContract, (contract) => contract),
               ]
             : [
-                  listReports({ ...common, visibility: "all" }).then((page) => page.items),
+                  listReports({ ...common, status: "all" }).then((page) => page.items),
                   listInterventions({ ...common, status: "all" }).then((page) => page.items),
                   listContracts(common).then((page) => page.items),
               ];
@@ -364,14 +364,14 @@ const GlobalSearch = () => {
                                             </span>
                                         </div>
                                         <CommandShortcut className="tracking-normal">
-                                            {formatReportStatus(report.closed)}
+                                            {formatReportStatus(reportStateOf(report))}
                                         </CommandShortcut>
                                     </CommandItem>
                                 ))}
                                 {showSeeAll ? (
                                     <CommandItem
                                         value="reports-all"
-                                        onSelect={() => go(`/reports?visibility=all&q=${searchParam}`)}
+                                        onSelect={() => go(`/reports?status=all&q=${searchParam}`)}
                                         className="text-primary"
                                     >
                                         <Search className="text-primary" />

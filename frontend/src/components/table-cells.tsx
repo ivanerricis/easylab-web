@@ -1,8 +1,6 @@
 /* eslint-disable react-refresh/only-export-components -- i pezzi delle celle e le loro costanti stanno insieme, come `ui/*` */
 import type { ReactNode } from "react";
-import { paymentMethodLabels } from "@/lib/reports";
 import { formatDate, formatEuro, timeFormatter } from "@/lib/utils";
-import type { PaymentMethod } from "@/types/dtos";
 
 /**
  * I pezzi con cui le colonne scrivono i valori nelle tabelle. Le tabelle sono più leggere perché
@@ -46,16 +44,6 @@ export const MoneyValue = ({ value }: { value: number | null | undefined }) => (
 
 /** Sì/No restano parole, tutte e due a piena intensità: il «No» è un dato, non un vuoto. Niente spunte. */
 export const YesNoValue = ({ value }: { value: boolean }) => <>{value ? "Sì" : "No"}</>;
-
-/** Il metodo di pagamento come piccola etichetta; «No» (non pagato) resta una parola, a piena intensità. */
-export const PaymentMethodLabel = ({ method }: { method: PaymentMethod }) =>
-    method === "non_paid" ? (
-        <>No</>
-    ) : (
-        <span className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
-            {paymentMethodLabels[method]}
-        </span>
-    );
 
 /** La data e, dopo, l'ora attenuata: «28/09/2026 10:30». Un valore assente o illeggibile dà «—». */
 export const DateTimeValue = ({ value }: { value: string | Date | null | undefined }) => {

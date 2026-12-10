@@ -7,11 +7,20 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import PaymentMethodSelector from "@/components/payment-method-selector";
-import ToInvoiceSelector from "@/components/to-invoice-selector";
+import SettlementStatePanel from "@/components/dialogs/settlement-fields";
 import { getApiErrorMessage, getReport, listCollaborators, listDevices, listIssues, listTechnicians } from "@/lib/api";
 import { isCatchAllIssue } from "@/lib/issues";
-import type { CollaboratorDto, DeviceDto, IssueDto, PaymentMethod, TechnicianDto } from "@/types/dtos";
+import { reportStateOf, reportStates } from "@/lib/reports";
+import { toReportSettlementFields, validateReportSettlement } from "@/lib/reportForm";
+import type { InterventionState, SettlementFieldErrors } from "@/lib/interventionStates";
+import type {
+    CollaboratorDto,
+    DeviceDto,
+    IssueDto,
+    PaymentMethod,
+    ReportSettlement,
+    TechnicianDto,
+} from "@/types/dtos";
 import { startTransition, useEffect, useEffectEvent, useState } from "react";
 import { toast } from "sonner";
 import { Save } from "lucide-react";
@@ -19,16 +28,16 @@ import EuroInput from "@/components/euro-input";
 import { invalidEuroAmountMessage, parseEuroAmount } from "@/lib/euroAmount";
 import { formatPersonName } from "@/lib/people";
 
-/**
- * Le spunte di stato, nell'ordine in cui contano: le due dell'accettazione (le stesse del dialogo
- * di creazione), poi le tre della riconsegna (avvisato, ritirato, chiuso).
- */
-const statusOptions = [
+/** Le spunte dell'accettazione, le stesse del dialogo di creazione. */
+const acceptanceOptions = [
     { id: "charger", label: "Alimentatore presente" },
     { id: "dataBackup", label: "Backup dati" },
+] as const;
+
+/** Le spunte dell'avanzamento: il cliente è stato avvisato, ha ritirato il dispositivo. */
+const progressOptions = [
     { id: "alerted", label: "Avvisato" },
     { id: "pickedUp", label: "Ritirato" },
-    { id: "closed", label: "Report chiuso" },
 ] as const;
 
 type EditReportDialogProps = {
@@ -56,19 +65,21 @@ export type EditReportSubmitValues = {
     serviceDescription: string | null;
     note: string | null;
     password: string | null;
+    /** La chiusura del report: `null` = aperto (vedi `ReportState`). */
+    settlement: ReportSettlement | null;
     paymentMethod: PaymentMethod;
-    toInvoice: boolean;
+    /** Il prezzo interno: 0 se lo stato non ha prezzo. */
+    internalPrice: number;
+    invoiceNumber: string | null;
+    invoiceDate: string | null;
     dataBackup: boolean;
     charger: boolean;
     alerted: boolean;
     pickedUp: boolean;
-    closed: boolean;
-    internalPrice: number;
 };
 
-type FieldErrors = Partial<
-    Record<"deviceId" | "issueId" | "issueDescription" | "collaboratorId" | "technicianPrice" | "internalPrice", string>
->;
+type FieldErrors = SettlementFieldErrors &
+    Partial<Record<"deviceId" | "issueId" | "issueDescription" | "collaboratorId" | "technicianPrice", string>>;
 
 /** L'ordine in cui i campi stanno nel dialogo: decide su quale si posa il focus. */
 const fieldOrder = [
@@ -77,8 +88,43 @@ const fieldOrder = [
     "issueId",
     "issueDescription",
     "technicianPrice",
-    "internalPrice",
+    "paymentMethod",
+    "price",
+    "invoiceNumber",
+    "invoiceDate",
 ] as const;
+
+/**
+ * Una colonna di spunte: tutto il riquadro è l'etichetta, quindi tutto il riquadro è cliccabile
+ * (prima lo era solo la scritta, e un clic sul bordo interno andava a vuoto).
+ */
+const CheckboxList = <TId extends string>({
+    options,
+    values,
+    onChange,
+}: {
+    options: readonly { id: TId; label: string }[];
+    values: Record<TId, boolean>;
+    onChange: (id: TId, checked: boolean) => void;
+}) => (
+    <div className="grid gap-2">
+        {options.map((option) => (
+            <Label
+                key={option.id}
+                htmlFor={option.id}
+                className="w-full cursor-pointer gap-3 rounded-md border border-primary/15 bg-background px-3 py-2 text-base transition-colors hover:bg-muted/60 has-[[aria-checked=true]]:border-primary/50 has-[[aria-checked=true]]:bg-primary/5"
+            >
+                <Checkbox
+                    id={option.id}
+                    className="size-5"
+                    checked={values[option.id]}
+                    onCheckedChange={(checked) => onChange(option.id, checked === true)}
+                />
+                {option.label}
+            </Label>
+        ))}
+    </div>
+);
 
 const EditReportDialog = ({ open, reportId, customerName, onOpenChange, onSubmit }: EditReportDialogProps) => {
     const [isLoading, setIsLoading] = useState(false);
@@ -101,14 +147,17 @@ const EditReportDialog = ({ open, reportId, customerName, onOpenChange, onSubmit
         serviceDescription: "",
         note: "",
         password: "",
+        // Lo stato e i campi che ne dipendono (vedi `SettlementStatePanel`): cambiando stato i valori
+        // restano nel modulo, e si ripuliscono solo al salvataggio.
+        state: "open" as InterventionState,
         paymentMethod: "non_paid" as PaymentMethod,
-        toInvoice: false,
-        internalPrice: "0",
+        price: "",
+        invoiceNumber: "",
+        invoiceDate: "",
         dataBackup: false,
         charger: false,
         alerted: false,
         pickedUp: false,
-        closed: false,
     });
 
     // I valori come sono arrivati dal server: vedi lo stesso stato in `EditInterventionDialog`.
@@ -169,14 +218,15 @@ const EditReportDialog = ({ open, reportId, customerName, onOpenChange, onSubmit
                     serviceDescription: report.serviceDescription ?? "",
                     note: report.note ?? "",
                     password: report.password ?? "",
+                    state: reportStateOf(report) as InterventionState,
                     paymentMethod: report.paymentMethod,
-                    toInvoice: report.toInvoice,
-                    internalPrice: String(report.price),
+                    price: report.price > 0 ? String(report.price) : "",
+                    invoiceNumber: report.invoiceNumber ?? "",
+                    invoiceDate: report.invoiceDate ?? "",
                     dataBackup: report.dataBackup,
                     charger: report.charger,
                     alerted: report.alerted,
                     pickedUp: report.pickedUp,
-                    closed: report.closed,
                 };
                 setFormValues(loadedFormValues);
                 setSavedFormValues(loadedFormValues);
@@ -222,7 +272,6 @@ const EditReportDialog = ({ open, reportId, customerName, onOpenChange, onSubmit
         // non è un importo invece non diventa più 0 in silenzio (`Number("")`, o il valore vuoto
         // che il vecchio campo numerico passava per "12,50"): ha il suo errore accanto al campo.
         const technicianPrice = parseEuroAmount(formValues.technicianPrice) ?? 0;
-        const internalPrice = parseEuroAmount(formValues.internalPrice) ?? 0;
 
         // Tutti gli errori in una passata, ciascuno accanto al proprio campo: prima ogni
         // controllo usciva dalla funzione con un toast, quindi su un form da dodici campi si
@@ -241,24 +290,14 @@ const EditReportDialog = ({ open, reportId, customerName, onOpenChange, onSubmit
             nextErrors.issueDescription = 'Con il difetto "Altro" va descritto il problema';
         }
 
-        // Un report chiuso senza collaboratore non dice chi l'ha lavorato: il vincolo vale
-        // solo sulla chiusura, quindi il campo resta facoltativo finché il report è aperto.
-        if (formValues.closed && collaboratorId == null) {
-            nextErrors.collaboratorId = "Per chiudere un report è necessario selezionare un collaboratore";
-        }
+        // Stato, pagamento, prezzo, fattura e collaboratore: le stesse regole del server, come per gli
+        // interventi (`validateReportSettlement`).
+        Object.assign(nextErrors, validateReportSettlement(formValues));
 
         if (!Number.isFinite(technicianPrice)) {
             nextErrors.technicianPrice = invalidEuroAmountMessage;
         } else if (technicianPrice < 0) {
             nextErrors.technicianPrice = "Il prezzo del tecnico deve essere maggiore o uguale a zero";
-        }
-
-        if (!Number.isFinite(internalPrice)) {
-            nextErrors.internalPrice = invalidEuroAmountMessage;
-        } else if (internalPrice < 0) {
-            nextErrors.internalPrice = "Il prezzo interno deve essere maggiore o uguale a zero";
-        } else if (formValues.paymentMethod !== "non_paid" && internalPrice <= 0) {
-            nextErrors.internalPrice = "Se il pagamento è in contanti o con carta, il prezzo deve essere maggiore di 0";
         }
 
         if (reportFieldErrors(nextErrors, fieldOrder, setErrors)) {
@@ -286,14 +325,11 @@ const EditReportDialog = ({ open, reportId, customerName, onOpenChange, onSubmit
                 serviceDescription: formValues.serviceDescription.trim() || null,
                 note: formValues.note.trim() || null,
                 password: formValues.password.trim() || null,
-                paymentMethod: formValues.paymentMethod,
-                toInvoice: formValues.toInvoice,
+                ...toReportSettlementFields(formValues),
                 dataBackup: formValues.dataBackup,
                 charger: formValues.charger,
                 alerted: formValues.alerted,
                 pickedUp: formValues.pickedUp,
-                closed: formValues.closed,
-                internalPrice,
             });
 
             toast.success("Report aggiornato con successo");
@@ -403,7 +439,7 @@ const EditReportDialog = ({ open, reportId, customerName, onOpenChange, onSubmit
                                                 id="collaboratorId"
                                                 label="Collaboratore"
                                                 className="gap-1"
-                                                required={formValues.closed}
+                                                required={formValues.state !== "open"}
                                                 error={errors.collaboratorId}
                                             >
                                                 <Select
@@ -622,81 +658,67 @@ const EditReportDialog = ({ open, reportId, customerName, onOpenChange, onSubmit
                                 </div>
 
                                 <div className="grid gap-4">
+                                    {/*
+                                        Lo stesso pannello degli interventi: stato e, secondo lo stato,
+                                        pagamento, prezzo interno e fattura. Cambiando stato i valori
+                                        restano nel modulo; al salvataggio si manda solo ciò che lo stato
+                                        prevede.
+                                    */}
                                     <FormSection flatOnMobile title="Stato" className={tintedSectionClassName}>
-                                        <div className="grid gap-2">
-                                            {statusOptions.map((option) => (
-                                                // Tutto il riquadro è l'etichetta, quindi tutto il
-                                                // riquadro è cliccabile: prima lo era solo la scritta,
-                                                // e un clic sul bordo interno andava a vuoto.
-                                                <Label
-                                                    key={option.id}
-                                                    htmlFor={option.id}
-                                                    className="w-full cursor-pointer gap-3 rounded-md border border-primary/15 bg-background px-3 py-2 text-base transition-colors hover:bg-muted/60 has-[[aria-checked=true]]:border-primary/50 has-[[aria-checked=true]]:bg-primary/5"
-                                                >
-                                                    <Checkbox
-                                                        id={option.id}
-                                                        className="size-5"
-                                                        checked={formValues[option.id]}
-                                                        onCheckedChange={(checked) =>
-                                                            setFormValues((prev) => ({
-                                                                ...prev,
-                                                                [option.id]: checked === true,
-                                                            }))
+                                        <SettlementStatePanel
+                                            values={formValues}
+                                            errors={errors}
+                                            states={reportStates}
+                                            priceLabel="Prezzo interno"
+                                            priceMode="always"
+                                            onChange={(patch) => {
+                                                setFormValues((prev) => ({ ...prev, ...patch }));
+                                                // Toglie l'errore dei campi toccati; cambiando stato anche quelli
+                                                // che dallo stato dipendono (compreso il collaboratore).
+                                                setErrors((prev) => {
+                                                    const next: FieldErrors = { ...prev };
+
+                                                    for (const key of Object.keys(patch) as (keyof typeof patch)[]) {
+                                                        if (key !== "state") {
+                                                            delete next[key];
                                                         }
-                                                    />
-                                                    {option.label}
-                                                </Label>
-                                            ))}
-                                        </div>
+                                                    }
+
+                                                    if (patch.state !== undefined) {
+                                                        for (const key of [
+                                                            "paymentMethod",
+                                                            "price",
+                                                            "invoiceNumber",
+                                                            "invoiceDate",
+                                                            "collaboratorId",
+                                                        ] as const) {
+                                                            delete next[key];
+                                                        }
+                                                    }
+
+                                                    return next;
+                                                });
+                                            }}
+                                        />
                                     </FormSection>
 
-                                    {/*
-                                    Prezzo e metodo stanno nello stesso riquadro perché dipendono
-                                    l'uno dall'altro: "Non pagato" riporta il prezzo a zero, e con
-                                    contanti o carta il prezzo non può restare a zero.
-                                */}
-                                    <FormSection flatOnMobile title="Pagamento" className={tintedSectionClassName}>
-                                        <FormField
-                                            labelSize="sm"
-                                            id="internalPrice"
-                                            label="Prezzo interno"
-                                            className="gap-1"
-                                            error={errors.internalPrice}
-                                        >
-                                            <EuroInput
-                                                {...fieldProps("internalPrice", { error: errors.internalPrice })}
-                                                value={formValues.internalPrice}
-                                                onChange={(event) => {
-                                                    setFormValues((prev) => ({
-                                                        ...prev,
-                                                        internalPrice: event.target.value,
-                                                    }));
-                                                    setErrors((prev) => ({ ...prev, internalPrice: undefined }));
-                                                }}
-                                            />
-                                        </FormField>
-
-                                        <PaymentMethodSelector
-                                            value={formValues.paymentMethod}
-                                            onValueChange={(paymentMethod) => {
-                                                setFormValues((prev) => ({
-                                                    ...prev,
-                                                    paymentMethod,
-                                                    internalPrice:
-                                                        paymentMethod === "non_paid" ? "0" : prev.internalPrice,
-                                                }));
-                                                setErrors((prev) => ({ ...prev, internalPrice: undefined }));
-                                            }}
-                                            orientation="stacked"
-                                        />
-
-                                        {/* Indipendente dal metodo: si fattura anche un report pagato in contanti. */}
-                                        <ToInvoiceSelector
-                                            value={formValues.toInvoice}
-                                            onValueChange={(toInvoice) =>
-                                                setFormValues((prev) => ({ ...prev, toInvoice }))
+                                    <FormSection flatOnMobile title="Avanzamento" className={tintedSectionClassName}>
+                                        <CheckboxList
+                                            options={progressOptions}
+                                            values={formValues}
+                                            onChange={(id, checked) =>
+                                                setFormValues((prev) => ({ ...prev, [id]: checked }))
                                             }
-                                            orientation="stacked"
+                                        />
+                                    </FormSection>
+
+                                    <FormSection flatOnMobile title="Accettazione" className={tintedSectionClassName}>
+                                        <CheckboxList
+                                            options={acceptanceOptions}
+                                            values={formValues}
+                                            onChange={(id, checked) =>
+                                                setFormValues((prev) => ({ ...prev, [id]: checked }))
+                                            }
                                         />
                                     </FormSection>
                                 </div>

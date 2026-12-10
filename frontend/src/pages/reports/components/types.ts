@@ -1,4 +1,4 @@
-export type ReportVisibilityFilter = "all" | "open" | "closed";
+export type { ReportStatusFilter } from "@/lib/api/reports";
 
 export type ReportSortOption = "createdAt:desc" | "createdAt:asc" | "customer:asc" | "customer:desc";
 

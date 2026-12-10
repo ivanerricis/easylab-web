@@ -2,7 +2,15 @@ import type { CreateReportSubmitValues } from "@/components/dialogs/create/creat
 import type { EditReportSubmitValues } from "@/components/dialogs/edit/editReportDialog";
 import { createReport, listDevices, listIssues, type ReportCreateInput } from "@/lib/api";
 import { resolveCustomerId } from "@/lib/customerLookup";
+import { invalidEuroAmountMessage, parseEuroAmount } from "@/lib/euroAmount";
+import {
+    toSettlementSubmitFields,
+    validateSettlementFields,
+    type SettlementFieldErrors,
+    type SettlementFormValues,
+} from "@/lib/interventionStates";
 import { trimOrNull } from "@/lib/utils";
+import type { ReportSettlement } from "@/types/dtos";
 
 export type ResolvedReportReferences = {
     customerId: number;
@@ -110,10 +118,65 @@ export const toReportUpdatePayload = (values: EditReportSubmitValues) => ({
     charger: values.charger,
     alerted: values.alerted,
     pickedUp: values.pickedUp,
-    closed: values.closed,
+    settlement: values.settlement,
     paymentMethod: values.paymentMethod,
     price: values.internalPrice,
-    toInvoice: values.toInvoice,
+    invoiceNumber: values.invoiceNumber,
+    invoiceDate: values.invoiceDate,
     technicianId: values.technicianId,
     technicianPrice: values.technicianId == null ? 0 : values.technicianPrice,
 });
+
+/** Il modulo del report che dipende dallo stato: i campi di chiusura più il collaboratore (id come testo, "none" = nessuno). */
+export type ReportSettlementFormValues = SettlementFormValues & { collaboratorId: string };
+
+export type ReportSettlementErrors = SettlementFieldErrors & { collaboratorId?: string };
+
+/**
+ * Gli errori dei campi di stato del report, uguali a quelli di `validateInterventionForm` e del
+ * server: pagamento, prezzo maggiore di zero con contanti o carta, numero e data con Fatturato; in
+ * più il collaboratore, obbligatorio appena il report non è più aperto (un report chiuso senza
+ * collaboratore non dice chi l'ha lavorato).
+ */
+export const validateReportSettlement = (values: ReportSettlementFormValues): ReportSettlementErrors => {
+    const errors: ReportSettlementErrors = validateSettlementFields(values);
+
+    // Il prezzo interno si scrive in ogni stato tranne Non dovuto: anche quando è facoltativo (aperto,
+    // con la fattura) un testo illeggibile non deve sparire in silenzio.
+    if (values.state !== "not_due" && errors.price == null) {
+        const price = parseEuroAmount(values.price);
+
+        if (price != null && !Number.isFinite(price)) {
+            errors.price = invalidEuroAmountMessage;
+        } else if (price != null && price < 0) {
+            errors.price = "Il prezzo non può essere negativo";
+        }
+    }
+
+    if (values.state !== "open" && (values.collaboratorId === "" || values.collaboratorId === "none")) {
+        errors.collaboratorId = "Per chiudere un report è necessario selezionare un collaboratore";
+    }
+
+    return errors;
+};
+
+/**
+ * I campi di chiusura da consegnare a chi salva, a modulo validato: solo ciò che lo stato prevede,
+ * il resto è ripulito (i valori restano nel modulo finché non si salva, così un ripensamento non li
+ * fa perdere). Il prezzo di un report senza prezzo è 0.
+ */
+export const toReportSettlementFields = (values: SettlementFormValues) => {
+    const submit = toSettlementSubmitFields(values);
+    // Il prezzo interno resta in ogni stato (conta nel fatturato del mese, e spesso si scrive prima di
+    // chiudere); solo Non dovuto lo azzera. Vuoto vale 0.
+    const internalPrice = values.state === "not_due" ? 0 : (parseEuroAmount(values.price) ?? 0);
+
+    // Il selettore del report offre solo `reportStates`: "contratto" non può arrivare fin qui.
+    return {
+        settlement: submit.settlement as ReportSettlement | null,
+        paymentMethod: submit.paymentMethod,
+        invoiceNumber: submit.invoiceNumber,
+        invoiceDate: submit.invoiceDate,
+        internalPrice,
+    };
+};

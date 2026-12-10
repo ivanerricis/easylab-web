@@ -142,6 +142,7 @@ const SettlementStatePanel = ({
     states,
     className,
     priceMode = "payment",
+    compact = false,
     ...props
 }: SettlementFieldsProps & {
     states: InterventionState[];
@@ -152,6 +153,8 @@ const SettlementStatePanel = ({
      * carta; negli altri casi è facoltativo e si tiene.
      */
     priceMode?: "payment" | "always";
+    /** Stato a pillole (vedi `SettlementStateSelector`) e spazio riservato più basso, tarato su quelle. */
+    compact?: boolean;
 }) => {
     const { values, onChange } = props;
     const { state, paymentMethod } = values;
@@ -170,9 +173,21 @@ const SettlementStatePanel = ({
         // Sempre alto quanto il caso più alto (Fatturato con carta: stato, pagamento, prezzo, numero e
         // data): i campi qui sotto compaiono e spariscono con lo stato, e senza riservare lo spazio il
         // dialogo si allungava e si stringeva a ogni scelta. `content-start`: le righe restano in cima.
-        <div className={cn("grid min-h-[31rem] content-start items-start gap-4", className)}>
+        <div
+            className={cn(
+                "grid content-start items-start gap-4",
+                compact ? "min-h-[19.5rem]" : "min-h-[31rem]",
+                className
+            )}
+        >
             <FormField labelSize="sm" id="state" label="Stato" className="gap-1">
-                <SettlementStateSelector id="state" value={state} onValueChange={handleStateChange} states={states} />
+                <SettlementStateSelector
+                    id="state"
+                    value={state}
+                    onValueChange={handleStateChange}
+                    states={states}
+                    compact={compact}
+                />
             </FormField>
             {stateHasPayment(state) ? <SettlementPaymentField {...props} /> : null}
             {showPrice ? <SettlementPriceField {...props} required={priceRequired} /> : null}

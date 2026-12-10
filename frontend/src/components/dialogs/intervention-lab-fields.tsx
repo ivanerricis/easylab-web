@@ -17,6 +17,7 @@ import { fieldErrorAria, fieldErrorId, fieldProps } from "@/lib/formField";
 import type { InterventionFieldErrors, InterventionFormState } from "@/lib/interventionForm";
 import { isCatchAllIssue } from "@/lib/issues";
 import { formatPersonName } from "@/lib/people";
+import { cn } from "@/lib/utils";
 import type { TechnicianDto } from "@/types/dtos";
 import { Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -310,12 +311,14 @@ const CheckboxList = <TId extends string>({
     options,
     values,
     onChange,
+    className,
 }: {
     options: readonly { id: TId; label: string }[];
     values: Record<TId, boolean>;
     onChange: (id: TId, checked: boolean) => void;
+    className?: string;
 }) => (
-    <div className="grid gap-2">
+    <div className={cn("grid gap-2", className)}>
         {options.map((option) => (
             <Label
                 key={option.id}
@@ -347,6 +350,25 @@ export const InterventionLabProgressSection = ({
             onChange={(id, checked) => onChange({ [id]: checked })}
         />
     </FormSection>
+);
+
+/**
+ * L'avanzamento senza riquadro, con le due spunte affiancate: dentro «Stato e pagamento» nella
+ * creazione del laboratorio, dove un riquadro in più faceva scorrere il dialogo.
+ */
+export const InterventionLabProgressInlineFields = ({
+    values,
+    onChange,
+}: Pick<LabFieldsProps, "values" | "onChange">) => (
+    <div className="grid gap-1">
+        <span className="text-sm font-medium">Avanzamento</span>
+        <CheckboxList
+            className="grid-cols-2"
+            options={progressOptions}
+            values={values}
+            onChange={(id, checked) => onChange({ [id]: checked })}
+        />
+    </div>
 );
 
 /** Il riquadro tinto dell'avanzamento, a destra sotto lo stato (come `InterventionProgressSection`). */

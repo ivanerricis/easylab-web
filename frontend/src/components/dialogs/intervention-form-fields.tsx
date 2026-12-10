@@ -27,7 +27,7 @@ import { formatDeviceLine } from "@/lib/customerDevices";
 import { formatPersonName } from "@/lib/people";
 import { cn } from "@/lib/utils";
 import type { CollaboratorDto, ContractDto, InterventionType, LinkedDeviceDto } from "@/types/dtos";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 /**
  * I campi dell'intervento, uguali nei dialoghi di creazione e di modifica: prima ciascuno aveva
@@ -202,7 +202,18 @@ const InterventionProblemField = ({ values, errors, onChange }: FieldsProps) => 
     </FormField>
 );
 
-const InterventionDescriptionField = ({ values, errors, onChange }: FieldsProps) => (
+/**
+ * `compact`: alta una riga finché è vuota (cresce scrivendo, `field-sizing-content`), per le note in
+ * fondo al laboratorio, dove le quattro righe di serie facevano scorrere il dialogo a 1280×800.
+ */
+const compactTextareaClassName = "min-h-10";
+
+const InterventionDescriptionField = ({
+    values,
+    errors,
+    onChange,
+    compact = false,
+}: FieldsProps & { compact?: boolean }) => (
     <FormField
         labelSize="sm"
         id="description"
@@ -213,7 +224,7 @@ const InterventionDescriptionField = ({ values, errors, onChange }: FieldsProps)
     >
         <Textarea
             {...fieldProps("description", { error: errors.description })}
-            className="resize-none"
+            className={cn("resize-none", compact && compactTextareaClassName)}
             rows={4}
             placeholder={
                 values.type === "material_delivery"
@@ -230,13 +241,18 @@ const InterventionNoteField = ({
     values,
     onChange,
     className,
-}: Pick<FieldsProps, "values" | "onChange"> & { className?: string }) => (
+    compact = false,
+}: Pick<FieldsProps, "values" | "onChange"> & { className?: string; compact?: boolean }) => (
     <FormField labelSize="sm" id="note" label="Note" className={cn(stretchedTextFieldClassName, className)}>
         <Textarea
             id="note"
-            className="resize-none"
+            className={cn("resize-none", compact && compactTextareaClassName)}
             rows={4}
-            placeholder="Annotazioni libere: accordi col cliente, promemoria, materiale da riportare"
+            placeholder={
+                compact
+                    ? "Accordi col cliente, promemoria"
+                    : "Annotazioni libere: accordi col cliente, promemoria, materiale da riportare"
+            }
             value={values.note}
             onChange={(event) => onChange({ note: event.target.value })}
         />
@@ -248,8 +264,15 @@ const InterventionNoteField = ({
  * offrire, che con un contratto sono Aperto e «Completato (contratto)». Il laboratorio tiene il prezzo
  * in ogni stato tranne «Non dovuto» (`priceMode="always"`), come i vecchi report: spesso si scrive prima di chiudere.
  */
-const InterventionStatePanel = ({ values, errors, onChange, className }: FieldsProps & { className?: string }) => (
+const InterventionStatePanel = ({
+    values,
+    errors,
+    onChange,
+    className,
+    compact,
+}: FieldsProps & { className?: string; compact?: boolean }) => (
     <SettlementStatePanel
+        compact={compact}
         values={values}
         errors={errors}
         onChange={onChange}
@@ -266,9 +289,32 @@ const InterventionStatePanel = ({ values, errors, onChange, className }: FieldsP
  * restavano sotto la piega. Lo stato decide gli obblighi di orari e assistenza effettuata, che
  * stanno nell'altra colonna.
  */
-export const InterventionProgressSection = (props: FieldsProps) => (
+export const InterventionProgressSection = ({
+    compact,
+    children,
+    ...props
+}: FieldsProps & {
+    /** Stato a pillole: la colonna stretta del laboratorio (vedi `SettlementStateSelector`). */
+    compact?: boolean;
+    /** Sotto lo stato, nello stesso riquadro: l'avanzamento del laboratorio. */
+    children?: ReactNode;
+}) => (
     <FormSection title="Stato e pagamento" className={tintedSectionClassName}>
-        <InterventionStatePanel {...props} />
+        <InterventionStatePanel {...props} compact={compact} />
+        {children}
+    </FormSection>
+);
+
+/**
+ * Note e assistenza effettuata affiancate, in un riquadro a sé: nel laboratorio stanno in fondo alla
+ * colonna sinistra, dopo l'accettazione, perché alla consegna del dispositivo di solito sono vuote.
+ */
+export const InterventionTextsSection = (props: FieldsProps) => (
+    <FormSection title="Note">
+        <div className="grid items-start gap-x-4 gap-y-3 lg:grid-cols-2">
+            <InterventionNoteField {...props} compact />
+            <InterventionDescriptionField {...props} compact />
+        </div>
     </FormSection>
 );
 
@@ -282,11 +328,17 @@ export const InterventionDetailsSection = ({
     errors,
     onChange,
     withoutProgress = false,
+    withoutTexts = false,
+    withoutSection = false,
     contractOptions,
     contractHint,
     deviceChoices = [],
 }: FieldsProps & {
     withoutProgress?: boolean;
+    /** Senza assistenza effettuata e note, che stanno in `InterventionTextsSection`. */
+    withoutTexts?: boolean;
+    /** Solo i campi, senza il riquadro «Intervento»: il laboratorio li mette nel riquadro dell'anagrafica. */
+    withoutSection?: boolean;
     /**
      * I contratti di assistenza collegabili (vedi `useLinkableContracts`). Senza, o se è vuoto, il
      * campo non c'è; c'è solo per i tipi che consumano ore, cioè non per la consegna di materiale.
@@ -313,8 +365,8 @@ export const InterventionDetailsSection = ({
     );
     const warning = pendingContract?.state === values.state ? contractLinkWarning(values.state) : null;
 
-    return (
-        <FormSection title="Intervento">
+    const fields = (
+        <>
             {/*
                 `items-start` in tutte le griglie di campi: quando un campo mostra l'errore sotto di
                 sé la riga si allunga, e senza le celle vicine si stiravano con lei spingendo in giù
@@ -433,12 +485,18 @@ export const InterventionDetailsSection = ({
                 */}
                 {hasTimesAndProblem ? <InterventionProblemField {...common} /> : null}
 
-                <InterventionDescriptionField {...common} />
-                <InterventionNoteField
-                    {...common}
-                    className={hasTimesAndProblem ? "self-auto lg:col-span-2" : undefined}
-                />
+                {!withoutTexts ? (
+                    <>
+                        <InterventionDescriptionField {...common} />
+                        <InterventionNoteField
+                            {...common}
+                            className={hasTimesAndProblem ? "self-auto lg:col-span-2" : undefined}
+                        />
+                    </>
+                ) : null}
             </div>
-        </FormSection>
+        </>
     );
+
+    return withoutSection ? fields : <FormSection title="Intervento">{fields}</FormSection>;
 };

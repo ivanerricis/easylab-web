@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-10 — Intervento legato a un dispositivo del cliente, anche senza contratto](changelog/2026-12.md#2026-12-10-intervento-legato-a-un-dispositivo-del-cliente-anche-senza-contratto)
 - [2026-12-10 — Impostazioni riordinate: Stati e colori, Tastiera e Conservazione dati](changelog/2026-12.md#2026-12-10-impostazioni-riordinate-stati-e-colori-tastiera-e-conservazione-dati)
 - [2026-12-10 — Nuovo intervento in laboratorio su una schermata, senza scorrere](changelog/2026-12.md#2026-12-10-nuovo-intervento-in-laboratorio-su-una-schermata-senza-scorrere)
 - [2026-12-10 — Pulsanti di creazione senza «nuovo»](changelog/2026-12.md#2026-12-10-pulsanti-di-creazione-senza-nuovo)

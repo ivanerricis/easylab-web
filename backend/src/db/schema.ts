@@ -828,6 +828,27 @@ export const rentalBillingAlertTable = pgTable(
 );
 
 /**
+ * I promemoria di fatturazione dei contratti di assistenza gi� inviati: una riga per contratto e
+ * anno di contratto, dove `period_start` � l'anniversario dell'inizio (start_date + k anni).
+ * L'UNIQUE impedisce di mandare due volte la stessa email; vedi `services/contractInvoiceReminder.ts`.
+ */
+export const contractInvoiceReminderTable = pgTable(
+    "contract_invoice_reminder",
+    {
+        id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+        contractId: integer("contract_id")
+            .notNull()
+            .references(() => contractTable.id, { onDelete: "cascade" }),
+        /** L'anniversario dell'inizio del contratto: il primo giorno dell'anno da fatturare. */
+        periodStart: date("period_start").notNull(),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+    },
+    (table) => [
+        unique("contract_invoice_reminder_contract_id_period_start_unique").on(table.contractId, table.periodStart),
+    ]
+);
+
+/**
  * Come `reportPaymentMethods` qui sopra: tipo e stato dell'intervento erano riscritti identici
  * in `routes/interventions.ts`, `services/interventionLabels.ts`, `db/queries/intervention.ts`
  * e `routes/summaryPrint.ts`, con un cast `as` a ogni punto in cui la colonna (tipizzata

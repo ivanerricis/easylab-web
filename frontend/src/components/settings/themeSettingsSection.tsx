@@ -2,26 +2,18 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Check, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
 import CustomAccentPanel from "@/components/settings/customAccentPanel";
-import StatusColorsCard from "@/components/settings/statusColorsCard";
 import SegmentedControl from "@/components/segmented-control";
 import { SettingsCard, SettingsSection } from "@/components/settings/settingsUi";
-import { useStatusColors } from "@/components/status-colors-context";
-import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { useTheme } from "@/components/use-theme";
-import { interventionLegend } from "@/lib/statusLegends";
 import {
     applyPreference,
     cornerRadiusPresets,
     fontSizes,
     getStoredCustomAccent,
-    getStoredKeyboardShortcutsEnabled,
     getStoredPreference,
     motionOptions,
     setStoredCustomAccent,
-    setStoredKeyboardShortcutsEnabled,
     setStoredPreference,
     tableDensities,
     tableRowIntensities,
@@ -29,10 +21,7 @@ import {
     type AppearancePreferenceName,
 } from "@/lib/theme";
 import { analyzeAccent, isAccentHex } from "@/lib/colorContrast";
-import { cn, modifierKey } from "@/lib/utils";
-
-// Le righe d'anteprima riusano la legenda dei colori degli interventi (`lib/statusLegends.ts`)
-// invece di riscriverli: una modifica a etichette o colori scelti si vede anche qui.
+import { cn } from "@/lib/utils";
 
 const modeOptions = [
     { value: "light", label: "Chiaro" },
@@ -81,7 +70,6 @@ const segmentClasses = "w-full @lg:w-auto";
 
 const ThemeSettingsSection = () => {
     const { theme, setTheme } = useTheme();
-    const { colors: statusColors } = useStatusColors();
     const [selected, setSelected] = useState(() => ({
         accent: getStoredPreference("accent") ?? "default",
         rowIntensity: getStoredPreference("rowIntensity") ?? "default",
@@ -90,7 +78,6 @@ const ThemeSettingsSection = () => {
         motion: getStoredPreference("motion") ?? "default",
         radius: getStoredPreference("radius") ?? "default",
     }));
-    const [shortcutsEnabled, setShortcutsEnabled] = useState(getStoredKeyboardShortcutsEnabled);
 
     useEffect(() => {
         applyPreference("accent", selected.accent);
@@ -117,11 +104,6 @@ const ThemeSettingsSection = () => {
     const handleCustomAccentChange = (hex: string) => {
         setStoredCustomAccent(hex);
         applyPreference("accent", "custom");
-    };
-
-    const handleToggleShortcuts = (enabled: boolean) => {
-        setShortcutsEnabled(enabled);
-        setStoredKeyboardShortcutsEnabled(enabled);
     };
 
     // Non tocca la modalità chiara/scura/sistema: è una scelta a sé, non una delle cinque
@@ -319,50 +301,7 @@ const ThemeSettingsSection = () => {
                             />
                         </SettingRow>
                     </div>
-                    <div className="grid gap-2 border-t pt-3">
-                        <span className="text-xs text-muted-foreground">Anteprima</span>
-                        <Table aria-label="Anteprima delle righe" className="bg-card">
-                            <TableBody>
-                                {interventionLegend.map((previewRow, index) => (
-                                    <TableRow key={previewRow.key} data-status-color={statusColors[previewRow.key]}>
-                                        {/* Due celle, come in una tabella vera: nello stile "Cella ID" si colora
-                                            solo la prima, e con una cella sola si colorerebbe tutta la riga. */}
-                                        <TableCell className="w-16" data-status-cell="">
-                                            {index + 1}
-                                        </TableCell>
-                                        <TableCell>{previewRow.label}</TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </div>
                 </div>
-            </SettingsCard>
-
-            <StatusColorsCard />
-
-            {/* Non è aspetto, ma è una preferenza di questo browser come le altre della sezione, e
-                non tocca nessun altro utente. Fuori dalla card Aspetto: il suo ripristino non la tocca. */}
-            <SettingsCard
-                id="search-shortcuts"
-                title="Scorciatoie da tastiera"
-                description="Tasti singoli come / per cercare e n per creare. Premi ? per l'elenco completo."
-                keepDescriptionOnMobile
-            >
-                <div className="flex items-start gap-3">
-                    <Checkbox
-                        id="keyboardShortcutsEnabled"
-                        checked={shortcutsEnabled}
-                        onCheckedChange={(checked) => handleToggleShortcuts(checked === true)}
-                    />
-                    <Label htmlFor="keyboardShortcutsEnabled" className="cursor-pointer leading-snug">
-                        Attiva le scorciatoie a un tasto
-                    </Label>
-                </div>
-                <p className="text-sm text-muted-foreground">
-                    Spegnile se scattano per sbaglio, per esempio con un lettore di schermo o con i comandi vocali.{" "}
-                    {modifierKey}+K per la ricerca e i tasti delle finestre restano sempre attivi.
-                </p>
             </SettingsCard>
         </SettingsSection>
     );

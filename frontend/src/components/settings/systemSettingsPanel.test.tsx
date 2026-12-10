@@ -6,6 +6,8 @@ const api = vi.hoisted(() => ({
     getSystemStatus: vi.fn(),
     getPurchaseRetention: vi.fn(),
     updatePurchaseRetention: vi.fn(),
+    getLogRetention: vi.fn(),
+    updateLogRetention: vi.fn(),
 }));
 
 vi.mock("@/lib/api", async () => {
@@ -43,6 +45,8 @@ beforeEach(() => {
     api.getSystemStatus.mockResolvedValue(status);
     api.getPurchaseRetention.mockResolvedValue({ historyDays: 90 });
     api.updatePurchaseRetention.mockImplementation(async (historyDays: number) => ({ historyDays }));
+    api.getLogRetention.mockResolvedValue({ maxDays: 7 });
+    api.updateLogRetention.mockImplementation(async (maxDays: number) => ({ maxDays }));
 });
 
 describe("SystemSettingsPanel", () => {
@@ -112,12 +116,12 @@ describe("SystemSettingsPanel", () => {
     it("mostra i giorni di storico di «Da acquistare» e li salva", async () => {
         renderWithProviders(<SystemSettingsPanel />);
 
-        const field = await screen.findByLabelText("Storico Da acquistare: giorni");
+        const field = await screen.findByLabelText("Storico «Da acquistare»");
         await waitFor(() => expect(field).toHaveValue(90));
 
         await userEvent.clear(field);
         await userEvent.type(field, "30");
-        await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+        await userEvent.click(screen.getByRole("button", { name: "Salva: Storico «Da acquistare»" }));
 
         await waitFor(() => expect(api.updatePurchaseRetention).toHaveBeenCalledWith(30));
         expect(toast.success).toHaveBeenCalledWith("Conservazione dello storico aggiornata");
@@ -126,12 +130,39 @@ describe("SystemSettingsPanel", () => {
     it.each(["0", "366"])("non salva un valore fuori da 1-365 (%s)", async (value) => {
         renderWithProviders(<SystemSettingsPanel />);
 
-        const field = await screen.findByLabelText("Storico Da acquistare: giorni");
+        const field = await screen.findByLabelText("Storico «Da acquistare»");
         await waitFor(() => expect(field).toHaveValue(90));
 
         await userEvent.clear(field);
         await userEvent.type(field, value);
 
-        expect(screen.getByRole("button", { name: "Salva" })).toBeDisabled();
+        expect(screen.getByRole("button", { name: "Salva: Storico «Da acquistare»" })).toBeDisabled();
+    });
+
+    it("nella stessa card mostra i giorni dei log e li salva", async () => {
+        renderWithProviders(<SystemSettingsPanel />);
+
+        const field = await screen.findByLabelText("Log delle azioni");
+        await waitFor(() => expect(field).toHaveValue(7));
+
+        await userEvent.clear(field);
+        await userEvent.type(field, "30");
+        await userEvent.click(screen.getByRole("button", { name: "Salva: Log delle azioni" }));
+
+        await waitFor(() => expect(api.updateLogRetention).toHaveBeenCalledWith(30));
+        expect(toast.success).toHaveBeenCalledWith("Conservazione log aggiornata");
+    });
+
+    it("non salva i giorni dei log fuori da 1-90", async () => {
+        renderWithProviders(<SystemSettingsPanel />);
+
+        const field = await screen.findByLabelText("Log delle azioni");
+        await waitFor(() => expect(field).toHaveValue(7));
+
+        await userEvent.clear(field);
+        await userEvent.type(field, "91");
+
+        expect(screen.getByRole("button", { name: "Salva: Log delle azioni" })).toBeDisabled();
+        expect(api.updateLogRetention).not.toHaveBeenCalled();
     });
 });

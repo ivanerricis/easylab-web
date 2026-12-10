@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Le sezioni hanno i loro test: qui ciascuna è un titolo, per vedere quale compare.
 vi.mock("@/components/settings/themeSettingsSection", () => ({ default: () => <h2>Sezione tema</h2> }));
+vi.mock("@/components/settings/keyboardSettingsSection", () => ({ default: () => <h2>Sezione tastiera</h2> }));
+vi.mock("@/components/settings/statusSettingsSection", () => ({ default: () => <h2>Sezione stati</h2> }));
 vi.mock("@/components/settings/securitySettingsSection", () => ({ default: () => <h2>Sezione sicurezza</h2> }));
 vi.mock("@/components/settings/usersSettingsSection", () => ({ default: () => <h2>Sezione utenti</h2> }));
 // Azienda segnala le modifiche non salvate come il pannello vero: qui con un pulsante.
@@ -96,14 +98,22 @@ describe("SettingsPage", () => {
      * Le sezioni sulla macchina (backup, log, SMTP, aggiornamenti...) il backend le riserva
      * all'amministratore: a un altro utente risponderebbero solo 403, quindi non si mostrano.
      */
-    it("a chi non è amministratore mostra tema, sicurezza, esportazione e aggiornamenti", () => {
+    it("a chi non è amministratore mostra preferenze, stati, esportazione e aggiornamenti", () => {
         renderPage("/settings", user);
 
         // L'esportazione CSV c'è per tutti: le rotte `export.csv` non sono riservate
         // all'amministratore, e prima del trasloco in Impostazioni il pulsante stava nelle
         // pagine Clienti e Report, che ogni utente apre.
-        // Gli Aggiornamenti ci sono in sola lettura: solo le informazioni, senza i pulsanti.
-        expect(sectionButtons()).toEqual(["Tema", "Sicurezza", "Esportazione", "Aggiornamenti"]);
+        // Gli Aggiornamenti ci sono in sola lettura: solo le informazioni, senza i pulsanti, e
+        // così gli Stati e colori, che solo l'amministratore cambia.
+        expect(sectionButtons()).toEqual([
+            "Tema",
+            "Tastiera",
+            "Sicurezza",
+            "Stati e colori",
+            "Esportazione",
+            "Aggiornamenti",
+        ]);
     });
 
     it("ignora nell'indirizzo una sezione che l'utente non può aprire", async () => {
@@ -132,8 +142,10 @@ describe("SettingsPage", () => {
 
         expect(sectionButtons()).toEqual([
             "Tema",
+            "Tastiera",
             "Sicurezza",
             "Utenti",
+            "Stati e colori",
             "Azienda",
             "Email",
             "Esportazione",
@@ -252,7 +264,7 @@ describe("SettingsPage: modifiche non salvate", () => {
         renderPage("/settings", admin);
 
         expect(sectionList().getByRole("link", { name: /Backup.*Dump, archivio e ripristino/ })).toBeInTheDocument();
-        expect(sectionList().getAllByRole("link")).toHaveLength(10);
+        expect(sectionList().getAllByRole("link")).toHaveLength(12);
         expect(screen.queryByRole("button", { name: "Impostazioni" })).not.toBeInTheDocument();
     });
 
@@ -268,7 +280,7 @@ describe("SettingsPage: modifiche non salvate", () => {
         await userEvent.click(screen.getByRole("button", { name: "Impostazioni" }));
 
         expect(currentLocation().params.section).toBeUndefined();
-        expect(sectionList().getAllByRole("link")).toHaveLength(10);
+        expect(sectionList().getAllByRole("link")).toHaveLength(12);
     });
 
     it("con modifiche in sospeso la freccia chiede prima di tornare all'elenco", async () => {

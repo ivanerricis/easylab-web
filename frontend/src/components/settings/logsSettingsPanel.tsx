@@ -1,9 +1,7 @@
 import { startTransition, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Download, Save } from "lucide-react";
+import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { SettingsCard, SettingsEmptyBox, SettingsLoadingBox, SettingsSection } from "@/components/settings/settingsUi";
 import RefreshButton from "@/components/refresh-button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -17,25 +15,15 @@ import { usePaginatedRows } from "@/hooks/usePaginatedRows";
 import { useListAccumulation } from "@/hooks/useListAccumulation";
 import { useTablePagination } from "@/hooks/useTablePagination";
 import { useTableRowsPerPage } from "@/hooks/useTableRowsPerPage";
-import { useSettingsForm } from "@/hooks/useSettingsForm";
 import {
     getApiErrorMessage,
     getLogDownloadUrl,
-    getLogRetention,
     listLogEntries,
     listLogFiles,
-    updateLogRetention,
     type LogEntryDto,
     type LogFileDto,
-    type LogRetentionDto,
 } from "@/lib/api";
 import { cn, formatDate, formatDateTime, formatFileSize } from "@/lib/utils";
-
-const minRetentionDays = 1;
-const maxRetentionDays = 90;
-
-type RetentionForm = { maxDays: number | null };
-const emptyRetentionForm: RetentionForm = { maxDays: null };
 
 // Il giorno del file ("2026-09-20") passa com'è: `formatDate` legge una data solo-giorno come
 // mezzanotte locale. Prima diventava "…T00:00:00.000Z", mezzanotte UTC, e su un dispositivo con
@@ -82,33 +70,6 @@ const LogsSettingsPanel = () => {
     const { currentPage, setCurrentPage } = useTablePagination({
         resetDependencies: [selectedDayKey, debouncedSearchText, pageSize],
     });
-    // La conservazione è un modulo di un solo campo, con lo stesso ciclo degli altri pannelli:
-    // caricamento, salvataggio e riallineamento alla risposta del server. `null` finché non è
-    // arrivata (o se il caricamento è fallito): il campo resta vuoto e "Salva" spento.
-    const {
-        formValues: { maxDays: retentionDays },
-        setFormValues: setRetentionForm,
-        isLoading: isLoadingRetention,
-        isSaving: isSavingRetention,
-        handleSave: handleSaveRetention,
-    } = useSettingsForm<LogRetentionDto, RetentionForm>({
-        load: getLogRetention,
-        // Mai null qui: "Salva" è spento finché il valore non è un intero nell'intervallo.
-        save: (values) => updateLogRetention(values.maxDays ?? minRetentionDays),
-        toForm: (retention) => ({ maxDays: retention.maxDays }),
-        defaultValues: emptyRetentionForm,
-        messages: {
-            loadError: "Impossibile caricare la conservazione dei log",
-            saveError: "Impossibile salvare la conservazione dei log",
-            saved: "Conservazione log aggiornata",
-        },
-    });
-    const isRetentionValid =
-        retentionDays !== null &&
-        Number.isInteger(retentionDays) &&
-        retentionDays >= minRetentionDays &&
-        retentionDays <= maxRetentionDays;
-
     const loadLogFiles = useCallback(async () => {
         setIsLoadingFiles(true);
 
@@ -196,39 +157,10 @@ const LogsSettingsPanel = () => {
                 className="min-h-0"
                 contentClassName={logFiles.length === 0 ? undefined : "flex min-h-0 flex-1 flex-col gap-3"}
                 action={
-                    <>
-                        <div className="flex items-center gap-1.5">
-                            <Label htmlFor="log-retention-days" className="text-sm whitespace-nowrap">
-                                Conserva per
-                            </Label>
-                            <Input
-                                id="log-retention-days"
-                                type="number"
-                                min={minRetentionDays}
-                                max={maxRetentionDays}
-                                className="w-16 text-center"
-                                disabled={isLoadingRetention}
-                                value={retentionDays ?? ""}
-                                onChange={(event) => setRetentionForm({ maxDays: Number(event.target.value) })}
-                            />
-                            <span className="text-sm whitespace-nowrap text-muted-foreground">giorni</span>
-                            {/* Misura di serie (36px) come il campo accanto e "Scarica log
-                                selezionato": con `sm` era alto 32px, a scalini sulla stessa riga. */}
-                            <Button
-                                type="button"
-                                variant="outline"
-                                disabled={isLoadingRetention || isSavingRetention || !isRetentionValid}
-                                onClick={() => void handleSaveRetention()}
-                            >
-                                <Save className="size-4" />
-                                {isSavingRetention ? "Salvataggio..." : "Salva"}
-                            </Button>
-                        </div>
-                        <Button type="button" variant="outline" disabled={!selectedDayKey} onClick={handleDownload}>
-                            <Download className="size-4" />
-                            Scarica log selezionato
-                        </Button>
-                    </>
+                    <Button type="button" variant="outline" disabled={!selectedDayKey} onClick={handleDownload}>
+                        <Download className="size-4" />
+                        Scarica log selezionato
+                    </Button>
                 }
             >
                 {isLoadingFiles && logFiles.length === 0 ? (

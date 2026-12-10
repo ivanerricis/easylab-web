@@ -115,7 +115,12 @@ const BackupScheduleFields = ({ panel }: { panel: BackupPanel }) => {
                     <FieldError id="notifyEmailOnFailure" error={errors.notifyEmailOnFailure} />
                     <p className="text-xs text-muted-foreground">
                         {emailConfigured ? (
-                            <>L&apos;avviso viene inviato all&apos;email aziendale configurata in Azienda.</>
+                            // Come il server (`alertEmail.ts`): l'email per gli avvisi tecnici, o quella
+                            // dell'azienda se è vuota.
+                            <>
+                                L&apos;avviso va all&apos;email per gli avvisi tecnici (sezione Email) o, se manca,
+                                all&apos;email dell&apos;azienda.
+                            </>
                         ) : (
                             <>
                                 Configura prima l&apos;invio email nella sezione{" "}

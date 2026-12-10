@@ -22,8 +22,12 @@ describe("colori di stato", () => {
         expect(color(getInterventionRowColor({ settlement: "invoiced" }))).toBe("green");
         expect(color(getInterventionRowColor({ settlement: "not_due" }))).toBe("grey");
         expect(color(getInterventionRowColor({ settlement: "contract" }))).toBe("violet");
-        expect(color(reportStatusColor(false))).toBe("red");
-        expect(color(reportStatusColor(true))).toBe("green");
+        // I report usano gli stessi significati degli interventi (0064).
+        expect(color(reportStatusColor("open"))).toBe("red");
+        expect(color(reportStatusColor("paid"))).toBe("blue");
+        expect(color(reportStatusColor("to_invoice"))).toBe("yellow");
+        expect(color(reportStatusColor("invoiced"))).toBe("green");
+        expect(color(reportStatusColor("not_due"))).toBe("grey");
         expect(color(contractStatusColor("active"))).toBe("green");
         expect(color(contractStatusColor("draft"))).toBe("yellow");
         expect(color(contractStatusColor("expired"))).toBe("red");
@@ -42,13 +46,15 @@ describe("colori di stato", () => {
 
     it("completa quel che arriva dal server: chiavi mancanti e colori ignoti tornano al predefinito", () => {
         const map = toStatusColorMap({
-            "report.open": "orange",
-            "report.closed": "fucsia",
+            "intervention.unpaid": "orange",
+            "intervention.invoiced": "fucsia",
+            "report.open": "red",
             "altro.significato": "red",
         });
 
-        expect(map["report.open"]).toBe("orange");
-        expect(map["report.closed"]).toBe("green");
+        expect(map["intervention.unpaid"]).toBe("orange");
+        expect(map["intervention.invoiced"]).toBe("green");
+        expect(map).not.toHaveProperty("report.open");
         expect(map).not.toHaveProperty("altro.significato");
         expect(toStatusColorMap(null)).toEqual(defaultStatusColors);
     });

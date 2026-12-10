@@ -93,7 +93,7 @@ const reportRow = {
     customerPhone: "333",
     device: "Notebook",
     issue: "Schermo rotto",
-    closed: false,
+    settlement: null,
     technicianPrice: 25,
     totalPrice: 105,
     createdAt: "2026-09-01T10:00:00.000Z",
@@ -135,9 +135,7 @@ describe("CollaboratorPage", () => {
         // Per id, come la scheda del tecnico: non più l'elenco intero per usarne uno.
         expect(api.getCollaborator).toHaveBeenCalledWith(40);
         expect(api.listCollaborators).not.toHaveBeenCalled();
-        expect(api.listReports).toHaveBeenCalledWith(
-            expect.objectContaining({ collaboratorId: 40, visibility: "all" })
-        );
+        expect(api.listReports).toHaveBeenCalledWith(expect.objectContaining({ collaboratorId: 40, status: "all" }));
         expect(await within(screen.getByRole("table")).findByText("Mario Rossi")).toBeInTheDocument();
     });
 
@@ -238,7 +236,7 @@ describe("TechnicianPage", () => {
 
         expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Paolo Neri");
         expect(screen.getByText("IT123")).toBeInTheDocument();
-        expect(api.listReports).toHaveBeenCalledWith(expect.objectContaining({ technicianId: 50, visibility: "open" }));
+        expect(api.listReports).toHaveBeenCalledWith(expect.objectContaining({ technicianId: 50, status: "open" }));
         expect(await within(screen.getByRole("table")).findByText("Mario Rossi")).toBeInTheDocument();
     });
 

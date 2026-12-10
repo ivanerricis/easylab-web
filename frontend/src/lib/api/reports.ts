@@ -1,5 +1,5 @@
 import { api, signalArgs } from "./client";
-import type { PaymentMethod } from "@/types/dtos";
+import type { PaymentMethod, ReportSettlement } from "@/types/dtos";
 import type { PaginatedResponse } from "./client";
 import type { ReportDto } from "@/types/dtos";
 
@@ -26,10 +26,11 @@ type ReportEntityDto = {
     charger: boolean;
     alerted: boolean;
     pickedUp: boolean;
-    closed: boolean;
+    settlement: ReportSettlement | null;
+    invoiceNumber: string | null;
+    invoiceDate: string | null;
     price: number;
     paymentMethod: PaymentMethod;
-    toInvoice: boolean;
     deviceId: number;
     issueId: number;
     collaboratorId: number | null;
@@ -51,10 +52,12 @@ export type ReportCreateInput = {
     charger?: boolean;
     alerted?: boolean;
     pickedUp?: boolean;
-    closed?: boolean;
+    /** La chiusura: `null` = aperto. Il server toglie pagamento, prezzo e fattura che lo stato non prevede. */
+    settlement?: ReportSettlement | null;
     paymentMethod?: PaymentMethod;
     price?: number;
-    toInvoice?: boolean;
+    invoiceNumber?: string | null;
+    invoiceDate?: string | null;
     /**
      * Il tecnico esterno viaggia con il report: `null` lo toglie, assente lo lascia com'è. Il
      * server lo scrive nella stessa transazione del report (prima era una risorsa a parte, e
@@ -66,11 +69,16 @@ export type ReportCreateInput = {
 
 export type ReportSortBy = "createdAt" | "customer";
 
+export type ReportStatusFilter = "all" | "open" | "closed" | ReportSettlement;
+
 export type ListReportsParams = {
     page?: number;
     pageSize?: number;
     search?: string;
-    visibility?: "all" | "open" | "closed";
+    /** `closed` = qualunque chiusura; altrimenti uno stato (`ReportStatusFilter`). */
+    status?: ReportStatusFilter;
+    /** `to_invoice`: solo i report da fatturare (come il filtro degli interventi). */
+    billing?: "to_invoice";
     dateFrom?: string;
     dateTo?: string;
     /** Solo i report di quel collaboratore: lo usa la sua scheda. */
@@ -102,7 +110,8 @@ export async function listReports(params?: ListReportsParams) {
             page: params.page ?? 1,
             pageSize: params.pageSize ?? 1000,
             search: params.search?.trim() || undefined,
-            visibility: params.visibility,
+            status: params.status,
+            billing: params.billing,
             dateFrom: params.dateFrom,
             dateTo: params.dateTo,
             collaboratorId: params.collaboratorId,
@@ -167,7 +176,8 @@ export const getReportsExportUrl = (params?: ReportExportParams) =>
         url: "/reports/export.csv",
         params: {
             search: params?.search?.trim() || undefined,
-            visibility: params?.visibility,
+            status: params?.status,
+            billing: params?.billing,
             dateFrom: params?.dateFrom,
             dateTo: params?.dateTo,
             collaboratorId: params?.collaboratorId,
@@ -181,6 +191,8 @@ export const getReportsExportUrl = (params?: ReportExportParams) =>
 export type ReportStatsDto = {
     openCount: number;
     closedCount: number;
+    /** I report chiusi come "Da fatturare": la card della Dashboard li conta a parte. */
+    toInvoiceCount: number;
     monthlyRevenue: number;
     /** Incasso al netto del compenso pagato ai tecnici esterni. */
     monthlyNetRevenue: number;

@@ -13,7 +13,13 @@ vi.mock("@/lib/api", () => ({
     listIssues: () => listIssues() as Promise<unknown>,
 }));
 
-import { resolveReportReferences, submitNewReport, toReportUpdatePayload } from "./reportForm";
+import {
+    resolveReportReferences,
+    submitNewReport,
+    toReportSettlementFields,
+    toReportUpdatePayload,
+    validateReportSettlement,
+} from "./reportForm";
 import type { CreateReportSubmitValues } from "@/components/dialogs/create/createReportDialog";
 import type { EditReportSubmitValues } from "@/components/dialogs/edit/editReportDialog";
 
@@ -146,14 +152,15 @@ describe("toReportUpdatePayload", () => {
             serviceDescription: "Sostituita batteria",
             note: "Richiamare il cliente",
             password: "1234",
+            settlement: "invoiced",
             paymentMethod: "cash",
+            internalPrice: 50,
+            invoiceNumber: "12",
+            invoiceDate: "2026-12-03",
             dataBackup: true,
             charger: false,
             alerted: true,
             pickedUp: true,
-            closed: true,
-            internalPrice: 50,
-            toInvoice: true,
         };
 
         expect(toReportUpdatePayload(values)).toEqual({
@@ -165,16 +172,123 @@ describe("toReportUpdatePayload", () => {
             serviceDescription: "Sostituita batteria",
             note: "Richiamare il cliente",
             password: "1234",
+            settlement: "invoiced",
             paymentMethod: "cash",
             dataBackup: true,
             charger: false,
             alerted: true,
             pickedUp: true,
-            closed: true,
             price: 50,
-            toInvoice: true,
+            invoiceNumber: "12",
+            invoiceDate: "2026-12-03",
             technicianId: null,
             technicianPrice: 0,
         });
+    });
+});
+
+describe("stato del report: validazione e campi da salvare", () => {
+    const base = {
+        state: "open" as const,
+        paymentMethod: "non_paid" as const,
+        price: "",
+        invoiceNumber: "",
+        invoiceDate: "",
+        collaboratorId: "none",
+    };
+
+    it("un report aperto non chiede niente, nemmeno il collaboratore", () => {
+        expect(validateReportSettlement(base)).toEqual({});
+    });
+
+    it("un report chiuso chiede il collaboratore", () => {
+        for (const state of ["paid", "to_invoice", "invoiced", "not_due"] as const) {
+            const errors = validateReportSettlement({
+                ...base,
+                state,
+                paymentMethod: "cash",
+                price: "10",
+                invoiceNumber: "1",
+                invoiceDate: "2026-12-03",
+            });
+
+            expect(errors).toEqual({ collaboratorId: expect.stringContaining("collaboratore") });
+        }
+    });
+
+    it("Pagato chiede contanti o carta e un prezzo maggiore di zero", () => {
+        const paid = { ...base, state: "paid" as const, collaboratorId: "4" };
+
+        expect(validateReportSettlement(paid).paymentMethod).toBeDefined();
+        expect(validateReportSettlement({ ...paid, paymentMethod: "card", price: "0" }).price).toBeDefined();
+        expect(validateReportSettlement({ ...paid, paymentMethod: "card", price: "abc" }).price).toBeDefined();
+        expect(validateReportSettlement({ ...paid, paymentMethod: "card", price: "12,50" })).toEqual({});
+    });
+
+    it("Da fatturare con la fattura non chiede il prezzo, con i contanti sì", () => {
+        const toInvoice = { ...base, state: "to_invoice" as const, collaboratorId: "4" };
+
+        expect(validateReportSettlement(toInvoice)).toEqual({});
+        expect(validateReportSettlement({ ...toInvoice, paymentMethod: "cash" }).price).toBeDefined();
+    });
+
+    it("il prezzo interno facoltativo, se scritto, deve essere leggibile; con Non dovuto non si controlla", () => {
+        const open = { ...base, price: "abc" };
+
+        expect(validateReportSettlement(open).price).toBeDefined();
+        expect(validateReportSettlement({ ...open, price: "-5" }).price).toBeDefined();
+        expect(validateReportSettlement({ ...open, price: "12,50" })).toEqual({});
+        expect(validateReportSettlement({ ...open, state: "not_due", collaboratorId: "4" })).toEqual({});
+    });
+
+    it("Fatturato chiede numero e data della fattura", () => {
+        const invoiced = { ...base, state: "invoiced" as const, collaboratorId: "4" };
+
+        expect(validateReportSettlement(invoiced)).toEqual({
+            invoiceNumber: expect.any(String),
+            invoiceDate: expect.any(String),
+        });
+        expect(
+            validateReportSettlement({ ...invoiced, invoiceNumber: "x".repeat(31), invoiceDate: "2026-12-03" })
+        ).toEqual({
+            invoiceNumber: expect.stringContaining("30"),
+        });
+    });
+
+    it("al salvataggio il prezzo interno resta, tranne con Non dovuto", () => {
+        const filled = {
+            paymentMethod: "card" as const,
+            price: "12,5",
+            invoiceNumber: " 7 ",
+            invoiceDate: "2026-12-03",
+        };
+
+        expect(toReportSettlementFields({ ...filled, state: "open" })).toEqual({
+            settlement: null,
+            paymentMethod: "non_paid",
+            internalPrice: 12.5,
+            invoiceNumber: null,
+            invoiceDate: null,
+        });
+        expect(toReportSettlementFields({ ...filled, state: "not_due" })).toMatchObject({
+            settlement: "not_due",
+            paymentMethod: "non_paid",
+            internalPrice: 0,
+        });
+        expect(toReportSettlementFields({ ...filled, state: "paid" })).toEqual({
+            settlement: "paid",
+            paymentMethod: "card",
+            internalPrice: 12.5,
+            invoiceNumber: null,
+            invoiceDate: null,
+        });
+        expect(toReportSettlementFields({ ...filled, state: "invoiced", paymentMethod: "non_paid" })).toEqual({
+            settlement: "invoiced",
+            paymentMethod: "non_paid",
+            internalPrice: 12.5,
+            invoiceNumber: "7",
+            invoiceDate: "2026-12-03",
+        });
+        expect(toReportSettlementFields({ ...filled, state: "open", price: "" }).internalPrice).toBe(0);
     });
 });

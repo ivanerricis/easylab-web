@@ -43,7 +43,8 @@ describe("api report", () => {
             page: 1,
             pageSize: 10,
             search: " rossi ",
-            visibility: "open",
+            status: "to_invoice",
+            billing: "to_invoice",
             dateFrom: "2026-01-01",
             dateTo: "2026-01-31",
             collaboratorId: 4,
@@ -59,7 +60,8 @@ describe("api report", () => {
                 page: 1,
                 pageSize: 10,
                 search: "rossi",
-                visibility: "open",
+                status: "to_invoice",
+                billing: "to_invoice",
                 dateFrom: "2026-01-01",
                 dateTo: "2026-01-31",
                 collaboratorId: 4,
@@ -80,12 +82,16 @@ describe("api report", () => {
 
         await getReport(1);
         await createReport({ customerId: 1, deviceId: 2, issueId: 3 });
-        await updateReport(1, { closed: true });
+        await updateReport(1, { settlement: "invoiced", invoiceNumber: "12", invoiceDate: "2026-12-03" });
         await deleteReport(1);
 
         expect(get).toHaveBeenCalledWith("/reports/1");
         expect(post).toHaveBeenCalledWith("/reports", { customerId: 1, deviceId: 2, issueId: 3 });
-        expect(put).toHaveBeenCalledWith("/reports/1", { closed: true });
+        expect(put).toHaveBeenCalledWith("/reports/1", {
+            settlement: "invoiced",
+            invoiceNumber: "12",
+            invoiceDate: "2026-12-03",
+        });
         expect(del).toHaveBeenCalledWith("/reports/1");
         expect(getReportPrintUrl(1)).toContain("/reports/1/print");
     });

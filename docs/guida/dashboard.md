@@ -22,6 +22,7 @@ Le schede in alto contano:
 | **Report aperti** / **chiusi** | I dispositivi ancora in laboratorio e quelli già consegnati. |
 | **Interventi aperti** | I lavori da fare o non ancora chiusi. |
 | **Interventi da fatturare** | Gli interventi nello stato **Da fatturare**: la fattura non è ancora stata emessa. |
+| **Report da fatturare** | I report nello stato **Da fatturare**, come sopra. |
 | **Interventi completati** | Tutti gli interventi chiusi, qualunque sia lo stato (pagato, fatturato, contratto…). |
 | **Incassi mese** | Il totale dei report chiusi del mese (vedi sotto). |
 

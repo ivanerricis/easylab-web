@@ -92,15 +92,15 @@ describe("hook delle righe delle pagine", () => {
     it("useReportsRows passa la visibilità e l'ordinamento", async () => {
         listReports.mockResolvedValue(
             page([
-                { id: 1, closed: false },
-                { id: 2, closed: false },
+                { id: 1, settlement: null },
+                { id: 2, settlement: null },
             ])
         );
 
         const { result } = renderHook(() =>
             useReportsRows({
                 searchText: "",
-                visibilityFilter: "open",
+                statusFilter: "open",
                 sortOption: "customer:asc",
                 currentPage: 1,
                 pageSize: 10,
@@ -111,7 +111,7 @@ describe("hook delle righe delle pagine", () => {
             expect(result.current.reportRows).toHaveLength(2);
         });
         expect(listReports).toHaveBeenCalledWith(
-            expect.objectContaining({ visibility: "open", sortBy: "customer", sortOrder: "asc" })
+            expect.objectContaining({ status: "open", sortBy: "customer", sortOrder: "asc" })
         );
     });
 
@@ -142,7 +142,7 @@ describe("hook delle righe delle pagine", () => {
         const reports = renderHook(() =>
             useReportsRows({
                 searchText: "",
-                visibilityFilter: "all",
+                statusFilter: "all",
                 sortOption: "createdAt:desc",
                 currentPage: 1,
                 pageSize: 10,
@@ -194,7 +194,7 @@ describe("hook delle righe delle pagine", () => {
         renderHook(() =>
             useReportsRows({
                 searchText: "",
-                visibilityFilter: "all",
+                statusFilter: "all",
                 sortOption: "createdAt:desc",
                 currentPage: 3,
                 pageSize: 10,
@@ -235,7 +235,7 @@ describe("hook delle righe delle pagine", () => {
             ({ dateTo }: { dateTo?: string }) =>
                 useReportsRows({
                     searchText: "",
-                    visibilityFilter: "all",
+                    statusFilter: "all",
                     sortOption: "createdAt:desc",
                     dateTo,
                     currentPage: 1,
@@ -310,7 +310,7 @@ describe("hook delle righe delle pagine", () => {
         renderHook(() =>
             useReportsRows({
                 searchText: "",
-                visibilityFilter: "all",
+                statusFilter: "all",
                 sortOption: "" as never,
                 currentPage: 1,
                 pageSize: 10,

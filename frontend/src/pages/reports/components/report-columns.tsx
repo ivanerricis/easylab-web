@@ -1,17 +1,10 @@
 import CustomerLink from "@/components/customer-link";
 import type { EntityColumn } from "@/components/entity-table";
 import HoverDetailCell from "@/components/hover-detail-cell";
-import {
-    DateTimeValue,
-    MoneyValue,
-    PaymentMethodLabel,
-    PhoneLink,
-    YesNoValue,
-    moneyColumnClassName,
-} from "@/components/table-cells";
+import { DateTimeValue, MoneyValue, PhoneLink, YesNoValue, moneyColumnClassName } from "@/components/table-cells";
 import type { ReportDto } from "@/types/dtos";
-import { formatToInvoiceStatus } from "@/lib/interventions";
-import { formatReportStatus } from "@/lib/reports";
+import { formatInterventionPayment, formatInvoiceLine } from "@/lib/interventionStates";
+import { formatReportStatus, reportStateOf } from "@/lib/reports";
 
 // Le proprietà di `EntityColumn` (ordinamento, visibilità), con la chiave ristretta ai campi
 // di questa entità.
@@ -76,32 +69,32 @@ export const reportColumns: ReportColumn[] = [
         render: (row) => <MoneyValue value={row.totalPrice} />,
     },
     {
-        // Come si è pagato (stesse diciture del dialog e della scheda del report), o semplicemente
-        // "No": sotto l'intestazione "Pagato" "Non pagato" ripeterebbe la parola e allarga la colonna.
+        // Come si è pagato, solo dove conta (Pagato, Da fatturare, Fatturato): con le stesse diciture
+        // della scheda del report e del PDF. Vuoto negli altri stati.
         key: "paymentMethod",
-        header: "Pagato",
+        header: "Pagamento",
         cardCollapsed: true,
-        render: (row) => <PaymentMethodLabel method={row.paymentMethod} />,
+        render: (row) => formatInterventionPayment(reportStateOf(row), row.paymentMethod) || "-",
     },
     {
-        // Facoltativa e nascosta di default: la fattura è l'eccezione, e la colonna serve solo a
-        // chi vuole vedere a colpo d'occhio quali report vanno fatturati.
-        key: "toInvoice",
-        header: "Da fatturare",
+        // Facoltativa e nascosta di default: la fattura emessa è l'eccezione, e la colonna serve solo
+        // a chi vuole vedere a colpo d'occhio quali report sono stati fatturati e con che numero.
+        key: "invoiceNumber",
+        header: "Fattura",
         hiddenByDefault: true,
         cardCollapsed: true,
-        render: (row) => formatToInvoiceStatus(row.toInvoice),
+        render: (row) =>
+            row.invoiceNumber && row.invoiceDate ? formatInvoiceLine(row.invoiceNumber, row.invoiceDate) : "-",
     },
     {
-        // Lo stato non era scritto da nessuna parte: lo diceva solo il colore della riga
-        // (verde/rosso da reports-table.tsx), quindi l'informazione più importante della
-        // pagina era invisibile a chi non distingue i due colori e spariva in stampa.
-        // Stessa formulazione della scheda cliente, che questa colonna ce l'aveva già.
-        key: "closed",
+        // Lo stato non era scritto da nessuna parte: lo diceva solo il colore della riga, quindi
+        // l'informazione più importante della pagina era invisibile a chi non distingue i colori e
+        // spariva in stampa. Stessa formulazione della scheda cliente.
+        key: "settlement",
         header: "Stato",
         hiddenByDefault: true,
         cardSlot: "badge",
-        render: (row) => formatReportStatus(row.closed),
+        render: (row) => formatReportStatus(reportStateOf(row)),
     },
     {
         key: "createdAt",

@@ -4,7 +4,7 @@ Un **report** è la scheda di un dispositivo lasciato in laboratorio per una rip
 
 ![L'elenco dei report](img/reports-list.png)
 
-L'elenco mostra di default i **report aperti**. Per vedere quelli già chiusi cambia il filtro in «Report chiusi» o «Tutti i report» (vedi [Elenchi e filtri](elenchi.md)).
+L'elenco mostra di default i **report aperti**. Il filtro **Stato** mostra anche «Chiusi» (ogni stato tranne Aperto), «Tutti i report» o un solo stato, per esempio «Da fatturare» (vedi [Elenchi e filtri](elenchi.md)).
 
 ## Creare un report
 
@@ -37,10 +37,10 @@ Cliccando un report si apre la sua scheda.
 
 ![La scheda di un report](img/report-detail.png)
 
-In alto vedi lo **stato** (Aperto o Chiuso), il **prezzo interno** (quello del laboratorio), il **prezzo dei tecnici** esterni, il **totale** e il **pagamento**. Sotto, le sezioni:
+In alto vedi lo **stato** (Aperto, Pagato, Da fatturare, Fatturato o Non dovuto, con il suo colore), il **prezzo interno** (quello del laboratorio), il **prezzo dei tecnici** esterni, il **totale** e il **pagamento**. Sotto, le sezioni:
 
 - **Anagrafica**: cliente, telefono, collaboratore, dispositivo e difetto del catalogo.
-- **Stato e gestione**: alimentatore, backup dati, **Avvisato** (il cliente è stato contattato, in qualunque modo), **Ritirato** (il dispositivo è stato ritirato dal cliente), **Da fatturare**, e le date di creazione e di ultimo aggiornamento.
+- **Stato e gestione**: alimentatore, backup dati, **Avvisato** (il cliente è stato contattato, in qualunque modo), **Ritirato** (il dispositivo è stato ritirato dal cliente), la **fattura** se è stata emessa (numero e data), e le date di creazione e di ultimo aggiornamento.
 - **Dettagli intervento**: il problema riscontrato, la descrizione di cosa hai fatto, la password e le note.
 - **Tecnici associati**: l'eventuale tecnico esterno e quanto costa.
 
@@ -55,16 +55,20 @@ Premi **Modifica** (dalla scheda) o la **matita** nell'elenco. Si apre la finest
 Man mano che il lavoro va avanti la aggiorni:
 
 - scrivi nella **Descrizione intervento** cosa hai fatto;
-- spunta **Avvisato** quando hai contattato il cliente (per telefono o in qualunque altro modo), e **Ritirato** quando il cliente ha ritirato il dispositivo. Sono due spunte a sé: non chiudono il report da sole, che si chiude solo con **Report chiuso**;
+- nel riquadro **Avanzamento** spunta **Avvisato** quando hai contattato il cliente (per telefono o in qualunque altro modo), e **Ritirato** quando il cliente ha ritirato il dispositivo. Sono due spunte a sé: non cambiano lo stato del report;
 - se il lavoro è stato affidato a un tecnico esterno, scegli il **Tecnico** e scrivi il **Prezzo lavoro tecnico**;
-- nel riquadro **Pagamento** scrivi il **Prezzo interno**, scegli il metodo (**Non pagato**, **Contanti** o **Carta**) e dì se il report è **Da fatturare** o **Non da fatturare**: sono due scelte indipendenti, si fattura anche un report pagato in contanti;
-- quando tutto è finito, spunta **Report chiuso**.
+- quando il lavoro è finito, scegli lo **Stato**, come negli [interventi](interventi.md): **Aperto** (di partenza), **Pagato**, **Da fatturare**, **Fatturato** o **Non dovuto**. Con **Pagato** compare **Pagato con** (**Contanti** o **Carta**); con **Da fatturare** e **Fatturato** compare **Pagamento** (**Con la fattura**, **Contanti** o **Carta**). Il **Prezzo interno** si può scrivere in ogni stato e resta (conta nel fatturato del mese); con **Non dovuto** non c'è e vale 0, ed è obbligatorio solo con contanti o carta. Con **Fatturato** scrivi **Numero fattura** e **Data fattura** (di partenza oggi).
+
+Un report è **chiuso** quando il suo stato non è più **Aperto**.
+
+!!! info "Una fattura per più lavori"
+    La numerazione delle fatture è unica tra report e interventi: lo stesso numero nello stesso anno è la stessa fattura. Puoi quindi mettere la stessa fattura su più report e interventi, ma solo dello **stesso cliente** e con la **stessa data fattura**; altrimenti l'app ti dice dove quel numero è già usato.
 
 !!! info "Contanti e Cassa"
-    Un report **chiuso** e pagato in **Contanti** entra da solo in [Cassa](cassa.md), per il prezzo interno più l'eventuale compenso del tecnico esterno. Se lo riapri o cambi il pagamento, la riga di cassa sparisce.
+    Un report **Pagato** in **Contanti** entra da solo in [Cassa](cassa.md), per il prezzo interno più l'eventuale compenso del tecnico esterno, come gli interventi: **Da fatturare** e **Fatturato** no. Se lo riapri o cambi stato o pagamento, la riga di cassa sparisce.
 
 !!! warning "Regole da conoscere"
-    - Per **chiudere** un report serve indicare il **Collaboratore** che l'ha seguito.
+    - Per scegliere uno stato diverso da **Aperto** serve indicare il **Collaboratore** che ha seguito il report.
     - Se segni il pagamento in **Contanti** o con **Carta**, il **prezzo** deve essere maggiore di zero.
     - Il **cliente** di un report esistente non si cambia (il campo è bloccato). Se hai sbagliato cliente, elimina il report e creane uno nuovo.
 

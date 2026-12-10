@@ -14,13 +14,11 @@ import {
     formatInterventionPayment,
     formatInterventionStatus,
     formatInterventionType,
+    formatIsoDay,
     type InterventionStatus,
     type InterventionType,
 } from "./interventionLabels";
 import type { InterventionSettlement, ReportPaymentMethod } from "../db/schema";
-
-/** `YYYY-MM-DD` come `DD/MM/YYYY`, senza passare da `Date` e dal fuso orario. */
-const formatIsoDay = (day: string) => day.split("-").reverse().join("/");
 
 export type InterventionPrintData = {
     id: number;

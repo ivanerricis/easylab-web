@@ -1,35 +1,34 @@
 import { useStatusColors } from "@/components/status-colors-context";
-import {
-    interventionStateColorKeys,
-    interventionStateLabels,
-    interventionStatesFor,
-    type InterventionState,
-} from "@/lib/interventionStates";
+import { interventionStateColorKeys, interventionStateLabels, type InterventionState } from "@/lib/interventionStates";
 import { resolveStatusColor, statusStyles } from "@/lib/statusColors";
 import { cn } from "@/lib/utils";
 
 type Props = {
     value: InterventionState;
     onValueChange: (value: InterventionState) => void;
-    /** Con un contratto le scelte sono solo Aperto e «Completato (contratto)» (vedi `interventionStatesFor`). */
-    hasContract: boolean;
+    /**
+     * Le scelte: gli interventi passano `interventionStatesFor(hasContract)` (con un contratto solo
+     * Aperto e «Completato (contratto)»), i report `reportStates`.
+     */
+    states: InterventionState[];
     className?: string;
     /** L'`id` del gruppo, a cui si lega l'etichetta del campo. */
     id?: string;
 };
 
 /**
- * Lo stato di un intervento: una sola lista di radio, una voce per colore, con il pallino del
- * colore che quello stato ha in tabella, nel calendario e nella legenda (anche se
+ * Lo stato di un intervento o di un report: una sola lista di radio, una voce per colore, con il
+ * pallino del colore che quello stato ha in tabella, nel calendario e nella legenda (anche se
  * l'amministratore l'ha cambiato in Impostazioni > Tema). Sostituisce i due controlli di prima,
- * «Chiusura» e «Fattura emessa», che dicevano a pezzi quello che qui si sceglie in un colpo.
+ * «Chiusura» e «Fattura emessa», che dicevano a pezzi quello che qui si sceglie in un colpo. Gli
+ * interventi e i report hanno gli stessi colori, quindi lo stesso selettore.
  */
-const InterventionStateSelector = ({ value, onValueChange, hasContract, className, id }: Props) => {
+const SettlementStateSelector = ({ value, onValueChange, states, className, id }: Props) => {
     const { colors } = useStatusColors();
 
     return (
         <div id={id} role="radiogroup" aria-label="Stato" className={cn("grid gap-2", className)}>
-            {interventionStatesFor(hasContract).map((state) => {
+            {states.map((state) => {
                 const isSelected = value === state;
                 const color = resolveStatusColor(colors, interventionStateColorKeys[state]) ?? "grey";
 
@@ -62,4 +61,4 @@ const InterventionStateSelector = ({ value, onValueChange, hasContract, classNam
     );
 };
 
-export default InterventionStateSelector;
+export default SettlementStateSelector;

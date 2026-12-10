@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { contractStatusColor } from "@/lib/contracts";
 import { getInterventionRowColor } from "@/lib/interventions";
-import { reportStatusColor } from "@/lib/reports";
+import { reportStates, reportStatusColor } from "@/lib/reports";
 import { defaultStatusColors, isStatusKey, statusKeys } from "@/lib/statusColors";
 import { contractLegend, interventionLegend, reportLegend } from "@/lib/statusLegends";
 import { allInterventionStates } from "@/lib/interventionStates";
@@ -21,7 +21,9 @@ describe("legende dei colori", () => {
     });
 
     it("la legenda dei report spiega ogni significato di reportStatusColor", () => {
-        const returned = new Set([true, false].map((closed) => reportStatusColor(closed)));
+        const returned = new Set(reportStates.map((state) => reportStatusColor(state)));
+
+        expect(returned.size).toBe(5);
 
         expect([...returned].sort()).toEqual(legendKeys(reportLegend).sort());
     });

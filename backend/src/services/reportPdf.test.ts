@@ -98,7 +98,9 @@ const buildReport = (overrides: Partial<ReportPrintData> = {}): ReportPrintData 
     charger: false,
     alerted: false,
     paymentMethod: "non_paid",
-    toInvoice: false,
+    settlement: null,
+    invoiceNumber: null,
+    invoiceDate: null,
     totalPrice: 120,
     createdAtLabel: "10/09/2026",
     ...overrides,
@@ -123,7 +125,7 @@ const buildReportSummary = (overrides: Partial<CustomerReportSummaryItem> = {}):
     createdAtLabel: "01/01/2026",
     deviceName: "iPhone 13",
     issueDescription: "Schermo rotto",
-    closed: false,
+    settlement: null,
     alerted: false,
     paymentMethod: "non_paid",
     totalPrice: 80,
@@ -257,21 +259,38 @@ describe("createReportPdfBuffer", () => {
 });
 
 describe("riquadro PAGAMENTO della ricevuta", () => {
-    it("ha tre caselle (Contanti, Carta, Da fatturare) e segna quelle del report", async () => {
+    it("ha quattro caselle (Contanti, Carta, Da fatturare, Fatturato) e segna quelle della chiusura e del pagamento", async () => {
         // Una voce segnata ha la scritta in grassetto, la spunta e lo sfondo; le altre nessuno dei tre.
         const marked = async (overrides: Partial<ReportPrintData>) => {
             const serialized = JSON.stringify(await captureFinalReportDoc(buildReport(overrides)));
-            return ["Contanti", "Carta", "Da fatturare"].filter((label) =>
+            return ["Contanti", "Carta", "Da fatturare", "Fatturato"].filter((label) =>
                 new RegExp(`"text":"${label}"[^}]*"bold":true`).test(serialized)
             );
         };
 
         expect(await marked({})).toEqual([]);
-        expect(await marked({ paymentMethod: "cash" })).toEqual(["Contanti"]);
-        expect(await marked({ paymentMethod: "card" })).toEqual(["Carta"]);
-        expect(await marked({ toInvoice: true })).toEqual(["Da fatturare"]);
-        // Nei report il metodo e la fattura sono indipendenti: si segnano entrambi.
-        expect(await marked({ paymentMethod: "card", toInvoice: true })).toEqual(["Carta", "Da fatturare"]);
+        // Aperto o non dovuto: niente di segnato, anche se il pagamento fosse rimasto.
+        expect(await marked({ paymentMethod: "cash" })).toEqual([]);
+        expect(await marked({ settlement: "not_due" })).toEqual([]);
+        expect(await marked({ settlement: "paid", paymentMethod: "cash" })).toEqual(["Contanti"]);
+        expect(await marked({ settlement: "paid", paymentMethod: "card" })).toEqual(["Carta"]);
+        expect(await marked({ settlement: "to_invoice" })).toEqual(["Da fatturare"]);
+        // Paga con la carta ma vuole la fattura: si segnano entrambi.
+        expect(await marked({ settlement: "to_invoice", paymentMethod: "card" })).toEqual(["Carta", "Da fatturare"]);
+        expect(await marked({ settlement: "invoiced", invoiceNumber: "12", invoiceDate: "2026-12-03" })).toEqual([
+            "Fatturato",
+        ]);
+    });
+
+    it("scrive «Fattura N. X del gg/mm/aaaa» solo sul report fatturato", async () => {
+        const serialize = async (overrides: Partial<ReportPrintData>) =>
+            JSON.stringify(await captureFinalReportDoc(buildReport(overrides)));
+
+        expect(await serialize({ settlement: "invoiced", invoiceNumber: "12/A", invoiceDate: "2026-12-03" })).toContain(
+            "Fattura N. 12/A del 03/12/2026"
+        );
+        expect(await serialize({ settlement: "to_invoice" })).not.toContain("Fattura N.");
+        expect(await serialize({})).not.toContain("Fattura N.");
     });
 });
 
@@ -304,14 +323,16 @@ describe("createCustomerReportsPdfBuffer", () => {
             await captureCustomerReportsDoc(
                 buildCustomerReports({
                     reports: [
-                        buildReportSummary({ closed: true, paymentMethod: "cash", totalPrice: 30 }),
-                        buildReportSummary({ closed: false, paymentMethod: "card", totalPrice: 20 }),
+                        buildReportSummary({ settlement: "paid", paymentMethod: "cash", totalPrice: 30 }),
+                        buildReportSummary({ settlement: "invoiced", paymentMethod: "card", totalPrice: 20 }),
+                        buildReportSummary({ settlement: null, totalPrice: 0 }),
                     ],
                 })
             )
         );
 
-        expect(serialized).toContain("Chiuso");
+        expect(serialized).toContain("Pagato");
+        expect(serialized).toContain("Fatturato");
         expect(serialized).toContain("Aperto");
         expect(serialized).toContain("Contanti");
         expect(serialized).toContain("Carta");

@@ -2,14 +2,14 @@ import type { CreateInterventionSubmitValues } from "@/components/dialogs/create
 import type { EditInterventionSubmitValues } from "@/components/dialogs/edit/editInterventionDialog";
 import { createIntervention, type InterventionCreateInput } from "@/lib/api";
 import { resolveCustomerId } from "@/lib/customerLookup";
-import { invalidEuroAmountMessage, parseEuroAmount } from "@/lib/euroAmount";
 import {
     interventionStateLabels,
     interventionStateOf,
-    settlementOfState,
     stateHasPayment,
-    stateHasPrice,
+    toSettlementSubmitFields,
+    validateSettlementFields,
     type InterventionState,
+    type SettlementFieldErrors,
 } from "@/lib/interventionStates";
 import { isAssistanceInterventionType, type InterventionField } from "@/lib/interventions";
 import type { InterventionSettlement, InterventionType, PaymentMethod } from "@/types/dtos";
@@ -48,9 +48,8 @@ export type InterventionFormState = {
     endTime: string;
 };
 
-export type InterventionFieldErrors = Partial<
-    Record<"collaboratorId" | "price" | "paymentMethod" | "invoiceNumber" | "invoiceDate" | InterventionField, string>
->;
+export type InterventionFieldErrors = SettlementFieldErrors &
+    Partial<Record<"collaboratorId" | InterventionField, string>>;
 
 export const emptyInterventionFormState = (interventionDate: string): InterventionFormState => ({
     type: "material_delivery",
@@ -83,12 +82,6 @@ export const interventionFieldOrder = [
     "invoiceNumber",
     "invoiceDate",
 ] as const;
-
-/** Il prezzo: vuoto vale "nessun prezzo" (`null`), un testo illeggibile `NaN`. */
-const parsePrice = parseEuroAmount;
-
-/** Il numero di fattura massimo accettato dal server (`invoiceNumber` in `routes/interventions.ts`). */
-export const invoiceNumberMaxLength = 30;
 
 /** Con uno stato diverso da Aperto orari e "Assistenza effettuata" sono obbligatori (era `status === "completed"`). */
 export const isInterventionClosed = (state: InterventionState) => state !== "open";
@@ -238,38 +231,8 @@ export const validateInterventionForm = (values: InterventionFormState): Interve
         errors.collaboratorId = "Seleziona un collaboratore";
     }
 
-    const { state, paymentMethod } = values;
-
-    // Come il server (`validateInterventionRow`): uno stato con pagamento chiede come si è pagato, e
-    // con contanti o carta il prezzo, maggiore di zero. Il prezzo di un intervento senza prezzo
-    // non si controlla: il server lo toglie.
-    if (state === "paid" && paymentMethod === "non_paid") {
-        errors.paymentMethod = "Indica se è stato pagato in contanti o con carta";
-    }
-
-    if (stateHasPrice(state, paymentMethod)) {
-        const price = parsePrice(values.price);
-
-        // Un prezzo illeggibile ha il suo messaggio: prima "12,50" in un campo numerico arrivava
-        // vuoto e si salvava come nessun prezzo, senza che nessuno se ne accorgesse.
-        if (price != null && !Number.isFinite(price)) {
-            errors.price = invalidEuroAmountMessage;
-        } else if (price == null || price <= 0) {
-            errors.price = "Se il pagamento è in contanti o con carta, il prezzo deve essere maggiore di 0";
-        }
-    }
-
-    if (state === "invoiced") {
-        if (values.invoiceNumber.trim() === "") {
-            errors.invoiceNumber = "Il numero della fattura è obbligatorio";
-        } else if (values.invoiceNumber.trim().length > invoiceNumberMaxLength) {
-            errors.invoiceNumber = `Il numero della fattura può avere al massimo ${invoiceNumberMaxLength} caratteri`;
-        }
-
-        if (values.invoiceDate.trim() === "") {
-            errors.invoiceDate = "La data della fattura è obbligatoria";
-        }
-    }
+    // Come il server (`validateInterventionRow`): le regole dello stato sono comuni a interventi e report.
+    Object.assign(errors, validateSettlementFields(values));
 
     const validationError = getInterventionValidationError(values);
 
@@ -290,20 +253,14 @@ export const toInterventionSubmitFields = (values: InterventionFormState) => {
     // «Completato (contratto)» senza contratto non esiste (il server risponde 400): succede solo se il
     // contratto è stato tolto da fuori dal modulo, e allora l'intervento torna aperto.
     const state = values.state === "contract" && contractId == null ? "open" : values.state;
-    const hasPayment = stateHasPayment(state);
 
     return {
         type: values.type,
-        settlement: settlementOfState(state),
+        // Si manda solo ciò che lo stato prevede (vedi `toSettlementSubmitFields`).
+        ...toSettlementSubmitFields({ ...values, state }),
         description: values.description.trim() || null,
         problem: isAssistance ? values.problem.trim() : null,
         note: values.note.trim() || null,
-        // Si manda solo ciò che lo stato prevede: il server lo toglierebbe comunque, ma così il
-        // payload dice la stessa cosa del modulo salvato.
-        price: stateHasPrice(state, values.paymentMethod) ? parsePrice(values.price) : null,
-        paymentMethod: hasPayment ? values.paymentMethod : ("non_paid" as PaymentMethod),
-        invoiceNumber: state === "invoiced" ? values.invoiceNumber.trim() || null : null,
-        invoiceDate: state === "invoiced" ? values.invoiceDate || null : null,
         collaboratorId: Number(values.collaboratorId),
         // La consegna di materiale non consuma mai ore: il contratto non le si applica.
         contractId,

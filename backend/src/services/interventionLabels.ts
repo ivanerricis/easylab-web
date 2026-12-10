@@ -37,6 +37,12 @@ const interventionStatusLabels: Record<InterventionStatus, string> = {
 
 export const formatInterventionStatus = (value: InterventionStatus) => interventionStatusLabels[value] ?? value;
 
+/** `YYYY-MM-DD` come `DD/MM/YYYY`, senza passare da `Date` e dal fuso orario. */
+export const formatIsoDay = (day: string) => day.split("-").reverse().join("/");
+
+// Le etichette della chiusura servono anche ai report (0064), che ne hanno quattro delle cinque:
+// `ReportSettlement` è un sottoinsieme di `InterventionSettlement`, quindi le funzioni qui sotto
+// valgono per entrambi senza una seconda copia.
 const interventionSettlementLabels: Record<InterventionSettlement, string> = {
     paid: "Pagato",
     to_invoice: "Da fatturare",

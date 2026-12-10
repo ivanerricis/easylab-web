@@ -3,10 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import FormField from "./form-field";
-import PaymentMethodSelector from "./payment-method-selector";
 import SearchInput from "./search-input";
 import { fieldProps } from "@/lib/formField";
-import type { PaymentMethod } from "@/types/dtos";
 
 describe("FormField", () => {
     it("lega etichetta, controllo e messaggio d'errore", () => {
@@ -149,25 +147,5 @@ describe("SearchInput", () => {
         await userEvent.keyboard("/");
 
         expect(screen.getByRole("searchbox")).not.toHaveFocus();
-    });
-});
-
-describe("PaymentMethodSelector", () => {
-    it("è un gruppo di radio con la voce corrente selezionata", () => {
-        render(<PaymentMethodSelector value="cash" onValueChange={() => {}} />);
-
-        expect(screen.getByRole("radiogroup", { name: "Metodo di pagamento" })).toBeInTheDocument();
-        expect(screen.getByRole("radio", { name: "Contanti" })).toBeChecked();
-        expect(screen.getByRole("radio", { name: "Carta" })).not.toBeChecked();
-        expect(screen.getByRole("radio", { name: "Non pagato" })).not.toBeChecked();
-    });
-
-    it("riporta la voce scelta", async () => {
-        const onValueChange = vi.fn<(value: PaymentMethod) => void>();
-        render(<PaymentMethodSelector value="non_paid" onValueChange={onValueChange} />);
-
-        await userEvent.click(screen.getByRole("radio", { name: "Carta" }));
-
-        expect(onValueChange).toHaveBeenCalledWith("card");
     });
 });

@@ -191,7 +191,7 @@ describe("collaborators router", () => {
                         // Come la calcola ormai `listReports` (`issueTextExpr`): qui non c'è una
                         // descrizione scritta a mano, quindi coincide con l'etichetta.
                         issueText: "Schermo rotto",
-                        closed: false,
+                        settlement: null,
                         alerted: false,
                         paymentMethod: "card",
                         totalPrice: 5000,

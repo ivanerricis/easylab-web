@@ -13,6 +13,7 @@ import {
     type InterventionExportParams,
     type ReportExportParams,
 } from "@/lib/api";
+import { reportStatusOptions } from "@/lib/reports";
 import { interventionTypeOptions } from "@/lib/interventions";
 import { allInterventionStates, interventionStateLabels, type InterventionState } from "@/lib/interventionStates";
 
@@ -29,15 +30,19 @@ import { allInterventionStates, interventionStateLabels, type InterventionState 
  */
 
 /** Gli stessi valori accettati dalle rotte di export, non una copia scritta a mano. */
-type ReportVisibility = NonNullable<ReportExportParams["visibility"]>;
+type ReportStatus = NonNullable<ReportExportParams["status"]>;
 // Gli stessi stati del filtro dell'elenco interventi (0054): l'export li accetta uguali.
 type InterventionStatusFilter = "all" | InterventionState;
 type InterventionTypeFilter = NonNullable<InterventionExportParams["type"]>;
 
-const reportVisibilityOptions: { value: ReportVisibility; label: string }[] = [
+// Gli stessi stati del filtro dell'elenco report (0064): "Solo aperti" e "Solo chiusi" (qualunque
+// chiusura) davanti a ogni singolo stato, con le etichette scritte una volta sola in `lib/reports.ts`.
+const reportStatusFilterOptions: { value: ReportStatus; label: string }[] = [
     { value: "all", label: "Tutti" },
-    { value: "open", label: "Solo aperti" },
-    { value: "closed", label: "Solo chiusi" },
+    ...reportStatusOptions.map((option) => ({
+        value: option.value,
+        label: option.value === "open" ? "Solo aperti" : option.value === "closed" ? "Solo chiusi" : option.label,
+    })),
 ];
 
 // "all" davanti alle opzioni già usate dall'elenco interventi: le etichette dei sei stati e dei
@@ -174,7 +179,7 @@ const ExportRow = ({
 );
 
 const ExportSettingsSection = () => {
-    const [reportVisibility, setReportVisibility] = useState<ReportVisibility>("all");
+    const [reportStatus, setReportStatus] = useState<ReportStatus>("all");
     const [reportDateFrom, setReportDateFrom] = useState<string | undefined>(undefined);
     const [reportDateTo, setReportDateTo] = useState<string | undefined>(undefined);
 
@@ -213,11 +218,11 @@ const ExportSettingsSection = () => {
                     filters={
                         <ExportFilters>
                             <ExportFilterSelect
-                                id="export-reports-visibility"
+                                id="export-reports-status"
                                 label="Stato"
-                                value={reportVisibility}
-                                options={reportVisibilityOptions}
-                                onValueChange={setReportVisibility}
+                                value={reportStatus}
+                                options={reportStatusFilterOptions}
+                                onValueChange={setReportStatus}
                             />
                             <ExportDateRange
                                 dateFrom={reportDateFrom}
@@ -237,7 +242,7 @@ const ExportSettingsSection = () => {
                             onClick={() =>
                                 download(
                                     getReportsExportUrl({
-                                        visibility: reportVisibility,
+                                        status: reportStatus,
                                         dateFrom: reportDateFrom,
                                         dateTo: reportDateTo,
                                     })

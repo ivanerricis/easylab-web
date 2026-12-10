@@ -132,7 +132,8 @@ WHERE id BETWEEN 1 AND 4;
 
 INSERT INTO report (
     id, note, password, issue_description, service_description,
-    data_backup, charger, alerted, picked_up, closed, payment_method, price,
+    data_backup, charger, alerted, picked_up, settlement, payment_method, price,
+    invoice_number, invoice_date,
     created_at, updated_at, device_id, issue_id, collaborator_id, customer_id
 )
 SELECT
@@ -159,14 +160,25 @@ SELECT
     (g % 2 = 0),
     closed_flag AND (g % 5 <> 0),
     closed_flag AND (g % 4 <> 0),
-    closed_flag,
+    -- La chiusura (0064): NULL = aperto; dei chiusi 6 su 10 pagati, 1 da fatturare, 2 fatturati,
+    -- 1 non dovuto. Il pagamento c'e' solo dove conta, il prezzo con contanti o carta e' > 0.
+    CASE
+        WHEN NOT closed_flag THEN NULL
+        WHEN g % 10 < 6 THEN 'paid'
+        WHEN g % 10 < 7 THEN 'to_invoice'
+        WHEN g % 10 < 9 THEN 'invoiced'
+        ELSE 'not_due'
+    END,
     CASE
         WHEN NOT closed_flag THEN 'non_paid'
-        WHEN g % 10 < 6 THEN 'cash'
-        WHEN g % 10 < 9 THEN 'card'
+        WHEN g % 10 < 4 THEN 'cash'
+        WHEN g % 10 < 6 THEN 'card'
+        WHEN g % 10 = 8 THEN 'card'
         ELSE 'non_paid'
     END,
-    CASE WHEN closed_flag THEN 20 + (random() * 380)::int ELSE 0 END,
+    CASE WHEN closed_flag AND g % 10 < 9 THEN 20 + (random() * 380)::int ELSE 0 END,
+    CASE WHEN closed_flag AND g % 10 IN (7, 8) THEN 'R-' || g END,
+    CASE WHEN closed_flag AND g % 10 IN (7, 8) THEN (created + interval '3 days')::date END,
     created,
     CASE WHEN closed_flag THEN created + (random() * interval '20 days') END,
     1 + (random() * (:n_devices - 1))::int,

@@ -152,8 +152,9 @@ const DashboardPage = () => {
         await Promise.all([reloadReportStats(), reloadInterventionStats(), loadCalendarEvents()]);
     };
 
-    const goToReportsPage = (visibilityFilter: "open" | "closed") => {
-        navigate(`/reports?visibility=${visibilityFilter}`);
+    // Dalla 0064 anche i report hanno un solo "Stato": le card portano al filtro già impostato.
+    const goToReportsPage = (statusFilter: "open" | "closed" | "to_invoice") => {
+        navigate(`/reports?status=${statusFilter}`);
     };
 
     const goToInterventionsPage = (statusFilter: "open" | "completed") => {
@@ -209,12 +210,14 @@ const DashboardPage = () => {
                 dove capitava ("Incassi mese" restava da sola sulla seconda riga a 1440 con la barra
                 laterale chiusa) e con `items-start` ognuna era alta quanto il suo testo. Ora le
                 celle si stirano (tutte alte uguali per riga, compresa quella degli incassi) e le
-                colonne sono 2, 3 o 6, cioè divisori di sei: nessuna scheda resta mai sola.
+                colonne sono 2, 3 o 7. Le schede sono sette (sei contatori, report da fatturare compreso, e gli
+                incassi): con 2 o 3 colonne gli incassi occupano da soli l'ultima riga a tutta larghezza,
+                così nessuna scheda resta sola in un angolo.
 
                 Le colonne seguono la larghezza del contenitore, non della finestra, perché la
                 barra laterale aperta o chiusa cambia lo spazio di 12rem a parità di finestra. Tre
                 colonne da 44rem, cioè tre volte il `sm:min-w-56` delle schede (14rem, vedi
-                `cardDashboard.tsx`) più i `gap-4`. Sei da 80rem (1440 con la barra chiusa): lì
+                `cardDashboard.tsx`) più i `gap-4`. Sette da 80rem (1440 con la barra chiusa): lì
                 una scheda è larga ~210px, e il minimo di 14rem va tolto (`*:min-w-0!`, con `!`
                 perché le schede non accettano classi da fuori), altrimenti ognuna sborderebbe
                 dalla sua colonna. Sotto `sm` restano le tre colonne compatte del telefono.
@@ -223,7 +226,7 @@ const DashboardPage = () => {
                 <div
                     aria-busy={isLoading}
                     className={cn(
-                        "grid grid-cols-3 gap-2 sm:gap-4 sm:@max-[80rem]:gap-3 sm:@max-[44rem]:grid-cols-2 @min-[44rem]:grid-cols-3 @min-[80rem]:grid-cols-6 @min-[80rem]:*:min-w-0!",
+                        "grid grid-cols-3 gap-2 sm:gap-4 sm:@max-[80rem]:gap-3 sm:@max-[44rem]:grid-cols-2 @min-[44rem]:grid-cols-3 @min-[80rem]:grid-cols-7 @min-[80rem]:*:min-w-0!",
                         isLoading && hasLoadedMetricsOnce && "opacity-60 transition-opacity"
                     )}
                 >
@@ -235,6 +238,15 @@ const DashboardPage = () => {
                         iconColor="text-destructive"
                         isLoading={isFirstLoad}
                         onClick={() => goToReportsPage("open")}
+                    />
+                    <CardDashboard
+                        text="Report da fatturare"
+                        mobileText="Da fatturare"
+                        icon={ReceiptText}
+                        number={formatCount(reportStats?.toInvoiceCount)}
+                        iconColor="text-status-yellow-foreground"
+                        isLoading={isFirstLoad}
+                        onClick={() => goToReportsPage("to_invoice")}
                     />
                     <CardDashboard
                         text="Report chiusi"
@@ -285,7 +297,7 @@ const DashboardPage = () => {
                                 // touch (`pointer-coarse:h-11`), e quella varrebbe più di `h-auto`.
                                 className={cn(
                                     dashboardCardLayoutClassName,
-                                    "h-auto justify-items-start border-primary/20 text-left whitespace-normal pointer-coarse:h-auto"
+                                    "col-span-full h-auto justify-items-start border-primary/20 text-left whitespace-normal @min-[80rem]:col-span-1 pointer-coarse:h-auto"
                                 )}
                             >
                                 <span className={cn(dashboardCardLabelClassName, "font-medium text-primary-text")}>

@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-10 — Report: un solo Stato con Fatturato, come gli interventi](changelog/2026-12.md#2026-12-10-report-un-solo-stato-con-fatturato-come-gli-interventi)
 - [2026-12-09 — Pacchetto di assistenza personalizzato (Trello 95)](changelog/2026-12.md#2026-12-09-pacchetto-di-assistenza-personalizzato-trello-95)
 - [2026-12-09 — Animazioni a scelta e colore principale personalizzato](changelog/2026-12.md#2026-12-09-animazioni-a-scelta-e-colore-principale-personalizzato)
 - [2026-12-09 — Torna in cima con «Tutte» e via «I miei interventi» dalla dashboard (Trello 96 e 97)](changelog/2026-12.md#2026-12-09-torna-in-cima-con-tutte-e-via-i-miei-interventi-dalla-dashboard-trello-96-e-97)

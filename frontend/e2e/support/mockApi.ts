@@ -56,6 +56,7 @@ const defaultHandlers = (loggedIn: boolean): Record<string, ApiHandler> => ({
     "GET /api/reports/stats": () => ({
         openCount: 0,
         closedCount: 0,
+        toInvoiceCount: 0,
         monthlyRevenue: 0,
         monthlyNetRevenue: 0,
         series: [],

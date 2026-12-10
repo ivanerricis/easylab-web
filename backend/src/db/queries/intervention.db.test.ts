@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { insertCollaborator, insertCustomer, insertIntervention } from "../../test/db/fixtures";
-import { findInvoiceConflict, getInterventionStats, listInterventions } from "./intervention";
+import { getInterventionStats, listInterventions } from "./intervention";
 
 const timeZone = "Europe/Rome";
 
@@ -497,82 +497,5 @@ describe("vincoli CHECK su tipo e stato", () => {
         await expect(insertIntervention({ status: "completato" as never, settlement: "paid" })).rejects.toMatchObject({
             cause: { code: "23514", constraint: "intervention_status_check" },
         });
-    });
-});
-
-describe("findInvoiceConflict: una fattura su più interventi (0055)", () => {
-    const invoiced = (customerId: number, invoiceNumber: string, invoiceDate: string, interventionDate?: string) =>
-        insertIntervention({
-            customerId,
-            settlement: "invoiced",
-            invoiceNumber,
-            invoiceDate,
-            ...(interventionDate ? { interventionDate } : {}),
-        });
-
-    it("nessun conflitto con lo stesso cliente e la stessa data di fattura, anche con interventi in giorni diversi", async () => {
-        const customer = await insertCustomer();
-        await invoiced(customer.id, "12", "2026-12-03", "2026-11-05");
-
-        expect(
-            await findInvoiceConflict({
-                excludeId: null,
-                customerId: customer.id,
-                invoiceNumber: "12",
-                invoiceDate: "2026-12-03",
-            })
-        ).toBeNull();
-    });
-
-    it("trova l'intervento di un altro cliente con lo stesso numero nello stesso anno", async () => {
-        const owner = await insertCustomer({ firstName: "Mario", lastName: "Rossi" });
-        const other = await insertCustomer();
-        const existing = await invoiced(owner.id, "12", "2026-12-03");
-
-        expect(
-            await findInvoiceConflict({
-                excludeId: null,
-                customerId: other.id,
-                invoiceNumber: "12",
-                invoiceDate: "2026-12-03",
-            })
-        ).toMatchObject({ id: existing.id, customerId: owner.id });
-    });
-
-    it("trova lo stesso cliente con un'altra data di fattura nello stesso anno", async () => {
-        const customer = await insertCustomer();
-        const existing = await invoiced(customer.id, "12", "2026-12-03");
-
-        expect(
-            await findInvoiceConflict({
-                excludeId: null,
-                customerId: customer.id,
-                invoiceNumber: "12",
-                invoiceDate: "2026-12-04",
-            })
-        ).toMatchObject({ id: existing.id, invoiceDate: "2026-12-03" });
-    });
-
-    it("ignora un altro anno e l'intervento che si sta modificando", async () => {
-        const owner = await insertCustomer();
-        const other = await insertCustomer();
-        const existing = await invoiced(owner.id, "12", "2025-12-03");
-
-        expect(
-            await findInvoiceConflict({
-                excludeId: null,
-                customerId: other.id,
-                invoiceNumber: "12",
-                invoiceDate: "2026-01-10",
-            })
-        ).toBeNull();
-        expect(
-            await findInvoiceConflict({
-                excludeId: existing.id,
-                customerId: other.id,
-                invoiceNumber: "12",
-                invoiceDate: "2025-05-01",
-            })
-        ).toBeNull();
     });
 });

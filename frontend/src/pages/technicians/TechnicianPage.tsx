@@ -17,7 +17,7 @@ import { deleteTechnician, getTechnician, listReports, updateReport, updateTechn
 import { useCallback, useState } from "react";
 import { ListFilter, Pencil } from "lucide-react";
 import type { ReportDto } from "@/types/dtos";
-import type { ReportVisibilityFilter } from "../reports/components/types";
+import type { ReportStatusFilter } from "../reports/components/types";
 import { useNavigate, useParams } from "react-router-dom";
 import { useGoBack } from "@/hooks/useGoBack";
 import { resolveEmptyListMessage } from "@/lib/emptyListMessage";
@@ -27,7 +27,7 @@ import { usePaginatedRows } from "@/hooks/usePaginatedRows";
 import { useTablePagination } from "@/hooks/useTablePagination";
 import { useTableRowsPerPage } from "@/hooks/useTableRowsPerPage";
 import { technicianReportColumns } from "./components/technician-detail-columns";
-import { reportStatusColor, reportVisibilityOptions } from "@/lib/reports";
+import { reportStateOf, reportStatusColor, reportStatusOptions } from "@/lib/reports";
 import FilterSelect from "@/components/filters/filter-select";
 
 /**
@@ -62,7 +62,7 @@ const TechnicianPage = () => {
     });
     const technicianName = technician ? formatPersonName(technician) : "Tecnico";
     useDocumentTitle(technicianName);
-    const [visibilityFilter, setVisibilityFilter] = useState<ReportVisibilityFilter>("open");
+    const [statusFilter, setStatusFilter] = useState<ReportStatusFilter>("open");
     const [isEditTechnicianDialogOpen, setIsEditTechnicianDialogOpen] = useState(false);
     // Un solo stato per dialogo + bersaglio: `open={reportToEdit != null}` basta da solo.
     const [reportToEdit, setReportToEdit] = useState<ReportDto | null>(null);
@@ -79,7 +79,7 @@ const TechnicianPage = () => {
 
     const [pageSize, setPageSize] = useTableRowsPerPage("technician-reports");
     const { currentPage, setCurrentPage } = useTablePagination({
-        resetDependencies: [visibilityFilter, pageSize],
+        resetDependencies: [statusFilter, pageSize],
     });
 
     const {
@@ -92,9 +92,8 @@ const TechnicianPage = () => {
         error: reportsLoadError,
         reload: reloadReports,
     } = usePaginatedRows<ReportDto>({
-        fetchRows: (signal) =>
-            listReports({ page: currentPage, pageSize, visibility: visibilityFilter, technicianId, signal }),
-        queryKey: [technicianId, currentPage, pageSize, visibilityFilter],
+        fetchRows: (signal) => listReports({ page: currentPage, pageSize, status: statusFilter, technicianId, signal }),
+        queryKey: [technicianId, currentPage, pageSize, statusFilter],
         errorMessage: "Impossibile caricare i report del tecnico",
         initialLoading: false,
         // D11: l'unica riga dell'ultima pagina eliminata (o un cambio di filtro) non deve
@@ -196,9 +195,9 @@ const TechnicianPage = () => {
                     <h2 className="shrink-0 text-lg font-semibold">Report affidati</h2>
                     <FilterSelect
                         variant="inline"
-                        value={visibilityFilter}
-                        onValueChange={setVisibilityFilter}
-                        options={reportVisibilityOptions}
+                        value={statusFilter}
+                        onValueChange={setStatusFilter}
+                        options={reportStatusOptions}
                         allOption={{ value: "all", label: "Tutti i report" }}
                         label="Filtra i report per stato"
                         icon={ListFilter}
@@ -215,7 +214,7 @@ const TechnicianPage = () => {
                         // chiusi sembrava non averne mai avuti.
                         emptyMessage={resolveEmptyListMessage({
                             emptyMessage: "Nessun report associato a questo tecnico.",
-                            hasActiveFilters: visibilityFilter !== "all",
+                            hasActiveFilters: statusFilter !== "all",
                             filteredMessage: "Nessun report di questo tecnico corrisponde al filtro.",
                         })}
                         loadError={reportsLoadError}
@@ -229,7 +228,7 @@ const TechnicianPage = () => {
                                 onSelect: () => handleOpenEditDialog(row),
                             },
                         ]}
-                        getRowStatusColor={(row) => reportStatusColor(row.closed)}
+                        getRowStatusColor={(row) => reportStatusColor(reportStateOf(row))}
                         onRowOpen={(row) => handleOpenReport(row.id)}
                         isInitialLoading={areReportsInitialLoading}
                         isRefetching={areReportsRefetching}

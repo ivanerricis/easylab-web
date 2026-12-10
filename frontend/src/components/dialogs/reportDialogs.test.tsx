@@ -631,7 +631,8 @@ describe("EditReportDialog", () => {
         customerId: 30,
         deviceId: 10,
         issueId: 20,
-        collaboratorId: null,
+        // Pagato in contanti: lo stato per cui si vedono pagamento e "Prezzo interno", e che chiede il collaboratore.
+        collaboratorId: 40,
         technicianId: 50,
         technicianPrice: 25,
         note: null,
@@ -642,10 +643,11 @@ describe("EditReportDialog", () => {
         charger: true,
         alerted: false,
         pickedUp: false,
-        closed: false,
+        settlement: "paid",
         price: 80,
         paymentMethod: "cash",
-        toInvoice: true,
+        invoiceNumber: null,
+        invoiceDate: null,
         created_at: "2026-01-01T00:00:00.000Z",
         updated_at: null,
     };
@@ -676,7 +678,8 @@ describe("EditReportDialog", () => {
         expect(screen.getByLabelText("Password sblocco")).toHaveValue("0000");
         expect(screen.getByRole("combobox", { name: /^Dispositivo/ })).toHaveTextContent("Notebook");
         expect(screen.getByRole("combobox", { name: "Tecnico" })).toHaveTextContent("Paolo");
-        expect(screen.getByLabelText("Prezzo interno")).toHaveValue("80");
+        expect(screen.getByLabelText(/^Prezzo interno/)).toHaveValue("80");
+        expect(screen.getByRole("radio", { name: "Pagato" })).toBeChecked();
         expect(screen.getByRole("radio", { name: "Contanti" })).toBeChecked();
         expect(screen.getByRole("checkbox", { name: "Alimentatore presente" })).toBeChecked();
     });
@@ -708,21 +711,22 @@ describe("EditReportDialog", () => {
             customerId: 30,
             deviceId: 10,
             issueId: 20,
-            collaboratorId: null,
+            collaboratorId: 40,
             technicianId: 50,
             technicianPrice: 25,
             issueDescription: null,
             serviceDescription: "Sostituito display",
             note: null,
             password: "0000",
+            settlement: "paid",
             paymentMethod: "cash",
-            toInvoice: true,
+            internalPrice: 80,
+            invoiceNumber: null,
+            invoiceDate: null,
             dataBackup: false,
             charger: true,
             alerted: false,
             pickedUp: false,
-            closed: false,
-            internalPrice: 80,
         });
     });
 
@@ -735,23 +739,30 @@ describe("EditReportDialog", () => {
         await waitFor(() => {
             expect(onSubmit).toHaveBeenCalled();
         });
-        expect(onSubmit.mock.calls[0][0]).toMatchObject({ pickedUp: true, alerted: false, closed: false });
+        expect(onSubmit.mock.calls[0][0]).toMatchObject({ pickedUp: true, alerted: false, settlement: "paid" });
     });
 
-    it("mostra Ritirato fra Avvisato e Report chiuso", async () => {
+    it("Avvisato e Ritirato stanno nel riquadro Avanzamento, lo stato nel riquadro Stato", async () => {
         await renderDialog();
 
-        const labels = ["Avvisato", "Ritirato", "Report chiuso"];
-        const checkboxes = labels.map((name) => screen.getByRole("checkbox", { name }));
-        expect(checkboxes[0].compareDocumentPosition(checkboxes[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-        expect(checkboxes[1].compareDocumentPosition(checkboxes[2]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        const avvisato = screen.getByRole("checkbox", { name: "Avvisato" });
+        const ritirato = screen.getByRole("checkbox", { name: "Ritirato" });
+        expect(avvisato.compareDocumentPosition(ritirato) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(screen.getByRole("heading", { name: "Avanzamento" })).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "Stato" })).toBeInTheDocument();
+        // Niente più "Report chiuso", "Da fatturare" a parte né il vecchio "Non pagato".
+        expect(screen.queryByRole("checkbox", { name: "Report chiuso" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("radio", { name: "Non pagato" })).not.toBeInTheDocument();
+        expect(
+            screen.getAllByRole("radio", { name: /^(Aperto|Pagato|Da fatturare|Fatturato|Non dovuto)$/ })
+        ).toHaveLength(5);
     });
 
     /** Un report chiuso senza collaboratore non direbbe chi l'ha lavorato. */
     it("non chiude un report senza collaboratore", async () => {
+        getReport.mockResolvedValue({ ...report, collaboratorId: null });
         const onSubmit = await renderDialog();
 
-        await userEvent.click(screen.getByRole("checkbox", { name: "Report chiuso" }));
         await userEvent.click(screen.getByRole("button", { name: "Salva" }));
 
         expect(screen.getByRole("alert")).toHaveTextContent(
@@ -763,15 +774,26 @@ describe("EditReportDialog", () => {
         await userEvent.click(screen.getByRole("button", { name: "Salva" }));
 
         await waitFor(() => {
-            expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ closed: true, collaboratorId: 40 }));
+            expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ settlement: "paid", collaboratorId: 40 }));
+        });
+    });
+
+    it("da aperto il collaboratore è facoltativo", async () => {
+        getReport.mockResolvedValue({ ...report, collaboratorId: null, settlement: null });
+        const onSubmit = await renderDialog();
+
+        await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+
+        await waitFor(() => {
+            expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ settlement: null, collaboratorId: null }));
         });
     });
 
     it("con contanti o carta non accetta un prezzo a zero", async () => {
         const onSubmit = await renderDialog();
 
-        await userEvent.clear(screen.getByLabelText("Prezzo interno"));
-        await userEvent.type(screen.getByLabelText("Prezzo interno"), "0");
+        await userEvent.clear(screen.getByLabelText(/^Prezzo interno/));
+        await userEvent.type(screen.getByLabelText(/^Prezzo interno/), "0");
         await userEvent.click(screen.getByRole("button", { name: "Salva" }));
 
         expect(screen.getByRole("alert")).toHaveTextContent(
@@ -780,17 +802,87 @@ describe("EditReportDialog", () => {
         expect(onSubmit).not.toHaveBeenCalled();
     });
 
-    it("'Non pagato' riporta il prezzo a zero", async () => {
+    /** Come per gli interventi: i valori restano nel modulo cambiando stato, e si ripuliscono solo al salvataggio. */
+    it("cambiando stato il pagamento e il prezzo restano nel modulo, ma si salva solo ciò che lo stato prevede", async () => {
         const onSubmit = await renderDialog();
 
-        await userEvent.click(screen.getByRole("radio", { name: "Non pagato" }));
+        await userEvent.click(screen.getByRole("radio", { name: "Non dovuto" }));
+        expect(screen.queryByLabelText("Prezzo interno")).not.toBeInTheDocument();
+        expect(screen.queryByRole("radio", { name: "Contanti" })).not.toBeInTheDocument();
 
-        expect(screen.getByLabelText("Prezzo interno")).toHaveValue("0");
+        // Tornando a "Pagato" il prezzo e il metodo di prima ci sono ancora.
+        await userEvent.click(screen.getByRole("radio", { name: "Pagato" }));
+        expect(screen.getByLabelText(/^Prezzo interno/)).toHaveValue("80");
+        expect(screen.getByRole("radio", { name: "Contanti" })).toBeChecked();
 
+        await userEvent.click(screen.getByRole("radio", { name: "Non dovuto" }));
         await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+
         await waitFor(() => {
             expect(onSubmit).toHaveBeenCalledWith(
-                expect.objectContaining({ paymentMethod: "non_paid", internalPrice: 0 })
+                expect.objectContaining({
+                    settlement: "not_due",
+                    paymentMethod: "non_paid",
+                    internalPrice: 0,
+                    invoiceNumber: null,
+                    invoiceDate: null,
+                })
+            );
+        });
+    });
+
+    it("un report aperto tiene il prezzo interno scritto e lo salva", async () => {
+        getReport.mockResolvedValue({ ...report, settlement: null, paymentMethod: "non_paid", price: 35 });
+        const onSubmit = await renderDialog();
+
+        expect(screen.getByLabelText("Prezzo interno")).toHaveValue("35");
+        await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+
+        await waitFor(() => {
+            expect(onSubmit).toHaveBeenCalledWith(
+                expect.objectContaining({ settlement: null, paymentMethod: "non_paid", internalPrice: 35 })
+            );
+        });
+    });
+
+    it("Pagato chiede contanti o carta: con 'Con la fattura' non c'è e il metodo va scelto", async () => {
+        getReport.mockResolvedValue({ ...report, settlement: "to_invoice", paymentMethod: "non_paid", price: 0 });
+        const onSubmit = await renderDialog();
+
+        // Da fatturare ammette anche il pagamento con la fattura: il prezzo interno c'è ma è facoltativo.
+        expect(screen.getByRole("radio", { name: "Fattura" })).toBeChecked();
+        expect(screen.getByLabelText("Prezzo interno")).toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole("radio", { name: "Pagato" }));
+        expect(screen.queryByRole("radio", { name: "Fattura" })).not.toBeInTheDocument();
+        await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+
+        expect(screen.getByRole("alert")).toHaveTextContent("Indica se è stato pagato in contanti o con carta");
+        expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it("Fatturato propone la data di oggi, chiede il numero e li consegna", async () => {
+        const onSubmit = await renderDialog();
+
+        await userEvent.click(screen.getByRole("radio", { name: "Fatturato" }));
+        expect(screen.getByLabelText(/^Numero fattura/)).toHaveValue("");
+
+        await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+        expect(screen.getByRole("alert")).toHaveTextContent("Il numero della fattura è obbligatorio");
+        expect(onSubmit).not.toHaveBeenCalled();
+
+        await userEvent.type(screen.getByLabelText(/^Numero fattura/), " 12 ");
+        await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+
+        await waitFor(() => {
+            expect(onSubmit).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    settlement: "invoiced",
+                    paymentMethod: "cash",
+                    internalPrice: 80,
+                    invoiceNumber: "12",
+                    invoiceDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+                })
             );
         });
     });
@@ -913,18 +1005,18 @@ describe("EditReportDialog", () => {
 
         await userEvent.clear(screen.getByLabelText("Prezzo lavoro tecnico"));
         await userEvent.type(screen.getByLabelText("Prezzo lavoro tecnico"), "abc");
-        await userEvent.clear(screen.getByLabelText("Prezzo interno"));
-        await userEvent.type(screen.getByLabelText("Prezzo interno"), "-5");
+        await userEvent.clear(screen.getByLabelText(/^Prezzo interno/));
+        await userEvent.type(screen.getByLabelText(/^Prezzo interno/), "-5");
         await userEvent.click(screen.getByRole("button", { name: "Salva" }));
 
         expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([
             invalidEuroAmountMessage,
-            "Il prezzo interno deve essere maggiore o uguale a zero",
+            "Se il pagamento è in contanti o con carta, il prezzo deve essere maggiore di 0",
         ]);
         expect(onSubmit).not.toHaveBeenCalled();
 
-        await userEvent.clear(screen.getByLabelText("Prezzo interno"));
-        await userEvent.type(screen.getByLabelText("Prezzo interno"), "abc");
+        await userEvent.clear(screen.getByLabelText(/^Prezzo interno/));
+        await userEvent.type(screen.getByLabelText(/^Prezzo interno/), "abc");
         await userEvent.click(screen.getByRole("button", { name: "Salva" }));
 
         expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([
@@ -936,8 +1028,8 @@ describe("EditReportDialog", () => {
     it("accetta l'importo con la virgola e un campo vuoto vale zero", async () => {
         const onSubmit = await renderDialog();
 
-        await userEvent.clear(screen.getByLabelText("Prezzo interno"));
-        await userEvent.type(screen.getByLabelText("Prezzo interno"), "12,50");
+        await userEvent.clear(screen.getByLabelText(/^Prezzo interno/));
+        await userEvent.type(screen.getByLabelText(/^Prezzo interno/), "12,50");
         await userEvent.clear(screen.getByLabelText("Prezzo lavoro tecnico"));
         await userEvent.click(screen.getByRole("button", { name: "Salva" }));
 

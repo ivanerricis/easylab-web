@@ -125,6 +125,7 @@ import { renderWithProviders } from "@/test/render";
 const reportStats = {
     openCount: 12,
     closedCount: 30,
+    toInvoiceCount: 19,
     monthlyRevenue: 1520.5,
     monthlyNetRevenue: 1320.5,
     series: [
@@ -182,9 +183,11 @@ describe("DashboardPage", () => {
         await renderPage();
 
         await userEvent.click(screen.getByRole("button", { name: /Report chiusi/ }));
+        await userEvent.click(screen.getByRole("button", { name: /Report da fatturare/ }));
         await userEvent.click(screen.getByRole("button", { name: /Interventi da fatturare/ }));
 
-        expect(navigate).toHaveBeenCalledWith("/reports?visibility=closed");
+        expect(navigate).toHaveBeenCalledWith("/reports?status=closed");
+        expect(navigate).toHaveBeenCalledWith("/reports?status=to_invoice");
         expect(navigate).toHaveBeenCalledWith("/interventions?status=to_invoice");
     });
 
@@ -194,7 +197,7 @@ describe("DashboardPage", () => {
         screen.getByRole("button", { name: /Report aperti/ }).focus();
         await userEvent.keyboard("{Enter}");
 
-        expect(navigate).toHaveBeenCalledWith("/reports?visibility=open");
+        expect(navigate).toHaveBeenCalledWith("/reports?status=open");
     });
 
     /** L'incasso è nascosto finché non si apre la card: la dashboard sta spesso in vista al banco. */

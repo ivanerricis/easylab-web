@@ -3,7 +3,7 @@ import type { EntityColumn } from "@/components/entity-table";
 import HoverDetailCell from "@/components/hover-detail-cell";
 import { DateTimeValue, MoneyValue, moneyColumnClassName, PhoneLink } from "@/components/table-cells";
 import type { ReportDto } from "@/types/dtos";
-import { formatReportStatus } from "@/lib/reports";
+import { formatReportStatus, reportStateOf } from "@/lib/reports";
 
 /**
  * Colonne della tabella nella scheda del tecnico esterno.
@@ -48,11 +48,11 @@ export const technicianReportColumns: EntityColumn<ReportDto>[] = [
         render: (row) => <MoneyValue value={row.technicianPrice} />,
     },
     {
-        key: "closed",
+        key: "settlement",
         header: "Stato",
         hiddenByDefault: true,
         cardSlot: "badge",
-        render: (row) => formatReportStatus(row.closed),
+        render: (row) => formatReportStatus(reportStateOf(row)),
     },
     {
         key: "createdAt",

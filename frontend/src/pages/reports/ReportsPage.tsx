@@ -6,6 +6,7 @@ import { useColumnOrder } from "@/hooks/useColumnOrder";
 import { useHiddenColumns } from "@/hooks/useHiddenColumns";
 import { formatSortOption, parseSortOption, type TableSort } from "@/lib/tableSort";
 import TablePagination from "@/components/table-pagination";
+import { reportStatusOptions } from "@/lib/reports";
 import { reportLegend } from "@/lib/statusLegends";
 import { Suspense, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -16,7 +17,7 @@ import {
     DEFAULT_REPORT_SORT_OPTION,
     reportSortOptions,
     type ReportSortOption,
-    type ReportVisibilityFilter,
+    type ReportStatusFilter,
 } from "./components/types";
 import { useReportsRows } from "./hooks/useReportsRows";
 import {
@@ -46,7 +47,7 @@ const prefetchReportDialogs = () => {
     prefetchEditReportDialog();
 };
 
-const visibilityFilters: ReportVisibilityFilter[] = ["all", "open", "closed"];
+const statusFilters: ReportStatusFilter[] = ["all", ...reportStatusOptions.map((option) => option.value)];
 const sortOptionValues = reportSortOptions.map((option) => option.value);
 
 const ReportsPage = () => {
@@ -56,8 +57,8 @@ const ReportsPage = () => {
     usePageShortcut("n", () => setIsCreateDialogOpen(true));
     const hasOpenedCreateDialog = useHasBeenOpen(isCreateDialogOpen);
     // Filtri, ordinamento, ricerca e pagina stanno nell'indirizzo: vedi `useListUrlState`.
-    // "visibility" è il nome che usa già la dashboard nei suoi collegamenti.
-    const visibilityFilter = readEnumParam(searchParams, "visibility", visibilityFilters, "open");
+    // "status" è il nome che usa la dashboard nei suoi collegamenti (`?status=to_invoice`), come gli interventi.
+    const statusFilter = readEnumParam(searchParams, "status", statusFilters, "open");
     const sortOption = readEnumParam(searchParams, listUrlParams.sort, sortOptionValues, DEFAULT_REPORT_SORT_OPTION);
     const dateFrom = readDateParam(searchParams, listUrlParams.dateFrom);
     const dateTo = readDateParam(searchParams, listUrlParams.dateTo);
@@ -77,7 +78,7 @@ const ReportsPage = () => {
     const { reportRows, totalItems, totalPages, isLoading, isInitialLoading, isRefetching, loadError, loadReports } =
         useReportsRows({
             searchText: committedSearchText,
-            visibilityFilter,
+            statusFilter,
             sortOption,
             dateFrom,
             dateTo,
@@ -111,8 +112,8 @@ const ReportsPage = () => {
         navigate(entityPaths.report(id));
     };
 
-    const handleVisibilityFilterChange = (value: ReportVisibilityFilter) => {
-        updateParams({ visibility: value === "open" ? null : value });
+    const handleStatusFilterChange = (value: ReportStatusFilter) => {
+        updateParams({ status: value === "open" ? null : value });
     };
 
     return (
@@ -148,8 +149,8 @@ const ReportsPage = () => {
                 <ReportsFilters
                     searchText={searchText}
                     onSearchTextChange={setSearchText}
-                    visibilityFilter={visibilityFilter}
-                    onVisibilityFilterChange={handleVisibilityFilterChange}
+                    statusFilter={statusFilter}
+                    onStatusFilterChange={handleStatusFilterChange}
                     sortOption={sortOption}
                     onSortOptionChange={handleSortOptionChange}
                     dateFrom={dateFrom}
@@ -186,7 +187,7 @@ const ReportsPage = () => {
                             searchText={committedSearchText}
                             // "Report aperti" è il filtro di partenza, ma resta un filtro: con
                             // nessun report aperto "Nessun report disponibile." sarebbe falso.
-                            hasActiveFilters={visibilityFilter !== "all" || dateFrom != null || dateTo != null}
+                            hasActiveFilters={statusFilter !== "all" || dateFrom != null || dateTo != null}
                             rows={reportRows}
                             loadError={loadError}
                             onRetry={() => void loadReports()}

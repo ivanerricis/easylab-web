@@ -12,8 +12,9 @@ import {
     tableLayout,
     wrapPdfDocument,
 } from "./pdf/shared";
-import { formatReportPaymentMethod, formatYesNo } from "./reportLabels";
-import type { ReportPaymentMethod } from "../db/schema";
+import { formatYesNo } from "./reportLabels";
+import { formatInterventionPayment, formatInterventionSettlement, formatIsoDay } from "./interventionLabels";
+import type { ReportPaymentMethod, ReportSettlement } from "../db/schema";
 
 /** Altezza A4 in punti, come la usa pdfmake. */
 const PAGE_HEIGHT = 841.89;
@@ -58,7 +59,11 @@ export type ReportPrintData = {
     alerted: boolean;
     /** Come è stato pagato: la casella corrispondente si segna nel riquadro PAGAMENTO. */
     paymentMethod: ReportPaymentMethod;
-    toInvoice: boolean;
+    /** La chiusura (0064): NULL se aperto. Le caselle del PAGAMENTO si segnano da qui e da `paymentMethod`. */
+    settlement: ReportSettlement | null;
+    /** Numero e data (`YYYY-MM-DD`) della fattura emessa: ci sono solo su un report fatturato. */
+    invoiceNumber: string | null;
+    invoiceDate: string | null;
     totalPrice: number;
     createdAtLabel: string;
 };
@@ -68,7 +73,8 @@ export type CustomerReportSummaryItem = {
     createdAtLabel: string;
     deviceName: string;
     issueDescription: string;
-    closed: boolean;
+    /** La chiusura (0064): NULL se aperto. */
+    settlement: ReportSettlement | null;
     alerted: boolean;
     paymentMethod: ReportPaymentMethod;
     totalPrice: number;
@@ -290,8 +296,11 @@ const buildCustomerReportsTable = (reports: CustomerReportSummaryItem[], showCus
                 ...(showCustomerColumn ? [{ text: report.customerName ?? "-" }] : []),
                 { text: report.deviceName, bold: true },
                 { text: report.issueDescription, fontSize: 8.5 },
-                { text: report.closed ? "Chiuso" : "Aperto", alignment: "center" },
-                { text: formatReportPaymentMethod(report.paymentMethod), alignment: "center" },
+                { text: formatInterventionSettlement(report.settlement), alignment: "center" },
+                {
+                    text: formatInterventionPayment(report.settlement, report.paymentMethod) || "-",
+                    alignment: "center",
+                },
                 { text: formatEuro(report.totalPrice), alignment: "right", bold: true },
             ]);
         }
@@ -493,26 +502,52 @@ const buildNotesAndPaymentSection = (report: ReportPrintData, rowPadding: number
             ...boxedTable("IMPORTO", buildAmountCell(report), rowPadding),
         },
         {
-            width: "48%",
+            width: "52%",
             table: {
-                widths: ["*", "*", "*"],
+                widths: ["*", "*", "*", "*"],
                 heights: (row: number) => (row === 0 ? "auto" : 42),
-                body: [
-                    sectionBarRow("PAGAMENTO", 3),
-                    [
-                        // Segnate dal report stesso: prima solo "Da fatturare", e contanti e carta
-                        // restavano vuoti anche con il pagamento già registrato.
-                        paymentIconCell(cashIconSvg, "Contanti", report.paymentMethod === "cash"),
-                        paymentIconCell(cardIconSvg, "Carta", report.paymentMethod === "card"),
-                        paymentIconCell(invoiceIconSvg, "Da fatturare", report.toInvoice),
-                    ],
-                ],
+                body: [sectionBarRow("PAGAMENTO", 4), buildPaymentBoxes(report)],
             },
             layout: reportTableLayout(rowPadding),
         },
     ],
     columnGap: 10,
 });
+
+/**
+ * Le quattro caselle del PAGAMENTO, segnate dal report stesso. Contanti e carta contano anche su un
+ * report da fatturare o fatturato (paga con la carta ma vuole la fattura); "Da fatturare" e
+ * "Fatturato" seguono la chiusura. Un report ancora aperto non ha niente di segnato.
+ */
+const buildPaymentBoxes = (report: ReportPrintData) => {
+    const hasPayment =
+        report.settlement === "paid" || report.settlement === "to_invoice" || report.settlement === "invoiced";
+
+    return [
+        paymentIconCell(cashIconSvg, "Contanti", hasPayment && report.paymentMethod === "cash"),
+        paymentIconCell(cardIconSvg, "Carta", hasPayment && report.paymentMethod === "card"),
+        paymentIconCell(invoiceIconSvg, "Da fatturare", report.settlement === "to_invoice"),
+        paymentIconCell(invoiceIconSvg, "Fatturato", report.settlement === "invoiced"),
+    ];
+};
+
+/**
+ * La fattura emessa, «Fattura N. X del gg/mm/aaaa», solo sul report fatturato. Sta sotto il riquadro
+ * del PAGAMENTO come testo e non come riga di una tabella: una riga in più, solo su alcune
+ * ricevute, cambierebbe quanto costa un punto di padding (`PADDING_COST_PER_POINT`).
+ */
+const buildInvoiceLine = (report: ReportPrintData) =>
+    report.settlement === "invoiced" && report.invoiceNumber && report.invoiceDate
+        ? [
+              {
+                  text: `Fattura N. ${report.invoiceNumber} del ${formatIsoDay(report.invoiceDate)}`,
+                  style: "paymentLabel",
+                  bold: true,
+                  alignment: "right",
+                  margin: [0, 3, 0, 0],
+              },
+          ]
+        : [];
 
 /**
  * Come si impagina la ricevuta: altezza delle righe da compilare a mano, padding delle righe e
@@ -573,6 +608,7 @@ const buildReceiptDefinition = (
             ...copyBlock(true),
             buildWorkSection(report, workRowHeight, rowPadding, valueFontSize),
             buildNotesAndPaymentSection(report, rowPadding),
+            ...buildInvoiceLine(report),
             // Sentinella invisibile: la sua posizione di partenza e' la fine del contenuto.
             // Solo nella passata di misura: nel PDF finale il contenuto arriva a filo pagina
             // e questo nodo, per quanto minuscolo, aprirebbe una seconda pagina vuota.

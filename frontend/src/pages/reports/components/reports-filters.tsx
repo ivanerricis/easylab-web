@@ -6,14 +6,14 @@ import SearchInput from "@/components/search-input";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { ReactNode } from "react";
 import { ArrowUpDown, ListFilter } from "lucide-react";
-import { reportVisibilityOptions } from "@/lib/reports";
-import { reportSortOptions, type ReportSortOption, type ReportVisibilityFilter } from "./types";
+import { reportStatusOptions } from "@/lib/reports";
+import { reportSortOptions, type ReportSortOption, type ReportStatusFilter } from "./types";
 
 type ReportsFiltersProps = {
     searchText: string;
     onSearchTextChange: (value: string) => void;
-    visibilityFilter: ReportVisibilityFilter;
-    onVisibilityFilterChange: (value: ReportVisibilityFilter) => void;
+    statusFilter: ReportStatusFilter;
+    onStatusFilterChange: (value: ReportStatusFilter) => void;
     sortOption: ReportSortOption;
     onSortOptionChange: (value: ReportSortOption) => void;
     dateFrom: string | undefined;
@@ -30,8 +30,8 @@ type ReportsFiltersProps = {
 const ReportsFilters = ({
     searchText,
     onSearchTextChange,
-    visibilityFilter,
-    onVisibilityFilterChange,
+    statusFilter,
+    onStatusFilterChange,
     sortOption,
     onSortOptionChange,
     dateFrom,
@@ -48,14 +48,14 @@ const ReportsFilters = ({
     // La pagina parte da "Report aperti" (il default di `ReportsPage`), non da "Tutti": contare
     // `!== "all"` mostrava "1 attivo" a chi non aveva toccato niente, e lo toglieva proprio a chi
     // aveva scelto di vedere tutti i report.
-    const activeFilters = [visibilityFilter !== "open", Boolean(dateFrom || dateTo)].filter(Boolean).length;
+    const activeFilters = [statusFilter !== "open", Boolean(dateFrom || dateTo)].filter(Boolean).length;
 
-    const visibilityControl = (variant?: "sheet") => (
+    const statusControl = (variant?: "sheet") => (
         <FilterSelect
-            value={visibilityFilter}
-            onValueChange={onVisibilityFilterChange}
-            options={reportVisibilityOptions}
-            allOption={{ value: "all", label: "Tutti i report" }}
+            value={statusFilter}
+            onValueChange={onStatusFilterChange}
+            options={reportStatusOptions}
+            allOption={{ value: "all", label: "Tutti gli stati" }}
             label="Filtra per stato"
             icon={ListFilter}
             variant={variant}
@@ -84,7 +84,7 @@ const ReportsFilters = ({
                 <SearchInput value={searchText} onValueChange={onSearchTextChange} placeholder="Cerca report..." />
                 {isMobile ? (
                     <MobileFiltersSheet activeCount={activeFilters}>
-                        <MobileFilterField label="Stato">{visibilityControl("sheet")}</MobileFilterField>
+                        <MobileFilterField label="Stato">{statusControl("sheet")}</MobileFilterField>
                         <MobileFilterField label="Ordina per">{sortControl("sheet")}</MobileFilterField>
                         <DateRangeFilter
                             layout="stacked"
@@ -100,7 +100,7 @@ const ReportsFilters = ({
 
             {isMobile ? null : (
                 <div className="flex flex-wrap items-center gap-2 sm:contents">
-                    {visibilityControl()}
+                    {statusControl()}
                     {sortControl()}
 
                     {/* Date e "Colonne" vanno a capo insieme, e il gruppo si allarga fino al bordo

@@ -3,7 +3,7 @@ import HoverDetailCell from "@/components/hover-detail-cell";
 import { formatInterventionCardStatus, formatInterventionState, formatInterventionType } from "@/lib/interventions";
 import { DateTimeValue, MoneyValue, moneyColumnClassName } from "@/components/table-cells";
 import type { InterventionDto, ReportDto } from "@/types/dtos";
-import { formatReportStatus } from "@/lib/reports";
+import { formatReportStatus, reportStateOf } from "@/lib/reports";
 import InterventionSchedule from "@/components/intervention-schedule";
 
 /**
@@ -42,11 +42,11 @@ export const customerReportColumns: EntityColumn<ReportDto>[] = [
         render: (row) => <MoneyValue value={row.totalPrice} />,
     },
     {
-        key: "closed",
+        key: "settlement",
         header: "Stato",
         hiddenByDefault: true,
         cardSlot: "badge",
-        render: (row) => formatReportStatus(row.closed),
+        render: (row) => formatReportStatus(reportStateOf(row)),
     },
     {
         key: "createdAt",

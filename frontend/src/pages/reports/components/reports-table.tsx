@@ -4,7 +4,7 @@ import type { TableSort } from "@/lib/tableSort";
 import type { ReportDto } from "@/types/dtos";
 import type { RowAction } from "@/components/row-actions";
 import type { ReportColumn } from "./report-columns";
-import { reportStatusColor } from "@/lib/reports";
+import { reportStateOf, reportStatusColor } from "@/lib/reports";
 
 type ReportsTableProps = {
     columns: ReportColumn[];
@@ -39,7 +39,7 @@ type ReportsTableProps = {
 // Sfondo e testo li decide index.css in base a data-status-color e all'intensità scelta
 // in Impostazioni > Tema; la cella azioni torna a bg-card/text-foreground per non
 // colorare le icone dei pulsanti.
-const getStatusColor = (row: ReportDto) => reportStatusColor(row.closed);
+const getStatusColor = (row: ReportDto) => reportStatusColor(reportStateOf(row));
 
 const ReportsTable = ({
     columns,

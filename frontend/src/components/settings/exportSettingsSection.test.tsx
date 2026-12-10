@@ -57,7 +57,7 @@ describe("ExportSettingsSection", () => {
         renderWithProviders(<ExportSettingsSection />);
 
         await userEvent.click(screen.getByRole("button", { name: "Esporta report" }));
-        expect(location.href).toBe('report:{"visibility":"all"}');
+        expect(location.href).toBe('report:{"status":"all"}');
 
         await userEvent.click(screen.getByRole("button", { name: "Esporta interventi" }));
         expect(location.href).toBe('interventi:{"status":"all","type":"all"}');
@@ -76,7 +76,7 @@ describe("ExportSettingsSection", () => {
         await pickDate(userEvent.setup(), card.getByRole("button", { name: "Data di fine" }), "2026-01-31");
         await userEvent.click(screen.getByRole("button", { name: "Esporta report" }));
 
-        expect(location.href).toBe('report:{"visibility":"closed","dateFrom":"2026-01-01","dateTo":"2026-01-31"}');
+        expect(location.href).toBe('report:{"status":"closed","dateFrom":"2026-01-01","dateTo":"2026-01-31"}');
         // Due date in mesi passati: quattro menu di Radix, lenti con la suite in parallelo.
     }, 15_000);
 

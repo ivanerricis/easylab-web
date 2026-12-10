@@ -483,22 +483,22 @@ describe("settings router: colori di stato", () => {
     });
 
     it("l'amministratore salva una scelta", async () => {
-        vi.mocked(setStatusColors).mockResolvedValue({ ...defaultStatusColors, "report.open": "violet" });
+        vi.mocked(setStatusColors).mockResolvedValue({ ...defaultStatusColors, "intervention.unpaid": "violet" });
 
         const response = await request(buildApp(true))
             .put("/api/settings/status-colors")
-            .send({ "report.open": "violet" });
+            .send({ "intervention.unpaid": "violet" });
 
         expect(response.status).toBe(200);
-        expect(setStatusColors).toHaveBeenCalledWith({ "report.open": "violet" });
-        expect(response.body["report.open"]).toBe("violet");
+        expect(setStatusColors).toHaveBeenCalledWith({ "intervention.unpaid": "violet" });
+        expect(response.body["intervention.unpaid"]).toBe("violet");
     });
 
     it.each([
-        { "report.open": "fucsia" },
+        { "intervention.unpaid": "fucsia" },
         { "report.sconosciuto": "red" },
-        { "report.open": 3 },
-        { "report.open": null },
+        { "intervention.unpaid": 3 },
+        { "intervention.unpaid": null },
     ])("rifiuta %j prima di chiamare il servizio", async (body) => {
         const response = await request(buildApp(true)).put("/api/settings/status-colors").send(body);
 

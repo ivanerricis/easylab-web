@@ -131,13 +131,14 @@ const report = {
     charger: false,
     alerted: true,
     pickedUp: true,
-    closed: false,
+    settlement: "invoiced",
+    invoiceNumber: "12",
+    invoiceDate: "2026-12-03",
     price: 80,
     // Calcolato dal server con la stessa espressione di `listReports` (Q2): la pagina non
     // lo ricalcola più da sé sommando prezzo e compenso tecnico.
     totalPrice: 105,
     paymentMethod: "card",
-    toInvoice: true,
     created_at: "2026-09-01T10:00:00.000Z",
     updated_at: null,
 };
@@ -193,10 +194,19 @@ describe("ReportPage", () => {
         expect(detailValue("Problema riscontrato")).toBe("Non carica");
         expect(detailValue("Avvisato")).toBe("Sì");
         expect(detailValue("Ritirato")).toBe("Sì");
-        expect(detailValue("Da fatturare")).toBe("Sì");
+        expect(detailValue("Fattura")).toBe("N. 12 del 03/12/2026");
         expect(detailValue("Alimentatore")).toBe("No");
         expect(screen.getByText("Carta")).toBeInTheDocument();
         expect(screen.getByText("Paolo")).toBeInTheDocument();
+    });
+
+    it("un report aperto non mostra né pagamento né fattura", async () => {
+        api.getReport.mockResolvedValue({ ...report, settlement: null, invoiceNumber: null, invoiceDate: null });
+        await renderPage();
+
+        expect(screen.getAllByText("Aperto").length).toBeGreaterThan(0);
+        expect(screen.queryByText("Pagamento")).not.toBeInTheDocument();
+        expect(screen.queryByText("Fattura")).not.toBeInTheDocument();
     });
 
     /** Il totale (prezzo interno più tecnico) arriva già calcolato dal server: vedi Q2. */

@@ -66,18 +66,21 @@ export const reportTable = pgTable(
         charger: boolean("charger").notNull().default(false),
         alerted: boolean("alerted").notNull().default(false),
         pickedUp: boolean("picked_up").notNull().default(false),
-        closed: boolean("closed").notNull().default(false),
+        /**
+         * Com'è stato chiuso il report: NULL esattamente quando è aperto. Dalla 0064 sostituisce
+         * `closed` e `to_invoice`, come per gli interventi (0054): un solo valore per colore della
+         * riga. Valori: `paid`, `to_invoice`, `invoiced`, `not_due` (nessun contratto sui report).
+         */
+        settlement: varchar("settlement", { length: 20 }).$type<ReportSettlement>(),
+        /** Numero della fattura emessa: c'è esattamente quando `settlement` è `invoiced`. Può essere condiviso con report e interventi dello stesso cliente. */
+        invoiceNumber: varchar("invoice_number", { length: 30 }),
+        /** Data della fattura emessa: c'è esattamente quando `settlement` è `invoiced`. */
+        invoiceDate: date("invoice_date"),
         paymentMethod: varchar("payment_method", { length: 20 })
             .$type<ReportPaymentMethod>()
             .notNull()
             .default("non_paid"),
         price: integer("price").notNull().default(0),
-        /**
-         * Indipendente dal mezzo di pagamento: dice se per questo report va emessa fattura.
-         * Come per gli interventi il default è `false`. La colonna esisteva alle origini, fu tolta
-         * con la 0008 e torna con la 0048 su richiesta (CHANGELOG 2026-11-24).
-         */
-        toInvoice: boolean("to_invoice").notNull().default(false),
         ...timestamps,
         deviceId: integer("device_id")
             .notNull()
@@ -104,14 +107,45 @@ export const reportTable = pgTable(
         // sempre, gli aperti restano pochi. Parziale, così lista e conteggio leggono solo quelli.
         index("report_open_created_at_idx")
             .on(table.created_at.desc())
-            .where(sql`NOT ${table.closed}`),
+            .where(sql`${table.settlement} IS NULL`),
+        // La card «Report da fatturare» e il filtro `billing=to_invoice` (come per gli interventi).
+        index("report_to_invoice_idx")
+            .on(table.id)
+            .where(sql`${table.settlement} = 'to_invoice'`),
+        // Una fattura può coprire più report e interventi dello stesso cliente: lo stesso numero
+        // nello stesso anno è la stessa fattura (controllo in `db/queries/invoice.ts`).
+        index("report_invoice_number_year_idx").on(table.invoiceNumber, sql`date_part('year', ${table.invoiceDate})`),
         // Le due regole di dominio del report, prima scritte due volte ciascuna (una volta nello
         // zod dello schema di creazione o in un `if` a mano, una volta in un altro `if` a mano
         // sulla PUT, con la riga unione di corpo parziale e riga esistente). Un vincolo di riga
         // qui le applica una volta sola, a qualunque scrittura, comprese quelle dirette che non
         // passano dalla rotta. `errorHandler.ts` traduce la violazione nel messaggio italiano.
         check("report_paid_price_check", sql`${table.paymentMethod} NOT IN ('cash', 'card') OR ${table.price} > 0`),
-        check("report_closed_collaborator_check", sql`NOT ${table.closed} OR ${table.collaboratorId} IS NOT NULL`),
+        // Un report chiuso ha il collaboratore (0064: riscritto su `settlement`).
+        check(
+            "report_closed_collaborator_check",
+            sql`${table.settlement} IS NULL OR ${table.collaboratorId} IS NOT NULL`
+        ),
+        check("report_settlement_check", sql`${table.settlement} IN ('paid', 'to_invoice', 'invoiced', 'not_due')`),
+        // Pagato vuol dire contanti o carta; aperto e non dovuto non hanno un pagamento. Un CASE e
+        // non una catena di OR: con `settlement` NULL un confronto vale NULL e il CHECK passerebbe.
+        check(
+            "report_settlement_payment_check",
+            sql`CASE coalesce(${table.settlement}, 'open')
+                WHEN 'paid' THEN ${table.paymentMethod} IN ('cash', 'card')
+                WHEN 'to_invoice' THEN true
+                WHEN 'invoiced' THEN true
+                ELSE ${table.paymentMethod} = 'non_paid'
+            END`
+        ),
+        // Il prezzo interno resta in ogni stato; solo un report non dovuto non ne ha.
+        check("report_not_due_price_check", sql`${table.settlement} IS DISTINCT FROM 'not_due' OR ${table.price} = 0`),
+        // Numero e data della fattura ci sono esattamente sui report fatturati.
+        check(
+            "report_invoice_fields_check",
+            sql`(${table.settlement} IS NOT DISTINCT FROM 'invoiced') = (${table.invoiceNumber} IS NOT NULL AND ${table.invoiceDate} IS NOT NULL)
+                AND (${table.invoiceNumber} IS NULL) = (${table.invoiceDate} IS NULL)`
+        ),
     ]
 );
 
@@ -807,6 +841,9 @@ export type InterventionStatus = (typeof interventionStatuses)[number];
  * Come si chiude un intervento (0054): pagato sul posto, da fatturare, fatturato, non dovuto,
  * oppure coperto dal contratto. Un intervento aperto non ha chiusura (NULL).
  */
+export const reportSettlements = ["paid", "to_invoice", "invoiced", "not_due"] as const;
+export type ReportSettlement = (typeof reportSettlements)[number];
+
 export const interventionSettlements = ["paid", "to_invoice", "invoiced", "not_due", "contract"] as const;
 export type InterventionSettlement = (typeof interventionSettlements)[number];
 

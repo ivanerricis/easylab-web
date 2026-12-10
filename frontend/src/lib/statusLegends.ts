@@ -22,10 +22,9 @@ export const interventionLegend: StatusLegendItem[] = [
     { key: "intervention.contract", label: "Completato (contratto)" },
 ];
 
-export const reportLegend: StatusLegendItem[] = [
-    { key: "report.open", label: "Aperto" },
-    { key: "report.closed", label: "Chiuso" },
-];
+export const reportLegend: StatusLegendItem[] = interventionLegend.filter(
+    (item) => item.key !== "intervention.contract"
+);
 
 export const contractLegend: StatusLegendItem[] = [
     { key: "contract.active", label: "Attivo" },

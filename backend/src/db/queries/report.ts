@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, getTableColumns, gte, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { union } from "drizzle-orm/pg-core";
 import { db } from "../index";
 import {
@@ -9,6 +9,7 @@ import {
     reportTable,
     reportTechnicianTable,
     technicianTable,
+    type ReportSettlement,
 } from "../schema";
 import type { NewReport, UpdateReport } from "../types";
 import { takeUnpaginated, type UnpaginatedLimit } from "./pagination";
@@ -29,11 +30,42 @@ type ReportSortBy = "createdAt" | "customer";
  */
 const totalPriceExpr = sql<number>`(${reportTable.price} + coalesce(${reportTechnicianTable.price}, 0))`;
 
+/**
+ * Il filtro "Stato" della tabella: `open` sono i report senza chiusura, `closed` tutti quelli chiusi
+ * (qualunque chiusura), una chiusura sono i report chiusi così (0064). Prima era `visibility`
+ * (`open`/`closed`), che resta un sottoinsieme.
+ */
+export type ReportStatusFilter = "all" | "open" | "closed" | ReportSettlement;
+
+const statusFilterCondition = (status: ReportStatusFilter) => {
+    if (status === "all") {
+        return undefined;
+    }
+
+    if (status === "open") {
+        return isNull(reportTable.settlement);
+    }
+
+    if (status === "closed") {
+        return isNotNull(reportTable.settlement);
+    }
+
+    return eq(reportTable.settlement, status);
+};
+
+/**
+ * Da emettere fattura: chiuso come "da fatturare". La usano il filtro `billing=to_invoice` della
+ * lista e il conteggio della dashboard, così card ed elenco non possono dire due numeri diversi.
+ */
+const toInvoiceCondition = eq(reportTable.settlement, "to_invoice");
+
 type ListReportsParams = {
     page?: number;
     pageSize?: number;
     search?: string;
-    visibility?: "all" | "open" | "closed";
+    status?: ReportStatusFilter;
+    /** Solo i report da fatturare: la card "Report da fatturare" della dashboard. */
+    billing?: "to_invoice";
     dateFrom?: string;
     dateTo?: string;
     customerId?: number;
@@ -111,7 +143,8 @@ export const listReports = async ({
     page,
     pageSize,
     search,
-    visibility = "all",
+    status = "all",
+    billing,
     dateFrom,
     dateTo,
     customerId,
@@ -124,12 +157,8 @@ export const listReports = async ({
 }: ListReportsParams) => {
     const trimmedSearch = search?.trim();
     const searchCondition = trimmedSearch ? inArray(reportTable.id, matchingReportIds(trimmedSearch)) : undefined;
-    const visibilityCondition =
-        visibility === "open"
-            ? eq(reportTable.closed, false)
-            : visibility === "closed"
-              ? eq(reportTable.closed, true)
-              : undefined;
+    const statusCondition = statusFilterCondition(status);
+    const billingCondition = billing === "to_invoice" ? toInvoiceCondition : undefined;
     const dateCondition = onLocalDays(reportTable.created_at, { from: dateFrom, to: dateTo }, timeZone);
     const customerCondition = customerId ? eq(reportTable.customerId, customerId) : undefined;
     const collaboratorCondition = collaboratorId ? eq(reportTable.collaboratorId, collaboratorId) : undefined;
@@ -146,7 +175,8 @@ export const listReports = async ({
           )
         : undefined;
     const whereConditions = [
-        visibilityCondition,
+        statusCondition,
+        billingCondition,
         dateCondition,
         customerCondition,
         collaboratorCondition,
@@ -176,7 +206,9 @@ export const listReports = async ({
             pickedUp: reportTable.pickedUp,
             paymentMethod: reportTable.paymentMethod,
             price: reportTable.price,
-            toInvoice: reportTable.toInvoice,
+            settlement: reportTable.settlement,
+            invoiceNumber: reportTable.invoiceNumber,
+            invoiceDate: reportTable.invoiceDate,
             customer: customerSortExpr,
             customerPhone: sql<
                 string | null
@@ -193,7 +225,6 @@ export const listReports = async ({
             // report non ne ha uno assegnato.
             technicianName: personName(technicianTable.firstName, technicianTable.lastName),
             totalPrice: sql<number>`${totalPriceExpr}::int`,
-            closed: reportTable.closed,
             createdAt: reportTable.created_at,
             updatedAt: reportTable.updated_at,
         })
@@ -292,7 +323,7 @@ const getPreviousMonthToDateRevenue = async (targetMonthKey: string, timeZone: s
         .leftJoin(reportTechnicianTable, eq(reportTechnicianTable.reportId, reportTable.id))
         .where(
             and(
-                eq(reportTable.closed, true),
+                isNotNull(reportTable.settlement),
                 onLocalDays(
                     reportTable.created_at,
                     { from: `${previousMonthKey}-01`, to: `${previousMonthKey}-${String(days).padStart(2, "0")}` },
@@ -312,11 +343,15 @@ export const getReportStats = async (month: string | undefined, timeZone: string
     // Roma è di quel mese, anche se in UTC è ancora il giorno prima.
     const localMonth = sql<string>`to_char(${toLocalTimestamp(reportTable.created_at, timeZone)}, 'YYYY-MM')`;
 
-    const [statusCountRows, revenueRows, previousMonthToDate] = await Promise.all([
+    const [statusCountRows, toInvoiceRows, revenueRows, previousMonthToDate] = await Promise.all([
         db
-            .select({ closed: reportTable.closed, count: sql<number>`count(*)::int` })
+            .select({ closed: sql<boolean>`${reportTable.settlement} IS NOT NULL`, count: sql<number>`count(*)::int` })
             .from(reportTable)
-            .groupBy(reportTable.closed),
+            .groupBy(sql`1`),
+        db
+            .select({ count: sql<number>`count(*)::int` })
+            .from(reportTable)
+            .where(toInvoiceCondition),
         db
             .select({
                 month: localMonth,
@@ -332,7 +367,7 @@ export const getReportStats = async (month: string | undefined, timeZone: string
             .leftJoin(reportTechnicianTable, eq(reportTechnicianTable.reportId, reportTable.id))
             .where(
                 and(
-                    eq(reportTable.closed, true),
+                    isNotNull(reportTable.settlement),
                     gte(reportTable.created_at, localDayStartUtc(`${earliestMonthKey}-01`, timeZone))
                 )
             )
@@ -351,6 +386,7 @@ export const getReportStats = async (month: string | undefined, timeZone: string
     return {
         openCount: Number(statusCountRows.find((row) => !row.closed)?.count ?? 0),
         closedCount: Number(statusCountRows.find((row) => row.closed)?.count ?? 0),
+        toInvoiceCount: Number(toInvoiceRows[0]?.count ?? 0),
         monthlyRevenue: revenueByMonth.get(targetMonthKey) ?? 0,
         monthlyNetRevenue: netRevenueOf(targetMonthKey),
         previousMonthToDate,
@@ -467,7 +503,7 @@ export const updateReportById = (
         // La riga com'era prima, bloccata: la cassa distingue "entra adesso" da "c'era già" (vedi
         // `syncReportCash`), e due modifiche in parallelo non devono leggere lo stesso "prima".
         const [before] = await tx
-            .select({ closed: reportTable.closed, paymentMethod: reportTable.paymentMethod })
+            .select({ settlement: reportTable.settlement, paymentMethod: reportTable.paymentMethod })
             .from(reportTable)
             .where(eq(reportTable.id, id))
             .for("update");

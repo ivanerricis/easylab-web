@@ -11,6 +11,8 @@ const listDevices = vi.fn();
 const listIssues = vi.fn();
 const getContract = vi.fn();
 const createCustomer = vi.fn();
+const listCustomerDevices = vi.fn();
+const createCustomerDevice = vi.fn();
 const toastError = vi.fn();
 const toastSuccess = vi.fn();
 
@@ -26,6 +28,8 @@ vi.mock("@/lib/api", async () => {
         listIssues: (...args: unknown[]) => listIssues(...args),
         getContract: (...args: unknown[]) => getContract(...args),
         createCustomer: (...args: unknown[]) => createCustomer(...args),
+        listCustomerDevices: (...args: unknown[]) => listCustomerDevices(...args),
+        createCustomerDevice: (...args: unknown[]) => createCustomerDevice(...args),
     };
 });
 
@@ -87,6 +91,7 @@ const fillLabFields = async () => {
 beforeEach(() => {
     vi.clearAllMocks();
     listContracts.mockResolvedValue({ items: [], totalItems: 0, page: 1, pageSize: 200, totalPages: 1 });
+    listCustomerDevices.mockResolvedValue({ items: [], totalItems: 0, page: 1, pageSize: 1000, totalPages: 1 });
     listDevices.mockResolvedValue([{ id: 10, name: "iPhone 13", ...timestamps }]);
     listIssues.mockResolvedValue([{ id: 21, description: "Batteria", ...timestamps }]);
     listCollaborators.mockResolvedValue([
@@ -1057,96 +1062,122 @@ describe("contratto di assistenza negli interventi", () => {
         expect(onSubmit.mock.calls[0][0].contractId).toBeUndefined();
     });
 
-    describe("dispositivo del contratto", () => {
+    describe("dispositivo del cliente", () => {
         const nas = { id: 11, type: "server", name: "NAS", serialNumber: "SN-1", model: null };
         const firewall = { id: 12, type: "firewall", name: "Firewall", serialNumber: "FW-1", model: null };
         const deviceSelect = () => screen.getByRole("combobox", { name: "Dispositivo" });
+        const customerDevices = (...devices: unknown[]) => listCustomerDevices.mockResolvedValue(pageOf(devices));
 
-        it("senza dispositivi nel contratto il campo non compare", async () => {
-            listContracts.mockResolvedValue(pageOf([contract(1, "remote_20")]));
-            await renderCreate();
-            await chooseOption("Tipo intervento", "Intervento da remoto");
-
-            await waitFor(() => {
-                expect(screen.getByRole("combobox", { name: "Contratto di assistenza" })).toHaveTextContent("#1");
-            });
-            expect(screen.queryByRole("combobox", { name: "Dispositivo" })).not.toBeInTheDocument();
-        });
-
-        it("senza contratto il campo non compare, anche se il cliente ha contratti con dispositivi", async () => {
-            listContracts.mockResolvedValue(
-                pageOf([contract(1, "remote_20", { devices: [nas] }), contract(4, "remote_20", { devices: [nas] })])
-            );
-            await renderCreate();
-            await chooseOption("Tipo intervento", "Intervento da remoto");
-
-            expect(await screen.findByRole("combobox", { name: "Contratto di assistenza" })).toHaveTextContent(
-                "Nessun contratto"
-            );
-            expect(screen.queryByRole("combobox", { name: "Dispositivo" })).not.toBeInTheDocument();
-        });
-
-        it("con un solo dispositivo lo propone già, e togliendolo viaggia null", async () => {
-            listContracts.mockResolvedValue(pageOf([contract(1, "remote_20", { devices: [nas] })]));
+        it("senza contratto offre i dispositivi del cliente, e quello scelto viaggia come id", async () => {
+            listContracts.mockResolvedValue(pageOf([]));
+            customerDevices(nas, firewall);
             const onSubmit = await renderCreate();
             await chooseOption("Tipo intervento", "Intervento da remoto");
             await userEvent.type(screen.getByLabelText(/^Problema/), "Rete");
 
-            await waitFor(() => {
-                expect(deviceSelect()).toHaveTextContent("NAS – Server – S/N SN-1");
-            });
-
-            await chooseOption("Dispositivo", "Nessun dispositivo");
-            expect(deviceSelect()).toHaveTextContent("Nessun dispositivo");
-            await save();
-
-            await waitFor(() => {
-                expect(onSubmit).toHaveBeenCalledWith(
-                    expect.objectContaining({ contractId: 1, customerDeviceId: null })
-                );
-            });
-        });
-
-        it("con più dispositivi non ne propone nessuno, e quello scelto viaggia come id", async () => {
-            listContracts.mockResolvedValue(pageOf([contract(1, "remote_20", { devices: [nas, firewall] })]));
-            const onSubmit = await renderCreate();
-            await chooseOption("Tipo intervento", "Intervento da remoto");
-            await userEvent.type(screen.getByLabelText(/^Problema/), "Rete");
-
-            await screen.findByRole("combobox", { name: "Dispositivo" });
-            expect(deviceSelect()).toHaveTextContent("Nessun dispositivo");
-
+            expect(await screen.findByRole("combobox", { name: "Dispositivo" })).toHaveTextContent(
+                "Nessun dispositivo"
+            );
+            expect(listCustomerDevices).toHaveBeenCalledWith(expect.objectContaining({ customerId: 30 }));
             await chooseOption("Dispositivo", /Firewall – Firewall/);
             await save();
 
             await waitFor(() => {
-                expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ customerDeviceId: 12 }));
+                expect(onSubmit).toHaveBeenCalledWith(
+                    expect.objectContaining({ contractId: null, customerDeviceId: 12 })
+                );
             });
         });
 
-        it("cambiando contratto il dispositivo che non è del nuovo si toglie", async () => {
-            listContracts.mockResolvedValue(
-                pageOf([
-                    contract(1, "remote_20", { devices: [nas, firewall] }),
-                    contract(4, "remote_20", { devices: [] }),
-                ])
-            );
+        it("con un contratto mette in cima i suoi dispositivi e propone l'unico", async () => {
+            listContracts.mockResolvedValue(pageOf([contract(1, "remote_20", { devices: [firewall] })]));
+            customerDevices(nas, firewall);
+            await renderCreate();
+            await chooseOption("Tipo intervento", "Intervento da remoto");
+
+            await waitFor(() => {
+                expect(deviceSelect()).toHaveTextContent("Firewall – Firewall – S/N FW-1");
+            });
+            await userEvent.click(deviceSelect());
+            const options = (await screen.findAllByRole("option")).map((option) => option.textContent);
+            expect(options).toEqual([
+                "Nessun dispositivo",
+                expect.stringMatching(/^Firewall/),
+                expect.stringMatching(/^NAS/),
+            ]);
+            expect(screen.getByText("Del contratto")).toBeInTheDocument();
+            expect(screen.getByText("Altri del cliente")).toBeInTheDocument();
+        });
+
+        it("togliendo il contratto il dispositivo resta", async () => {
+            listContracts.mockResolvedValue(pageOf([contract(1, "remote_20", { devices: [nas] })]));
+            customerDevices(nas);
             const onSubmit = await renderCreate();
             await chooseOption("Tipo intervento", "Intervento da remoto");
             await userEvent.type(screen.getByLabelText(/^Problema/), "Rete");
-            await chooseOption("Contratto di assistenza", /#1 /);
-            await chooseOption("Dispositivo", /NAS – Server/);
-
-            await chooseOption("Contratto di assistenza", /#4 /);
             await waitFor(() => {
-                expect(screen.queryByRole("combobox", { name: "Dispositivo" })).not.toBeInTheDocument();
+                expect(deviceSelect()).toHaveTextContent("NAS – Server");
             });
+
+            await chooseOption("Contratto di assistenza", "Nessun contratto");
             await save();
 
             await waitFor(() => {
                 expect(onSubmit).toHaveBeenCalledWith(
-                    expect.objectContaining({ contractId: 4, customerDeviceId: null })
+                    expect.objectContaining({ contractId: null, customerDeviceId: 11 })
                 );
+            });
+        });
+
+        it("il laboratorio non ha il dispositivo del cliente", async () => {
+            customerDevices(nas);
+            await renderCreate();
+            await chooseOption("Tipo intervento", "Intervento da remoto");
+            await screen.findByRole("combobox", { name: "Dispositivo" });
+
+            await chooseOption("Tipo intervento", "Intervento in laboratorio");
+
+            await waitFor(() => {
+                expect(
+                    screen.queryByRole("button", { name: "Crea nuovo dispositivo del cliente" })
+                ).not.toBeInTheDocument();
+            });
+        });
+
+        it("il + crea un dispositivo del cliente e lo sceglie", async () => {
+            listContracts.mockResolvedValue(pageOf([]));
+            createCustomerDevice.mockResolvedValue({
+                id: 9,
+                type: "copier",
+                name: "Ricoh sala",
+                serialNumber: "R-9",
+                model: null,
+                note: null,
+                customerId: 30,
+                ...timestamps,
+            });
+            const onSubmit = await renderCreate();
+            await chooseOption("Tipo intervento", "Intervento da remoto");
+            await userEvent.type(screen.getByLabelText(/^Problema/), "Rete");
+
+            await userEvent.click(await screen.findByRole("button", { name: "Crea nuovo dispositivo del cliente" }));
+            const dialog = await screen.findByRole("dialog", { name: "Nuovo dispositivo" });
+            await userEvent.type(within(dialog).getByLabelText(/^Nome/), "Ricoh sala");
+            await userEvent.click(within(dialog).getByRole("combobox", { name: /^Tipo/ }));
+            await userEvent.click(await screen.findByRole("option", { name: "Fotocopiatrice" }));
+            await userEvent.type(within(dialog).getByLabelText(/^Numero di serie/), "R-9");
+            await userEvent.click(within(dialog).getByRole("button", { name: "Salva" }));
+
+            await waitFor(() => {
+                expect(createCustomerDevice).toHaveBeenCalledWith(expect.objectContaining({ customerId: 30 }));
+            });
+            await waitFor(() => {
+                expect(deviceSelect()).toHaveTextContent("Ricoh sala");
+            });
+            await save();
+
+            await waitFor(() => {
+                expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ customerDeviceId: 9 }));
             });
         });
     });

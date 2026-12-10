@@ -241,22 +241,23 @@ describe("createContract / updateContractById con i dispositivi", () => {
         expect(await listContractDeviceIds(contract.id)).toEqual([newDevice.id]);
     });
 
-    it("togliere un dispositivo indicato da un intervento è rifiutato, e il contratto non cambia", async () => {
+    it("togliere dal contratto un dispositivo indicato da un intervento è permesso: l'intervento lo tiene", async () => {
         const contract = await insertContract();
         const device = await insertCustomerDevice({ customerId: contract.customerId });
         await linkContractDevice(contract.id, device.id, contract.customerId);
-        await insertIntervention({
+        const intervention = await insertIntervention({
             customerId: contract.customerId,
             contractId: contract.id,
             customerDeviceId: device.id,
         });
 
-        expect(await violation(() => updateContractById(contract.id, { note: "nuova" }, undefined, []))).toBe(
-            "intervention_contract_device_fk"
-        );
+        await updateContractById(contract.id, { note: "nuova" }, undefined, []);
 
-        const [row] = await getContractById(contract.id, timeZone);
-        expect(row.note).toBeNull();
+        expect(await listContractDeviceIds(contract.id)).toEqual([]);
+        expect(
+            (await db.select().from(interventionTable).where(eq(interventionTable.id, intervention.id)))[0]
+                .customerDeviceId
+        ).toBe(device.id);
     });
 
     it("listDevicesOfContracts raggruppa per contratto in una query, per nome", async () => {
@@ -300,27 +301,34 @@ describe("intervention.customer_device_id", () => {
         expect(intervention.customerDeviceId).toBe(device.id);
     });
 
-    it("rifiuta un dispositivo che esiste ma non è del contratto", async () => {
+    it("accetta un dispositivo del cliente che non è nel contratto", async () => {
         const contract = await insertContract();
         const device = await insertCustomerDevice({ customerId: contract.customerId });
 
-        expect(
-            await violation(() =>
-                insertIntervention({
-                    customerId: contract.customerId,
-                    contractId: contract.id,
-                    customerDeviceId: device.id,
-                })
-            )
-        ).toBe("intervention_contract_device_fk");
+        const intervention = await insertIntervention({
+            customerId: contract.customerId,
+            contractId: contract.id,
+            customerDeviceId: device.id,
+        });
+
+        expect(intervention.customerDeviceId).toBe(device.id);
     });
 
-    it("rifiuta un dispositivo senza contratto", async () => {
+    it("accetta un dispositivo del cliente senza contratto", async () => {
         const device = await insertCustomerDevice();
 
+        const intervention = await insertIntervention({ customerId: device.customerId, customerDeviceId: device.id });
+
+        expect(intervention.customerDeviceId).toBe(device.id);
+    });
+
+    it("rifiuta un dispositivo di un altro cliente", async () => {
+        const customer = await insertCustomer();
+        const foreign = await insertCustomerDevice();
+
         expect(
-            await violation(() => insertIntervention({ customerId: device.customerId, customerDeviceId: device.id }))
-        ).toBe("intervention_device_contract_check");
+            await violation(() => insertIntervention({ customerId: customer.id, customerDeviceId: foreign.id }))
+        ).toBe("intervention_customer_device_fk");
     });
 
     it("un dispositivo indicato da un intervento non si elimina", async () => {
@@ -334,7 +342,7 @@ describe("intervention.customer_device_id", () => {
         });
 
         expect(await violation(() => deleteCustomerDeviceById(device.id))).toMatch(
-            /^(intervention_customer_device_id_customer_device_id_fk|contract_device_customer_device_fk)$/
+            /^(intervention_customer_device_id_customer_device_id_fk|intervention_customer_device_fk|contract_device_customer_device_fk)$/
         );
         expect(
             (await db.select().from(interventionTable).where(eq(interventionTable.id, intervention.id)))[0]

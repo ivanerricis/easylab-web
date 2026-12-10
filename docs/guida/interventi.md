@@ -44,7 +44,7 @@ Premi **Crea intervento** nell'elenco o **Intervento** nella dashboard (oppure +
 - **Tipo intervento**: uno dei tre di sopra. La finestra cambia a seconda della scelta.
 - **Data intervento** (o **Data consegna** per il materiale).
 - **Contratto di assistenza**: compare solo per gli interventi in sede, in laboratorio e da remoto, e solo se il cliente ha un contratto valido per quella data e quel tipo di intervento. Scegliendolo, le ore dell'intervento si scalano dal contratto. Se il cliente ha dei contratti ma nessuno va bene, una riga ti spiega perché (per esempio «la data dell'intervento è fuori da questo periodo»).
-- **Dispositivo**: compare scegliendo un contratto, se copre dei dispositivi; indica su quale hai lavorato.
+- **Dispositivo**: uno dei dispositivi del cliente, con o senza contratto; indica su quale hai lavorato. Con un contratto, i suoi dispositivi stanno in cima al menu, e se ne copre uno solo è già scelto. Il **+** accanto crea un nuovo dispositivo del cliente e lo sceglie. Non c'è negli interventi in laboratorio, che hanno il loro dispositivo dal catalogo.
 - Per gli interventi in sede, in laboratorio e da remoto compaiono **Ora inizio** e **Ora fine**, il **Problema** da risolvere (obbligatorio) e **Assistenza effettuata**.
 - Per la consegna di materiale c'è invece **Materiali da consegnare/consegnati**: elenca cosa porti.
 - **Note**: annotazioni libere (accordi col cliente, promemoria, materiale da riportare).

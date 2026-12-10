@@ -23,7 +23,8 @@ import { useAuth } from "@/components/use-auth";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import InputWithAdd from "@/components/inputWithAdd";
-import { createCustomer, getApiErrorMessage, listCollaborators, listCustomers } from "@/lib/api";
+import { createCustomer, createCustomerDevice, getApiErrorMessage, listCollaborators, listCustomers } from "@/lib/api";
+import CreateCustomerDeviceDialog from "@/components/dialogs/create/createCustomerDeviceDialog";
 import {
     applyInterventionPatch,
     emptyInterventionFormState,
@@ -192,6 +193,7 @@ const CreateInterventionDialog = ({
     const [collaborators, setCollaborators] = useState<CollaboratorDto[]>([]);
     const [customerIdByOption, setCustomerIdByOption] = useState<Record<string, number>>({});
     const [isCreateCustomerDialogOpen, setIsCreateCustomerDialogOpen] = useState(false);
+    const [isCreateDeviceDialogOpen, setIsCreateDeviceDialogOpen] = useState(false);
     const [errors, setErrors] = useState<FieldErrors>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     // La verifica del cliente su "Avanti" (vedi `checkCustomerExists`): finché è in corso il
@@ -218,15 +220,21 @@ const CreateInterventionDialog = ({
     });
     const { contractId: selectedContractId } = formValues;
     const { isReady: areContractsReady, options: contractOptions, hint: contractHint } = linkableContracts;
-    // Con un solo dispositivo nel contratto scelto lo si propone già (l'utente può toglierlo).
-    const deviceChoices = useInterventionDeviceChoice({
+    // I dispositivi del cliente scelto; con un solo dispositivo nel contratto scelto lo si propone già
+    // (l'utente può toglierlo). Un cliente scritto ma non ancora scelto non ha dispositivi.
+    const deviceChoice = useInterventionDeviceChoice({
         values: formValues,
         setValues: setFormValues,
+        customerId: selectedCustomerId,
         contractOptions,
-        areContractsReady,
         preselectSingle: true,
         resetKey: open,
     });
+    const deviceFieldProps = {
+        deviceChoices: deviceChoice.choices,
+        showDeviceField: deviceChoice.isReady,
+        onCreateDevice: () => setIsCreateDeviceDialogOpen(true),
+    };
     const isSelectedContractValid =
         selectedContractId === "" ||
         (selectedCustomerId != null &&
@@ -506,7 +514,7 @@ const CreateInterventionDialog = ({
                     withoutSection
                     contractOptions={contractOptions}
                     contractHint={contractHint}
-                    deviceChoices={deviceChoices}
+                    {...deviceFieldProps}
                 />
             ) : null}
         </FormSection>
@@ -565,7 +573,7 @@ const CreateInterventionDialog = ({
                                         onChange={handleChange}
                                         contractOptions={contractOptions}
                                         contractHint={contractHint}
-                                        deviceChoices={deviceChoices}
+                                        {...deviceFieldProps}
                                     />
                                 ) : null}
                                 {currentStep === 2 ? labSections : null}
@@ -624,7 +632,7 @@ const CreateInterventionDialog = ({
                                         withoutProgress
                                         contractOptions={contractOptions}
                                         contractHint={contractHint}
-                                        deviceChoices={deviceChoices}
+                                        {...deviceFieldProps}
                                     />
                                     {labSections}
                                 </div>
@@ -656,6 +664,20 @@ const CreateInterventionDialog = ({
                     const customerOption = formatCustomerOption(createdCustomer);
                     setCustomerIdByOption((prev) => ({ ...prev, [customerOption]: createdCustomer.id }));
                     handleChange({ customer: customerOption });
+                }}
+            />
+
+            {/* Il dispositivo appena creato è del cliente scelto, ed è già selezionato. */}
+            <CreateCustomerDeviceDialog
+                open={isCreateDeviceDialogOpen}
+                onOpenChange={setIsCreateDeviceDialogOpen}
+                customerName={formValues.customer}
+                onSubmit={async (values) => {
+                    if (selectedCustomerId == null) {
+                        return;
+                    }
+
+                    deviceChoice.addDevice(await createCustomerDevice({ ...values, customerId: selectedCustomerId }));
                 }}
             />
         </>

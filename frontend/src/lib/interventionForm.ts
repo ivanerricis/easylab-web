@@ -203,7 +203,9 @@ export const interventionToFormState = (intervention: SavedIntervention): Interv
  *   si resta Aperto. Da Pagato/Da fatturare/Fatturato non si arriva qui: il campo contratto chiede
  *   prima conferma (vedi `contractLinkWarning`) e manda lo stato «contract» insieme al contratto;
  * - togliendo il contratto da «contratto» si torna Aperto;
- * - un tipo senza contratto (consegna di materiale) lo toglie, e con lui lo stato.
+ * - un tipo senza contratto (consegna di materiale) lo toglie, e con lui lo stato;
+ * - il laboratorio toglie il dispositivo del cliente (ha quello del catalogo). Il contratto invece
+ *   non lo tocca: dalla 0067 il dispositivo è del cliente, non del contratto.
  * Uno `state` esplicito nella modifica ha sempre la precedenza.
  */
 export const applyInterventionPatch = <T extends InterventionFormState>(
@@ -215,6 +217,9 @@ export const applyInterventionPatch = <T extends InterventionFormState>(
 
     if (!isAssistanceInterventionType(next.type) && next.contractId !== "") {
         next.contractId = "";
+    }
+
+    if (isLabIntervention(next.type) && next.customerDeviceId !== "") {
         next.customerDeviceId = "";
     }
 
@@ -417,8 +422,8 @@ export const toInterventionSubmitFields = (values: InterventionFormState) => {
         ...toLabSubmitFields(values),
         // La consegna di materiale non consuma mai ore: il contratto non le si applica.
         contractId,
-        // Il dispositivo è uno di quelli del contratto: senza contratto non c'è.
-        customerDeviceId: contractId != null && values.customerDeviceId !== "" ? Number(values.customerDeviceId) : null,
+        // Un dispositivo del cliente, con o senza contratto; il laboratorio non ne ha.
+        customerDeviceId: !isLab && values.customerDeviceId !== "" ? Number(values.customerDeviceId) : null,
         interventionDate: values.interventionDate,
         startTime: isAssistance ? values.startTime || null : null,
         endTime: isAssistance ? values.endTime || null : null,

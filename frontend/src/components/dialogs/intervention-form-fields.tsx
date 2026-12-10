@@ -4,7 +4,18 @@ import FormSection, { tintedSectionClassName } from "@/components/dialogs/form-s
 import SettlementStatePanel from "@/components/dialogs/settlement-fields";
 import TimeField from "@/components/time-field";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+    Select,
+    SelectContent,
+    SelectGroup,
+    SelectItem,
+    SelectLabel,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import type { InterventionDeviceChoice } from "@/hooks/useInterventionDeviceChoice";
+import { Plus } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { fieldErrorAria, fieldProps } from "@/lib/formField";
 import {
@@ -26,7 +37,7 @@ import { formatContractOption } from "@/lib/contracts";
 import { formatDeviceLine } from "@/lib/customerDevices";
 import { formatPersonName } from "@/lib/people";
 import { cn } from "@/lib/utils";
-import type { CollaboratorDto, ContractDto, InterventionType, LinkedDeviceDto } from "@/types/dtos";
+import type { CollaboratorDto, ContractDto, InterventionType } from "@/types/dtos";
 import { useState, type ReactNode } from "react";
 
 /**
@@ -333,6 +344,8 @@ export const InterventionDetailsSection = ({
     contractOptions,
     contractHint,
     deviceChoices = [],
+    showDeviceField = false,
+    onCreateDevice,
 }: FieldsProps & {
     withoutProgress?: boolean;
     /** Senza assistenza effettuata e note, che stanno in `InterventionTextsSection`. */
@@ -346,13 +359,15 @@ export const InterventionDetailsSection = ({
     contractOptions?: ContractDto[];
     /** Perché il menu dei contratti manca pur avendo il cliente dei contratti (vedi `explainNoLinkableContract`). */
     contractHint?: string | null;
-    /**
-     * I dispositivi del contratto scelto (vedi `useInterventionDeviceChoice`). Il campo "Dispositivo"
-     * c'è solo se il contratto ne ha almeno uno: senza contratto, o con un contratto senza dispositivi,
-     * non compare.
-     */
-    deviceChoices?: LinkedDeviceDto[];
+    /** I dispositivi del cliente, prima quelli del contratto scelto (vedi `useInterventionDeviceChoice`). */
+    deviceChoices?: InterventionDeviceChoice[];
+    /** I dispositivi del cliente sono arrivati: il campo c'è, anche vuoto. Senza cliente non c'è. */
+    showDeviceField?: boolean;
+    /** Apre il dialogo Nuovo dispositivo del cliente; senza, il «+» non c'è. */
+    onCreateDevice?: () => void;
 }) => {
+    const contractDeviceChoices = deviceChoices.filter((device) => device.inContract);
+    const otherDeviceChoices = deviceChoices.filter((device) => !device.inContract);
     const common = { values, errors, onChange };
     const isAssistance = isAssistanceInterventionType(values.type);
     // Il laboratorio non ha orari e il problema lo scrive solo con «Altro» (nella sezione «Accettazione»).
@@ -448,30 +463,72 @@ export const InterventionDetailsSection = ({
                     </div>
                 ) : null}
 
-                {deviceChoices.length > 0 && isAssistance && values.contractId !== "" ? (
+                {/* Uno qualunque dei dispositivi del cliente, con o senza contratto; il laboratorio
+                    ha quello del catalogo. C'è anche senza dispositivi, per il «+». */}
+                {showDeviceField && !isLabIntervention(values.type) ? (
                     <FormField labelSize="sm" id="customerDeviceId" label="Dispositivo" className="gap-1 lg:col-span-2">
-                        <Select
-                            value={values.customerDeviceId || noContractValue}
-                            onValueChange={(customerDeviceId) => {
-                                if (customerDeviceId !== "") {
-                                    onChange({
-                                        customerDeviceId: customerDeviceId === noContractValue ? "" : customerDeviceId,
-                                    });
-                                }
-                            }}
-                        >
-                            <SelectTrigger id="customerDeviceId" className="w-full">
-                                <SelectValue placeholder="Nessun dispositivo" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value={noContractValue}>Nessun dispositivo</SelectItem>
-                                {deviceChoices.map((device) => (
-                                    <SelectItem key={device.id} value={String(device.id)}>
-                                        {formatDeviceLine(device)}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                        <div className="flex">
+                            <Select
+                                value={values.customerDeviceId || noContractValue}
+                                onValueChange={(customerDeviceId) => {
+                                    if (customerDeviceId !== "") {
+                                        onChange({
+                                            customerDeviceId:
+                                                customerDeviceId === noContractValue ? "" : customerDeviceId,
+                                        });
+                                    }
+                                }}
+                            >
+                                <SelectTrigger
+                                    id="customerDeviceId"
+                                    className={cn("w-full", onCreateDevice ? "rounded-r-none" : undefined)}
+                                >
+                                    <SelectValue placeholder="Nessun dispositivo" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value={noContractValue}>Nessun dispositivo</SelectItem>
+                                    {contractDeviceChoices.length > 0 ? (
+                                        <SelectGroup>
+                                            <SelectLabel>Del contratto</SelectLabel>
+                                            {contractDeviceChoices.map((device) => (
+                                                <SelectItem key={device.id} value={String(device.id)}>
+                                                    {formatDeviceLine(device)}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectGroup>
+                                    ) : null}
+                                    {otherDeviceChoices.length > 0 ? (
+                                        <SelectGroup>
+                                            {contractDeviceChoices.length > 0 ? (
+                                                <SelectLabel>Altri del cliente</SelectLabel>
+                                            ) : null}
+                                            {otherDeviceChoices.map((device) => (
+                                                <SelectItem key={device.id} value={String(device.id)}>
+                                                    {formatDeviceLine(device)}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectGroup>
+                                    ) : null}
+                                </SelectContent>
+                            </Select>
+                            {onCreateDevice ? (
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="icon-lg"
+                                            className="rounded-l-none border-l-0!"
+                                            onClick={onCreateDevice}
+                                            aria-label="Crea nuovo dispositivo del cliente"
+                                        >
+                                            <Plus className="size-5" />
+                                        </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>Crea nuovo dispositivo del cliente</TooltipContent>
+                                </Tooltip>
+                            ) : null}
+                        </div>
                     </FormField>
                 ) : null}
 

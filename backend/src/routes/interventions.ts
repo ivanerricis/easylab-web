@@ -12,7 +12,7 @@ import {
 } from "../db/queries/intervention";
 import { getContractById } from "../db/queries/contract";
 import { getIssueById } from "../db/queries/issue";
-import { listContractDeviceIds } from "../db/queries/customerDevice";
+import { findCustomerDeviceIdsOfCustomer } from "../db/queries/customerDevice";
 import { formatDeviceLine } from "../services/customerDeviceLabels";
 import { consumingInterventionTypes, recheckAssistanceHours } from "../services/assistanceHours";
 import { resolvePackage, type AssistancePackageRow } from "../services/assistancePackages";
@@ -134,8 +134,8 @@ const interventionBodySchema = z
         // Il contratto di assistenza a cui imputare le ore: facoltativo. Le regole sul
         // collegamento (tipo, stato, periodo, cliente) stanno in `validateContractLink`.
         contractId: z.coerce.number().int().positive().nullable().optional(),
-        // Il dispositivo su cui si è intervenuti, facoltativo: solo se c'è il contratto e solo uno
-        // dei suoi dispositivi (regole in `validateDeviceLink`).
+        // Il dispositivo del cliente su cui si è intervenuti, facoltativo, con o senza contratto
+        // (regole in `validateDeviceLink`).
         customerDeviceId: z.coerce.number().int().positive().nullable().optional(),
         interventionDate: z.string().regex(dateRegex).nullable().optional(),
         startTime: z.string().regex(timeRegex).nullable().optional(),
@@ -440,12 +440,14 @@ const validateContractLink = (
 };
 
 /**
- * Il dispositivo dell'intervento deve essere uno di quelli del suo contratto, e senza contratto
- * non ce ne può essere. Le stesse regole le fa rispettare il database (`intervention_contract_device_fk`
- * e `intervention_device_contract_check`): qui si risponde con un 400 che dice cosa correggere.
+ * Il dispositivo dell'intervento è uno qualunque dei dispositivi del suo cliente, con o senza
+ * contratto (dalla 0067). Il laboratorio non ne ha: ha il dispositivo del catalogo. Il cliente lo
+ * fa rispettare anche il database (`intervention_customer_device_fk`); il laboratorio solo qui,
+ * per non far fallire la migrazione su righe già salvate. Qui si risponde con un 400 chiaro.
  */
 const validateDeviceLink = async (
-    contractId: number | null,
+    type: InterventionType,
+    customerId: number,
     customerDeviceId: number | null
 ): Promise<InterventionValidationFailure | null> => {
     if (customerDeviceId == null) {
@@ -454,12 +456,12 @@ const validateDeviceLink = async (
 
     const fail = (message: string): InterventionValidationFailure => ({ field: "customerDeviceId", message });
 
-    if (contractId === null) {
-        return fail("Il dispositivo si può indicare solo per un intervento con contratto");
+    if (type === "lab") {
+        return fail("Il dispositivo del cliente non si indica per un intervento in laboratorio");
     }
 
-    if (!(await listContractDeviceIds(contractId)).includes(customerDeviceId)) {
-        return fail("Il dispositivo selezionato non è fra quelli del contratto");
+    if (!(await findCustomerDeviceIdsOfCustomer(customerId, [customerDeviceId])).includes(customerDeviceId)) {
+        return fail("Il dispositivo selezionato non è fra quelli del cliente");
     }
 
     return null;
@@ -895,7 +897,8 @@ interventionsRouter.post(
         }
 
         const deviceFailure = await validateDeviceLink(
-            normalizedIntervention.contractId,
+            normalizedIntervention.type,
+            normalizedIntervention.customerId,
             normalizedIntervention.customerDeviceId
         );
 
@@ -1029,10 +1032,14 @@ interventionsRouter.put(
             }
         }
 
-        // Come per il contratto: si ricontrolla solo se è cambiato contratto o dispositivo. Cambiando
-        // contratto senza indicare un altro dispositivo, quello di prima deve essere anche del nuovo.
-        if (nextContractId !== existing.contractId || nextCustomerDeviceId !== existing.customerDeviceId) {
-            const deviceFailure = await validateDeviceLink(nextContractId, nextCustomerDeviceId);
+        // Come per il contratto: si ricontrolla solo se è cambiato qualcosa che lo riguarda (dispositivo,
+        // cliente o tipo): un laboratorio già salvato con un dispositivo si corregge senza errori.
+        if (
+            nextCustomerDeviceId !== existing.customerDeviceId ||
+            nextCustomerId !== existing.customerId ||
+            nextType !== existing.type
+        ) {
+            const deviceFailure = await validateDeviceLink(nextType, nextCustomerId, nextCustomerDeviceId);
 
             if (deviceFailure) {
                 res.status(400).json({ message: deviceFailure.message, field: deviceFailure.field });

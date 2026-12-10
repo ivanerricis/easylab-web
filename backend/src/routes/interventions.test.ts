@@ -28,7 +28,7 @@ vi.mock("../db/queries/contract", () => ({
 }));
 
 vi.mock("../db/queries/customerDevice", () => ({
-    listContractDeviceIds: vi.fn(),
+    findCustomerDeviceIdsOfCustomer: vi.fn(),
 }));
 
 vi.mock("../services/assistanceHours", async (importOriginal) => ({
@@ -78,7 +78,7 @@ import { findInvoiceConflict } from "../db/queries/invoice";
 import { getIssueById } from "../db/queries/issue";
 import { createLabReceiptPdfBuffer } from "../services/labReceiptPdf";
 import { getContractById } from "../db/queries/contract";
-import { listContractDeviceIds } from "../db/queries/customerDevice";
+import { findCustomerDeviceIdsOfCustomer } from "../db/queries/customerDevice";
 import { recheckAssistanceHours } from "../services/assistanceHours";
 import { getLabConfig } from "../config/lab";
 import { createInterventionPdfBuffer } from "../services/interventionPdf";
@@ -1193,93 +1193,84 @@ describe("interventions router", () => {
             vi.mocked(createIntervention).mockResolvedValue([linkedStored] as never);
         });
 
-        describe("dispositivo del contratto", () => {
+        describe("dispositivo del cliente", () => {
+            // I dispositivi 11 e 12 sono del cliente 1; nessun altro.
             beforeEach(() => {
-                vi.mocked(listContractDeviceIds).mockResolvedValue([11, 12]);
+                vi.mocked(findCustomerDeviceIdsOfCustomer).mockImplementation(async (customerId, ids) =>
+                    customerId === 1 ? ids.filter((id) => id === 11 || id === 12) : []
+                );
             });
 
-            it("POST accetta un dispositivo fra quelli del contratto", async () => {
+            it("POST accetta un dispositivo del cliente, con il contratto", async () => {
                 const response = await request(buildApp())
                     .post("/api/interventions")
                     .send({ ...linkedBody, customerDeviceId: 11 });
 
                 expect(response.status).toBe(201);
-                expect(listContractDeviceIds).toHaveBeenCalledWith(5);
+                expect(findCustomerDeviceIdsOfCustomer).toHaveBeenCalledWith(1, [11]);
                 expect(createIntervention).toHaveBeenCalledWith(expect.objectContaining({ customerDeviceId: 11 }), 7);
             });
 
-            it("POST rifiuta un dispositivo che non è del contratto", async () => {
+            it("POST accetta un dispositivo del cliente anche senza contratto", async () => {
+                const response = await request(buildApp())
+                    .post("/api/interventions")
+                    .send({ ...linkedBody, contractId: null, customerDeviceId: 12 });
+
+                expect(response.status).toBe(201);
+                expect(createIntervention).toHaveBeenCalledWith(
+                    expect.objectContaining({ contractId: null, customerDeviceId: 12 }),
+                    7
+                );
+            });
+
+            it("POST rifiuta un dispositivo che non è del cliente", async () => {
                 const response = await request(buildApp())
                     .post("/api/interventions")
                     .send({ ...linkedBody, customerDeviceId: 99 });
 
                 expect(response.status).toBe(400);
                 expect(response.body).toEqual({
-                    message: "Il dispositivo selezionato non è fra quelli del contratto",
+                    message: "Il dispositivo selezionato non è fra quelli del cliente",
                     field: "customerDeviceId",
                 });
                 expect(createIntervention).not.toHaveBeenCalled();
             });
 
-            it("POST rifiuta un dispositivo senza contratto", async () => {
-                const response = await request(buildApp())
-                    .post("/api/interventions")
-                    .send({ ...linkedBody, contractId: null, customerDeviceId: 11 });
-
-                expect(response.status).toBe(400);
-                expect(response.body.field).toBe("customerDeviceId");
-                expect(createIntervention).not.toHaveBeenCalled();
-            });
-
-            it("POST senza dispositivo non interroga i dispositivi del contratto", async () => {
+            it("POST senza dispositivo non interroga i dispositivi del cliente", async () => {
                 const response = await request(buildApp()).post("/api/interventions").send(linkedBody);
 
                 expect(response.status).toBe(201);
-                expect(listContractDeviceIds).not.toHaveBeenCalled();
+                expect(findCustomerDeviceIdsOfCustomer).not.toHaveBeenCalled();
                 expect(createIntervention).toHaveBeenCalledWith(expect.objectContaining({ customerDeviceId: null }), 7);
             });
 
-            it("PUT cambiando contratto rifiuta il dispositivo di prima se non è del nuovo contratto", async () => {
-                vi.mocked(getInterventionById).mockResolvedValue([
-                    { ...linkedStored, contractId: 4, customerDeviceId: 31 },
-                ] as never);
-
-                const response = await request(buildApp()).put("/api/interventions/1").send({ contractId: 5 });
-
-                expect(response.status).toBe(400);
-                expect(response.body.field).toBe("customerDeviceId");
-                expect(updateInterventionById).not.toHaveBeenCalled();
-            });
-
-            it("PUT cambiando contratto e dispositivo insieme accetta quello del nuovo contratto", async () => {
-                vi.mocked(getInterventionById).mockResolvedValue([
-                    { ...linkedStored, contractId: 4, customerDeviceId: 31 },
-                ] as never);
+            it("PUT scollegando il contratto il dispositivo resta", async () => {
+                vi.mocked(getInterventionById).mockResolvedValue([{ ...linkedStored, customerDeviceId: 11 }] as never);
                 vi.mocked(updateInterventionById).mockResolvedValue([linkedStored] as never);
 
-                const response = await request(buildApp())
-                    .put("/api/interventions/1")
-                    .send({ contractId: 5, customerDeviceId: 12 });
+                const response = await request(buildApp()).put("/api/interventions/1").send({ contractId: null });
 
                 expect(response.status).toBe(200);
                 expect(updateInterventionById).toHaveBeenCalledWith(
                     1,
-                    expect.objectContaining({ contractId: 5, customerDeviceId: 12 }),
+                    expect.objectContaining({ contractId: null, customerDeviceId: 11 }),
                     7
                 );
             });
 
-            it("PUT scollegando il contratto senza togliere il dispositivo è rifiutato; con null va bene", async () => {
+            it("PUT diventando laboratorio con un dispositivo è rifiutato; togliendolo va bene", async () => {
                 vi.mocked(getInterventionById).mockResolvedValue([{ ...linkedStored, customerDeviceId: 11 }] as never);
-                vi.mocked(updateInterventionById).mockResolvedValue([linkedStored] as never);
 
-                const rejected = await request(buildApp()).put("/api/interventions/1").send({ contractId: null });
-                const accepted = await request(buildApp())
+                const response = await request(buildApp())
                     .put("/api/interventions/1")
-                    .send({ contractId: null, customerDeviceId: null });
+                    .send({ type: "lab", contractId: null, deviceId: 1, issueId: 1 });
 
-                expect(rejected.status).toBe(400);
-                expect(accepted.status).toBe(200);
+                expect(response.status).toBe(400);
+                expect(response.body).toEqual({
+                    message: "Il dispositivo del cliente non si indica per un intervento in laboratorio",
+                    field: "customerDeviceId",
+                });
+                expect(updateInterventionById).not.toHaveBeenCalled();
             });
 
             it("PUT di un campo estraneo non ricontrolla il dispositivo", async () => {
@@ -1289,7 +1280,7 @@ describe("interventions router", () => {
                 const response = await request(buildApp()).put("/api/interventions/1").send({ note: "x" });
 
                 expect(response.status).toBe(200);
-                expect(listContractDeviceIds).not.toHaveBeenCalled();
+                expect(findCustomerDeviceIdsOfCustomer).not.toHaveBeenCalled();
             });
 
             it("il dettaglio restituisce il dispositivo ripiegato in `customerDevice`", async () => {

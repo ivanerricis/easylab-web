@@ -13,7 +13,8 @@ import FormField from "@/components/form-field";
 import FormSection from "@/components/dialogs/form-section";
 import { hasFormChanged, reportFieldErrors } from "@/lib/formField";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { getApiErrorMessage, getIntervention, listCollaborators } from "@/lib/api";
+import { createCustomerDevice, getApiErrorMessage, getIntervention, listCollaborators } from "@/lib/api";
+import CreateCustomerDeviceDialog from "@/components/dialogs/create/createCustomerDeviceDialog";
 import {
     applyInterventionPatch,
     emptyInterventionFormState,
@@ -107,14 +108,15 @@ const EditInterventionDialog = ({
         keepContractId: savedContractId,
     });
     const { contractId: selectedContractId } = formValues;
-    const deviceChoices = useInterventionDeviceChoice({
+    const deviceChoice = useInterventionDeviceChoice({
         values: formValues,
         setValues: setFormValues,
+        customerId,
         contractOptions,
-        areContractsReady,
         preselectSingle: false,
         resetKey: open,
     });
+    const [isCreateDeviceDialogOpen, setIsCreateDeviceDialogOpen] = useState(false);
     // Come nel dialogo di creazione: un contratto che con il nuovo tipo o la nuova data non vale più si toglie.
     const isSelectedContractValid =
         selectedContractId === "" ||
@@ -222,9 +224,9 @@ const EditInterventionDialog = ({
                 interventionId,
                 ...fields,
                 contractId: formValues.contractId === savedFormValues?.contractId ? undefined : fields.contractId,
+                // Come il contratto: assente = invariato, così il server non lo ricontrolla.
                 customerDeviceId:
-                    formValues.customerDeviceId === savedFormValues?.customerDeviceId &&
-                    formValues.contractId === savedFormValues?.contractId
+                    formValues.customerDeviceId === savedFormValues?.customerDeviceId
                         ? undefined
                         : fields.customerDeviceId,
             });
@@ -239,104 +241,130 @@ const EditInterventionDialog = ({
     };
 
     return (
-        <CustomDialog
-            open={open}
-            onOpenChange={onOpenChange}
-            isDirty={isDirty}
-            title={interventionId ? `Modifica intervento #${interventionId}` : "Modifica intervento"}
-            contentClassName="sm:max-w-2xl lg:max-w-6xl xl:max-w-7xl"
-            confirmLabel={isSubmitting ? "Salvataggio..." : "Salva"}
-            confirmIcon={Save}
-            cancelLabel="Annulla"
-            onCancel={() => onOpenChange(false)}
-            onConfirm={() => void handleConfirm()}
-            cancelDisabled={isSubmitting || isLoading}
-            confirmDisabled={isSubmitting || isLoading}
-            content={
-                // Niente `pb-4` qui: il corpo di `CustomDialog` ha già il suo, e i due si sommavano.
-                <div className="grid gap-4">
-                    {isLoading || loadedInterventionId !== interventionId ? (
-                        <div className="rounded-md border border-dashed border-primary/20 bg-muted/30 px-4 py-8 text-center text-muted-foreground">
-                            Caricamento dati dell'intervento...
-                        </div>
-                    ) : (
-                        // Niente contenitore scorrevole proprio: il corpo di `CustomDialog` scorre già,
-                        // e un secondo `max-h` qui dentro lasciava due scroll uno nell'altro (e un
-                        // corpo scorrevole di 160-240px oltre il contenuto, per i `<select>` nascosti
-                        // di Radix che restavano alla posizione che avevano dentro il contenitore).
-                        // Da lg in su due colonne: a sinistra i dati del
-                        // lavoro, a destra stato e pagamento; sotto lg si impilano.
-                        // `gap-3` fra i riquadri: con `gap-4` il modulo superava lo schermo a 1440×900 con un contratto.
-                        <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-                            <div className="grid gap-3">
-                                <FormSection title="Anagrafica">
-                                    {/*
+        <>
+            <CustomDialog
+                open={open}
+                onOpenChange={onOpenChange}
+                isDirty={isDirty}
+                title={interventionId ? `Modifica intervento #${interventionId}` : "Modifica intervento"}
+                contentClassName="sm:max-w-2xl lg:max-w-6xl xl:max-w-7xl"
+                confirmLabel={isSubmitting ? "Salvataggio..." : "Salva"}
+                confirmIcon={Save}
+                cancelLabel="Annulla"
+                onCancel={() => onOpenChange(false)}
+                onConfirm={() => void handleConfirm()}
+                cancelDisabled={isSubmitting || isLoading}
+                confirmDisabled={isSubmitting || isLoading}
+                content={
+                    // Niente `pb-4` qui: il corpo di `CustomDialog` ha già il suo, e i due si sommavano.
+                    <div className="grid gap-4">
+                        {isLoading || loadedInterventionId !== interventionId ? (
+                            <div className="rounded-md border border-dashed border-primary/20 bg-muted/30 px-4 py-8 text-center text-muted-foreground">
+                                Caricamento dati dell'intervento...
+                            </div>
+                        ) : (
+                            // Niente contenitore scorrevole proprio: il corpo di `CustomDialog` scorre già,
+                            // e un secondo `max-h` qui dentro lasciava due scroll uno nell'altro (e un
+                            // corpo scorrevole di 160-240px oltre il contenuto, per i `<select>` nascosti
+                            // di Radix che restavano alla posizione che avevano dentro il contenitore).
+                            // Da lg in su due colonne: a sinistra i dati del
+                            // lavoro, a destra stato e pagamento; sotto lg si impilano.
+                            // `gap-3` fra i riquadri: con `gap-4` il modulo superava lo schermo a 1440×900 con un contratto.
+                            <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                                <div className="grid gap-3">
+                                    <FormSection title="Anagrafica">
+                                        {/*
                                         `items-start` in tutte le griglie di campi: quando un campo
                                         mostra l'errore sotto di sé la riga si allunga, e senza le celle
                                         vicine si stiravano con lei spingendo in giù etichetta e campo.
                                     */}
-                                    <div className="grid items-start gap-3">
-                                        <FormField labelSize="sm" id="customerName" label="Cliente" className="gap-1">
-                                            <Select disabled value={customerName}>
-                                                <SelectTrigger id="customerName" className="w-full">
-                                                    <SelectValue placeholder={customerName} />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value={customerName}>{customerName}</SelectItem>
-                                                </SelectContent>
-                                            </Select>
-                                        </FormField>
+                                        <div className="grid items-start gap-3">
+                                            <FormField
+                                                labelSize="sm"
+                                                id="customerName"
+                                                label="Cliente"
+                                                className="gap-1"
+                                            >
+                                                <Select disabled value={customerName}>
+                                                    <SelectTrigger id="customerName" className="w-full">
+                                                        <SelectValue placeholder={customerName} />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value={customerName}>{customerName}</SelectItem>
+                                                    </SelectContent>
+                                                </Select>
+                                            </FormField>
 
-                                        <InterventionCollaboratorField
-                                            values={formValues}
-                                            errors={errors}
-                                            onChange={handleChange}
-                                            collaborators={collaborators}
-                                        />
-                                    </div>
-                                </FormSection>
+                                            <InterventionCollaboratorField
+                                                values={formValues}
+                                                errors={errors}
+                                                onChange={handleChange}
+                                                collaborators={collaborators}
+                                            />
+                                        </div>
+                                    </FormSection>
 
-                                <InterventionDetailsSection
-                                    values={formValues}
-                                    errors={errors}
-                                    onChange={handleChange}
-                                    withoutProgress
-                                    contractOptions={contractOptions}
-                                    contractHint={contractHint}
-                                    deviceChoices={deviceChoices}
-                                />
+                                    <InterventionDetailsSection
+                                        values={formValues}
+                                        errors={errors}
+                                        onChange={handleChange}
+                                        withoutProgress
+                                        contractOptions={contractOptions}
+                                        contractHint={contractHint}
+                                        deviceChoices={deviceChoice.choices}
+                                        showDeviceField={deviceChoice.isReady}
+                                        onCreateDevice={() => setIsCreateDeviceDialogOpen(true)}
+                                    />
 
-                                {isLabIntervention(formValues.type) ? (
-                                    <>
-                                        <InterventionLabAcceptanceSection
+                                    {isLabIntervention(formValues.type) ? (
+                                        <>
+                                            <InterventionLabAcceptanceSection
+                                                values={formValues}
+                                                errors={errors}
+                                                onChange={handleChange}
+                                            />
+                                            <InterventionLabTechnicianSection
+                                                values={formValues}
+                                                errors={errors}
+                                                onChange={handleChange}
+                                            />
+                                        </>
+                                    ) : null}
+                                </div>
+
+                                <div className="grid gap-3">
+                                    <InterventionProgressSection
+                                        values={formValues}
+                                        errors={errors}
+                                        onChange={handleChange}
+                                    />
+                                    {isLabIntervention(formValues.type) ? (
+                                        <InterventionLabProgressTintedSection
                                             values={formValues}
-                                            errors={errors}
                                             onChange={handleChange}
                                         />
-                                        <InterventionLabTechnicianSection
-                                            values={formValues}
-                                            errors={errors}
-                                            onChange={handleChange}
-                                        />
-                                    </>
-                                ) : null}
+                                    ) : null}
+                                </div>
                             </div>
+                        )}
+                    </div>
+                }
+            />
 
-                            <div className="grid gap-3">
-                                <InterventionProgressSection
-                                    values={formValues}
-                                    errors={errors}
-                                    onChange={handleChange}
-                                />
-                                {isLabIntervention(formValues.type) ? (
-                                    <InterventionLabProgressTintedSection values={formValues} onChange={handleChange} />
-                                ) : null}
-                            </div>
-                        </div>
-                    )}
-                </div>
-            }
-        />
+            {/* Il dispositivo appena creato è del cliente dell'intervento, ed è già selezionato. */}
+            <CreateCustomerDeviceDialog
+                open={isCreateDeviceDialogOpen}
+                onOpenChange={setIsCreateDeviceDialogOpen}
+                customerName={customerName}
+                onSubmit={async (values) => {
+                    if (customerId == null) {
+                        return;
+                    }
+
+                    deviceChoice.addDevice(await createCustomerDevice({ ...values, customerId }));
+                }}
+            />
+        </>
     );
 };
 

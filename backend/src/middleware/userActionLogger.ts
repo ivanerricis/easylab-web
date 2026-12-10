@@ -35,7 +35,6 @@ const actionLabelRules: { method: string; match: string | RegExp; label: string 
     { method: "POST", match: "/api/auth/2fa/enable", label: "attivazione 2FA" },
     { method: "DELETE", match: "/api/auth/2fa", label: "disattivazione 2FA" },
     { method: "POST", match: "/api/auth/2fa/recovery-codes", label: "rigenerazione codici di recupero 2FA" },
-    { method: "GET", match: /^\/api\/reports\/\d+\/print$/, label: "download ricevuta report" },
     { method: "GET", match: /^\/api\/interventions\/\d+\/print$/, label: "download ricevuta intervento" },
     { method: "GET", match: /^\/api\/contracts\/\d+\/print$/, label: "stampa contratto" },
     { method: "GET", match: /^\/api\/contracts\/\d+\/signed-contract$/, label: "download contratto firmato" },
@@ -44,17 +43,11 @@ const actionLabelRules: { method: string; match: string | RegExp; label: string 
     { method: "POST", match: "/api/settings/backup/key", label: "esportazione chiave di backup" },
     // Gli export CSV e i resoconti PDF sono GET, quindi restavano fuori dal registro come
     // qualunque altra consultazione — invisibili, non solo con l'etichetta generica. L'export
-    // dei report porta con sé la colonna Password dei dispositivi (vedi BACKLOG), quindi è
+    // dei laboratori (interventi `lab`) porta con sé la colonna Password dei dispositivi, quindi è
     // proprio il tipo di scarico che vale la pena tracciare.
-    { method: "GET", match: "/api/reports/export.csv", label: "esportazione CSV report" },
     { method: "GET", match: "/api/interventions/export.csv", label: "esportazione CSV interventi" },
     { method: "GET", match: "/api/cash/print", label: "stampa resoconto cassa" },
     { method: "GET", match: "/api/customers/export.csv", label: "esportazione CSV clienti" },
-    {
-        method: "GET",
-        match: /^\/api\/customers\/\d+\/reports\/print$/,
-        label: "stampa resoconto report cliente",
-    },
     {
         method: "GET",
         match: /^\/api\/customers\/\d+\/interventions\/print$/,
@@ -69,11 +62,6 @@ const actionLabelRules: { method: string; match: string | RegExp; label: string 
         method: "GET",
         match: /^\/api\/providers\/\d+\/contracts\/print$/,
         label: "stampa contratti del fornitore",
-    },
-    {
-        method: "GET",
-        match: /^\/api\/collaborators\/\d+\/reports\/print$/,
-        label: "stampa resoconto report collaboratore",
     },
     {
         method: "GET",

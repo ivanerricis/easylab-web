@@ -5,7 +5,6 @@ import { renderWithProviders } from "@/test/render";
 
 describe("detailSkeletonVariantForPath", () => {
     it("sceglie la forma dall'indirizzo", () => {
-        expect(detailSkeletonVariantForPath("/reports/3174")).toBe("report");
         expect(detailSkeletonVariantForPath("/interventions/8012")).toBe("intervention");
         expect(detailSkeletonVariantForPath("/clients/5")).toBe("customer");
         expect(detailSkeletonVariantForPath("/clients/5/interventions")).toBe("customer");
@@ -18,7 +17,7 @@ describe("detailSkeletonVariantForPath", () => {
 });
 
 describe("DetailPageSkeleton", () => {
-    it.each(["report", "intervention", "customer", "person", "contract", "provider"] as const)(
+    it.each(["intervention", "customer", "person", "contract", "provider"] as const)(
         "la forma %s è uno stato di caricamento",
         (variant) => {
             renderWithProviders(<DetailPageSkeleton variant={variant} />);

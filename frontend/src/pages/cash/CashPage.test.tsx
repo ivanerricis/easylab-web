@@ -7,7 +7,7 @@ const getCashSummary = vi.fn();
 const deleteCashMovement = vi.fn();
 const createCashMovement = vi.fn();
 const updateCashMovement = vi.fn();
-const getMissingCashReportRefs = vi.fn();
+const getMissingCashInterventionRefs = vi.fn();
 
 vi.mock("@/lib/api", async () => {
     const errors = await vi.importActual<typeof import("@/lib/api/errors")>("@/lib/api/errors");
@@ -18,7 +18,7 @@ vi.mock("@/lib/api", async () => {
         deleteCashMovement: (...args: unknown[]) => deleteCashMovement(...args),
         createCashMovement: (...args: unknown[]) => createCashMovement(...args),
         updateCashMovement: (...args: unknown[]) => updateCashMovement(...args),
-        getMissingCashReportRefs: (...args: unknown[]) => getMissingCashReportRefs(...args),
+        getMissingCashInterventionRefs: (...args: unknown[]) => getMissingCashInterventionRefs(...args),
         getCashPrintUrl: () => "/api/cash/print",
     };
 });
@@ -36,7 +36,6 @@ const movement = (id: number, kind: string, extra: Record<string, unknown> = {})
     amount: 100,
     occurredAt: "2026-12-09T10:20:00.000Z",
     reason: null,
-    reportId: null,
     interventionId: null,
     customer: null,
     description: null,
@@ -47,8 +46,8 @@ const movement = (id: number, kind: string, extra: Record<string, unknown> = {})
     ...extra,
 });
 
-const reportRow = movement(1, "report", {
-    reportId: 1471,
+const labRow = movement(1, "intervention", {
+    interventionId: 1471,
     customer: "Verdi Anna",
     description: "Smartphone, recupero dati",
     amount: 150,
@@ -68,8 +67,7 @@ const summary = {
     openingBalance: 100,
     closingBalance: 999.5,
     totals: {
-        report: { amount: 150, count: 1 },
-        intervention: { amount: 100, count: 1 },
+        intervention: { amount: 250, count: 2 },
         deposit: { amount: 333, count: 1 },
         withdrawal: { amount: 77, count: 1 },
     },
@@ -82,10 +80,10 @@ const table = () => screen.getByRole("table");
 beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
-    listCashMovements.mockResolvedValue(page([reportRow, interventionRow, depositRow, withdrawalRow]));
+    listCashMovements.mockResolvedValue(page([labRow, interventionRow, depositRow, withdrawalRow]));
     getCashSummary.mockResolvedValue(summary);
     deleteCashMovement.mockResolvedValue(depositRow);
-    getMissingCashReportRefs.mockResolvedValue([]);
+    getMissingCashInterventionRefs.mockResolvedValue([]);
 });
 
 describe("CashPage", () => {
@@ -95,7 +93,7 @@ describe("CashPage", () => {
         expect(screen.getByRole("heading", { name: "Cassa" })).toBeInTheDocument();
         expect(await screen.findByText(/999,50/)).toBeInTheDocument();
         expect(screen.getByText("Saldo in cassa")).toBeInTheDocument();
-        expect(screen.getByText(/250,00/)).toBeInTheDocument(); // report + interventi
+        expect(screen.getByText(/250,00/)).toBeInTheDocument(); // interventi
         expect(screen.getByText(/333,00/)).toBeInTheDocument();
         expect(screen.getByText(/77,00/)).toBeInTheDocument();
         expect(screen.getByRole("button", { name: /Stampa resoconto/ })).toBeInTheDocument();
@@ -129,11 +127,14 @@ describe("CashPage", () => {
         );
     });
 
-    it("le righe automatiche rimandano al report o all'intervento, con cliente e descrizione", async () => {
+    it("le righe automatiche rimandano all'intervento, con cliente e descrizione", async () => {
         renderPage();
         await within(table()).findByText("Fondo cassa per il resto");
 
-        expect(within(table()).getByRole("link", { name: "Report #1471" })).toHaveAttribute("href", "/reports/1471");
+        expect(within(table()).getByRole("link", { name: "Intervento #1471" })).toHaveAttribute(
+            "href",
+            "/interventions/1471"
+        );
         expect(within(table()).getByRole("link", { name: "Intervento #312" })).toHaveAttribute(
             "href",
             "/interventions/312"
@@ -142,11 +143,11 @@ describe("CashPage", () => {
         expect(within(table()).getByText(/Smartphone, recupero dati/)).toBeInTheDocument();
     });
 
-    it("ogni #numero nella motivazione di un movimento manuale è un link al report", async () => {
+    it("ogni #numero nella motivazione di un movimento manuale è un link all'intervento", async () => {
         renderPage();
         await within(table()).findByText("Fondo cassa per il resto");
 
-        expect(within(table()).getByRole("link", { name: "#1471" })).toHaveAttribute("href", "/reports/1471");
+        expect(within(table()).getByRole("link", { name: "#1471" })).toHaveAttribute("href", "/interventions/1471");
     });
 
     it("Modifica ed Elimina ci sono solo per aggiunte e prelievi", async () => {

@@ -1,7 +1,7 @@
 import CustomerLink from "@/components/customer-link";
 import type { EntityColumn } from "@/components/entity-table";
 import HoverDetailCell from "@/components/hover-detail-cell";
-import { DateTimeValue, PhoneLink } from "@/components/table-cells";
+import { DateTimeValue, MoneyValue, PhoneLink, YesNoValue, moneyColumnClassName } from "@/components/table-cells";
 import { formatInterventionCardStatus, formatInterventionState, formatInterventionType } from "@/lib/interventions";
 import type { InterventionDto } from "@/types/dtos";
 import InterventionSchedule from "@/components/intervention-schedule";
@@ -35,7 +35,8 @@ export const interventionColumns: InterventionColumn[] = [
     {
         key: "collaborator",
         header: "Collaboratore",
-        render: (row) => row.collaborator,
+        // Nullo solo su un intervento in laboratorio ancora aperto.
+        render: (row) => row.collaborator ?? "-",
     },
     {
         key: "type",
@@ -78,4 +79,55 @@ export const interventionColumns: InterventionColumn[] = [
         className: "text-right",
         render: () => null,
     },
+];
+
+/**
+ * Le colonne con il filtro Tipo = Laboratorio: quelle del vecchio elenco report (dispositivo, difetto,
+ * password, backup, alimentatore, totale). Hanno chiavi di preferenze a parte (`interventions-lab`), perché
+ * colonne nascoste, ordine e larghezze delle due viste non si mescolino.
+ */
+export const labInterventionColumns: InterventionColumn[] = [
+    interventionColumns[0],
+    interventionColumns[1],
+    interventionColumns[2],
+    {
+        key: "device",
+        header: "Dispositivo",
+        render: (row) => row.device ?? "-",
+    },
+    {
+        key: "issue",
+        header: "Difetto",
+        cardSlot: "wide",
+        render: (row) => <HoverDetailCell text={row.issue ?? "-"} detail={row.problem} />,
+    },
+    {
+        key: "password",
+        header: "Password",
+        cardCollapsed: true,
+        render: (row) => row.password ?? "-",
+    },
+    {
+        key: "dataBackup",
+        header: "Backup dati",
+        cardCollapsed: true,
+        render: (row) => <YesNoValue value={row.dataBackup} />,
+    },
+    {
+        key: "charger",
+        header: "Alimentatore",
+        cardCollapsed: true,
+        render: (row) => <YesNoValue value={row.charger} />,
+    },
+    {
+        key: "totalPrice",
+        header: "Prezzo totale",
+        cardCollapsed: true,
+        className: moneyColumnClassName,
+        render: (row) => (row.totalPrice == null ? "-" : <MoneyValue value={row.totalPrice} />),
+    },
+    interventionColumns[3],
+    { ...interventionColumns[6], hiddenByDefault: true },
+    interventionColumns[7],
+    interventionColumns[8],
 ];

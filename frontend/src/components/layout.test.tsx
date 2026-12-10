@@ -63,8 +63,8 @@ describe("MainSidebar", () => {
     });
 
     it("non confonde sezioni con lo stesso prefisso", () => {
-        // "/reportsx" non è la sezione Report.
-        renderSidebar("/reportsx");
+        // "/interventionsx" non è la sezione Interventi.
+        renderSidebar("/interventionsx");
 
         expect(currentLinks()).toEqual([]);
     });
@@ -119,7 +119,7 @@ describe("MainSidebar", () => {
         it("le voci dirette restano fuori dai gruppi, i gruppi sono chiusi", () => {
             renderSidebar("/dashboard");
 
-            for (const name of ["Dashboard", "Report", "Interventi", "Clienti"]) {
+            for (const name of ["Dashboard", "Interventi", "Clienti"]) {
                 expect(screen.getByRole("link", { name })).toBeInTheDocument();
             }
 

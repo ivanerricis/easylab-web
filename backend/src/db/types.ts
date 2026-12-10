@@ -10,14 +10,10 @@ import {
     IssueTable,
     providerTable,
     purchaseItemTable,
-    reportTable,
     sessionTable,
     technicianTable,
     userTable,
 } from "./schema";
-
-export type NewReport = InferInsertModel<typeof reportTable>;
-export type UpdateReport = Partial<Omit<NewReport, "id">>;
 
 export type NewCustomer = InferInsertModel<typeof customerTable>;
 export type UpdateCustomer = Partial<Omit<NewCustomer, "id">>;

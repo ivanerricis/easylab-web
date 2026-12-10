@@ -34,6 +34,8 @@ type InterventionsTableProps = {
      */
     searchText?: string;
     hasActiveFilters?: boolean;
+    /** La chiave delle preferenze della tabella: la vista laboratorio ha la sua. */
+    tableKey?: string;
 };
 
 // Sfondo e testo li decide index.css in base a data-status-color e all'intensità scelta
@@ -57,10 +59,11 @@ const InterventionsTable = ({
     onColumnMove,
     searchText,
     hasActiveFilters,
+    tableKey = "interventions",
 }: InterventionsTableProps) => {
     return (
         <EntityTable
-            tableKey="interventions"
+            tableKey={tableKey}
             columns={columns}
             rows={rows}
             getRowKey={(row) => row.id}

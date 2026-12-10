@@ -45,32 +45,23 @@ const findPgError = (error: unknown): PgError => {
 // Kept as an explicit map (rather than parsed from the name) so wording stays
 // natural in Italian and independent of Postgres' own error text/locale.
 const FK_MESSAGES: Record<string, { onDeleteParent: string; onInvalidReference: string }> = {
-    report_device_id_device_id_fk: {
-        onDeleteParent: "Impossibile eliminare il dispositivo: è ancora associato a uno o più report.",
+    // Dispositivo, difetto e tecnico esterno sono i campi del laboratorio (interventi `lab`, 0066).
+    intervention_device_id_device_id_fk: {
+        onDeleteParent: "Impossibile eliminare il dispositivo: è ancora associato a uno o più laboratori.",
         onInvalidReference: "Il dispositivo selezionato non esiste.",
     },
-    report_issue_id_issue_id_fk: {
-        onDeleteParent: "Impossibile eliminare il guasto: è ancora associato a uno o più report.",
+    intervention_issue_id_issue_id_fk: {
+        onDeleteParent: "Impossibile eliminare il guasto: è ancora associato a uno o più laboratori.",
         onInvalidReference: "Il guasto selezionato non esiste.",
+    },
+    intervention_technician_id_technician_id_fk: {
+        onDeleteParent: "Impossibile eliminare il tecnico: è ancora assegnato a uno o più laboratori.",
+        onInvalidReference: "Il tecnico selezionato non esiste.",
     },
     // SET NULL verso `collaborator`: non respinge mai un'eliminazione, resta il collaboratore inesistente.
     user_collaborator_id_collaborator_id_fk: {
         onDeleteParent: "Impossibile eliminare il collaboratore: è collegato a un utente.",
         onInvalidReference: "Il collaboratore selezionato non esiste.",
-    },
-    report_collaborator_id_collaborator_id_fk: {
-        onDeleteParent: "Impossibile eliminare il collaboratore: è ancora associato a uno o più report.",
-        onInvalidReference: "Il collaboratore selezionato non esiste.",
-    },
-    report_customer_id_customer_id_fk: {
-        onDeleteParent: "Impossibile eliminare il cliente: è ancora associato a uno o più report.",
-        onInvalidReference: "Il cliente selezionato non esiste.",
-    },
-    // Nessuna voce per `report_technician_report_id_report_id_fk`: dalla migration 0032 è in
-    // cascata, e il tecnico si scrive nella stessa transazione del suo report.
-    report_technician_technician_id_technician_id_fk: {
-        onDeleteParent: "Impossibile eliminare il tecnico: è ancora assegnato a uno o più report.",
-        onInvalidReference: "Il tecnico selezionato non esiste.",
     },
     intervention_customer_id_customer_id_fk: {
         onDeleteParent: "Impossibile eliminare il cliente: è ancora associato a uno o più interventi.",
@@ -153,22 +144,15 @@ const UNIQUE_MESSAGES: Record<string, string> = {
 const GENERIC_UNIQUE_MESSAGE = "Esiste già un elemento con questi dati.";
 const GENERIC_NOT_NULL_MESSAGE = "Campo obbligatorio mancante";
 
-// Come `UNIQUE_MESSAGES`: due regole di dominio del report (vedi migration
-// 0035_report_domain_checks) prima erano scritte due volte ciascuna, una volta nello schema/rotta
-// di creazione e una volta a mano sulla PUT, con parole non sempre identiche. Ora le applica un
-// solo CHECK di riga, a qualunque scrittura, e questa mappa traduce la violazione nello stesso
+// Come `UNIQUE_MESSAGES`: le regole di dominio erano scritte due volte ciascuna, una volta nello
+// schema/rotta di creazione e una volta a mano sulla PUT, con parole non sempre identiche. Ora le
+// applica un solo CHECK di riga, a qualunque scrittura, e questa mappa traduce la violazione nel
 // messaggio italiano che le rotte davano prima.
 const CHECK_MESSAGES: Record<string, string> = {
     customer_kind_check: "Tipo di cliente non valido",
     customer_first_name_check: "Il nome è obbligatorio per i clienti privati",
     customer_company_name_check:
         "Il nome dell'azienda è obbligatorio per le aziende (e va lasciato vuoto per i privati)",
-    report_paid_price_check: "Se il pagamento è in contanti o con carta, il prezzo deve essere maggiore di 0",
-    report_closed_collaborator_check: "Per chiudere un report è necessario indicare un collaboratore",
-    report_settlement_check: "Stato di chiusura del report non valido",
-    report_settlement_payment_check: "Il pagamento non è coerente con lo stato del report",
-    report_not_due_price_check: "Un report non dovuto non ha un prezzo",
-    report_invoice_fields_check: "Numero e data della fattura si indicano solo per un report fatturato",
     intervention_type_check: "Tipo di intervento non valido",
     intervention_status_check: "Stato dell'intervento non valido",
     intervention_settlement_check: "Stato di chiusura dell'intervento non valido",
@@ -186,10 +170,18 @@ const CHECK_MESSAGES: Record<string, string> = {
     customer_device_type_check: "Tipo di dispositivo non valido",
     purchase_item_quantity_check: "La quantità deve essere almeno 1",
     purchase_item_material_check: "Il materiale non può essere vuoto",
+    intervention_collaborator_check: "Per chiudere un intervento è necessario indicare un collaboratore",
+    intervention_lab_device_issue_check:
+        "Il dispositivo e il difetto si indicano solo per un laboratorio, e lì sono obbligatori",
+    intervention_lab_only_fields_check:
+        "Password, caricatore, backup, avvisato, ritirato e tecnico esterno si indicano solo per un laboratorio",
+    intervention_lab_times_check: "Il laboratorio non ha orari",
+    intervention_technician_price_check: "Il compenso del tecnico va indicato insieme al tecnico",
+    intervention_prices_check: "I prezzi non possono essere negativi",
     intervention_device_contract_check: "Il dispositivo si può indicare solo per un intervento con contratto",
     cash_movement_kind_check: "Tipo di movimento di cassa non valido",
     cash_movement_amount_check: "L'importo deve essere maggiore di zero",
-    cash_movement_reference_check: "Il movimento di cassa non è coerente con il report o l'intervento collegato",
+    cash_movement_reference_check: "Il movimento di cassa non è coerente con l'intervento collegato",
     cash_movement_reason_check: "La motivazione è obbligatoria per aggiunte e prelievi",
 };
 

@@ -1,33 +1,29 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "../index";
-import { cashMovementTable, interventionTable, reportTable } from "../schema";
+import { cashMovementTable, interventionTable } from "../schema";
 import {
-    assignTechnician,
     insertCollaborator,
     insertCustomer,
     insertIntervention,
-    insertReport,
+    insertLabIntervention,
     insertTechnician,
     insertUser,
 } from "../../test/db/fixtures";
 import {
     createManualCashMovement,
     deleteManualCashMovement,
-    extractReportRefs,
-    findMissingReportIds,
+    extractInterventionRefs,
+    findMissingInterventionIds,
     getCashSummary,
     listCashMovements,
     updateManualCashMovement,
 } from "./cashMovement";
 import { createIntervention, deleteInterventionById, updateInterventionById } from "./intervention";
-import { createReport, deleteReportById, updateReportById } from "./report";
 
 const timeZone = "Europe/Rome";
 
 const cashRows = () => db.select().from(cashMovementTable).orderBy(cashMovementTable.id);
-const cashRowOfReport = async (reportId: number) =>
-    (await db.select().from(cashMovementTable).where(eq(cashMovementTable.reportId, reportId)))[0];
 const cashRowOfIntervention = async (interventionId: number) =>
     (await db.select().from(cashMovementTable).where(eq(cashMovementTable.interventionId, interventionId)))[0];
 
@@ -57,12 +53,14 @@ const withdrawal = (amountCents: number, occurredAt?: string, reason = "Spesa") 
         null
     );
 
-/** Un report aperto già pronto a chiudersi: il collaboratore serve alla chiusura. */
-const openReport = async (values: Partial<typeof reportTable.$inferInsert> = {}) => {
+/** Un laboratorio aperto già pronto a chiudersi: il collaboratore serve alla chiusura. */
+const openLab = async (values: Partial<typeof interventionTable.$inferInsert> = {}) => {
     const collaborator = await insertCollaborator();
 
-    return insertReport({ collaboratorId: collaborator.id, ...values });
+    return insertLabIntervention({ collaboratorId: collaborator.id, ...values });
 };
+
+const paidCashLab = { status: "completed", settlement: "paid", paymentMethod: "cash", price: 50 } as const;
 
 describe("cash_movement: vincoli", () => {
     it("rifiuta un importo nullo o negativo", async () => {
@@ -82,110 +80,115 @@ describe("cash_movement: vincoli", () => {
     });
 
     it("rifiuta un riferimento che non corrisponde al tipo", async () => {
-        const report = await insertReport();
+        const intervention = await insertIntervention();
 
-        expect(await violation(() => db.insert(cashMovementTable).values({ kind: "report", amountCents: 100 }))).toBe(
-            "cash_movement_reference_check"
-        );
+        expect(
+            await violation(() => db.insert(cashMovementTable).values({ kind: "intervention", amountCents: 100 }))
+        ).toBe("cash_movement_reference_check");
         expect(
             await violation(() =>
-                db
-                    .insert(cashMovementTable)
-                    .values({ kind: "deposit", amountCents: 100, reason: "Prova", reportId: report.id })
+                db.insert(cashMovementTable).values({
+                    kind: "deposit",
+                    amountCents: 100,
+                    reason: "Prova",
+                    interventionId: intervention.id,
+                })
             )
         ).toBe("cash_movement_reference_check");
     });
 
-    it("un report sta in cassa una volta sola", async () => {
-        const report = await insertReport();
+    it("il tipo «report» non esiste più (0066)", async () => {
+        expect(
+            await violation(() =>
+                db.insert(cashMovementTable).values({ kind: "report" as never, amountCents: 100, reason: "x" })
+            )
+        ).toBe("cash_movement_kind_check");
+    });
+
+    it("un intervento sta in cassa una volta sola", async () => {
+        const intervention = await insertIntervention();
         const insert = () =>
-            db.insert(cashMovementTable).values({ kind: "report", amountCents: 100, reportId: report.id });
+            db
+                .insert(cashMovementTable)
+                .values({ kind: "intervention", amountCents: 100, interventionId: intervention.id });
         await insert();
 
-        expect(await violation(insert)).toBe("cash_movement_report_id_unique");
+        expect(await violation(insert)).toBe("cash_movement_intervention_id_unique");
     });
 });
 
-describe("cassa e report", () => {
-    it("un report creato già chiuso e pagato in contanti entra in cassa a nome di chi l'ha creato", async () => {
-        const base = await openReport();
+describe("cassa e laboratorio", () => {
+    it("un laboratorio creato già chiuso e pagato in contanti entra in cassa a nome di chi l'ha creato", async () => {
+        const base = await openLab();
         const user = await insertUser();
 
-        const [created] = await createReport(
+        const [created] = await createIntervention(
             {
+                type: "lab",
+                interventionDate: "2026-01-01",
                 customerId: base.customerId,
                 deviceId: base.deviceId,
                 issueId: base.issueId,
                 collaboratorId: base.collaboratorId,
-                settlement: "paid",
-                paymentMethod: "cash",
-                price: 50,
+                ...paidCashLab,
             },
-            undefined,
             user.id
         );
 
-        const row = await cashRowOfReport(created.id);
-
-        expect(row).toMatchObject({ kind: "report", amountCents: 5000, createdByUserId: user.id, reason: null });
+        expect(await cashRowOfIntervention(created.id)).toMatchObject({
+            kind: "intervention",
+            amountCents: 5000,
+            createdByUserId: user.id,
+            reason: null,
+        });
     });
 
     it("chiudere in contanti crea la riga, con la data di adesso e l'utente che lo fa", async () => {
-        const report = await openReport();
+        const lab = await openLab();
         const user = await insertUser();
         const before = Date.now();
 
-        await updateReportById(report.id, { settlement: "paid", paymentMethod: "cash", price: 50 }, undefined, user.id);
+        await updateInterventionById(lab.id, paidCashLab, user.id);
 
-        const row = await cashRowOfReport(report.id);
+        const row = await cashRowOfIntervention(lab.id);
 
-        expect(row).toMatchObject({ kind: "report", amountCents: 5000, createdByUserId: user.id });
+        expect(row).toMatchObject({ kind: "intervention", amountCents: 5000, createdByUserId: user.id });
         expect(row.occurredAt.getTime()).toBeGreaterThanOrEqual(before - 2000);
     });
 
-    it("un report ancora aperto, pagato con la carta o da fatturare (anche con i contanti), non entra in cassa", async () => {
-        await openReport();
-        const toCard = await openReport();
-        const toInvoice = await openReport();
+    it("un laboratorio aperto con un prezzo, pagato con la carta o da fatturare (anche con i contanti), non entra in cassa", async () => {
+        await openLab({ price: 30 });
+        const toCard = await openLab();
+        const toInvoice = await openLab();
 
-        await updateReportById(toCard.id, { settlement: "paid", paymentMethod: "card", price: 50 }, undefined, null);
-        await updateReportById(
+        await updateInterventionById(toCard.id, { ...paidCashLab, paymentMethod: "card" }, null);
+        await updateInterventionById(
             toInvoice.id,
-            { settlement: "to_invoice", paymentMethod: "cash", price: 50 },
-            undefined,
+            { status: "completed", settlement: "to_invoice", paymentMethod: "cash", price: 50 },
             null
         );
 
         expect(await cashRows()).toEqual([]);
     });
 
-    it("riaprire il report toglie la riga", async () => {
-        const report = await openReport();
-        await updateReportById(report.id, { settlement: "paid", paymentMethod: "cash", price: 50 });
+    it("riaprire il laboratorio toglie la riga", async () => {
+        const lab = await openLab();
+        await updateInterventionById(lab.id, paidCashLab);
 
-        await updateReportById(report.id, { settlement: null, paymentMethod: "non_paid", price: 0 });
-
-        expect(await cashRows()).toEqual([]);
-    });
-
-    it("passare alla carta toglie la riga", async () => {
-        const report = await openReport();
-        await updateReportById(report.id, { settlement: "paid", paymentMethod: "cash", price: 50 });
-
-        await updateReportById(report.id, { paymentMethod: "card" });
+        await updateInterventionById(lab.id, { status: "scheduled", settlement: null, paymentMethod: "non_paid" });
 
         expect(await cashRows()).toEqual([]);
     });
 
     it("cambiare il prezzo aggiorna l'importo e lascia la data com'era", async () => {
-        const report = await openReport();
-        await updateReportById(report.id, { settlement: "paid", paymentMethod: "cash", price: 50 });
+        const lab = await openLab();
+        await updateInterventionById(lab.id, paidCashLab);
         const oldDate = new Date("2026-01-05T10:00:00Z");
         await db.update(cashMovementTable).set({ occurredAt: oldDate });
 
-        await updateReportById(report.id, { price: 70 });
+        await updateInterventionById(lab.id, { price: 70 });
 
-        const row = await cashRowOfReport(report.id);
+        const row = await cashRowOfIntervention(lab.id);
 
         expect(row.amountCents).toBe(7000);
         expect(row.occurredAt).toEqual(oldDate);
@@ -193,44 +196,37 @@ describe("cassa e report", () => {
     });
 
     it("l'importo comprende il compenso del tecnico esterno, anche se cambia dopo", async () => {
-        const report = await openReport();
+        const lab = await openLab();
         const technician = await insertTechnician();
 
-        await updateReportById(
-            report.id,
-            { settlement: "paid", paymentMethod: "cash", price: 50 },
-            { technicianId: technician.id, price: 30 }
-        );
-        expect((await cashRowOfReport(report.id)).amountCents).toBe(8000);
+        await updateInterventionById(lab.id, { ...paidCashLab, technicianId: technician.id, technicianPrice: 30 });
+        expect((await cashRowOfIntervention(lab.id)).amountCents).toBe(8000);
 
-        await updateReportById(report.id, {}, { technicianId: technician.id, price: 45 });
-        expect((await cashRowOfReport(report.id)).amountCents).toBe(9500);
+        await updateInterventionById(lab.id, { technicianPrice: 45 });
+        expect((await cashRowOfIntervention(lab.id)).amountCents).toBe(9500);
 
-        await updateReportById(report.id, {}, { technicianId: null, price: 0 });
-        expect((await cashRowOfReport(report.id)).amountCents).toBe(5000);
+        await updateInterventionById(lab.id, { technicianId: null, technicianPrice: null });
+        expect((await cashRowOfIntervention(lab.id)).amountCents).toBe(5000);
     });
 
-    it("ritoccare un report chiuso in contanti prima della cassa non lo porta in cassa", async () => {
-        const collaborator = await insertCollaborator();
-        const legacy = await insertReport({
-            collaboratorId: collaborator.id,
-            settlement: "paid",
-            paymentMethod: "cash",
-            price: 40,
+    it("ritoccare un laboratorio chiuso in contanti prima della cassa non lo porta in cassa", async () => {
+        const legacy = await openLab({
+            ...paidCashLab,
+            technicianId: (await insertTechnician()).id,
+            technicianPrice: 10,
         });
-        await assignTechnician(legacy.id, (await insertTechnician()).id, 10);
 
-        await updateReportById(legacy.id, { note: "Ritoccato", price: 45 }, { technicianId: null, price: 0 });
+        await updateInterventionById(legacy.id, { note: "Ritoccato", price: 45 }, null);
 
         expect(await cashRows()).toEqual([]);
     });
 
-    it("eliminare il report porta via la riga (CASCADE)", async () => {
-        const report = await openReport();
-        await updateReportById(report.id, { settlement: "paid", paymentMethod: "cash", price: 50 });
+    it("eliminare il laboratorio porta via la riga (CASCADE)", async () => {
+        const lab = await openLab();
+        await updateInterventionById(lab.id, paidCashLab);
         expect(await cashRows()).toHaveLength(1);
 
-        await deleteReportById(report.id);
+        await deleteInterventionById(lab.id);
 
         expect(await cashRows()).toEqual([]);
     });
@@ -384,8 +380,8 @@ describe("lista con saldo progressivo", () => {
 
     it("cerca per motivazione, cliente e numero", async () => {
         const customer = await insertCustomer({ firstName: "Marcello", lastName: "Verdi" });
-        const report = await openReport({ customerId: customer.id });
-        await updateReportById(report.id, { settlement: "paid", paymentMethod: "cash", price: 60 }, undefined, null);
+        const report = await openLab({ customerId: customer.id });
+        await updateInterventionById(report.id, { ...paidCashLab, price: 60 }, null);
         await deposit(5000, undefined, "Fondo per il resto");
 
         const byReason = await list({ search: "resto" });
@@ -394,24 +390,23 @@ describe("lista con saldo progressivo", () => {
         const byReportNumber = await list({ search: String(report.id) });
 
         expect(byReason.map((item) => item.kind)).toEqual(["deposit"]);
-        expect(byCustomer.map((item) => item.kind)).toEqual(["report"]);
-        expect(byWords.map((item) => item.kind)).toEqual(["report"]);
-        expect(byReportNumber.map((item) => item.kind)).toContain("report");
+        expect(byCustomer.map((item) => item.kind)).toEqual(["intervention"]);
+        expect(byWords.map((item) => item.kind)).toEqual(["intervention"]);
+        expect(byReportNumber.map((item) => item.kind)).toContain("intervention");
     });
 
-    it("il movimento di un report porta cliente, descrizione e chi l'ha registrato", async () => {
+    it("il movimento di un laboratorio porta cliente, dispositivo e problema, e chi l'ha registrato", async () => {
         const customer = await insertCustomer({ firstName: "Anna", lastName: "Neri" });
         const user = await insertUser({ username: "Ivan" });
-        const report = await openReport({ customerId: customer.id, issueDescription: "Non si accende" });
-        await updateReportById(report.id, { settlement: "paid", paymentMethod: "cash", price: 60 }, undefined, user.id);
+        const report = await openLab({ customerId: customer.id, problem: "Non si accende" });
+        await updateInterventionById(report.id, { ...paidCashLab, price: 60 }, user.id);
 
         const [item] = await list();
 
         expect(item).toMatchObject({
-            kind: "report",
+            kind: "intervention",
             amount: 60,
-            reportId: report.id,
-            interventionId: null,
+            interventionId: report.id,
             reason: null,
             customer: "Anna Neri",
             createdBy: "Ivan",
@@ -449,7 +444,6 @@ describe("riepilogo", () => {
             openingBalance: 100,
             closingBalance: 90.5,
             totals: {
-                report: { amount: 0, count: 0 },
                 intervention: { amount: 0, count: 0 },
                 deposit: { amount: 20.5, count: 1 },
                 withdrawal: { amount: 30, count: 1 },
@@ -525,20 +519,20 @@ describe("aggiunte e prelievi", () => {
     });
 
     it("le righe automatiche non si modificano né si eliminano: 409", async () => {
-        const report = await openReport();
-        await updateReportById(report.id, { settlement: "paid", paymentMethod: "cash", price: 50 });
+        const lab = await openLab();
+        await updateInterventionById(lab.id, paidCashLab);
         const intervention = await insertIntervention();
         await updateInterventionById(
             intervention.id,
             { status: "completed", settlement: "paid", paymentMethod: "cash", price: 20 },
             null
         );
-        const reportRow = await cashRowOfReport(report.id);
+        const labRow = await cashRowOfIntervention(lab.id);
         const interventionRow = await cashRowOfIntervention(intervention.id);
 
-        await expect(updateManualCashMovement(reportRow.id, { reason: "Prova" })).rejects.toMatchObject({
+        await expect(updateManualCashMovement(labRow.id, { reason: "Prova" })).rejects.toMatchObject({
             statusCode: 409,
-            message: "Questo movimento si modifica dal report",
+            message: "Questo movimento si modifica dall'intervento",
         });
         await expect(deleteManualCashMovement(interventionRow.id)).rejects.toMatchObject({
             statusCode: 409,
@@ -563,36 +557,38 @@ describe("aggiunte e prelievi", () => {
 
 describe("#numero nelle motivazioni", () => {
     it("riconosce più numeri, senza ripetizioni", () => {
-        expect(extractReportRefs("Report #12 e #7, ancora #12; non #abc né 5")).toEqual([12, 7]);
-        expect(extractReportRefs("niente")).toEqual([]);
+        expect(extractInterventionRefs("Intervento #12 e #7, ancora #12; non #abc né 5")).toEqual([12, 7]);
+        expect(extractInterventionRefs("niente")).toEqual([]);
     });
 
-    it("un report inesistente blocca il salvataggio, con il numero nel messaggio", async () => {
+    it("un intervento inesistente blocca il salvataggio, con il numero nel messaggio", async () => {
         await expect(deposit(1000, undefined, "Vedi #999")).rejects.toMatchObject({
             statusCode: 400,
-            message: "Il report #999 non esiste.",
+            message: "L'intervento #999 non esiste.",
         });
         await expect(deposit(1000, undefined, "Vedi #5 e #6")).rejects.toMatchObject({
-            message: "I report #5, #6 non esistono.",
+            message: "Gli interventi #5, #6 non esistono.",
         });
         expect(await cashRows()).toEqual([]);
     });
 
-    it("un report esistente passa, in creazione e in modifica", async () => {
-        const report = await insertReport();
+    it("un intervento esistente (anche un laboratorio) passa, in creazione e in modifica", async () => {
+        const lab = await insertLabIntervention();
 
-        const [added] = await deposit(1000, undefined, `Acconto del report #${report.id}`);
+        const [added] = await deposit(1000, undefined, `Acconto dell'intervento #${lab.id}`);
 
         await expect(updateManualCashMovement(added.id, { reason: "Vedi #999" })).rejects.toMatchObject({
             statusCode: 400,
         });
-        await expect(updateManualCashMovement(added.id, { reason: `Saldo di #${report.id}` })).resolves.toHaveLength(1);
+        await expect(updateManualCashMovement(added.id, { reason: `Saldo di #${lab.id}` })).resolves.toHaveLength(1);
     });
 
-    it("findMissingReportIds dice quali non esistono, anche oltre l'intero a 32 bit", async () => {
-        const report = await insertReport();
+    it("findMissingInterventionIds dice quali non esistono, anche oltre l'intero a 32 bit", async () => {
+        const intervention = await insertIntervention();
 
-        expect(await findMissingReportIds([report.id, 4242, 99_999_999_999])).toEqual([4242, 99_999_999_999]);
-        expect(await findMissingReportIds([])).toEqual([]);
+        expect(await findMissingInterventionIds([intervention.id, 4242, 99_999_999_999])).toEqual([
+            4242, 99_999_999_999,
+        ]);
+        expect(await findMissingInterventionIds([])).toEqual([]);
     });
 });

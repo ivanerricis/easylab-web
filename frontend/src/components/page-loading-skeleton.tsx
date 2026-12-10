@@ -13,7 +13,7 @@ import SettingsPageSkeleton from "@/pages/settings/settings-skeleton";
 type ListSkeletonKind = "full" | "filtered" | "simple";
 
 const listSkeletonKindForPath = (pathname: string): ListSkeletonKind => {
-    if (/^\/(reports|interventions)$/.test(pathname)) {
+    if (/^\/interventions$/.test(pathname)) {
         return "full";
     }
 
@@ -41,7 +41,7 @@ const ListPageSkeleton = ({ kind = "filtered" }: { kind?: ListSkeletonKind }) =>
                 </>
             ) : null}
             {kind === "filtered" ? <Skeleton className="h-9 w-40 max-sm:hidden" /> : null}
-            {/* Sul telefono report e interventi hanno il pulsante «Filtri» accanto alla ricerca. */}
+            {/* Sul telefono gli interventi hanno il pulsante «Filtri» accanto alla ricerca. */}
             {kind === "full" ? <Skeleton className="h-9 w-20 sm:hidden" /> : null}
         </div>
         {kind === "full" ? (
@@ -103,7 +103,7 @@ const PageLoadingSkeleton = ({ pathname }: { pathname: string }) => {
         return <SettingsPageSkeleton />;
     }
 
-    if (/^\/(reports|interventions|clients|collaborators|technicians|contracts|providers)\/[^/]+/.test(pathname)) {
+    if (/^\/(interventions|clients|collaborators|technicians|contracts|providers)\/[^/]+/.test(pathname)) {
         return <DetailPageSkeleton variant={detailSkeletonVariantForPath(pathname)} label="Caricamento della pagina" />;
     }
 

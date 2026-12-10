@@ -11,6 +11,8 @@ import {
     type InterventionState,
     type SettlementFieldErrors,
 } from "@/lib/interventionStates";
+import { invalidEuroAmountMessage, parseEuroAmount } from "@/lib/euroAmount";
+import { isCatchAllIssue } from "@/lib/issues";
 import { isAssistanceInterventionType, type InterventionField } from "@/lib/interventions";
 import type { InterventionSettlement, InterventionType, PaymentMethod } from "@/types/dtos";
 
@@ -46,10 +48,42 @@ export type InterventionFormState = {
     interventionDate: string;
     startTime: string;
     endTime: string;
+    // --- Il laboratorio (tipo `lab`): restano nel modulo anche cambiando tipo, ma si mandano solo con `lab`. ---
+    /** Il dispositivo del catalogo, come testo (è quello che si scrive nel campo) e id (come testo; vuoto = nessuno). */
+    device: string;
+    deviceId: string;
+    /** Il difetto del catalogo, come `device`. */
+    issue: string;
+    issueId: string;
+    password: string;
+    /**
+     * Alimentatore e backup dati partono a `null` in creazione: nessuna risposta preselezionata, perché un
+     * «No» già messo passerebbe per una scelta fatta (come nel vecchio nuovo report). In modifica arrivano dal server.
+     */
+    charger: boolean | null;
+    dataBackup: boolean | null;
+    alerted: boolean;
+    pickedUp: boolean;
+    /** Il tecnico esterno (id come testo, vuoto = nessuno) e il suo prezzo (testo; vuoto = nessun prezzo). */
+    technicianId: string;
+    technicianPrice: string;
 };
 
+/** I campi che solo il laboratorio ha e che possono mostrare un errore. */
+export type InterventionLabField = "deviceId" | "issueId" | "charger" | "dataBackup" | "technicianPrice";
+
 export type InterventionFieldErrors = SettlementFieldErrors &
-    Partial<Record<"collaboratorId" | InterventionField, string>>;
+    Partial<Record<"collaboratorId" | InterventionField | InterventionLabField, string>>;
+
+/** Un intervento in laboratorio non ha orari: inizio e fine non esistono (il server li rifiuta). */
+export const isLabIntervention = (type: InterventionType) => type === "lab";
+
+/**
+ * Il collaboratore è facoltativo finché il laboratorio è aperto (si accetta prima di sapere chi ci lavora)
+ * e obbligatorio dalla chiusura; per gli altri tipi lo è sempre.
+ */
+export const isCollaboratorRequired = (values: Pick<InterventionFormState, "type" | "state">) =>
+    !isLabIntervention(values.type) || isInterventionClosed(values.state);
 
 export const emptyInterventionFormState = (interventionDate: string): InterventionFormState => ({
     type: "material_delivery",
@@ -67,6 +101,17 @@ export const emptyInterventionFormState = (interventionDate: string): Interventi
     interventionDate,
     startTime: "",
     endTime: "",
+    device: "",
+    deviceId: "",
+    issue: "",
+    issueId: "",
+    password: "",
+    charger: null,
+    dataBackup: null,
+    alerted: false,
+    pickedUp: false,
+    technicianId: "",
+    technicianPrice: "",
 });
 
 /** L'ordine in cui i campi stanno nel dialogo: decide su quale si posa il focus. */
@@ -75,8 +120,13 @@ export const interventionFieldOrder = [
     "interventionDate",
     "startTime",
     "endTime",
+    "deviceId",
+    "issueId",
     "problem",
     "description",
+    "charger",
+    "dataBackup",
+    "technicianPrice",
     "paymentMethod",
     "price",
     "invoiceNumber",
@@ -97,12 +147,23 @@ type SavedIntervention = {
     paymentMethod: PaymentMethod;
     invoiceNumber: string | null;
     invoiceDate: string | null;
-    collaboratorId: number;
+    collaboratorId: number | null;
     contractId: number | null;
     customerDeviceId: number | null;
     interventionDate: string;
     startTime: string | null;
     endTime: string | null;
+    deviceId: number | null;
+    device: string | null;
+    issueId: number | null;
+    issue: string | null;
+    password: string | null;
+    charger: boolean;
+    dataBackup: boolean;
+    alerted: boolean;
+    pickedUp: boolean;
+    technicianId: number | null;
+    technicianPrice: number | null;
 };
 
 /** Il modulo di un intervento salvato, come si apre in modifica. */
@@ -116,12 +177,23 @@ export const interventionToFormState = (intervention: SavedIntervention): Interv
     paymentMethod: intervention.paymentMethod,
     invoiceNumber: intervention.invoiceNumber ?? "",
     invoiceDate: intervention.invoiceDate ?? "",
-    collaboratorId: String(intervention.collaboratorId),
+    collaboratorId: intervention.collaboratorId != null ? String(intervention.collaboratorId) : "",
     contractId: intervention.contractId != null ? String(intervention.contractId) : "",
     customerDeviceId: intervention.customerDeviceId != null ? String(intervention.customerDeviceId) : "",
     interventionDate: intervention.interventionDate,
     startTime: intervention.startTime?.slice(0, 5) ?? "",
     endTime: intervention.endTime?.slice(0, 5) ?? "",
+    device: intervention.device ?? "",
+    deviceId: intervention.deviceId != null ? String(intervention.deviceId) : "",
+    issue: intervention.issue ?? "",
+    issueId: intervention.issueId != null ? String(intervention.issueId) : "",
+    password: intervention.password ?? "",
+    charger: intervention.charger,
+    dataBackup: intervention.dataBackup,
+    alerted: intervention.alerted,
+    pickedUp: intervention.pickedUp,
+    technicianId: intervention.technicianId != null ? String(intervention.technicianId) : "",
+    technicianPrice: intervention.technicianPrice != null ? String(intervention.technicianPrice) : "",
 });
 
 /**
@@ -178,6 +250,13 @@ const getInterventionValidationError = (values: InterventionFormState): Interven
     const closed = isInterventionClosed(values.state);
     const isAssistance = isAssistanceInterventionType(values.type);
 
+    // Il laboratorio ha le sue regole (`getLabValidationErrors`): niente orari, il problema solo con «Altro».
+    if (isLabIntervention(values.type)) {
+        return values.interventionDate.trim() === ""
+            ? { field: "interventionDate", message: "Seleziona la data dell'intervento" }
+            : null;
+    }
+
     if (closed && values.description.trim() === "") {
         return {
             field: "description",
@@ -227,17 +306,81 @@ export const validateInterventionForm = (values: InterventionFormState): Interve
     const errors: InterventionFieldErrors = {};
     const collaboratorId = Number(values.collaboratorId);
 
-    if (values.collaboratorId === "" || !Number.isInteger(collaboratorId) || collaboratorId <= 0) {
+    if (
+        isCollaboratorRequired(values) &&
+        (values.collaboratorId === "" || !Number.isInteger(collaboratorId) || collaboratorId <= 0)
+    ) {
         errors.collaboratorId = "Seleziona un collaboratore";
     }
 
-    // Come il server (`validateInterventionRow`): le regole dello stato sono comuni a interventi e report.
+    // Come il server (`validateInterventionRow`): le regole dello stato sono le stesse per ogni tipo di intervento.
     Object.assign(errors, validateSettlementFields(values));
 
     const validationError = getInterventionValidationError(values);
 
     if (validationError) {
         errors[validationError.field] = validationError.message;
+    }
+
+    if (isLabIntervention(values.type)) {
+        Object.assign(errors, getLabValidationErrors(values));
+    }
+
+    return errors;
+};
+
+/**
+ * Gli errori dei campi del laboratorio (come il server, `validateInterventionRow`): dispositivo e difetto
+ * del catalogo, il problema scritto a mano solo con «Altro», le due risposte Sì/No dell'accettazione, i
+ * prezzi (quello dell'intervento resta in ogni stato tranne «Non dovuto», quello del tecnico solo se leggibile).
+ */
+const getLabValidationErrors = (values: InterventionFormState): InterventionFieldErrors => {
+    const errors: InterventionFieldErrors = {};
+
+    if (values.device.trim() === "") {
+        errors.deviceId = "Seleziona un dispositivo";
+    } else if (values.deviceId === "") {
+        errors.deviceId = "Seleziona un dispositivo esistente, oppure creane uno nuovo con il pulsante +";
+    }
+
+    if (values.issue.trim() === "") {
+        errors.issueId = "Seleziona un difetto";
+    } else if (values.issueId === "") {
+        errors.issueId = "Seleziona un difetto esistente, oppure creane uno nuovo con il pulsante +";
+    }
+
+    if (isCatchAllIssue(values.issue) && values.problem.trim() === "") {
+        errors.problem = 'Con il difetto "Altro" va descritto il problema';
+    }
+
+    if (values.charger === null) {
+        errors.charger = "Seleziona se l'alimentatore è presente";
+    }
+
+    if (values.dataBackup === null) {
+        errors.dataBackup = "Seleziona se deve essere effettuato il backup dati";
+    }
+
+    // Il prezzo si scrive in ogni stato tranne Non dovuto: anche quando è facoltativo un testo illeggibile
+    // non deve sparire in silenzio.
+    if (values.state !== "not_due" && errors.price == null) {
+        const price = parseEuroAmount(values.price);
+
+        if (price != null && !Number.isFinite(price)) {
+            errors.price = invalidEuroAmountMessage;
+        } else if (price != null && price < 0) {
+            errors.price = "Il prezzo non può essere negativo";
+        }
+    }
+
+    if (values.technicianId !== "") {
+        const technicianPrice = parseEuroAmount(values.technicianPrice);
+
+        if (technicianPrice != null && !Number.isFinite(technicianPrice)) {
+            errors.technicianPrice = invalidEuroAmountMessage;
+        } else if (technicianPrice != null && technicianPrice < 0) {
+            errors.technicianPrice = "Il prezzo del tecnico deve essere maggiore o uguale a zero";
+        }
     }
 
     return errors;
@@ -248,20 +391,30 @@ export const validateInterventionForm = (values: InterventionFormState): Interve
  * esistono solo per gli interventi in sede o da remoto.
  */
 export const toInterventionSubmitFields = (values: InterventionFormState) => {
-    const isAssistance = isAssistanceInterventionType(values.type);
-    const contractId = isAssistance && values.contractId !== "" ? Number(values.contractId) : null;
+    const isLab = isLabIntervention(values.type);
+    // Il laboratorio non ha orari; il problema scritto a mano solo con il difetto «Altro».
+    const isAssistance = isAssistanceInterventionType(values.type) && !isLab;
+    // Il contratto vale per ogni tipo che consuma ore, il laboratorio compreso (pacchetti «Pronti Via»).
+    const contractId =
+        isAssistanceInterventionType(values.type) && values.contractId !== "" ? Number(values.contractId) : null;
     // «Completato (contratto)» senza contratto non esiste (il server risponde 400): succede solo se il
     // contratto è stato tolto da fuori dal modulo, e allora l'intervento torna aperto.
     const state = values.state === "contract" && contractId == null ? "open" : values.state;
 
+    const settlementFields = toSettlementSubmitFields({ ...values, state });
+
     return {
         type: values.type,
         // Si manda solo ciò che lo stato prevede (vedi `toSettlementSubmitFields`).
-        ...toSettlementSubmitFields({ ...values, state }),
+        ...settlementFields,
+        // Il prezzo del laboratorio resta in ogni stato tranne «Non dovuto» (come quello dei vecchi report): vuoto = nessuno.
+        price: isLab ? (state === "not_due" ? null : parseEuroAmount(values.price)) : settlementFields.price,
         description: values.description.trim() || null,
-        problem: isAssistance ? values.problem.trim() : null,
+        problem: isAssistance || (isLab && isCatchAllIssue(values.issue)) ? values.problem.trim() : null,
         note: values.note.trim() || null,
-        collaboratorId: Number(values.collaboratorId),
+        // Facoltativo solo per il laboratorio aperto: `null` = nessun collaboratore.
+        collaboratorId: values.collaboratorId === "" ? null : Number(values.collaboratorId),
+        ...toLabSubmitFields(values),
         // La consegna di materiale non consuma mai ore: il contratto non le si applica.
         contractId,
         // Il dispositivo è uno di quelli del contratto: senza contratto non c'è.
@@ -273,13 +426,63 @@ export const toInterventionSubmitFields = (values: InterventionFormState) => {
 };
 
 /**
+ * I campi del laboratorio da consegnare a chi salva: il resto dei tipi li ha vuoti (il server li
+ * toglierebbe comunque, ma così il payload dice la stessa cosa del modulo salvato). Il prezzo del
+ * tecnico c'è solo con un tecnico.
+ */
+export const toLabSubmitFields = (values: InterventionFormState) => {
+    if (!isLabIntervention(values.type)) {
+        return {
+            deviceId: null,
+            issueId: null,
+            password: null,
+            dataBackup: false,
+            charger: false,
+            alerted: false,
+            pickedUp: false,
+            technicianId: null,
+            technicianPrice: null,
+        };
+    }
+
+    const technicianId = values.technicianId === "" ? null : Number(values.technicianId);
+
+    return {
+        deviceId: values.deviceId === "" ? null : Number(values.deviceId),
+        issueId: values.issueId === "" ? null : Number(values.issueId),
+        password: values.password.trim() || null,
+        dataBackup: values.dataBackup === true,
+        charger: values.charger === true,
+        alerted: values.alerted,
+        pickedUp: values.pickedUp,
+        technicianId,
+        technicianPrice: technicianId == null ? null : parseEuroAmount(values.technicianPrice),
+    };
+};
+
+/** I campi del laboratorio come li trasportano i dialoghi (`ReturnType` di `toLabSubmitFields`). */
+export type InterventionLabSubmitFields = ReturnType<typeof toLabSubmitFields>;
+
+/** I campi del laboratorio dei valori consegnati dai dialoghi, per il payload (uno per uno: vedi `toInterventionCreatePayload`). */
+const pickLabFields = (values: InterventionLabSubmitFields): InterventionLabSubmitFields => ({
+    deviceId: values.deviceId,
+    issueId: values.issueId,
+    password: values.password,
+    dataBackup: values.dataBackup,
+    charger: values.charger,
+    alerted: values.alerted,
+    pickedUp: values.pickedUp,
+    technicianId: values.technicianId,
+    technicianPrice: values.technicianPrice,
+});
+
+/**
  * I campi dell'intervento da mandare a `createIntervention`, una volta risolto il cliente.
  *
  * Stava in due copie — la pagina Interventi e la Dashboard, che crea anche dal calendario — e
  * quando è arrivata la nota libera nessuna delle due l'ha passata: il dialogo la raccoglieva e
- * il salvataggio la buttava via senza dirlo. È lo stesso difetto che `toReportUpdatePayload`
- * racconta per i report, e la stessa cura: nel payload i campi sono tutti facoltativi, quindi
- * dimenticarne uno non rompe la compilazione.
+ * il salvataggio la buttava via senza dirlo: nel payload i campi sono tutti facoltativi, quindi
+ * dimenticarne uno non rompe la compilazione. Vale anche per i campi del laboratorio (`pickLabFields`).
  */
 export const toInterventionCreatePayload = (
     values: CreateInterventionSubmitValues,
@@ -301,11 +504,12 @@ export const toInterventionCreatePayload = (
     interventionDate: values.interventionDate,
     startTime: values.startTime,
     endTime: values.endTime,
+    ...pickLabFields(values),
 });
 
 /**
  * Crea l'intervento dai valori del dialogo: risolve il cliente dal testo digitato (o dall'id già
- * scelto) e manda il payload. Come `submitNewReport`: la stessa sequenza stava copiata nella
+ * scelto) e manda il payload: la stessa sequenza stava copiata nella
  * pagina Interventi, nella scheda cliente e nella Dashboard. Il cliente si prende sempre dai
  * valori, anche dalla scheda cliente: lì il dialogo parte da quel cliente, ma lo si può cambiare.
  */
@@ -339,4 +543,5 @@ export const toInterventionUpdatePayload = (
     interventionDate: values.interventionDate,
     startTime: values.startTime,
     endTime: values.endTime,
+    ...pickLabFields(values),
 });

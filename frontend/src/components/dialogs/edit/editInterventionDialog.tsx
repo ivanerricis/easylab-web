@@ -4,6 +4,11 @@ import {
     InterventionDetailsSection,
     InterventionProgressSection,
 } from "@/components/dialogs/intervention-form-fields";
+import {
+    InterventionLabAcceptanceSection,
+    InterventionLabProgressTintedSection,
+    InterventionLabTechnicianSection,
+} from "@/components/dialogs/intervention-lab-fields";
 import FormField from "@/components/form-field";
 import FormSection from "@/components/dialogs/form-section";
 import { hasFormChanged, reportFieldErrors } from "@/lib/formField";
@@ -14,10 +19,12 @@ import {
     emptyInterventionFormState,
     interventionToFormState,
     interventionFieldOrder,
+    isLabIntervention,
     toInterventionSubmitFields,
     validateInterventionForm,
     type InterventionFieldErrors,
     type InterventionFormState,
+    type InterventionLabSubmitFields,
 } from "@/lib/interventionForm";
 import type { CollaboratorDto, InterventionSettlement, InterventionType, PaymentMethod } from "@/types/dtos";
 import { useInterventionDeviceChoice } from "@/hooks/useInterventionDeviceChoice";
@@ -42,7 +49,8 @@ export type EditInterventionSubmitValues = {
     /** Numero e data (YYYY-MM-DD) della fattura: solo con Fatturato. */
     invoiceNumber: string | null;
     invoiceDate: string | null;
-    collaboratorId: number;
+    /** `null` solo per un intervento in laboratorio aperto. */
+    collaboratorId: number | null;
     /**
      * Il contratto di assistenza. Assente se non è stato toccato: il PUT è parziale, e un vecchio
      * intervento il cui contratto è scaduto non va ricontrollato dal server a ogni altra modifica.
@@ -54,7 +62,7 @@ export type EditInterventionSubmitValues = {
     interventionDate: string | null;
     startTime: string | null;
     endTime: string | null;
-};
+} & InterventionLabSubmitFields;
 
 type EditInterventionDialogProps = {
     open: boolean;
@@ -256,7 +264,7 @@ const EditInterventionDialog = ({
                         // e un secondo `max-h` qui dentro lasciava due scroll uno nell'altro (e un
                         // corpo scorrevole di 160-240px oltre il contenuto, per i `<select>` nascosti
                         // di Radix che restavano alla posizione che avevano dentro il contenitore).
-                        // Da lg in su due colonne, come `EditReportDialog`: a sinistra i dati del
+                        // Da lg in su due colonne: a sinistra i dati del
                         // lavoro, a destra stato e pagamento; sotto lg si impilano.
                         // `gap-3` fra i riquadri: con `gap-4` il modulo superava lo schermo a 1440×900 con un contratto.
                         <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -297,9 +305,33 @@ const EditInterventionDialog = ({
                                     contractHint={contractHint}
                                     deviceChoices={deviceChoices}
                                 />
+
+                                {isLabIntervention(formValues.type) ? (
+                                    <>
+                                        <InterventionLabAcceptanceSection
+                                            values={formValues}
+                                            errors={errors}
+                                            onChange={handleChange}
+                                        />
+                                        <InterventionLabTechnicianSection
+                                            values={formValues}
+                                            errors={errors}
+                                            onChange={handleChange}
+                                        />
+                                    </>
+                                ) : null}
                             </div>
 
-                            <InterventionProgressSection values={formValues} errors={errors} onChange={handleChange} />
+                            <div className="grid gap-3">
+                                <InterventionProgressSection
+                                    values={formValues}
+                                    errors={errors}
+                                    onChange={handleChange}
+                                />
+                                {isLabIntervention(formValues.type) ? (
+                                    <InterventionLabProgressTintedSection values={formValues} onChange={handleChange} />
+                                ) : null}
+                            </div>
                         </div>
                     )}
                 </div>

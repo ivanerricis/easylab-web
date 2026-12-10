@@ -3,7 +3,7 @@ import { describeSubject } from "../middleware/auditContext";
 import {
     createManualCashMovement,
     deleteManualCashMovement,
-    findMissingReportIds,
+    findMissingInterventionIds,
     getCashMovementById,
     getCashSummary,
     listCashMovements,
@@ -65,7 +65,7 @@ const cashListQuerySchema = listQuerySchema.extend({
     ...printRangeQuerySchema.shape,
 });
 
-const reportRefsQuerySchema = z.object({
+const interventionRefsQuerySchema = z.object({
     ids: z
         .string()
         .regex(/^(\d+(,\d+)*)?$/, "Elenco di numeri non valido")
@@ -74,7 +74,6 @@ const reportRefsQuerySchema = z.object({
 });
 
 const kindLabels: Record<CashItem["kind"], string> = {
-    report: "Report",
     intervention: "Intervento",
     deposit: "Aggiunta",
     withdrawal: "Prelievo",
@@ -85,12 +84,7 @@ const toPrintRow = (item: CashItem, timeZone: string): CashPrintRow => {
     // "#12 Cliente – descrizione", senza trattini orfani quando manca una delle parti.
     const origin = (label: string) =>
         [[label, item.customer].filter(Boolean).join(" "), item.description].filter(Boolean).join(" – ");
-    const text =
-        item.kind === "report"
-            ? origin(`#${item.reportId}`)
-            : item.kind === "intervention"
-              ? origin(`Intervento #${item.interventionId}`)
-              : (item.reason ?? "");
+    const text = item.kind === "intervention" ? origin(`Intervento #${item.interventionId}`) : (item.reason ?? "");
 
     return {
         occurredAtLabel: formatDateTimeLabel(item.occurredAt, timeZone),
@@ -122,7 +116,7 @@ const cashRouter = createCrudRouter({
         update: (id, data) => updateManualCashMovement(id, data as Parameters<typeof updateManualCashMovement>[1]),
         remove: deleteManualCashMovement,
     },
-    // Prima di `/:id`: «summary», «report-refs» e «print» sono percorsi letterali.
+    // Prima di `/:id`: «summary», «intervention-refs» e «print» sono percorsi letterali.
     extraRoutes: (router) => {
         router.get("/summary", validate({ query: printRangeQuerySchema }), async (req, res) => {
             const { dateFrom, dateTo } = req.query as { dateFrom?: string; dateTo?: string };
@@ -130,11 +124,11 @@ const cashRouter = createCrudRouter({
             res.json(await getCashSummary({ dateFrom, dateTo, timeZone: await getAppTimeZone() }));
         });
 
-        // Il controllo dal vivo dei `#numero` nel dialogo: quali non sono un report.
-        router.get("/report-refs", validate({ query: reportRefsQuerySchema }), async (req, res) => {
+        // Il controllo dal vivo dei `#numero` nel dialogo: quali non sono un intervento.
+        router.get("/intervention-refs", validate({ query: interventionRefsQuerySchema }), async (req, res) => {
             const { ids } = req.query as unknown as { ids: number[] };
 
-            res.json({ missing: await findMissingReportIds(ids) });
+            res.json({ missing: await findMissingInterventionIds(ids) });
         });
 
         router.get("/print", validate({ query: printRangeQuerySchema }), async (req, res) => {

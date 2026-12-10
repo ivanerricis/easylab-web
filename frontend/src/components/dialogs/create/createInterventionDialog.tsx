@@ -10,6 +10,11 @@ import {
     InterventionDetailsSection,
     InterventionProgressSection,
 } from "@/components/dialogs/intervention-form-fields";
+import {
+    InterventionLabAcceptanceSection,
+    InterventionLabProgressTintedSection,
+    InterventionLabTechnicianSection,
+} from "@/components/dialogs/intervention-lab-fields";
 import StepProgress from "@/components/dialogs/step-progress";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuth } from "@/components/use-auth";
@@ -21,10 +26,12 @@ import {
     applyInterventionPatch,
     emptyInterventionFormState,
     interventionFieldOrder,
+    isLabIntervention,
     toInterventionSubmitFields,
     validateInterventionForm,
     type InterventionFieldErrors,
     type InterventionFormState,
+    type InterventionLabSubmitFields,
 } from "@/lib/interventionForm";
 import { stateHasPayment } from "@/lib/interventionStates";
 import { getTodayDateString } from "@/lib/interventions";
@@ -58,7 +65,8 @@ export type CreateInterventionSubmitValues = {
     invoiceDate: string | null;
     customer: string;
     customerId: number | null;
-    collaboratorId: number;
+    /** `null` solo per un intervento in laboratorio aperto. */
+    collaboratorId: number | null;
     /** Il contratto di assistenza a cui imputare le ore; `null` se nessuno. */
     contractId: number | null;
     /** Il dispositivo del contratto su cui si interviene; `null` se nessuno. */
@@ -66,13 +74,15 @@ export type CreateInterventionSubmitValues = {
     interventionDate: string | null;
     startTime: string | null;
     endTime: string | null;
-};
+} & InterventionLabSubmitFields;
 
 type Props = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     onSubmit: (values: CreateInterventionSubmitValues) => Promise<void> | void;
     initialDate?: string;
+    /** Il tipo di partenza (di default la consegna di materiale): «Nuovo intervento in laboratorio» parte da `lab`. */
+    initialType?: InterventionType;
     /**
      * Il cliente da cui si parte, quando il dialogo si apre dalla sua scheda: la casella è già
      * compilata e il cliente già risolto, e resta modificabile. Il modulo non conta come
@@ -90,12 +100,15 @@ const fieldOrder = ["customer", ...interventionFieldOrder] as const;
 
 type FieldKey = (typeof fieldOrder)[number];
 
+type InterventionStep = { title: string; fields: readonly FieldKey[] };
+
 /**
- * Su telefono il modulo intero era lungo quattro schermate. Sotto `sm` diventa a passi, come il
- * nuovo report (vedi `reportSteps` in `createReportDialog.tsx`): una parte alla volta, "Avanti"
- * controlla solo i campi di quella, "Salva" all'ultimo. Da `sm` in su resta tutto in una pagina.
+ * Su telefono il modulo intero era lungo quattro schermate. Sotto `sm` diventa a passi: una parte
+ * alla volta, "Avanti" controlla solo i campi di quella, "Salva" all'ultimo. Da `sm` in su resta tutto in
+ * una pagina. Il laboratorio ha un passo in più (accettazione, avanzamento, tecnico esterno), dopo
+ * «Intervento» dove si sceglie il tipo; senza orari né problema, che per il laboratorio sono altrove.
  */
-const interventionSteps: { title: string; fields: readonly FieldKey[] }[] = [
+const interventionSteps: InterventionStep[] = [
     { title: "Anagrafica", fields: ["customer", "collaboratorId"] },
     {
         title: "Intervento",
@@ -112,8 +125,20 @@ const interventionSteps: { title: string; fields: readonly FieldKey[] }[] = [
         ],
     },
 ];
-const lastStep = interventionSteps.length - 1;
-const stepOfField = (field: FieldKey) => interventionSteps.findIndex((step) => step.fields.includes(field));
+const labSteps: InterventionStep[] = [
+    interventionSteps[0],
+    {
+        title: "Intervento",
+        fields: ["interventionDate", "description", "paymentMethod", "price", "invoiceNumber", "invoiceDate"],
+    },
+    {
+        title: "Laboratorio",
+        fields: ["deviceId", "issueId", "problem", "charger", "dataBackup", "technicianPrice"],
+    },
+];
+const stepsFor = (type: InterventionType) => (isLabIntervention(type) ? labSteps : interventionSteps);
+const stepOfField = (steps: InterventionStep[], field: FieldKey) =>
+    steps.findIndex((item) => item.fields.includes(field));
 
 /**
  * Il modulo come si presenta all'apertura. Nella quasi totalità dei casi l'intervento è di oggi;
@@ -122,19 +147,30 @@ const stepOfField = (field: FieldKey) => interventionSteps.findIndex((step) => s
 const buildEmptyFormValues = (
     initialDate?: string,
     initialCustomerOption = "",
-    defaultCollaboratorId = ""
+    defaultCollaboratorId = "",
+    initialType: InterventionType = "material_delivery"
 ): FormValues => ({
     ...emptyInterventionFormState(initialDate ?? getTodayDateString()),
+    type: initialType,
     customer: initialCustomerOption,
     // Il collaboratore collegato all'account di chi crea: è nei valori di partenza e non una modifica
     // dell'utente, quindi chiudere subito il dialogo non chiede di buttare niente.
     collaboratorId: defaultCollaboratorId,
 });
 
-const CreateInterventionDialog = ({ open, onOpenChange, onSubmit, initialDate, initialCustomer = null }: Props) => {
+const CreateInterventionDialog = ({
+    open,
+    onOpenChange,
+    onSubmit,
+    initialDate,
+    initialType = "material_delivery",
+    initialCustomer = null,
+}: Props) => {
     const { user } = useAuth();
     const defaultCollaboratorId = user?.collaboratorId != null ? String(user.collaboratorId) : "";
-    const [formValues, setFormValues] = useState(() => buildEmptyFormValues(undefined, "", defaultCollaboratorId));
+    const [formValues, setFormValues] = useState(() =>
+        buildEmptyFormValues(undefined, "", defaultCollaboratorId, initialType)
+    );
     // Una copia di com'era il modulo all'apertura, non una costante: la data di partenza
     // cambia con lo slot del calendario (e con il giorno, se la pagina resta aperta a lungo).
     const [initialFormValues, setInitialFormValues] = useState(formValues);
@@ -163,7 +199,11 @@ const CreateInterventionDialog = ({ open, onOpenChange, onSubmit, initialDate, i
     // Il campo da mettere a fuoco quando il passo che lo contiene sarà montato: con un errore in
     // un passo precedente, "Salva" torna lì, e il campo esiste solo dopo il render.
     const pendingFocusRef = useRef<FieldKey | null>(null);
-    const isLastStep = !isStepped || step === lastStep;
+    // I passi dipendono dal tipo: il laboratorio ne ha uno in più. Se il tipo cambia e il passo scelto non
+    // esiste più, si resta sull'ultimo che c'è.
+    const steps = stepsFor(formValues.type);
+    const currentStep = Math.min(step, steps.length - 1);
+    const isLastStep = !isStepped || currentStep === steps.length - 1;
 
     // I contratti collegabili dipendono da cliente, tipo e data: il cliente conta solo se è già stato scelto
     // dai suggerimenti (altrimenti il suo id si risolve solo al salvataggio, e non c'è niente da offrire).
@@ -247,7 +287,12 @@ const CreateInterventionDialog = ({ open, onOpenChange, onSubmit, initialDate, i
         startTransition(() => {
             setErrors({});
             setStep(0);
-            const emptyFormValues = buildEmptyFormValues(initialDate, initialCustomerOption, defaultCollaboratorId);
+            const emptyFormValues = buildEmptyFormValues(
+                initialDate,
+                initialCustomerOption,
+                defaultCollaboratorId,
+                initialType
+            );
             setFormValues(emptyFormValues);
             setInitialFormValues(emptyFormValues);
             setAutoContractId(null);
@@ -265,7 +310,7 @@ const CreateInterventionDialog = ({ open, onOpenChange, onSubmit, initialDate, i
         };
 
         void loadCollaborators();
-    }, [open, initialDate, initialCustomerId, initialCustomerOption, defaultCollaboratorId]);
+    }, [open, initialDate, initialType, initialCustomerId, initialCustomerOption, defaultCollaboratorId]);
 
     const searchCustomers = useCallback(async (query: string, signal: AbortSignal) => {
         const customers = await listCustomers({ pageSize: 8, search: query || undefined, signal });
@@ -290,9 +335,9 @@ const CreateInterventionDialog = ({ open, onOpenChange, onSubmit, initialDate, i
     }, [step]);
 
     const focusField = (field: FieldKey) => {
-        const fieldStep = stepOfField(field);
+        const fieldStep = stepOfField(steps, field);
 
-        if (isStepped && fieldStep !== step) {
+        if (isStepped && fieldStep !== -1 && fieldStep !== currentStep) {
             pendingFocusRef.current = field;
             setStep(fieldStep);
             return;
@@ -351,13 +396,13 @@ const CreateInterventionDialog = ({ open, onOpenChange, onSubmit, initialDate, i
         if (!isLastStep) {
             const stepErrors: FieldErrors = {};
 
-            for (const field of interventionSteps[step].fields) {
+            for (const field of steps[currentStep].fields) {
                 stepErrors[field] = nextErrors[field];
             }
 
             // Il cliente compilato va anche verificato: solo a telefono, perché su desktop
             // "Salva" è accanto al campo e la verifica la fa già il salvataggio.
-            if (interventionSteps[step].fields.includes("customer") && !stepErrors.customer) {
+            if (steps[currentStep].fields.includes("customer") && !stepErrors.customer) {
                 stepErrors.customer = await checkCustomerExists();
             }
 
@@ -365,7 +410,7 @@ const CreateInterventionDialog = ({ open, onOpenChange, onSubmit, initialDate, i
                 return;
             }
 
-            setStep(step + 1);
+            setStep(currentStep + 1);
             return;
         }
 
@@ -444,6 +489,15 @@ const CreateInterventionDialog = ({ open, onOpenChange, onSubmit, initialDate, i
         </FormSection>
     );
 
+    // Le sezioni del laboratorio (accettazione e tecnico esterno; l'avanzamento sta nella colonna dello stato).
+    const labSections = isLabIntervention(formValues.type) ? (
+        <>
+            <InterventionLabAcceptanceSection values={formValues} errors={errors} onChange={handleChange} />
+            {isStepped ? <InterventionLabProgressTintedSection values={formValues} onChange={handleChange} /> : null}
+            <InterventionLabTechnicianSection values={formValues} errors={errors} onChange={handleChange} />
+        </>
+    ) : null;
+
     return (
         <>
             <CustomDialog
@@ -467,21 +521,21 @@ const CreateInterventionDialog = ({ open, onOpenChange, onSubmit, initialDate, i
                           : "Avanti"
                 }
                 confirmIcon={isLastStep ? Save : undefined}
-                cancelLabel={isStepped && step > 0 ? "Indietro" : "Annulla"}
-                onCancel={() => (isStepped && step > 0 ? setStep(step - 1) : onOpenChange(false))}
+                cancelLabel={isStepped && currentStep > 0 ? "Indietro" : "Annulla"}
+                onCancel={() => (isStepped && currentStep > 0 ? setStep(currentStep - 1) : onOpenChange(false))}
                 onConfirm={() => void handleConfirm()}
                 cancelDisabled={isSubmitting || isCheckingCustomer}
                 confirmDisabled={isSubmitting || isCheckingCustomer}
                 content={
                     <div className="grid content-start gap-4 max-sm:min-h-0 max-sm:flex-1">
                         {isStepped ? (
-                            <StepProgress steps={interventionSteps.map((item) => item.title)} current={step} />
+                            <StepProgress steps={steps.map((item) => item.title)} current={currentStep} />
                         ) : null}
 
                         {isStepped ? (
                             <>
-                                {step === 0 ? anagraficaSection : null}
-                                {step > 0 ? (
+                                {currentStep === 0 ? anagraficaSection : null}
+                                {currentStep === 1 ? (
                                     <InterventionDetailsSection
                                         values={formValues}
                                         errors={errors}
@@ -491,6 +545,7 @@ const CreateInterventionDialog = ({ open, onOpenChange, onSubmit, initialDate, i
                                         deviceChoices={deviceChoices}
                                     />
                                 ) : null}
+                                {currentStep === 2 ? labSections : null}
                             </>
                         ) : (
                             // Da lg in su due colonne, come la modifica del report: a sinistra i dati del
@@ -509,12 +564,21 @@ const CreateInterventionDialog = ({ open, onOpenChange, onSubmit, initialDate, i
                                         contractHint={contractHint}
                                         deviceChoices={deviceChoices}
                                     />
+                                    {labSections}
                                 </div>
-                                <InterventionProgressSection
-                                    values={formValues}
-                                    errors={errors}
-                                    onChange={handleChange}
-                                />
+                                <div className="grid gap-3">
+                                    <InterventionProgressSection
+                                        values={formValues}
+                                        errors={errors}
+                                        onChange={handleChange}
+                                    />
+                                    {isLabIntervention(formValues.type) ? (
+                                        <InterventionLabProgressTintedSection
+                                            values={formValues}
+                                            onChange={handleChange}
+                                        />
+                                    ) : null}
+                                </div>
                             </div>
                         )}
                     </div>

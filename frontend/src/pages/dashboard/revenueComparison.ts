@@ -1,4 +1,4 @@
-import type { ReportStatsDto } from "@/lib/api/reports";
+import type { InterventionStatsDto } from "@/lib/api/interventions";
 import { getMonthLabel, getMonthLength, shiftMonthKey } from "@/lib/monthKey";
 
 type RevenueComparisonInput = {
@@ -7,8 +7,8 @@ type RevenueComparisonInput = {
     isCurrentMonth: boolean;
     /** `null` finché i dati non sono arrivati (o se il caricamento è fallito). */
     monthlyRevenue: number | null;
-    series: ReportStatsDto["series"];
-    previousMonthToDate: ReportStatsDto["previousMonthToDate"];
+    series: InterventionStatsDto["series"];
+    previousMonthToDate: InterventionStatsDto["previousMonthToDate"];
 };
 
 export type RevenueComparison = {

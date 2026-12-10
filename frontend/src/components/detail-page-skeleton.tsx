@@ -4,11 +4,11 @@ import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
 
 /**
- * Le forme delle schede di dettaglio: `report`, `intervention` e `contract` hanno la riga dei numeri
+ * Le forme delle schede di dettaglio: `intervention` e `contract` hanno la riga dei numeri
  * (`DetailStats`) e le sezioni a righe; `customer` (quattro card di dati), `person` (collaboratore e tecnico, due card)
- * e `provider` (tre card) hanno le card dei dati e sotto la tabella dei report/interventi/contratti.
+ * e `provider` (tre card) hanno le card dei dati e sotto la tabella degli interventi/contratti.
  */
-export type DetailSkeletonVariant = "report" | "intervention" | "customer" | "person" | "contract" | "provider";
+export type DetailSkeletonVariant = "intervention" | "customer" | "person" | "contract" | "provider";
 
 /**
  * La forma di scheda che spetta a un indirizzo, per chi mostra lo scheletro prima ancora che la
@@ -16,10 +16,6 @@ export type DetailSkeletonVariant = "report" | "intervention" | "customer" | "pe
  * `EntityDetailGate`: i due scheletri restano uguali e il passaggio non sposta niente.
  */
 const detailSkeletonVariantForPath = (pathname: string): DetailSkeletonVariant => {
-    if (/^\/reports\/[^/]+/.test(pathname)) {
-        return "report";
-    }
-
     if (/^\/interventions\/[^/]+/.test(pathname)) {
         return "intervention";
     }
@@ -44,7 +40,6 @@ const detailSkeletonVariantForPath = (pathname: string): DetailSkeletonVariant =
  * (Modifica, Stampa, Email), gli altri restano un'icona di 40px (Aggiorna, Elimina).
  */
 const headerActions: Record<DetailSkeletonVariant, boolean[]> = {
-    report: [false, true, true, false],
     intervention: [false, true, true, true, false],
     customer: [false, true, true, false],
     person: [false, true, true, false],
@@ -154,20 +149,6 @@ const StatsSkeleton = ({
     </div>
 );
 
-/** Le sezioni della scheda report: due coppie affiancate da `xl`, in colonna sotto. */
-const ReportBodySkeleton = () => (
-    <>
-        <div className="grid gap-4 xl:grid-cols-2">
-            <RowsSectionSkeleton rows={5} />
-            <RowsSectionSkeleton rows={6} />
-        </div>
-        <div className="grid gap-4 xl:grid-cols-2">
-            <RowsSectionSkeleton rows={4} />
-            <RowsSectionSkeleton rows={2} />
-        </div>
-    </>
-);
-
 /** Le sezioni della scheda intervento: anagrafica corta e "Dettagli" lunga, affiancate da `xl`. */
 const InterventionBodySkeleton = () => (
     <div className="grid gap-4 xl:grid-cols-2">
@@ -272,7 +253,7 @@ const DetailPageSkeleton = ({
         <div
             role="status"
             aria-busy="true"
-            // Le schede di report, intervento e contratto scorrono nel `main` (`self-start`); le altre
+            // Le schede di intervento e contratto scorrono nel `main` (`self-start`); le altre
             // riempiono l'altezza, perché la tabella sotto prenda il resto: vedi le pagine.
             className={cn("flex w-full flex-col gap-4", fillsHeight ? "h-full min-h-0" : "self-start")}
         >
@@ -285,13 +266,7 @@ const DetailPageSkeleton = ({
             ) : (
                 <div className="flex flex-col gap-4">
                     <StatsSkeleton mobileTitle={variant !== "contract"} />
-                    {variant === "report" ? (
-                        <ReportBodySkeleton />
-                    ) : variant === "contract" ? (
-                        <ContractBodySkeleton />
-                    ) : (
-                        <InterventionBodySkeleton />
-                    )}
+                    {variant === "contract" ? <ContractBodySkeleton /> : <InterventionBodySkeleton />}
                 </div>
             )}
         </div>

@@ -9,7 +9,7 @@ export type CustomerContractStatusFilter = "all" | ContractEffectiveStatus;
 
 /**
  * I contratti di un cliente per la terza tab della sua scheda, con filtro per stato e impaginazione
- * del server come report e interventi accanto (vedi `useReportsAndInterventionsOf`): stando nella
+ * del server come gli interventi accanto (vedi `useInterventionsOf`): stando nella
  * stessa riga di tab devono comportarsi allo stesso modo. Dal più recente.
  */
 export const useCustomerContracts = (customerId: number) => {

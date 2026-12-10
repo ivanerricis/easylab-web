@@ -7,6 +7,8 @@ const listCollaborators = vi.fn();
 const listCustomers = vi.fn();
 const getIntervention = vi.fn();
 const listContracts = vi.fn();
+const listDevices = vi.fn();
+const listIssues = vi.fn();
 const getContract = vi.fn();
 const createCustomer = vi.fn();
 const toastError = vi.fn();
@@ -20,6 +22,8 @@ vi.mock("@/lib/api", async () => {
         listCustomers: (...args: unknown[]) => listCustomers(...args),
         getIntervention: (...args: unknown[]) => getIntervention(...args),
         listContracts: (...args: unknown[]) => listContracts(...args),
+        listDevices: (...args: unknown[]) => listDevices(...args),
+        listIssues: (...args: unknown[]) => listIssues(...args),
         getContract: (...args: unknown[]) => getContract(...args),
         createCustomer: (...args: unknown[]) => createCustomer(...args),
     };
@@ -37,7 +41,7 @@ import CreateInterventionDialog from "./create/createInterventionDialog";
 import EditInterventionDialog from "./edit/editInterventionDialog";
 import { renderWithProviders } from "@/test/render";
 
-// Moduli lunghi con menu di Radix e ricerca con debounce: vedi reportDialogs.test.tsx.
+// Moduli lunghi con menu di Radix e ricerca con debounce: vedi i test dei dialoghi di creazione.
 vi.setConfig({ testTimeout: 20000 });
 
 const timestamps = { createdAt: "2026-01-01T00:00:00.000Z", updatedAt: null };
@@ -66,9 +70,25 @@ const chooseState = (name: string) => userEvent.click(screen.getByRole("radio", 
 
 const save = () => userEvent.click(screen.getByRole("button", { name: "Salva" }));
 
+/** I campi dell'accettazione in laboratorio: dispositivo e difetto dal catalogo, alimentatore e backup. */
+const fillLabFields = async () => {
+    await userEvent.type(await screen.findByRole("combobox", { name: /^Dispositivo/ }), "iph");
+    await userEvent.click(await screen.findByRole("option", { name: "iPhone 13" }));
+    await userEvent.type(screen.getByRole("combobox", { name: /^Difetto/ }), "bat");
+    await userEvent.click(await screen.findByRole("option", { name: "Batteria" }));
+    await userEvent.click(
+        within(screen.getByRole("radiogroup", { name: /Alimentatore presente/ })).getByRole("radio", { name: "Sì" })
+    );
+    await userEvent.click(
+        within(screen.getByRole("radiogroup", { name: /Backup dati/ })).getByRole("radio", { name: "No" })
+    );
+};
+
 beforeEach(() => {
     vi.clearAllMocks();
     listContracts.mockResolvedValue({ items: [], totalItems: 0, page: 1, pageSize: 200, totalPages: 1 });
+    listDevices.mockResolvedValue([{ id: 10, name: "iPhone 13", ...timestamps }]);
+    listIssues.mockResolvedValue([{ id: 21, description: "Batteria", ...timestamps }]);
     listCollaborators.mockResolvedValue([
         { id: 40, firstName: "Luca", lastName: "Bianchi", phoneNumber: null, ...timestamps },
     ]);
@@ -108,7 +128,7 @@ describe("CreateInterventionDialog", () => {
 
     const fillCustomerAndCollaborator = async () => {
         await userEvent.type(screen.getByLabelText(/^Cliente/), "mario");
-        // Dieci secondi e non il secondo di default: vedi `pickSuggestion` in `reportDialogs.test.tsx`.
+        // Dieci secondi e non il secondo di default: vedi i suggerimenti del cliente.
         await userEvent.click(await screen.findByRole("option", { name: "Mario Rossi - 333" }, { timeout: 10_000 }));
         await chooseOption(/^Collaboratore/, "Luca Bianchi");
     };
@@ -264,6 +284,15 @@ describe("CreateInterventionDialog", () => {
                 interventionDate: "2026-10-05",
                 startTime: null,
                 endTime: null,
+                deviceId: null,
+                issueId: null,
+                password: null,
+                dataBackup: false,
+                charger: false,
+                alerted: false,
+                pickedUp: false,
+                technicianId: null,
+                technicianPrice: null,
             });
         });
         // L'avviso di creazione lo dà la pagina, con il numero e le azioni (`showCreatedToast`).
@@ -715,6 +744,15 @@ describe("EditInterventionDialog", () => {
                 interventionDate: "2026-09-10",
                 startTime: "09:00",
                 endTime: "10:15",
+                deviceId: null,
+                issueId: null,
+                password: null,
+                dataBackup: false,
+                charger: false,
+                alerted: false,
+                pickedUp: false,
+                technicianId: null,
+                technicianPrice: null,
             });
         });
         expect(toastSuccess).toHaveBeenCalledWith("Intervento aggiornato con successo");
@@ -853,7 +891,7 @@ describe("contratto di assistenza negli interventi", () => {
     it("un intervento in laboratorio vede il pacchetto in sede e lo invia come contractId", async () => {
         const onSubmit = await renderCreate();
         await chooseOption("Tipo intervento", "Intervento in laboratorio");
-        await userEvent.type(screen.getByLabelText(/^Problema/), "Non si accende");
+        await fillLabFields();
         await chooseOption("Contratto di assistenza", /#2 Pronti Via/);
         await save();
 
@@ -875,6 +913,7 @@ describe("contratto di assistenza negli interventi", () => {
                 "#2 Pronti Via"
             );
         });
+        await fillLabFields();
         await save();
 
         await waitFor(() => {
@@ -1125,5 +1164,73 @@ describe("contratto di assistenza negli interventi", () => {
         await renderCreate();
 
         expect(screen.queryByRole("combobox", { name: "Contratto di assistenza" })).not.toBeInTheDocument();
+    });
+});
+
+describe("intervento in laboratorio (ex report)", () => {
+    const renderLab = async () => {
+        const onSubmit = vi.fn();
+        renderWithProviders(
+            <CreateInterventionDialog
+                open
+                onOpenChange={() => {}}
+                onSubmit={onSubmit}
+                initialType="lab"
+                initialDate="2026-10-05"
+            />
+        );
+        await waitFor(() => {
+            expect(listCollaborators).toHaveBeenCalled();
+        });
+        return onSubmit;
+    };
+
+    it("parte dal tipo laboratorio, senza orari, e senza collaboratore finché è aperto", async () => {
+        await renderLab();
+
+        expect(screen.getByRole("combobox", { name: "Tipo intervento" })).toHaveTextContent(
+            "Intervento in laboratorio"
+        );
+        expect(screen.queryByLabelText(/^Ora inizio/)).not.toBeInTheDocument();
+        expect(await screen.findByRole("combobox", { name: /^Dispositivo/ })).toBeInTheDocument();
+        expect(screen.getByRole("combobox", { name: /^Difetto/ })).toBeInTheDocument();
+        expect(screen.getByLabelText("Password sblocco")).toBeInTheDocument();
+    });
+
+    it("salvando vuoto mostra gli errori di dispositivo, difetto e risposte Sì/No", async () => {
+        const onSubmit = await renderLab();
+
+        await userEvent.type(screen.getByLabelText(/^Cliente/), "mario");
+        await userEvent.click(await screen.findByRole("option", { name: "Mario Rossi - 333" }, { timeout: 10_000 }));
+        await save();
+
+        expect(await screen.findByText("Seleziona un dispositivo")).toBeInTheDocument();
+        expect(screen.getByText("Seleziona un difetto")).toBeInTheDocument();
+        expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it("consegna dispositivo, difetto e risposte scelte, con il collaboratore nullo", async () => {
+        const onSubmit = await renderLab();
+
+        await userEvent.type(screen.getByLabelText(/^Cliente/), "mario");
+        await userEvent.click(await screen.findByRole("option", { name: "Mario Rossi - 333" }, { timeout: 10_000 }));
+        await fillLabFields();
+        await save();
+
+        await waitFor(() => {
+            expect(onSubmit).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    type: "lab",
+                    customerId: 30,
+                    collaboratorId: null,
+                    deviceId: 10,
+                    issueId: 21,
+                    charger: true,
+                    dataBackup: false,
+                    startTime: null,
+                    endTime: null,
+                })
+            );
+        });
     });
 });

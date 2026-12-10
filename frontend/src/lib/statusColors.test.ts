@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { contractStatusColor } from "@/lib/contracts";
 import { getInterventionRowColor } from "@/lib/interventions";
-import { reportStatusColor } from "@/lib/reports";
 import {
     defaultStatusColors,
     isStatusKey,
@@ -22,12 +21,6 @@ describe("colori di stato", () => {
         expect(color(getInterventionRowColor({ settlement: "invoiced" }))).toBe("green");
         expect(color(getInterventionRowColor({ settlement: "not_due" }))).toBe("grey");
         expect(color(getInterventionRowColor({ settlement: "contract" }))).toBe("violet");
-        // I report usano gli stessi significati degli interventi (0064).
-        expect(color(reportStatusColor("open"))).toBe("red");
-        expect(color(reportStatusColor("paid"))).toBe("blue");
-        expect(color(reportStatusColor("to_invoice"))).toBe("yellow");
-        expect(color(reportStatusColor("invoiced"))).toBe("green");
-        expect(color(reportStatusColor("not_due"))).toBe("grey");
         expect(color(contractStatusColor("active"))).toBe("green");
         expect(color(contractStatusColor("draft"))).toBe("yellow");
         expect(color(contractStatusColor("expired"))).toBe("red");

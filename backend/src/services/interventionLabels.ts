@@ -10,7 +10,7 @@
 
 // Ri-esportati e non ridichiarati: le due liste vivono una sola volta in `schema.ts` (vedi lì
 // il perché), insieme alla colonna che le usa come `$type`. Prima erano riscritte identiche qui.
-import type { InterventionSettlement, InterventionType, InterventionStatus, ReportPaymentMethod } from "../db/schema";
+import type { InterventionSettlement, InterventionType, InterventionStatus, PaymentMethod } from "../db/schema";
 export type { InterventionType, InterventionStatus } from "../db/schema";
 
 export const formatInterventionType = (value: InterventionType) => {
@@ -40,9 +40,6 @@ export const formatInterventionStatus = (value: InterventionStatus) => intervent
 /** `YYYY-MM-DD` come `DD/MM/YYYY`, senza passare da `Date` e dal fuso orario. */
 export const formatIsoDay = (day: string) => day.split("-").reverse().join("/");
 
-// Le etichette della chiusura servono anche ai report (0064), che ne hanno quattro delle cinque:
-// `ReportSettlement` è un sottoinsieme di `InterventionSettlement`, quindi le funzioni qui sotto
-// valgono per entrambi senza una seconda copia.
 const interventionSettlementLabels: Record<InterventionSettlement, string> = {
     paid: "Pagato",
     to_invoice: "Da fatturare",
@@ -59,10 +56,7 @@ export const formatInterventionSettlement = (value: InterventionSettlement | nul
  * Come si è pagato, solo dove conta: un pagato dice contanti o carta, un da fatturare o fatturato
  * anche "Con la fattura" quando non si è incassato sul posto. Negli altri casi è vuoto.
  */
-export const formatInterventionPayment = (
-    settlement: InterventionSettlement | null,
-    paymentMethod: ReportPaymentMethod
-) => {
+export const formatInterventionPayment = (settlement: InterventionSettlement | null, paymentMethod: PaymentMethod) => {
     if (settlement !== "paid" && settlement !== "to_invoice" && settlement !== "invoiced") {
         return "";
     }
@@ -77,3 +71,6 @@ export const formatInterventionPayment = (
 
     return "Con la fattura";
 };
+
+/** "Sì"/"No" con l'accento: una sola grafia per PDF e CSV. */
+export const formatYesNo = (value: boolean) => (value ? "Sì" : "No");

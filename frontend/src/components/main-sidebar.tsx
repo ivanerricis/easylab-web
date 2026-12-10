@@ -28,7 +28,6 @@ import {
     Bug,
     Building2,
     ChevronRight,
-    ClipboardList,
     Database,
     FileSignature,
     HardHat,
@@ -68,7 +67,6 @@ const isSidebarGroupDef = (entry: SidebarItem | SidebarGroupDef): entry is Sideb
 // Voci dirette per ciò che si usa ogni giorno, due gruppi per il resto (variante «misto»).
 const sidebarEntries: (SidebarItem | SidebarGroupDef)[] = [
     { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
-    { label: "Report", path: "/reports", icon: ClipboardList },
     { label: "Interventi", path: "/interventions", icon: HardHat },
     { label: "Clienti", path: "/clients", icon: Users },
     {

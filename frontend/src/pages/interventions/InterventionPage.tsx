@@ -1,4 +1,4 @@
-﻿import { useDocumentTitle } from "@/hooks/useDocumentTitle";
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import DetailItem, { DetailGrid, DetailSection } from "@/components/detail-item";
 import { DetailHeader, DetailHeaderAction } from "@/components/detail-header";
 import DetailStats, { DetailStatBadge } from "@/components/detail-stats";
@@ -20,7 +20,7 @@ import {
     deleteIntervention,
     sendInterventionEmail,
 } from "@/lib/api";
-import { cn, formatDate, formatDateTime, formatEuro, openPrintWindow } from "@/lib/utils";
+import { cn, formatDate, formatDateTime, formatEuro, formatYesNo, openPrintWindow } from "@/lib/utils";
 import { formatDeviceLine } from "@/lib/customerDevices";
 import { toInterventionUpdatePayload } from "@/lib/interventionForm";
 import {
@@ -105,7 +105,10 @@ const InterventionPage = () => {
         );
     }
 
-    const isAssistance = isAssistanceInterventionType(intervention.type);
+    const isLab = intervention.type === "lab";
+    // Orari e problema: l'assistenza in sede o da remoto; il laboratorio non ha orari e ha il suo difetto.
+    const isAssistance = isAssistanceInterventionType(intervention.type) && !isLab;
+    const hasTechnician = intervention.technicianId != null;
     const state = interventionStateOf(intervention);
     const payment = formatInterventionPayment(state, intervention.paymentMethod);
 
@@ -185,11 +188,30 @@ const InterventionPage = () => {
                         },
                         { label: "Tipo intervento", value: formatInterventionType(intervention.type) },
                         { label: "Data intervento", value: formatDate(intervention.interventionDate) },
-                        {
-                            label: "Ora inizio",
-                            value: isAssistance ? formatInterventionTime(intervention.startTime) : "-",
-                        },
-                        { label: "Ora fine", value: isAssistance ? formatInterventionTime(intervention.endTime) : "-" },
+                        ...(isLab
+                            ? [
+                                  {
+                                      label: "Prezzo",
+                                      value: intervention.price != null ? formatEuro(intervention.price) : "-",
+                                  },
+                                  { label: "Prezzo tecnici", value: formatEuro(intervention.technicianPrice ?? 0) },
+                                  {
+                                      label: "Totale",
+                                      value: formatEuro(
+                                          (intervention.price ?? 0) + (intervention.technicianPrice ?? 0)
+                                      ),
+                                  },
+                              ]
+                            : [
+                                  {
+                                      label: "Ora inizio",
+                                      value: isAssistance ? formatInterventionTime(intervention.startTime) : "-",
+                                  },
+                                  {
+                                      label: "Ora fine",
+                                      value: isAssistance ? formatInterventionTime(intervention.endTime) : "-",
+                                  },
+                              ]),
                     ]}
                 />
 
@@ -201,8 +223,10 @@ const InterventionPage = () => {
                             <DetailItem label="Telefono" value={intervention.customerPhone ?? "-"} />
                             <DetailItem
                                 label="Collaboratore"
-                                value={intervention.collaboratorName ?? "Collaboratore sconosciuto"}
+                                value={intervention.collaboratorName ?? (isLab ? "-" : "Collaboratore sconosciuto")}
                             />
+                            {isLab ? <DetailItem label="Dispositivo" value={intervention.device ?? "-"} /> : null}
+                            {isLab ? <DetailItem label="Difetto catalogo" value={intervention.issue ?? "-"} /> : null}
                             {intervention.contractId != null ? (
                                 <InterventionContractItem contractId={intervention.contractId} />
                             ) : null}
@@ -216,9 +240,14 @@ const InterventionPage = () => {
                     telefono vanno sotto l'etichetta (`longText`). */}
                     <DetailSection title="Dettagli">
                         <DetailGrid layout="rows">
-                            {isAssistance ? (
-                                <DetailItem label="Problema" value={intervention.problem ?? "-"} longText />
+                            {isAssistance || (isLab && intervention.problem) ? (
+                                <DetailItem
+                                    label={isLab ? "Problema riscontrato" : "Problema"}
+                                    value={intervention.problem ?? "-"}
+                                    longText
+                                />
                             ) : null}
+                            {isLab ? <DetailItem label="Password" value={intervention.password ?? "-"} /> : null}
                             {/* Lo stesso nome del campo nel modulo ("Assistenza effettuata" o "Materiali
                             da consegnare"): "Descrizione" non diceva cosa ci fosse scritto. */}
                             <DetailItem
@@ -230,7 +259,7 @@ const InterventionPage = () => {
                             {/* Solo le righe che lo stato prevede: il pagamento dove conta, il prezzo solo se si
                             è incassato sul posto, la fattura solo da fatturata. */}
                             {payment ? <DetailItem label="Pagamento" value={payment} /> : null}
-                            {stateHasPrice(state, intervention.paymentMethod) ? (
+                            {!isLab && stateHasPrice(state, intervention.paymentMethod) ? (
                                 <DetailItem
                                     label="Prezzo"
                                     value={intervention.price != null ? formatEuro(intervention.price) : "-"}
@@ -250,6 +279,33 @@ const InterventionPage = () => {
                         </DetailGrid>
                     </DetailSection>
                 </div>
+
+                {isLab ? (
+                    <div className="grid gap-4 xl:grid-cols-2">
+                        <DetailSection title="Stato e gestione">
+                            <DetailGrid layout="rows">
+                                <DetailItem label="Alimentatore" value={formatYesNo(intervention.charger)} />
+                                <DetailItem label="Backup dati" value={formatYesNo(intervention.dataBackup)} />
+                                <DetailItem label="Avvisato" value={formatYesNo(intervention.alerted)} />
+                                <DetailItem label="Ritirato" value={formatYesNo(intervention.pickedUp)} />
+                            </DetailGrid>
+                        </DetailSection>
+
+                        <DetailSection title="Tecnico esterno">
+                            {!hasTechnician ? (
+                                <p className="text-muted-foreground">Nessun tecnico associato a questo intervento.</p>
+                            ) : (
+                                <DetailGrid layout="rows">
+                                    <DetailItem
+                                        label="Tecnico"
+                                        value={intervention.technicianName ?? `Tecnico #${intervention.technicianId}`}
+                                    />
+                                    <DetailItem label="Prezzo" value={formatEuro(intervention.technicianPrice ?? 0)} />
+                                </DetailGrid>
+                            )}
+                        </DetailSection>
+                    </div>
+                ) : null}
             </div>
 
             <CustomDialog

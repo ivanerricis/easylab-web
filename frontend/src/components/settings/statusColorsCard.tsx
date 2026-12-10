@@ -22,8 +22,7 @@ import { contractLegend, interventionLegend, type StatusLegendItem } from "@/lib
 import { cn } from "@/lib/utils";
 
 const groups: { title: string; legend: StatusLegendItem[] }[] = [
-    // I report usano gli stessi significati e gli stessi colori degli interventi (0064): una tabella sola.
-    { title: "Interventi e report", legend: interventionLegend },
+    { title: "Interventi", legend: interventionLegend },
     { title: "Contratti", legend: contractLegend },
 ];
 
@@ -63,7 +62,7 @@ const SwatchPicker = ({
 );
 
 /**
- * I colori di stato di interventi, report e contratti. Li sceglie l'amministratore e valgono per
+ * I colori di stato di interventi e contratti. Li sceglie l'amministratore e valgono per
  * tutti; gli altri utenti vedono la scelta ma non la cambiano. Ogni modifica si salva subito, e
  * la riga d'esempio di ogni voce cambia colore insieme alle tabelle.
  */
@@ -100,7 +99,7 @@ const StatusColorsCard = () => {
             title="Colori di stato"
             description={
                 canEdit
-                    ? "Il colore delle righe di interventi, report e contratti, per tutti gli utenti."
+                    ? "Il colore delle righe di interventi e contratti, per tutti gli utenti."
                     : "I colori degli stati, scelti dall'amministratore. Qui si possono solo vedere."
             }
             action={

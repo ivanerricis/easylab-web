@@ -14,10 +14,20 @@ type InterventionEntityDto = {
     id: number;
     type: InterventionType;
     description: string | null;
-    /** Valorizzato solo per gli interventi in sede o da remoto. */
+    /** Il problema riscontrato: per l'assistenza in sede o da remoto; nel laboratorio solo con il difetto «Altro». */
     problem: string | null;
     /** Annotazioni libere, facoltative per qualunque tipo e stato. */
     note: string | null;
+    // I campi del laboratorio (tipo `lab`): `null` / `false` sugli altri tipi.
+    deviceId: number | null;
+    issueId: number | null;
+    password: string | null;
+    dataBackup: boolean;
+    charger: boolean;
+    alerted: boolean;
+    pickedUp: boolean;
+    technicianId: number | null;
+    technicianPrice: number | null;
     /** Facoltativo per qualunque tipo di intervento. */
     price: number | null;
     /** Come si è pagato: conta solo con Pagato, Da fatturare e Fatturato; `non_paid` = "con la fattura". */
@@ -32,7 +42,8 @@ type InterventionEntityDto = {
     startTime: string | null;
     endTime: string | null;
     customerId: number;
-    collaboratorId: number;
+    /** `null` solo su un intervento in laboratorio ancora aperto. */
+    collaboratorId: number | null;
     /** Il contratto di assistenza a cui sono imputate le ore, se c'è. */
     contractId: number | null;
     /** Il dispositivo su cui si è intervenuti: uno di quelli del contratto, che c'è se c'è il contratto. */
@@ -56,7 +67,20 @@ export type InterventionCreateInput = {
     invoiceNumber?: string | null;
     invoiceDate?: string | null;
     customerId: number;
-    collaboratorId: number;
+    /** Solo un intervento in laboratorio aperto può non averlo (`null`); alla chiusura serve. */
+    collaboratorId: number | null;
+    // Il laboratorio (tipo `lab`): il server li toglie sugli altri tipi.
+    deviceId?: number | null;
+    issueId?: number | null;
+    password?: string | null;
+    dataBackup?: boolean;
+    charger?: boolean;
+    alerted?: boolean;
+    pickedUp?: boolean;
+    /** `null` toglie il tecnico esterno e il suo prezzo. */
+    technicianId?: number | null;
+    /** Solo con un tecnico; senza il server rifiuta il prezzo. */
+    technicianPrice?: number | null;
     /** `null` scollega l'intervento dal contratto; assente lo lascia com'è. */
     contractId?: number | null;
     /** `null` toglie il dispositivo; assente lo lascia com'è. Solo con un contratto che lo ha fra i suoi. */
@@ -87,6 +111,8 @@ export type ListInterventionsParams = {
     customerId?: number;
     /** Solo gli interventi imputati a quel contratto: lo usa la scheda del contratto. */
     contractId?: number;
+    /** Solo gli interventi in laboratorio affidati a quel tecnico esterno: lo usa la sua scheda. */
+    technicianId?: number;
     /** `to_invoice`: solo i pagati, da fatturare e non ancora fatturati (la card della dashboard). */
     billing?: "to_invoice";
     sortBy?: InterventionSortBy;
@@ -99,12 +125,23 @@ export type ListInterventionsParams = {
     signal?: AbortSignal;
 };
 
+/**
+ * Gli importi che il database tiene come `numeric` possono arrivare come testo: i totali del
+ * laboratorio (prezzo, compenso del tecnico, somma) si riportano a numeri, come i report di prima.
+ */
+const normalizeInterventionRow = (row: InterventionDto): InterventionDto => ({
+    ...row,
+    price: row.price == null ? null : Number(row.price),
+    technicianPrice: row.technicianPrice == null ? null : Number(row.technicianPrice),
+    totalPrice: row.totalPrice == null ? null : Number(row.totalPrice),
+});
+
 export function listInterventions(): Promise<InterventionDto[]>;
 export function listInterventions(params: ListInterventionsParams): Promise<PaginatedResponse<InterventionDto>>;
 export async function listInterventions(params?: ListInterventionsParams) {
     if (!params) {
         const response = await api.get<InterventionDto[]>("/interventions");
-        return response.data;
+        return response.data.map(normalizeInterventionRow);
     }
 
     const response = await api.get<PaginatedResponse<InterventionDto>>("/interventions", {
@@ -122,6 +159,7 @@ export async function listInterventions(params?: ListInterventionsParams) {
             collaboratorId: params.collaboratorId,
             customerId: params.customerId,
             contractId: params.contractId,
+            technicianId: params.technicianId,
             billing: params.billing,
             sortBy: params.sortBy,
             sortOrder: params.sortOrder,
@@ -129,7 +167,7 @@ export async function listInterventions(params?: ListInterventionsParams) {
         signal: params.signal,
     });
 
-    return response.data;
+    return { ...response.data, items: response.data.items.map(normalizeInterventionRow) };
 }
 
 /** L'intervento come lo restituisce `GET /interventions/:id`: con i nomi di cliente e collaboratore. */
@@ -137,6 +175,10 @@ type InterventionDetailDto = InterventionEntityDto & {
     customerName: string | null;
     customerPhone: string | null;
     collaboratorName: string | null;
+    // I nomi del laboratorio: il dispositivo e il difetto del catalogo, il tecnico esterno.
+    device: string | null;
+    issue: string | null;
+    technicianName: string | null;
     /** Il dispositivo su cui si è intervenuti, se indicato. */
     customerDevice: LinkedDeviceDto | null;
 };
@@ -158,7 +200,7 @@ export const getInterventionPrintUrl = (id: number) => api.getUri({ url: `/inter
 /** Gli stessi filtri della lista, meno pagina e dimensione pagina: esporta tutto ciò che li passa. */
 export type InterventionExportParams = Pick<
     ListInterventionsParams,
-    "status" | "type" | "dateFrom" | "dateTo" | "collaboratorId" | "customerId" | "billing"
+    "status" | "type" | "dateFrom" | "dateTo" | "collaboratorId" | "customerId" | "technicianId" | "billing"
 >;
 
 export const getInterventionsExportUrl = (params?: InterventionExportParams) =>
@@ -171,6 +213,7 @@ export const getInterventionsExportUrl = (params?: InterventionExportParams) =>
             dateTo: params?.dateTo,
             collaboratorId: params?.collaboratorId,
             customerId: params?.customerId,
+            technicianId: params?.technicianId,
             billing: params?.billing,
         },
     });
@@ -183,7 +226,20 @@ export type InterventionStatsDto = {
     completedCount: number;
     /** Pagati, da fatturare e non ancora fatturati: la card "Da fatturare" della dashboard. */
     toInvoiceCount: number;
+    /** Solo gli interventi in laboratorio: le card della dashboard. */
+    lab: { openCount: number; toInvoiceCount: number; closedCount: number };
+    /** Incasso del mese su tutti gli interventi chiusi con un incasso (pagati, da fatturare, fatturati). */
+    monthlyRevenue: number;
+    /** Lo stesso incasso al netto del compenso pagato ai tecnici esterni. */
+    monthlyNetRevenue: number;
+    series: { monthKey: string; value: number; netValue: number }[];
+    /**
+     * Solo per il mese in corso: l'incasso del mese prima fino allo stesso giorno (`days`), per
+     * confrontare periodi uguali. `null` per un mese già chiuso.
+     */
+    previousMonthToDate: { revenue: number; days: number } | null;
 };
 
-export const getInterventionStats = async (signal?: AbortSignal) =>
-    (await api.get<InterventionStatsDto>("/interventions/stats", { signal })).data;
+/** I numeri della dashboard: contatori e, per il mese chiesto (`AAAA-MM`, di default il corrente), gli incassi. */
+export const getInterventionStats = async (month?: string, signal?: AbortSignal) =>
+    (await api.get<InterventionStatsDto>("/interventions/stats", { params: { month }, signal })).data;

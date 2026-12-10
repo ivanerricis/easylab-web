@@ -6,7 +6,7 @@ import { ApiError } from "./apiError";
 /**
  * La voce del catalogo difetti che sta per "non rientra in nessuna delle altre".
  *
- * Non è una voce come le altre: è quella che fa comparire, nel dialogo del report, la casella
+ * Non è una voce come le altre: è quella che fa comparire, nel dialogo del laboratorio, la casella
  * con cui si descrive il problema a mano — l'unico testo che finisce sulla ricevuta del
  * cliente. Se sparisse dal catalogo, quella casella non comparirebbe più e nessuno avrebbe un
  * errore da leggere: il programma continuerebbe a funzionare, stampando ricevute meno utili.
@@ -25,7 +25,7 @@ export const isCatchAllIssueDescription = (description: string) =>
 export const protectedIssueError = () =>
     new ApiError(
         `Il difetto "${catchAllIssueDescription}" non si può eliminare né rinominare: è quello che fa ` +
-            "comparire la casella con cui si descrive il problema sul report, e quel testo è l'unico che " +
+            "comparire la casella con cui si descrive il problema sul laboratorio, e quel testo è l'unico che " +
             "finisce sulla ricevuta del cliente.",
         409
     );
@@ -56,6 +56,6 @@ export const ensureCatchAllIssue = async (): Promise<void> => {
 
     console.log(
         `Voce "${catchAllIssueDescription}" creata nel catalogo difetti: è quella che permette ` +
-            "di descrivere a mano un problema sul report."
+            "di descrivere a mano un problema sul laboratorio."
     );
 };

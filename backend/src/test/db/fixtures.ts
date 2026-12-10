@@ -11,8 +11,6 @@ import {
     IssueTable,
     providerTable,
     purchaseItemTable,
-    reportTable,
-    reportTechnicianTable,
     sessionTable,
     technicianTable,
     userTable,
@@ -26,7 +24,6 @@ import type {
     NewIntervention,
     NewProvider,
     NewPurchaseItem,
-    NewReport,
     NewSession,
     NewTechnician,
     NewUser,
@@ -83,26 +80,6 @@ export const insertIssue = async (description = `Difetto${next()}`) => {
     return row;
 };
 
-/** Un report: cliente, dispositivo e difetto nuovi se il test non li passa. */
-export const insertReport = async (values: Partial<NewReport> = {}) => {
-    const [row] = await db
-        .insert(reportTable)
-        .values({
-            customerId: values.customerId ?? (await insertCustomer()).id,
-            deviceId: values.deviceId ?? (await insertDevice()).id,
-            issueId: values.issueId ?? (await insertIssue()).id,
-            // Un report pagato ha contanti o carta (CHECK della 0064): i test che non scelgono il mezzo hanno i contanti.
-            ...(values.settlement === "paid" && !values.paymentMethod ? { paymentMethod: "cash" as const } : {}),
-            ...values,
-        })
-        .returning();
-    return row;
-};
-
-export const assignTechnician = async (reportId: number, technicianId: number, price: number) => {
-    await db.insert(reportTechnicianTable).values({ reportId, technicianId, price });
-};
-
 /** Un utente: password hash finto, perché i test dell'accesso ne calcolano uno vero a parte. */
 export const insertUser = async (values: Partial<NewUser> = {}) => {
     const [row] = await db
@@ -134,7 +111,7 @@ export const insertIntervention = async (values: Partial<NewIntervention> = {}) 
             type: "customer_site",
             interventionDate: "2026-01-01",
             customerId: values.customerId ?? (await insertCustomer()).id,
-            collaboratorId: values.collaboratorId ?? (await insertCollaborator()).id,
+            collaboratorId: "collaboratorId" in values ? values.collaboratorId : (await insertCollaborator()).id,
             // Lo stato segue la chiusura (`intervention_settlement_status_check`), e un pagato senza
             // metodo violerebbe `intervention_settlement_payment_check`: di serie contanti.
             ...(values.settlement ? { status: "completed" as const } : {}),
@@ -223,4 +200,25 @@ export const insertAssistanceContract = async (
         .values({ package: "ready_20", includedHours: 20, priceCents: 50000, ...assistance, contractId: contract.id })
         .returning();
     return { ...contract, assistance: assistanceRow };
+};
+
+/**
+ * Un intervento di laboratorio (`type = 'lab'`): cliente, dispositivo e difetto nuovi se il test non
+ * li passa. Il collaboratore no: sul laboratorio aperto è facoltativo (chi lo vuole lo passa). Un
+ * pagato ha i contanti, uno chiuso senza altra indicazione è «non dovuto».
+ */
+export const insertLabIntervention = async (values: Partial<NewIntervention> = {}) => {
+    return insertIntervention({
+        type: "lab",
+        deviceId: values.deviceId ?? (await insertDevice()).id,
+        issueId: values.issueId ?? (await insertIssue()).id,
+        // Aperto senza collaboratore (è lecito); chiuso ne ha uno, come vuole il CHECK.
+        collaboratorId:
+            "collaboratorId" in values
+                ? values.collaboratorId
+                : values.settlement || values.status === "completed"
+                  ? (await insertCollaborator()).id
+                  : null,
+        ...values,
+    });
 };

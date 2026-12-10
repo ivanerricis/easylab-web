@@ -20,6 +20,8 @@ type InterventionsFiltersProps = {
     searchText: string;
     onSearchTextChange: (value: string) => void;
     statusFilter: InterventionStatusFilter;
+    /** Lo stato con cui si apre la vista: «Aperto» per il laboratorio, «Tutti» altrimenti (il pallino conta lo scarto). */
+    defaultStatusFilter?: InterventionStatusFilter;
     onStatusFilterChange: (value: InterventionStatusFilter) => void;
     typeFilter: InterventionTypeFilter;
     onTypeFilterChange: (value: InterventionTypeFilter) => void;
@@ -54,6 +56,7 @@ const InterventionsFilters = ({
     searchText,
     onSearchTextChange,
     statusFilter,
+    defaultStatusFilter = "all",
     onStatusFilterChange,
     typeFilter,
     onTypeFilterChange,
@@ -73,7 +76,7 @@ const InterventionsFilters = ({
 }: InterventionsFiltersProps) => {
     const isMobile = useIsMobile(FILTERS_COMPACT_BREAKPOINT);
     const activeFilters = [
-        statusFilter !== "all",
+        statusFilter !== defaultStatusFilter,
         typeFilter !== "all",
         Boolean(dateFrom || dateTo),
         collaboratorId !== undefined,

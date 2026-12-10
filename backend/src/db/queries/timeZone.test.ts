@@ -1,7 +1,7 @@
 import { PgDialect } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { reportTable } from "../schema";
+import { interventionTable } from "../schema";
 import { currentMonthKey, localDayStartUtc, onLocalDays, toLocalTimestamp } from "./timeZone";
 
 /**
@@ -14,12 +14,12 @@ const render = (query: SQL) => new PgDialect().sqlToQuery(query);
 describe("onLocalDays", () => {
     it("confronta la colonna nuda con gli estremi del giorno locale, il secondo escluso", () => {
         const { sql, params } = render(
-            onLocalDays(reportTable.created_at, { from: "2026-09-01", to: "2026-09-14" }, "Europe/Rome")!
+            onLocalDays(interventionTable.created_at, { from: "2026-09-01", to: "2026-09-14" }, "Europe/Rome")!
         );
 
         expect(sql).toBe(
-            `("report"."created_at" >= ((($1::date)::timestamp AT TIME ZONE $2) AT TIME ZONE 'UTC') and ` +
-                `"report"."created_at" < ((($3::date + 1)::timestamp AT TIME ZONE $4) AT TIME ZONE 'UTC'))`
+            `("intervention"."created_at" >= ((($1::date)::timestamp AT TIME ZONE $2) AT TIME ZONE 'UTC') and ` +
+                `"intervention"."created_at" < ((($3::date + 1)::timestamp AT TIME ZONE $4) AT TIME ZONE 'UTC'))`
         );
         expect(params).toEqual(["2026-09-01", "Europe/Rome", "2026-09-14", "Europe/Rome"]);
         // Il vecchio `created_at::date` calcolato su ogni riga, che escludeva l'indice.
@@ -27,24 +27,26 @@ describe("onLocalDays", () => {
     });
 
     it("con un solo estremo produce una sola condizione", () => {
-        const { sql, params } = render(onLocalDays(reportTable.created_at, { to: "2026-09-14" }, "UTC")!);
+        const { sql, params } = render(onLocalDays(interventionTable.created_at, { to: "2026-09-14" }, "UTC")!);
 
-        expect(sql).toBe(`"report"."created_at" < ((($1::date + 1)::timestamp AT TIME ZONE $2) AT TIME ZONE 'UTC')`);
+        expect(sql).toBe(
+            `"intervention"."created_at" < ((($1::date + 1)::timestamp AT TIME ZONE $2) AT TIME ZONE 'UTC')`
+        );
         expect(params).toEqual(["2026-09-14", "UTC"]);
     });
 
     it("senza estremi non produce condizione", () => {
-        expect(onLocalDays(reportTable.created_at, {}, "Europe/Rome")).toBeUndefined();
+        expect(onLocalDays(interventionTable.created_at, {}, "Europe/Rome")).toBeUndefined();
     });
 });
 
 describe("localDayStartUtc e toLocalTimestamp", () => {
     it("passano il fuso come parametro, mai dentro il testo della query", () => {
         const start = render(localDayStartUtc("2026-09-01", "Europe/Rome"));
-        const local = render(toLocalTimestamp(reportTable.created_at, "Europe/Rome"));
+        const local = render(toLocalTimestamp(interventionTable.created_at, "Europe/Rome"));
 
         expect(start.sql).not.toContain("Europe/Rome");
-        expect(local.sql).toBe(`((("report"."created_at") AT TIME ZONE 'UTC') AT TIME ZONE $1)`);
+        expect(local.sql).toBe(`((("intervention"."created_at") AT TIME ZONE 'UTC') AT TIME ZONE $1)`);
         expect(local.params).toEqual(["Europe/Rome"]);
     });
 });

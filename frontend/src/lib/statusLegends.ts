@@ -9,7 +9,7 @@ export type StatusLegendItem = { key: StatusKey; label: string };
 
 /**
  * Le legende dei colori delle righe colorate, una per tipo di riga. Stanno accanto alle funzioni
- * che calcolano il significato (`getInterventionRowColor`, `reportStatusColor`, `contractStatusColor`)
+ * che calcolano il significato (`getInterventionRowColor`, `contractStatusColor`)
  * e il test `statusLegends.test.ts` controlla che ogni significato restituito da una funzione compaia
  * nella sua legenda: uno nuovo senza spiegazione fa fallire il test.
  */
@@ -21,10 +21,6 @@ export const interventionLegend: StatusLegendItem[] = [
     { key: "intervention.notDue", label: "Non dovuto" },
     { key: "intervention.contract", label: "Completato (contratto)" },
 ];
-
-export const reportLegend: StatusLegendItem[] = interventionLegend.filter(
-    (item) => item.key !== "intervention.contract"
-);
 
 export const contractLegend: StatusLegendItem[] = [
     { key: "contract.active", label: "Attivo" },

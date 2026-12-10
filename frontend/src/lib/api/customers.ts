@@ -53,15 +53,6 @@ type CustomerPrintRangeParams = {
     dateTo?: string;
 };
 
-export const getCustomerReportsPrintUrl = (id: number, params?: CustomerPrintRangeParams) =>
-    api.getUri({
-        url: `/customers/${id}/reports/print`,
-        params: {
-            dateFrom: params?.dateFrom,
-            dateTo: params?.dateTo,
-        },
-    });
-
 /** Resoconto PDF di tutti i contratti del cliente: nessun intervallo di date. */
 export const getCustomerContractsPrintUrl = (id: number) => api.getUri({ url: `/customers/${id}/contracts/print` });
 

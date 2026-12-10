@@ -2,17 +2,17 @@ import CustomerLink from "@/components/customer-link";
 import type { EntityColumn } from "@/components/entity-table";
 import HoverDetailCell from "@/components/hover-detail-cell";
 import { DateTimeValue, MoneyValue, moneyColumnClassName, PhoneLink } from "@/components/table-cells";
-import type { ReportDto } from "@/types/dtos";
-import { formatReportStatus, reportStateOf } from "@/lib/reports";
+import type { InterventionDto } from "@/types/dtos";
+import { formatInterventionState } from "@/lib/interventions";
 
 /**
  * Colonne della tabella nella scheda del tecnico esterno.
  *
  * La colonna che mancava è il prezzo del suo lavoro, cioè il motivo per cui di solito si apre
- * questa scheda (quanto gli si deve, per quali report). Il dato arriva già con il report
+ * questa scheda (quanto gli si deve, per quali interventi). Il dato arriva già con l'intervento
  * (`technicianPrice`), quindi non serve una richiesta in più.
  */
-export const technicianReportColumns: EntityColumn<ReportDto>[] = [
+export const technicianInterventionColumns: EntityColumn<InterventionDto>[] = [
     {
         key: "id",
         header: "ID",
@@ -33,13 +33,13 @@ export const technicianReportColumns: EntityColumn<ReportDto>[] = [
     {
         key: "device",
         header: "Dispositivo",
-        render: (row) => row.device,
+        render: (row) => row.device ?? "-",
     },
     {
         key: "issue",
         header: "Difetto",
         cardSlot: "wide",
-        render: (row) => <HoverDetailCell text={row.issue} detail={row.issueDescription} />,
+        render: (row) => <HoverDetailCell text={row.issue ?? "-"} detail={row.problem} />,
     },
     {
         key: "technicianPrice",
@@ -48,21 +48,15 @@ export const technicianReportColumns: EntityColumn<ReportDto>[] = [
         render: (row) => <MoneyValue value={row.technicianPrice} />,
     },
     {
-        key: "settlement",
+        key: "status",
         header: "Stato",
         hiddenByDefault: true,
         cardSlot: "badge",
-        render: (row) => formatReportStatus(reportStateOf(row)),
+        render: (row) => formatInterventionState(row),
     },
     {
         key: "createdAt",
         header: "Creato il",
         render: (row) => <DateTimeValue value={row.createdAt} />,
-    },
-    {
-        key: "actions",
-        header: "Azioni",
-        className: "text-right",
-        render: () => null,
     },
 ];

@@ -7,63 +7,66 @@ import { mockApi } from "./support/mockApi";
  * Se `ROW_MENU_SHOTS` è impostata, salva anche due schermate (tema chiaro e scuro) in quella cartella.
  */
 
-const devices = [{ id: 1, name: "iPhone 13", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: null }];
-const issues = [{ id: 1, description: "Batteria", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: null }];
-
+/** Una riga della lista interventi (`InterventionDto`): un lavoro in laboratorio. */
 const listRow = (id: number) => ({
     id,
+    type: "lab",
+    description: null,
+    problem: null,
+    note: null,
+    status: id % 2 === 0 ? "completed" : "scheduled",
+    settlement: id % 2 === 0 ? "paid" : null,
+    paymentMethod: id % 2 === 0 ? "cash" : "non_paid",
+    invoiceNumber: null,
+    invoiceDate: null,
+    interventionDate: "2026-09-01",
+    startTime: null,
+    endTime: null,
     customerId: 100 + id,
     customer: `Mario Rossi ${id}`,
     customerPhone: "333 0000000",
-    deviceId: 1,
-    issueId: 1,
-    password: null,
-    note: null,
-    charger: false,
-    dataBackup: false,
-    settlement: id % 2 === 0 ? "paid" : null,
-    invoiceNumber: null,
-    invoiceDate: null,
     collaboratorId: null,
-    issueDescription: null,
-    serviceDescription: null,
+    collaborator: null,
+    contractId: null,
+    price: 0,
+    deviceId: 1,
+    device: "iPhone 13",
+    issueId: 1,
+    issue: "Batteria",
+    password: null,
+    dataBackup: false,
+    charger: false,
     alerted: false,
     pickedUp: false,
-    paymentMethod: "non_paid",
-    price: 0,
-    device: "iPhone 13",
-    issue: "Batteria",
-    collaborator: "",
+    technicianId: null,
     technicianName: null,
-    technicianPrice: 0,
+    technicianPrice: null,
     totalPrice: 0,
     createdAt: "2026-09-01T09:00:00.000Z",
     updatedAt: null,
 });
 
 for (const theme of ["light", "dark"] as const) {
-    test(`menu col tasto destro su una riga dei report (${theme})`, async ({ page }) => {
+    test(`menu col tasto destro su una riga degli interventi in laboratorio (${theme})`, async ({ page }) => {
         await page.addInitScript((value) => localStorage.setItem("vite-ui-theme", value), theme);
         await mockApi(page, {
             handlers: {
-                "GET /api/reports": () => ({
+                "GET /api/interventions": () => ({
                     items: [1, 2, 3].map(listRow),
                     totalItems: 3,
                     page: 1,
                     pageSize: 10,
                     totalPages: 1,
                 }),
-                "GET /api/devices": () => devices,
-                "GET /api/issues": () => issues,
             },
         });
 
-        await page.goto("/reports");
+        await page.goto("/interventions?type=lab&status=all");
         const row = page.getByRole("row").filter({ has: page.getByRole("cell", { name: "1", exact: true }) });
         await row.getByRole("cell", { name: "1", exact: true }).click({ button: "right" });
 
         const items = page.getByRole("menuitem");
-        await expect(items).toHaveText(["Apri", "Modifica", "Stampa", "Elimina"]);
+        await expect(items).toHaveText(["Apri", "Modifica", "Stampa", "Invia email", "Elimina"]);
 
         const shotsDir = process.env.ROW_MENU_SHOTS;
         if (shotsDir) {
@@ -71,6 +74,6 @@ for (const theme of ["light", "dark"] as const) {
         }
 
         await page.getByRole("menuitem", { name: "Elimina" }).click();
-        await expect(page.getByRole("dialog", { name: "Elimina report" })).toBeVisible();
+        await expect(page.getByRole("dialog", { name: "Elimina intervento" })).toBeVisible();
     });
 }

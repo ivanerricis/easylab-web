@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Come in reportPdf.test.ts: pdfmake è finto, conta la definizione del documento che si costruisce.
+// Come in labReceiptPdf.test.ts: pdfmake è finto, conta la definizione del documento che si costruisce.
 const { createPdf } = vi.hoisted(() => ({ createPdf: vi.fn() }));
 
 vi.mock("pdfmake", () => ({
@@ -33,7 +33,6 @@ const buildData = (overrides: Partial<CashPrintData> = {}): CashPrintData => ({
     openingBalance: 100,
     closingBalance: 1234.5,
     totals: {
-        report: { amount: 60, count: 1 },
         intervention: { amount: 80, count: 1 },
         deposit: { amount: 1100, count: 1 },
         withdrawal: { amount: 105.5, count: 1 },
@@ -104,11 +103,11 @@ describe("createCashPdfBuffer", () => {
         expect(texts).toContain("Dal 1 mar 2026 al 31 mar 2026");
         expect(texts).toContain("Saldo iniziale");
         expect(texts).toContain("Entrate");
-        expect(texts).toContain(`report ${euro(60)}, interventi ${euro(80)}, aggiunte ${euro(1100)}`);
+        expect(texts).toContain(`interventi ${euro(80)}, aggiunte ${euro(1100)}`);
         expect(texts).toContain("Uscite (prelievi)");
         expect(texts).toContain("Saldo finale");
         expect(texts).toContain(euro(100));
-        expect(texts).toContain(euro(1240));
+        expect(texts).toContain(euro(1180));
         expect(texts).toContain(euro(105.5));
         expect(texts).toContain(euro(1234.5));
     });

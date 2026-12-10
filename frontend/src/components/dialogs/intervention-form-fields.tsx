@@ -9,7 +9,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { fieldErrorAria, fieldProps } from "@/lib/formField";
 import {
     contractLinkWarning,
+    isCollaboratorRequired,
     isInterventionClosed,
+    isLabIntervention,
     type InterventionFieldErrors,
     type InterventionFormState,
 } from "@/lib/interventionForm";
@@ -39,39 +41,58 @@ type FieldsProps = {
     onChange: (patch: Partial<InterventionFormState>) => void;
 };
 
-/** Il collaboratore: sta nella sezione "Anagrafica", accanto al cliente, che i due dialoghi mostrano in modo diverso. */
+/** Il valore del menu per "nessun collaboratore": Radix non ammette una voce con valore vuoto. */
+const noCollaboratorValue = "none";
+
+/**
+ * Il collaboratore: sta nella sezione "Anagrafica", accanto al cliente, che i due dialoghi mostrano in modo diverso.
+ * Un intervento in laboratorio aperto può non averlo (compare la voce «Nessuno»): serve alla chiusura.
+ */
 export const InterventionCollaboratorField = ({
     values,
     errors,
     onChange,
     collaborators,
-}: FieldsProps & { collaborators: CollaboratorDto[] }) => (
-    <FormField
-        labelSize="sm"
-        id="collaboratorId"
-        label="Collaboratore"
-        className="gap-1"
-        required
-        error={errors.collaboratorId}
-    >
-        <Select value={values.collaboratorId} onValueChange={(collaboratorId) => onChange({ collaboratorId })}>
-            <SelectTrigger
-                id="collaboratorId"
-                {...fieldErrorAria("collaboratorId", errors.collaboratorId)}
-                className="w-full"
+}: FieldsProps & { collaborators: CollaboratorDto[] }) => {
+    const required = isCollaboratorRequired(values);
+
+    return (
+        <FormField
+            labelSize="sm"
+            id="collaboratorId"
+            label="Collaboratore"
+            className="gap-1"
+            required={required}
+            error={errors.collaboratorId}
+        >
+            <Select
+                value={values.collaboratorId || (required ? "" : noCollaboratorValue)}
+                onValueChange={(collaboratorId) => {
+                    // Un valore vuoto non è una scelta: Radix lo emette quando valore e voci cambiano insieme.
+                    if (collaboratorId !== "") {
+                        onChange({ collaboratorId: collaboratorId === noCollaboratorValue ? "" : collaboratorId });
+                    }
+                }}
             >
-                <SelectValue placeholder="Seleziona collaboratore" />
-            </SelectTrigger>
-            <SelectContent>
-                {collaborators.map((collaborator) => (
-                    <SelectItem key={collaborator.id} value={String(collaborator.id)}>
-                        {formatPersonName(collaborator)}
-                    </SelectItem>
-                ))}
-            </SelectContent>
-        </Select>
-    </FormField>
-);
+                <SelectTrigger
+                    id="collaboratorId"
+                    {...fieldErrorAria("collaboratorId", errors.collaboratorId)}
+                    className="w-full"
+                >
+                    <SelectValue placeholder="Seleziona collaboratore" />
+                </SelectTrigger>
+                <SelectContent>
+                    {required ? null : <SelectItem value={noCollaboratorValue}>Nessuno</SelectItem>}
+                    {collaborators.map((collaborator) => (
+                        <SelectItem key={collaborator.id} value={String(collaborator.id)}>
+                            {formatPersonName(collaborator)}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+        </FormField>
+    );
+};
 
 /** Il valore del menu per "nessun contratto": Radix non ammette una voce con valore vuoto. */
 const noContractValue = "none";
@@ -223,9 +244,9 @@ const InterventionNoteField = ({
 );
 
 /**
- * Lo stato dell'intervento con i suoi campi (pagamento, prezzo, fattura): il pannello è lo stesso dei
- * report (`SettlementStatePanel`); qui si decide solo quali stati offrire, che con un contratto sono
- * Aperto e «Completato (contratto)».
+ * Lo stato dell'intervento con i suoi campi (pagamento, prezzo, fattura): qui si decide solo quali stati
+ * offrire, che con un contratto sono Aperto e «Completato (contratto)». Il laboratorio tiene il prezzo
+ * in ogni stato tranne «Non dovuto» (`priceMode="always"`), come i vecchi report: spesso si scrive prima di chiudere.
  */
 const InterventionStatePanel = ({ values, errors, onChange, className }: FieldsProps & { className?: string }) => (
     <SettlementStatePanel
@@ -233,6 +254,7 @@ const InterventionStatePanel = ({ values, errors, onChange, className }: FieldsP
         errors={errors}
         onChange={onChange}
         priceLabel="Prezzo"
+        priceMode={isLabIntervention(values.type) ? "always" : "payment"}
         states={interventionStatesFor(values.contractId !== "")}
         className={className}
     />
@@ -281,6 +303,8 @@ export const InterventionDetailsSection = ({
 }) => {
     const common = { values, errors, onChange };
     const isAssistance = isAssistanceInterventionType(values.type);
+    // Il laboratorio non ha orari e il problema lo scrive solo con «Altro» (nella sezione «Accettazione»).
+    const hasTimesAndProblem = isAssistance && !isLabIntervention(values.type);
     // Il contratto scelto per un intervento già chiuso con pagamento o fattura non si applica subito:
     // il collegamento toglie quei dati, quindi prima si chiede conferma. Si ricorda anche lo stato a
     // cui si riferiva, così l'avviso sparisce se nel frattempo lo stato cambia.
@@ -401,16 +425,19 @@ export const InterventionDetailsSection = ({
 
                 {!withoutProgress ? <InterventionStatePanel {...common} className="lg:col-span-2" /> : null}
 
-                {isAssistance ? <InterventionTimeFields {...common} /> : null}
+                {hasTimesAndProblem ? <InterventionTimeFields {...common} /> : null}
 
                 {/*
                     Problema e assistenza effettuata affiancati, le note sotto a tutta larghezza;
                     senza problema (consegna materiale) le note stanno accanto al lavoro svolto.
                 */}
-                {isAssistance ? <InterventionProblemField {...common} /> : null}
+                {hasTimesAndProblem ? <InterventionProblemField {...common} /> : null}
 
                 <InterventionDescriptionField {...common} />
-                <InterventionNoteField {...common} className={isAssistance ? "self-auto lg:col-span-2" : undefined} />
+                <InterventionNoteField
+                    {...common}
+                    className={hasTimesAndProblem ? "self-auto lg:col-span-2" : undefined}
+                />
             </div>
         </FormSection>
     );

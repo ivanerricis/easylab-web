@@ -3,7 +3,7 @@ import { mockApi, type ApiHandler } from "./support/mockApi";
 
 /**
  * I dialoghi di creazione a passi (telefono, sotto 640px), con la ricerca clienti vera nel
- * browser vero. I test in jsdom (`reportDialogs.test.tsx`, `interventionDialogs.test.tsx`)
+ * browser vero. I test in jsdom (`interventionDialogs.test.tsx`)
  * coprono il passaggio fra i passi con il cliente scritto a mano: su CI il suggerimento del
  * cliente non compariva in quei test, e la causa non è chiarita (vedi `docs/BACKLOG.md`). Qui
  * si prova che sul telefono la lista compare, si sceglie, e "Avanti" prosegue senza cercare di
@@ -41,7 +41,9 @@ const searchCustomers: ApiHandler = ({ url }) => {
 test.describe("su telefono", () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-    test("nuovo report: il suggerimento del cliente compare, si sceglie e si passa al passo dopo", async ({ page }) => {
+    test("nuovo intervento in laboratorio: il suggerimento del cliente compare, si sceglie e si passa al passo dopo", async ({
+        page,
+    }) => {
         const api = await mockApi(page, {
             handlers: {
                 "GET /api/customers": searchCustomers,
@@ -50,10 +52,11 @@ test.describe("su telefono", () => {
             },
         });
 
-        await page.goto("/reports");
-        await page.getByRole("button", { name: "Crea nuovo report" }).click();
-        const dialog = page.getByRole("dialog", { name: "Nuovo report" });
-        await expect(dialog.getByText("Passo 1 di 2:")).toBeVisible();
+        await page.goto("/interventions?type=lab");
+        await page.getByRole("button", { name: "Crea nuovo intervento" }).click();
+        const dialog = page.getByRole("dialog", { name: "Nuovo intervento" });
+        // Il laboratorio ha un passo in più: anagrafica, intervento, accettazione.
+        await expect(dialog.getByText("Passo 1 di 3:")).toBeVisible();
 
         // Si scrive solo un pezzo del nome: la lista compare dopo la pausa di battitura.
         const customerField = dialog.getByRole("combobox", { name: /Cliente/ });
@@ -61,7 +64,12 @@ test.describe("su telefono", () => {
         await dialog.getByRole("option", { name: "Mario Rossi - 333 1234567" }).click();
         await expect(customerField).toHaveValue("Mario Rossi - 333 1234567");
 
-        const deviceField = dialog.getByRole("combobox", { name: /Tipologia dispositivo/ });
+        await dialog.getByRole("button", { name: "Avanti" }).click();
+        await expect(dialog.getByText("Passo 2 di 3:")).toBeVisible();
+        await dialog.getByRole("button", { name: "Avanti" }).click();
+
+        await expect(dialog.getByText("Passo 3 di 3:")).toBeVisible();
+        const deviceField = dialog.getByRole("combobox", { name: /Dispositivo/ });
         await deviceField.fill("iph");
         await dialog.getByRole("option", { name: "iPhone 13" }).click();
 
@@ -69,9 +77,6 @@ test.describe("su telefono", () => {
         await issueField.fill("bat");
         await dialog.getByRole("option", { name: "Batteria" }).click();
 
-        await dialog.getByRole("button", { name: "Avanti" }).click();
-
-        await expect(dialog.getByText("Passo 2 di 2:")).toBeVisible();
         await expect(dialog.getByRole("radiogroup", { name: /Alimentatore presente/ })).toBeVisible();
         // Il cliente veniva da un suggerimento, quindi "Avanti" non lo ha cercato di nuovo
         // (la verifica chiede fino a 1000 candidati, la ricerca dei suggerimenti 8): l'unica

@@ -11,6 +11,7 @@ import {
     updateInterventionById,
 } from "../db/queries/intervention";
 import { getContractById } from "../db/queries/contract";
+import { getIssueById } from "../db/queries/issue";
 import { listContractDeviceIds } from "../db/queries/customerDevice";
 import { formatDeviceLine } from "../services/customerDeviceLabels";
 import { consumingInterventionTypes, recheckAssistanceHours } from "../services/assistanceHours";
@@ -19,6 +20,8 @@ import { sendEmail } from "../services/emailManager";
 import { consumeEmailSendSlot } from "../services/emailSendRateLimit";
 import { buildInterventionEmail } from "../services/interventionEmail";
 import { createInterventionPdfBuffer } from "../services/interventionPdf";
+import { createLabReceiptPdfBuffer } from "../services/labReceiptPdf";
+import { isCatchAllIssueDescription } from "../services/issueCatalog";
 import {
     formatInterventionPayment,
     formatInterventionSettlement,
@@ -27,7 +30,7 @@ import {
 } from "../services/interventionLabels";
 import { loadPrintableLogo } from "../services/logoManager";
 import { getAppTimeZone, getLabConfig } from "../config/lab";
-import { formatDayLabel, formatPhoneLabel } from "./formatting";
+import { formatDateLabel, formatDayLabel, formatPhoneLabel } from "./formatting";
 import { idParamsSchema, listQuerySchema, sendListResponse } from "./crudRouter";
 import { getIdParam, validate } from "./validation";
 import { validateSharedInvoice } from "./sharedInvoice";
@@ -37,11 +40,11 @@ import {
     interventionSettlements,
     interventionStatuses,
     interventionTypes,
-    reportPaymentMethods,
+    paymentMethods,
     type InterventionSettlement,
     type InterventionStatus,
     type InterventionType,
-    type ReportPaymentMethod,
+    type PaymentMethod,
 } from "../db/schema";
 
 const interventionsRouter = Router();
@@ -52,14 +55,18 @@ const logoContentId = "logo-laboratorio";
 // Le due liste (valori ammessi di `type` e `status`) vivono una sola volta in `db/schema.ts`,
 // insieme al tipo della colonna: prima erano riscritte identiche qui, in
 // `services/interventionLabels.ts`, `db/queries/intervention.ts` e `routes/summaryPrint.ts`.
+// Il problema riscontrato c'è per i tre tipi che lo prevedono; gli orari solo per i due in sede o da
+// remoto: il laboratorio (0066) non ha orari, la sua ricevuta porta solo la data.
 const onSiteInterventionTypes = new Set<InterventionType>(["customer_site", "remote", "lab"]);
+const timedInterventionTypes = new Set<InterventionType>(["customer_site", "remote"]);
+const isLab = (intervention: { type: InterventionType }) => intervention.type === "lab";
 
 const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 const timeRegex = /^\d{2}:\d{2}(:\d{2})?$/;
 
 const interventionSortFields = ["createdAt", "interventionDate", "customer", "status"] as const;
 
-// Come in `reports.ts`: i campi comuni a ogni lista arrivano da `listQuerySchema`, qui si
+// I campi comuni a ogni lista arrivano da `listQuerySchema`, qui si
 // aggiungono solo i filtri specifici degli interventi.
 const interventionListQuerySchema = listQuerySchema.extend({
     // Il filtro "Stato" della tabella: aperti, oppure una chiusura (0054). `scheduled` e
@@ -75,9 +82,11 @@ const interventionListQuerySchema = listQuerySchema.extend({
     scheduledFrom: z.string().regex(dateRegex).optional(),
     scheduledTo: z.string().regex(dateRegex).optional(),
     // Filtro per collaboratore: è la persona che esegue l'intervento, e la sua scheda
-    // elenca quelli assegnati a lui. Vedi la stessa voce sulla rotta dei report.
+    // elenca quelli assegnati a lui.
     collaboratorId: z.coerce.number().int().positive().optional(),
-    // E per cliente, per la sua pagina degli interventi: stesso problema dei report.
+    // E per tecnico esterno (laboratori), per la sua scheda.
+    technicianId: z.coerce.number().int().positive().optional(),
+    // E per cliente, per la sua pagina degli interventi.
     customerId: z.coerce.number().int().positive().optional(),
     // E per contratto, per l'elenco degli interventi collegati nella pagina del contratto.
     contractId: z.coerce.number().int().positive().optional(),
@@ -100,7 +109,7 @@ const interventionBodySchema = z
         // Facoltativo: alcuni interventi (es. consegne materiale) non hanno un prezzo da segnare.
         price: z.coerce.number().int().min(0).nullable().optional(),
         // Come si è pagato: contanti, carta, oppure `non_paid` ("con la fattura" se da fatturare).
-        paymentMethod: z.enum(reportPaymentMethods).optional(),
+        paymentMethod: z.enum(paymentMethods).optional(),
         // La chiusura (0054): NULL vuol dire aperto. Lo stato non si scrive più dal corpo: lo ricava
         // il server da qui (`statusOf`), e il database li tiene legati.
         settlement: z.enum(interventionSettlements).nullable().optional(),
@@ -108,7 +117,20 @@ const interventionBodySchema = z
         invoiceNumber: z.string().trim().max(30).nullable().optional(),
         invoiceDate: z.string().regex(dateRegex).nullable().optional(),
         customerId: z.coerce.number().int().positive(),
-        collaboratorId: z.coerce.number().int().positive(),
+        // Obbligatorio tranne che su un laboratorio aperto (`validateInterventionRow`).
+        collaboratorId: z.coerce.number().int().positive().nullable().optional(),
+        // Solo laboratorio (0066): sugli altri tipi il server li azzera. Dispositivo e difetto sono
+        // dai cataloghi; con il difetto «Altro» il testo libero sta in `problem`.
+        deviceId: z.coerce.number().int().positive().nullable().optional(),
+        issueId: z.coerce.number().int().positive().nullable().optional(),
+        password: z.string().trim().max(255).nullable().optional(),
+        dataBackup: z.boolean().optional(),
+        charger: z.boolean().optional(),
+        alerted: z.boolean().optional(),
+        pickedUp: z.boolean().optional(),
+        // Il tecnico esterno: il compenso c'è solo con il tecnico (`validateInterventionRow`).
+        technicianId: z.coerce.number().int().positive().nullable().optional(),
+        technicianPrice: z.coerce.number().int().min(0).nullable().optional(),
         // Il contratto di assistenza a cui imputare le ore: facoltativo. Le regole sul
         // collegamento (tipo, stato, periodo, cliente) stanno in `validateContractLink`.
         contractId: z.coerce.number().int().positive().nullable().optional(),
@@ -137,16 +159,23 @@ type InterventionValidationRow = {
     type: InterventionType;
     status?: InterventionStatus;
     settlement?: InterventionSettlement | null;
-    paymentMethod?: ReportPaymentMethod;
+    paymentMethod?: PaymentMethod;
     price?: number | null;
     invoiceNumber?: string | null;
     invoiceDate?: string | null;
     contractId?: number | null;
+    collaboratorId?: number | null;
     interventionDate?: string | null;
     description?: string | null;
     problem?: string | null;
     startTime?: string | null;
     endTime?: string | null;
+    /** Solo laboratorio. `issueIsCatchAll`: il difetto scelto è «Altro» (lo ricava la rotta dal catalogo). */
+    deviceId?: number | null;
+    issueId?: number | null;
+    issueIsCatchAll?: boolean;
+    technicianId?: number | null;
+    technicianPrice?: number | null;
 };
 
 type InterventionValidationFailure = {
@@ -159,6 +188,10 @@ type InterventionValidationFailure = {
         | "invoiceDate"
         | "description"
         | "problem"
+        | "collaboratorId"
+        | "deviceId"
+        | "issueId"
+        | "technicianPrice"
         | "startTime"
         | "endTime"
         | "contractId"
@@ -226,6 +259,21 @@ const validateInterventionRow = (row: InterventionValidationRow): InterventionVa
     }
 
     const completed = isCompletedStatus(row.status);
+    const isLab = row.type === "lab";
+
+    // Il collaboratore: sempre obbligatorio, tranne su un laboratorio ancora aperto (0066).
+    if (row.collaboratorId == null && !(isLab && settlement === null)) {
+        return {
+            field: "collaboratorId",
+            message: isLab
+                ? "Per chiudere un laboratorio è necessario indicare un collaboratore"
+                : "Il collaboratore è obbligatorio",
+        };
+    }
+
+    if (isLab) {
+        return validateLabFields(row);
+    }
 
     if (completed && !row.description) {
         return {
@@ -263,28 +311,71 @@ const validateInterventionRow = (row: InterventionValidationRow): InterventionVa
 };
 
 /**
+ * Le regole del laboratorio (0066): dispositivo e difetto dai cataloghi, il problema scritto a mano
+ * solo col difetto «Altro», niente orari, compenso del tecnico solo con il tecnico. La descrizione
+ * del lavoro svolto non è obbligatoria nemmeno a chiusura: lo era sul report.
+ */
+const validateLabFields = (row: InterventionValidationRow): InterventionValidationFailure | null => {
+    if (row.deviceId == null) {
+        return { field: "deviceId", message: "Il dispositivo è obbligatorio" };
+    }
+
+    if (row.issueId == null) {
+        return { field: "issueId", message: "Il difetto è obbligatorio" };
+    }
+
+    if (row.issueIsCatchAll && !row.problem?.trim()) {
+        return { field: "problem", message: 'Con il difetto "Altro" va descritto il problema' };
+    }
+
+    if (row.startTime) {
+        return { field: "startTime", message: "Il laboratorio non ha orari" };
+    }
+
+    if (row.endTime) {
+        return { field: "endTime", message: "Il laboratorio non ha orari" };
+    }
+
+    if (row.technicianPrice != null && row.technicianId == null) {
+        return { field: "technicianPrice", message: "Il compenso del tecnico va indicato insieme al tecnico" };
+    }
+
+    return null;
+};
+
+/**
  * I campi della chiusura come vanno scritti, ricavati dalla chiusura scelta: lo stato segue la
  * chiusura (aperto senza, completato con), e ciò che lo stato scelto non prevede si toglie al
- * salvataggio. Il prezzo resta solo con un pagamento in contanti o carta, numero e data della
- * fattura solo su un fatturato, il metodo di pagamento solo se si è pagato o si fattura.
+ * salvataggio. Il prezzo resta solo con un pagamento in contanti o carta (sul laboratorio in ogni
+ * stato tranne non dovuto), numero e data della fattura solo su un fatturato, il metodo di pagamento solo se si è pagato o si fattura.
  */
 const settlementFields = (row: {
+    type: InterventionType;
     settlement: InterventionSettlement | null;
-    paymentMethod: ReportPaymentMethod;
+    paymentMethod: PaymentMethod;
     price: number | null;
     invoiceNumber: string | null;
     invoiceDate: string | null;
 }) => {
     const { settlement } = row;
     const keepsPayment = settlement === "paid" || settlement === "to_invoice" || settlement === "invoiced";
-    const paymentMethod: ReportPaymentMethod = keepsPayment ? row.paymentMethod : "non_paid";
+    const paymentMethod: PaymentMethod = keepsPayment ? row.paymentMethod : "non_paid";
     const invoiced = settlement === "invoiced";
 
     return {
         status: (settlement == null ? "scheduled" : "completed") as InterventionStatus,
         settlement,
         paymentMethod,
-        price: paymentMethod === "non_paid" ? null : row.price,
+        // Il laboratorio tiene il prezzo in ogni stato tranne «non dovuto» (come i report: conta nel
+        // fatturato e si scrive prima di chiudere); gli altri tipi solo con un pagamento.
+        price:
+            row.type === "lab"
+                ? settlement === "not_due"
+                    ? null
+                    : row.price
+                : paymentMethod === "non_paid"
+                  ? null
+                  : row.price,
         invoiceNumber: invoiced ? row.invoiceNumber || null : null,
         invoiceDate: invoiced ? row.invoiceDate || null : null,
     };
@@ -382,7 +473,7 @@ const interventionUpdateBodySchema = interventionBodySchema.partial().refine((va
 });
 
 interventionsRouter.get("/", validate({ query: interventionListQuerySchema }), async (req, res) => {
-    // Il tipo viene dallo schema, come in `reports.ts`: l'export qui sotto, con la sua copia
+    // Il tipo viene dallo schema, come in `il vecchio reports.ts`: l'export qui sotto, con la sua copia
     // scritta a mano, accettava `scheduledDate` ma non lo passava alla query.
     const query = req.query as unknown as z.infer<typeof interventionListQuerySchema>;
 
@@ -396,7 +487,7 @@ interventionsRouter.get("/", validate({ query: interventionListQuerySchema }), a
     sendListResponse(res, interventions, query.page, query.pageSize);
 });
 
-// Come in `reports.ts`: gli stessi filtri della lista meno pagina e dimensione pagina, perché
+// Come in `il vecchio reports.ts`: gli stessi filtri della lista meno pagina e dimensione pagina, perché
 // l'export scarichi tutto ciò che li passa e non una schermata sola.
 const interventionExportQuerySchema = interventionListQuerySchema.omit({ page: true, pageSize: true });
 
@@ -434,6 +525,16 @@ interventionsRouter.get("/export.csv", validate({ query: interventionExportQuery
             { header: "Descrizione", value: (intervention) => intervention.description },
             { header: "Note", value: (intervention) => intervention.note },
             { header: "Prezzo", value: (intervention) => intervention.price },
+            // Solo laboratorio (vuoti sugli altri tipi). La password dei dispositivi esce qui: l'export è tracciato.
+            { header: "Dispositivo", value: (intervention) => intervention.device },
+            { header: "Difetto", value: (intervention) => intervention.issue },
+            { header: "Password", value: (intervention) => intervention.password },
+            { header: "Backup dati", value: (intervention) => (isLab(intervention) ? intervention.dataBackup : null) },
+            { header: "Caricabatterie", value: (intervention) => (isLab(intervention) ? intervention.charger : null) },
+            { header: "Avvisato", value: (intervention) => (isLab(intervention) ? intervention.alerted : null) },
+            { header: "Ritirato", value: (intervention) => (isLab(intervention) ? intervention.pickedUp : null) },
+            { header: "Tecnico esterno", value: (intervention) => intervention.technicianName },
+            { header: "Prezzo tecnico", value: (intervention) => intervention.technicianPrice },
             {
                 header: "Chiusura",
                 value: (intervention) => formatInterventionSettlement(intervention.settlement),
@@ -454,8 +555,16 @@ interventionsRouter.get("/export.csv", validate({ query: interventionExportQuery
     res.send(csv);
 });
 
-interventionsRouter.get("/stats", async (_req, res) => {
-    const stats = await getInterventionStats();
+const interventionStatsQuerySchema = z.object({
+    month: z
+        .string()
+        .regex(/^\d{4}-\d{2}$/)
+        .optional(),
+});
+
+interventionsRouter.get("/stats", validate({ query: interventionStatsQuerySchema }), async (req, res) => {
+    const { month } = req.query as unknown as { month?: string };
+    const stats = await getInterventionStats(month, await getAppTimeZone());
 
     res.json(stats);
 });
@@ -469,7 +578,7 @@ const loadInterventionPrintContext = async (id: number) => {
 
     const customerName = intervention.customerName ?? "";
     const collaboratorName = intervention.collaboratorName ?? "";
-    const { labName, labEmail, labAddress, labPhone } = await getLabConfig();
+    const { labName, labEmail, labAddress, labPhone, timeZone } = await getLabConfig();
     const { customerDevice } = toInterventionDetailDto(intervention);
     const customerPhoneLabel = formatPhoneLabel(intervention.customerPhoneNumber, intervention.customerPhoneSecondary);
 
@@ -485,6 +594,39 @@ const loadInterventionPrintContext = async (id: number) => {
         // dalla migration 0037_intervention_date_not_null. Uno solo per testo e nome
         // dell'allegato, così non possono dire due giorni diversi.
         emailDay: intervention.interventionDate,
+        // Il laboratorio stampa la ricevuta di accettazione (dispositivo, difetto, caselle, importo):
+        // è quella che aveva il report, con gli stessi dati presi dall'intervento.
+        labReceiptData:
+            intervention.type === "lab"
+                ? {
+                      id: intervention.id,
+                      labName,
+                      labEmail,
+                      labAddress,
+                      labPhone,
+                      customerName,
+                      customerPhone: customerPhoneLabel,
+                      deviceName: intervention.device ?? "-",
+                      /**
+                       * Sulla ricevuta va scritto il problema, non l'etichetta con cui il laboratorio lo
+                       * archivia: il testo scritto a mano se c'è (col difetto «Altro» è l'unico che dice
+                       * qualcosa), altrimenti l'etichetta del difetto, che per gli altri è già una descrizione.
+                       */
+                      issueDescription: intervention.problem?.trim() || intervention.issue || "-",
+                      serviceDescription: intervention.description,
+                      note: intervention.note ?? "-",
+                      password: intervention.password ?? "-",
+                      dataBackup: intervention.dataBackup,
+                      charger: intervention.charger,
+                      alerted: intervention.alerted,
+                      paymentMethod: intervention.paymentMethod,
+                      settlement: intervention.settlement,
+                      invoiceNumber: intervention.invoiceNumber,
+                      invoiceDate: intervention.invoiceDate,
+                      totalPrice: intervention.totalPrice ?? 0,
+                      createdAtLabel: formatDateLabel(intervention.created_at, timeZone),
+                  }
+                : null,
         pdfData: {
             id: intervention.id,
             labName,
@@ -513,6 +655,12 @@ const loadInterventionPrintContext = async (id: number) => {
     };
 };
 
+/** Il PDF dell'intervento: la ricevuta di accettazione per il laboratorio, la scheda per gli altri. */
+const createPrintPdfBuffer = (context: NonNullable<Awaited<ReturnType<typeof loadInterventionPrintContext>>>) =>
+    context.labReceiptData
+        ? createLabReceiptPdfBuffer(context.labReceiptData)
+        : createInterventionPdfBuffer(context.pdfData);
+
 interventionsRouter.get("/:id/print", validate({ params: idParamsSchema }), async (req, res) => {
     const id = getIdParam(req);
 
@@ -523,7 +671,7 @@ interventionsRouter.get("/:id/print", validate({ params: idParamsSchema }), asyn
         return;
     }
 
-    const pdfBuffer = await createInterventionPdfBuffer(context.pdfData);
+    const pdfBuffer = await createPrintPdfBuffer(context);
 
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `inline; filename=intervento-${id}.pdf`);
@@ -552,7 +700,7 @@ interventionsRouter.post("/:id/send-email", validate({ params: idParamsSchema })
         return;
     }
 
-    const [pdfBuffer, logo] = await Promise.all([createInterventionPdfBuffer(context.pdfData), loadPrintableLogo()]);
+    const [pdfBuffer, logo] = await Promise.all([createPrintPdfBuffer(context), loadPrintableLogo()]);
 
     const email = buildInterventionEmail({
         customerName: context.customerName,
@@ -623,12 +771,50 @@ interventionsRouter.get("/:id", validate({ params: idParamsSchema }), async (req
     res.json(toInterventionDetailDto(intervention));
 });
 
+type LabFields = {
+    deviceId: number | null;
+    issueId: number | null;
+    password: string | null;
+    dataBackup: boolean;
+    charger: boolean;
+    alerted: boolean;
+    pickedUp: boolean;
+    technicianId: number | null;
+    technicianPrice: number | null;
+};
+
+/** I campi del laboratorio di una riga che non lo è: vuoti, come li vuole `intervention_lab_only_fields_check`. */
+const emptyLabFields: LabFields = {
+    deviceId: null,
+    issueId: null,
+    password: null,
+    dataBackup: false,
+    charger: false,
+    alerted: false,
+    pickedUp: false,
+    technicianId: null,
+    technicianPrice: null,
+};
+
+/** Il difetto scelto è «Altro»? Lo dice il catalogo; un id inesistente lo scopre poi la chiave esterna. */
+const isCatchAllIssueId = async (issueId: number | null | undefined) => {
+    if (issueId == null) {
+        return false;
+    }
+
+    const [issue] = await getIssueById(issueId);
+
+    return issue != null && isCatchAllIssueDescription(issue.description);
+};
+
 interventionsRouter.post(
     "/",
     auditAs("creato intervento"),
     validate({ body: interventionBodySchema }),
     async (req, res) => {
         const isOnSite = onSiteInterventionTypes.has(req.body.type);
+        const isTimed = timedInterventionTypes.has(req.body.type);
+        const lab = req.body.type === "lab";
 
         /**
          * Un'unica riga normalizzata, non una per la validazione e una per la scrittura: prima
@@ -636,15 +822,31 @@ interventionsRouter.post(
          * calcolati due volte identici, col rischio che una modifica futura li disallineasse.
          * Per una creazione il corpo appena arrivato È la riga risultante: vedi
          * `validateInterventionRow`, la stessa funzione che la PUT chiama sulla riga unione.
+         * I campi del laboratorio sugli altri tipi si azzerano (0066).
          */
+        const labFields: LabFields = lab
+            ? {
+                  deviceId: req.body.deviceId ?? null,
+                  issueId: req.body.issueId ?? null,
+                  password: req.body.password || null,
+                  dataBackup: req.body.dataBackup ?? false,
+                  charger: req.body.charger ?? false,
+                  alerted: req.body.alerted ?? false,
+                  pickedUp: req.body.pickedUp ?? false,
+                  technicianId: req.body.technicianId ?? null,
+                  technicianPrice: req.body.technicianPrice ?? null,
+              }
+            : emptyLabFields;
+
         const normalizedIntervention = {
             type: req.body.type,
             // Stringa vuota e campo assente sono la stessa cosa: "non ancora compilato" si
             // scrive NULL, come per `problem`.
             description: req.body.description || null,
-            problem: isOnSite ? (req.body.problem ?? null) : null,
+            problem: isOnSite ? req.body.problem || null : null,
             note: req.body.note || null,
             ...settlementFields({
+                type: req.body.type,
                 settlement: req.body.settlement ?? null,
                 paymentMethod: req.body.paymentMethod ?? "non_paid",
                 price: req.body.price ?? null,
@@ -652,15 +854,20 @@ interventionsRouter.post(
                 invoiceDate: req.body.invoiceDate ?? null,
             }),
             customerId: req.body.customerId,
-            collaboratorId: req.body.collaboratorId,
+            collaboratorId: req.body.collaboratorId ?? null,
             contractId: req.body.contractId ?? null,
             customerDeviceId: req.body.customerDeviceId ?? null,
             interventionDate: req.body.interventionDate ?? null,
-            startTime: isOnSite ? (req.body.startTime ?? null) : null,
-            endTime: isOnSite ? (req.body.endTime ?? null) : null,
+            // Il laboratorio non ha orari: se arrivano, la validazione li rifiuta.
+            startTime: isTimed || lab ? (req.body.startTime ?? null) : null,
+            endTime: isTimed || lab ? (req.body.endTime ?? null) : null,
+            ...labFields,
         };
 
-        const validationFailure = validateInterventionRow(normalizedIntervention);
+        const validationFailure = validateInterventionRow({
+            ...normalizedIntervention,
+            issueIsCatchAll: lab && (await isCatchAllIssueId(normalizedIntervention.issueId)),
+        });
 
         if (validationFailure) {
             res.status(400).json({ message: validationFailure.message, field: validationFailure.field });
@@ -678,7 +885,7 @@ interventionsRouter.post(
         }
 
         const invoiceFailure = await validateSharedInvoice({
-            self: { kind: "intervention", id: null },
+            selfId: null,
             ...normalizedIntervention,
         });
 
@@ -725,12 +932,17 @@ interventionsRouter.put(
         const existing = existingRows[0];
         const nextType: InterventionType = req.body.type ?? existing.type;
         const isOnSite = onSiteInterventionTypes.has(nextType);
+        const isTimed = timedInterventionTypes.has(nextType);
+        const lab = nextType === "lab";
         const nextInterventionDate =
             "interventionDate" in req.body ? (req.body.interventionDate ?? null) : existing.interventionDate;
-        const nextStartTime = "startTime" in req.body ? (req.body.startTime ?? null) : existing.startTime;
-        const nextEndTime = "endTime" in req.body ? (req.body.endTime ?? null) : existing.endTime;
+        // Il laboratorio non ha orari: passando a «laboratorio» quelli esistenti si azzerano, e se il
+        // corpo ne manda di nuovi la validazione li rifiuta.
+        const nextStartTime = "startTime" in req.body ? (req.body.startTime ?? null) : lab ? null : existing.startTime;
+        const nextEndTime = "endTime" in req.body ? (req.body.endTime ?? null) : lab ? null : existing.endTime;
         const nextProblem = "problem" in req.body ? (req.body.problem ?? null) : existing.problem;
         const nextSettlementFields = settlementFields({
+            type: nextType,
             settlement: "settlement" in req.body ? (req.body.settlement ?? null) : existing.settlement,
             paymentMethod: req.body.paymentMethod ?? existing.paymentMethod,
             price: "price" in req.body ? (req.body.price ?? null) : existing.price,
@@ -741,8 +953,26 @@ interventionsRouter.put(
         const nextNote = "note" in req.body ? req.body.note || null : existing.note;
         const nextContractId = "contractId" in req.body ? (req.body.contractId ?? null) : existing.contractId;
         const nextCustomerId = req.body.customerId ?? existing.customerId;
+        const nextCollaboratorId =
+            "collaboratorId" in req.body ? (req.body.collaboratorId ?? null) : existing.collaboratorId;
         const nextCustomerDeviceId =
             "customerDeviceId" in req.body ? (req.body.customerDeviceId ?? null) : (existing.customerDeviceId ?? null);
+        // I campi del laboratorio: il corpo o la riga esistente; su un altro tipo si azzerano, anche
+        // quando un laboratorio cambia tipo.
+        const nextLabFields: LabFields = lab
+            ? {
+                  deviceId: "deviceId" in req.body ? (req.body.deviceId ?? null) : existing.deviceId,
+                  issueId: "issueId" in req.body ? (req.body.issueId ?? null) : existing.issueId,
+                  password: "password" in req.body ? req.body.password || null : existing.password,
+                  dataBackup: req.body.dataBackup ?? existing.dataBackup,
+                  charger: req.body.charger ?? existing.charger,
+                  alerted: req.body.alerted ?? existing.alerted,
+                  pickedUp: req.body.pickedUp ?? existing.pickedUp,
+                  technicianId: "technicianId" in req.body ? (req.body.technicianId ?? null) : existing.technicianId,
+                  technicianPrice:
+                      "technicianPrice" in req.body ? (req.body.technicianPrice ?? null) : existing.technicianPrice,
+              }
+            : emptyLabFields;
 
         // La combinazione da validare nasce dall'unione del corpo parziale con la riga
         // esistente, appena calcolata qui sopra: `validateInterventionRow` applica le stesse
@@ -751,11 +981,14 @@ interventionsRouter.put(
             type: nextType,
             ...nextSettlementFields,
             contractId: nextContractId,
+            collaboratorId: nextCollaboratorId,
             interventionDate: nextInterventionDate,
             description: nextDescription,
             problem: nextProblem,
             startTime: nextStartTime,
             endTime: nextEndTime,
+            ...nextLabFields,
+            issueIsCatchAll: lab && (await isCatchAllIssueId(nextLabFields.issueId)),
         });
 
         if (validationFailure) {
@@ -764,7 +997,7 @@ interventionsRouter.put(
         }
 
         const invoiceFailure = await validateSharedInvoice({
-            self: { kind: "intervention", id },
+            selfId: id,
             customerId: nextCustomerId,
             ...nextSettlementFields,
         });
@@ -812,13 +1045,15 @@ interventionsRouter.put(
             {
                 ...req.body,
                 ...nextSettlementFields,
+                ...nextLabFields,
+                collaboratorId: nextCollaboratorId,
                 customerDeviceId: nextCustomerDeviceId,
                 interventionDate: nextInterventionDate,
                 description: nextDescription,
-                problem: isOnSite ? nextProblem : null,
+                problem: isOnSite ? nextProblem || null : null,
                 note: nextNote,
-                startTime: isOnSite ? nextStartTime : null,
-                endTime: isOnSite ? nextEndTime : null,
+                startTime: isTimed ? nextStartTime : null,
+                endTime: isTimed ? nextEndTime : null,
             },
             req.user!.id
         );

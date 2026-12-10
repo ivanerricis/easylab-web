@@ -25,8 +25,6 @@ vi.mock("@/pages/MainLayout", async () => {
 
 vi.mock("@/pages/auth/LoginPage", () => ({ default: () => "Pagina: login" }));
 vi.mock("@/pages/dashboard/DashboardPage", () => ({ default: () => "Pagina: dashboard" }));
-vi.mock("@/pages/reports/ReportsPage", () => ({ default: () => "Pagina: elenco report" }));
-vi.mock("@/pages/reports/ReportPage", () => ({ default: () => "Pagina: scheda report" }));
 vi.mock("@/pages/interventions/InterventionsPage", () => ({ default: () => "Pagina: elenco interventi" }));
 vi.mock("@/pages/interventions/InterventionPage", () => ({ default: () => "Pagina: scheda intervento" }));
 vi.mock("@/pages/customers/CustomersPage", () => ({ default: () => "Pagina: elenco clienti" }));
@@ -74,10 +72,17 @@ describe("rotte con un utente entrato", () => {
         getMe.mockResolvedValue(user);
     });
 
+    /** I report sono diventati interventi in laboratorio: i vecchi indirizzi portano all'elenco filtrato. */
+    it.each(["/reports", "/reports/12"])("%s porta all'elenco degli interventi in laboratorio", async (url) => {
+        renderAt(url);
+
+        expect(await screen.findByText("Pagina: elenco interventi")).toBeInTheDocument();
+        expect(window.location.pathname).toBe("/interventions");
+        expect(window.location.search).toBe("?type=lab");
+    });
+
     it.each([
         ["/dashboard", "Pagina: dashboard"],
-        ["/reports", "Pagina: elenco report"],
-        ["/reports/12", "Pagina: scheda report"],
         ["/interventions", "Pagina: elenco interventi"],
         ["/interventions/7", "Pagina: scheda intervento"],
         ["/clients", "Pagina: elenco clienti"],
@@ -124,11 +129,11 @@ describe("rotte con un utente entrato", () => {
 describe("rotte prima di entrare", () => {
     it("senza sessione ogni pagina porta al login", async () => {
         getMe.mockRejectedValue(new Error("401"));
-        renderAt("/reports/12");
+        renderAt("/interventions/12");
 
         expect(await screen.findByText("Pagina: login")).toBeInTheDocument();
         expect(window.location.pathname).toBe("/login");
-        expect(screen.queryByText("Pagina: scheda report")).not.toBeInTheDocument();
+        expect(screen.queryByText("Pagina: scheda intervento")).not.toBeInTheDocument();
     });
 
     it("il login è raggiungibile senza sessione", async () => {

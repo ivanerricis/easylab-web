@@ -18,7 +18,7 @@ import {
     type InterventionStatus,
     type InterventionType,
 } from "./interventionLabels";
-import type { InterventionSettlement, ReportPaymentMethod } from "../db/schema";
+import type { InterventionSettlement, PaymentMethod } from "../db/schema";
 
 export type InterventionPrintData = {
     id: number;
@@ -42,7 +42,7 @@ export type InterventionPrintData = {
     price: number | null;
     /** La chiusura (0054): in stampa compaiono solo pagamento e fattura, non le voci interne. */
     settlement: InterventionSettlement | null;
-    paymentMethod: ReportPaymentMethod;
+    paymentMethod: PaymentMethod;
     /** Numero e data della fattura emessa: ci sono solo su un intervento fatturato. */
     invoiceNumber: string | null;
     invoiceDate: string | null;

@@ -1,11 +1,11 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { renderWithProviders } from "@/test/render";
-import type { InterventionDto, ReportDto } from "@/types/dtos";
-import { collaboratorInterventionColumns, collaboratorReportColumns } from "./collaborator-detail-columns";
+import type { InterventionDto } from "@/types/dtos";
+import { collaboratorInterventionColumns } from "./collaborator-detail-columns";
 
 /**
- * Le celle delle due tabelle della scheda collaboratore, rese da sole. La pagina ha i suoi
+ * Le celle della tabella degli interventi della scheda collaboratore, rese da sole. La pagina ha i suoi
  * test, ma non mostra mai tutte le varianti di una cella: qui si fissano quelle.
  */
 const intervention: InterventionDto = {
@@ -26,20 +26,24 @@ const intervention: InterventionDto = {
     customer: "Mario Rossi",
     customerPhone: null,
     collaborator: "Anna",
+    price: null,
+    problem: null,
+    deviceId: null,
+    device: null,
+    issueId: null,
+    issue: null,
+    password: null,
+    dataBackup: false,
+    charger: false,
+    alerted: false,
+    pickedUp: false,
+    technicianId: null,
+    technicianName: null,
+    technicianPrice: null,
+    totalPrice: null,
     createdAt: "2026-09-10T08:00:00.000Z",
     updatedAt: null,
 };
-
-const report = {
-    id: 40,
-    customer: "Mario Rossi",
-    customerPhone: "333123456",
-    device: "iPhone 13",
-    issue: "Altro",
-    issueDescription: "Non si accende dopo la caduta",
-    settlement: null,
-    createdAt: "2026-09-10T08:00:00.000Z",
-} as ReportDto;
 
 const renderCell = <Row,>(columns: { key: string; render: (row: Row) => unknown }[], key: string, row: Row) => {
     const column = columns.find((item) => item.key === key);
@@ -82,31 +86,21 @@ describe("colonne degli interventi del collaboratore", () => {
 
         expect(cell()).toHaveTextContent("Aperto");
     });
-});
 
-describe("colonne dei report del collaboratore", () => {
-    /** Non solo il colore della riga: chi non distingue verde e rosso deve poterlo leggere. */
-    it("lo stato si legge in parole", () => {
-        const { unmount } = renderCell(collaboratorReportColumns, "settlement", report);
-        expect(cell()).toHaveTextContent("Aperto");
+    it("un intervento in laboratorio senza collaboratore e il suo dispositivo", () => {
+        const lab: InterventionDto = {
+            ...intervention,
+            type: "lab",
+            collaboratorId: null,
+            collaborator: null,
+            device: "iPhone 13",
+            issue: "Schermo rotto",
+        };
+        const { unmount } = renderCell(collaboratorInterventionColumns, "type", lab);
+        expect(cell()).toHaveTextContent("Intervento in laboratorio");
         unmount();
 
-        renderCell(collaboratorReportColumns, "settlement", { ...report, settlement: "invoiced" });
-        expect(cell()).toHaveTextContent("Fatturato");
-    });
-
-    it("il difetto mostra la voce del catalogo", () => {
-        renderCell(collaboratorReportColumns, "issue", report);
-
-        expect(cell()).toHaveTextContent("Altro");
-    });
-
-    it("telefono e data di creazione", () => {
-        const { unmount } = renderCell(collaboratorReportColumns, "customerPhone", { ...report, customerPhone: null });
-        expect(cell()).toHaveTextContent(/^-$/);
-        unmount();
-
-        renderCell(collaboratorReportColumns, "createdAt", report);
+        renderCell(collaboratorInterventionColumns, "createdAt", lab);
         expect(cell()).toHaveTextContent(/^10\/09\/2026/);
     });
 });

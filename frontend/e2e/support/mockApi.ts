@@ -53,17 +53,17 @@ const defaultHandlers = (loggedIn: boolean): Record<string, ApiHandler> => ({
     "GET /api/settings/logo": () => ({ hasCustomLogo: false, updatedAt: null }),
     // Nessun colore scelto: valgono i predefiniti.
     "GET /api/settings/status-colors": () => ({}),
-    "GET /api/reports/stats": () => ({
-        openCount: 0,
-        closedCount: 0,
+    "GET /api/interventions/stats": () => ({
+        scheduledCount: 0,
+        completedCount: 0,
         toInvoiceCount: 0,
+        lab: { openCount: 0, toInvoiceCount: 0, closedCount: 0 },
         monthlyRevenue: 0,
         monthlyNetRevenue: 0,
         series: [],
+        previousMonthToDate: null,
     }),
-    "GET /api/interventions/stats": () => ({ scheduledCount: 0, completedCount: 0, toInvoiceCount: 0 }),
     "GET /api/interventions": ({ url }) => listOrPage(url, []),
-    "GET /api/reports": ({ url }) => listOrPage(url, []),
     "GET /api/customers": ({ url }) => listOrPage(url, []),
     "GET /api/collaborators": ({ url }) => listOrPage(url, []),
     "GET /api/technicians": ({ url }) => listOrPage(url, []),

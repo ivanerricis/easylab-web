@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const createCashMovement = vi.fn();
 const updateCashMovement = vi.fn();
-const getMissingCashReportRefs = vi.fn();
+const getMissingCashInterventionRefs = vi.fn();
 
 vi.mock("@/lib/api", async () => {
     const errors = await vi.importActual<typeof import("@/lib/api/errors")>("@/lib/api/errors");
@@ -12,7 +12,7 @@ vi.mock("@/lib/api", async () => {
         ...errors,
         createCashMovement: (...args: unknown[]) => createCashMovement(...args),
         updateCashMovement: (...args: unknown[]) => updateCashMovement(...args),
-        getMissingCashReportRefs: (...args: unknown[]) => getMissingCashReportRefs(...args),
+        getMissingCashInterventionRefs: (...args: unknown[]) => getMissingCashInterventionRefs(...args),
     };
 });
 
@@ -50,7 +50,6 @@ const withdrawal: CashMovementDto = {
     amount: 30,
     occurredAt: "2026-12-02T10:45:00.000Z",
     reason: "Vetro per #1471",
-    reportId: null,
     interventionId: null,
     customer: null,
     description: null,
@@ -62,7 +61,7 @@ const withdrawal: CashMovementDto = {
 
 beforeEach(() => {
     vi.clearAllMocks();
-    getMissingCashReportRefs.mockResolvedValue([]);
+    getMissingCashInterventionRefs.mockResolvedValue([]);
     createCashMovement.mockResolvedValue(withdrawal);
     updateCashMovement.mockResolvedValue(withdrawal);
     onSaved.mockResolvedValue(undefined);
@@ -106,15 +105,15 @@ describe("CashMovementDialog", () => {
         expect(createCashMovement).not.toHaveBeenCalled();
     });
 
-    it("un report citato che non esiste blocca il salvataggio", async () => {
-        getMissingCashReportRefs.mockResolvedValue([9999]);
+    it("un intervento citato che non esiste blocca il salvataggio", async () => {
+        getMissingCashInterventionRefs.mockResolvedValue([9999]);
         renderDialog();
 
         await userEvent.type(amountField(), "10");
         await userEvent.type(reasonField(), "Ricambio per #9999");
 
-        expect(await screen.findByText("Il report #9999 non esiste.")).toBeInTheDocument();
-        expect(getMissingCashReportRefs).toHaveBeenCalledWith([9999], expect.anything());
+        expect(await screen.findByText("L'intervento #9999 non esiste.")).toBeInTheDocument();
+        expect(getMissingCashInterventionRefs).toHaveBeenCalledWith([9999], expect.anything());
         expect(saveButton()).toBeDisabled();
     });
 
@@ -123,7 +122,7 @@ describe("CashMovementDialog", () => {
 
         await userEvent.type(reasonField(), "Ricambio per #1471");
 
-        expect(await screen.findByRole("link", { name: "#1471" })).toHaveAttribute("href", "/reports/1471");
+        expect(await screen.findByRole("link", { name: "#1471" })).toHaveAttribute("href", "/interventions/1471");
     });
 
     it("un prelievo oltre i contanti in cassa blocca il salvataggio", async () => {

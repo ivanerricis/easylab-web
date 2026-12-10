@@ -14,9 +14,8 @@ const api = vi.hoisted(() => ({
     getCollaborator: vi.fn(),
     listTechnicians: vi.fn(),
     getTechnician: vi.fn(),
-    listReports: vi.fn(),
     listInterventions: vi.fn(),
-    updateReport: vi.fn(),
+    updateIntervention: vi.fn(),
     updateCollaborator: vi.fn(),
     updateTechnician: vi.fn(),
     deleteCollaborator: vi.fn(),
@@ -36,7 +35,6 @@ vi.mock("@/lib/api", async () => {
         ...forwarded,
         createCollaborator: vi.fn(),
         createTechnician: vi.fn(),
-        getCollaboratorReportsPrintUrl: (id: number) => `reports:${id}`,
         getCollaboratorInterventionsPrintUrl: (id: number) => `interventions:${id}`,
     };
 });
@@ -66,16 +64,16 @@ const confirmDelete = async () => {
 
 let editValues: unknown;
 
-vi.mock("@/components/dialogs/edit/editReportDialog", () => ({
+vi.mock("@/components/dialogs/edit/editInterventionDialog", () => ({
     default: ({
         open,
-        reportId,
+        interventionId,
         onSubmit,
     }: {
         open: boolean;
-        reportId: number;
+        interventionId: number;
         onSubmit: (v: unknown) => Promise<void>;
-    }) => (open ? <button onClick={() => void onSubmit(editValues)}>Invia modifica {reportId}</button> : null),
+    }) => (open ? <button onClick={() => void onSubmit(editValues)}>Invia modifica {interventionId}</button> : null),
 }));
 
 import CollaboratorPage from "./collaborators/CollaboratorPage";
@@ -87,8 +85,11 @@ import { renderWithProviders } from "@/test/render";
 const timestamps = { createdAt: "2026-01-01T00:00:00.000Z", updatedAt: null };
 const page = (items: unknown[]) => ({ items, totalItems: items.length, page: 1, pageSize: 10, totalPages: 1 });
 
-const reportRow = {
+/** Un intervento in laboratorio (ex report) affidato a un tecnico esterno. */
+const labRow = {
     id: 5,
+    type: "lab",
+    status: "scheduled",
     customer: "Mario Rossi",
     customerPhone: "333",
     device: "Notebook",
@@ -109,8 +110,7 @@ beforeEach(() => {
         phoneNumber: null,
         ...timestamps,
     });
-    api.listReports.mockResolvedValue(page([reportRow]));
-    api.listInterventions.mockResolvedValue(page([]));
+    api.listInterventions.mockResolvedValue(page([labRow]));
     api.getTechnician.mockResolvedValue({
         id: 50,
         firstName: "Paolo",
@@ -119,7 +119,7 @@ beforeEach(() => {
         vatNumber: "IT123",
         ...timestamps,
     });
-    api.updateReport.mockResolvedValue({});
+    api.updateIntervention.mockResolvedValue({});
 });
 
 describe("CollaboratorPage", () => {
@@ -128,25 +128,23 @@ describe("CollaboratorPage", () => {
         await screen.findByRole("heading", { level: 1 });
     };
 
-    it("mostra il nome e i report del collaboratore", async () => {
+    it("mostra il nome e gli interventi del collaboratore", async () => {
         await renderPage();
 
         expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Luca Bianchi");
         // Per id, come la scheda del tecnico: non più l'elenco intero per usarne uno.
         expect(api.getCollaborator).toHaveBeenCalledWith(40);
         expect(api.listCollaborators).not.toHaveBeenCalled();
-        expect(api.listReports).toHaveBeenCalledWith(expect.objectContaining({ collaboratorId: 40, status: "all" }));
-        expect(await within(screen.getByRole("table")).findByText("Mario Rossi")).toBeInTheDocument();
-    });
-
-    it("mostra gli interventi assegnati nel secondo tab", async () => {
-        await renderPage();
-
-        await userEvent.click(screen.getByRole("tab", { name: "Interventi" }));
-
         expect(api.listInterventions).toHaveBeenCalledWith(
             expect.objectContaining({ collaboratorId: 40, status: "all" })
         );
+        expect(await within(screen.getByRole("table")).findByText("Mario Rossi")).toBeInTheDocument();
+    });
+
+    it("senza interventi lo dice nella tabella", async () => {
+        api.listInterventions.mockResolvedValue(page([]));
+        await renderPage();
+
         expect(
             await within(screen.getByRole("table")).findByText("Nessun intervento associato a questo collaboratore.")
         ).toBeInTheDocument();
@@ -184,15 +182,9 @@ describe("CollaboratorPage", () => {
         expect(screen.getByText("333 111")).toBeInTheDocument();
     });
 
-    it("la stampa segue il tab aperto", async () => {
+    it("stampa il resoconto degli interventi", async () => {
         await renderPage();
 
-        await userEvent.click(screen.getByRole("button", { name: "Stampa resoconto report" }));
-        await userEvent.click(screen.getByRole("button", { name: "Stampa" }));
-        await userEvent.click(screen.getByRole("button", { name: "Stampa tutto" }));
-        expect(openPrintWindow).toHaveBeenLastCalledWith("reports:40");
-
-        await userEvent.click(screen.getByRole("tab", { name: "Interventi" }));
         await userEvent.click(screen.getByRole("button", { name: "Stampa resoconto interventi" }));
         await userEvent.click(screen.getByRole("button", { name: "Stampa" }));
         await userEvent.click(screen.getByRole("button", { name: "Stampa tutto" }));
@@ -231,12 +223,14 @@ describe("TechnicianPage", () => {
         await screen.findByRole("heading", { level: 1 });
     };
 
-    it("mostra i dati del tecnico e i report aperti che gli sono affidati", async () => {
+    it("mostra i dati del tecnico e gli interventi aperti che gli sono affidati", async () => {
         await renderPage();
 
         expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Paolo Neri");
         expect(screen.getByText("IT123")).toBeInTheDocument();
-        expect(api.listReports).toHaveBeenCalledWith(expect.objectContaining({ technicianId: 50, status: "open" }));
+        expect(api.listInterventions).toHaveBeenCalledWith(
+            expect.objectContaining({ technicianId: 50, status: "open" })
+        );
         expect(await within(screen.getByRole("table")).findByText("Mario Rossi")).toBeInTheDocument();
     });
 
@@ -267,27 +261,48 @@ describe("TechnicianPage", () => {
         expect(await screen.findByText("IT999")).toBeInTheDocument();
     });
 
-    it("modifica un report dalla scheda e ricarica l'elenco", async () => {
+    it("modifica un intervento dalla scheda e ricarica l'elenco", async () => {
         editValues = {
-            reportId: 5,
+            interventionId: 5,
+            type: "lab",
+            settlement: null,
+            paymentMethod: "non_paid",
+            price: 80,
+            invoiceNumber: null,
+            invoiceDate: null,
+            description: null,
+            problem: null,
+            note: null,
+            collaboratorId: null,
+            contractId: null,
+            customerDeviceId: null,
+            interventionDate: "2026-09-01",
+            startTime: null,
+            endTime: null,
+            deviceId: 10,
+            issueId: 21,
+            password: null,
+            dataBackup: false,
+            charger: false,
+            alerted: false,
+            pickedUp: false,
             technicianId: 50,
             technicianPrice: 30,
-            internalPrice: 80,
         };
         await renderPage();
 
         const table = screen.getByRole("table");
-        await userEvent.click(await within(table).findByRole("button", { name: /Modifica report 5/ }));
-        await userEvent.click(screen.getByRole("button", { name: "Invia modifica 5" }));
+        await userEvent.click(await within(table).findByRole("button", { name: /Modifica intervento 5/ }));
+        await userEvent.click(await screen.findByRole("button", { name: "Invia modifica 5" }));
 
         await waitFor(() => {
-            expect(api.updateReport).toHaveBeenCalledWith(
+            expect(api.updateIntervention).toHaveBeenCalledWith(
                 5,
                 expect.objectContaining({ technicianId: 50, technicianPrice: 30 })
             );
         });
         await waitFor(() => {
-            expect(api.listReports).toHaveBeenCalledTimes(2);
+            expect(api.listInterventions).toHaveBeenCalledTimes(2);
         });
     });
 

@@ -84,7 +84,7 @@ const customerUpdateBodySchema = customerBodySchemaBase
     })
     .transform(clearCompanyNameOfPrivate);
 
-// Intestazione condivisa dai due resoconti PDF del cliente (report e interventi).
+// Intestazione del resoconto PDF degli interventi del cliente.
 const loadCustomerPrintContext = async (id: number) => {
     const customers = await getCustomerById(id);
 

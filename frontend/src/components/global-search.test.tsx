@@ -5,10 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
     listCustomers: vi.fn(),
-    listReports: vi.fn(),
     listInterventions: vi.fn(),
     listContracts: vi.fn(),
-    getReport: vi.fn(),
     getIntervention: vi.fn(),
     getContract: vi.fn(),
 }));
@@ -43,14 +41,6 @@ const customer = {
     ...timestamps,
 };
 
-const report = {
-    id: 12,
-    customer: "Mario Rossi",
-    device: "Notebook",
-    issue: "Schermo rotto",
-    settlement: null,
-};
-
 const intervention = {
     id: 9,
     customer: "Mario Rossi",
@@ -67,7 +57,6 @@ const contract = {
     customerName: "Mario Rossi",
 };
 
-const reportDetail = { ...report, customerName: "Mario Rossi", deviceName: "Notebook", issueName: "Schermo rotto" };
 const interventionDetail = { ...intervention, customerName: "Mario Rossi" };
 
 const notFound = () => new AxiosError("Not found", "ERR_BAD_REQUEST", undefined, undefined, { status: 404 } as never);
@@ -87,10 +76,8 @@ const input = () => within(dialog()).getByRole("combobox");
 beforeEach(() => {
     vi.clearAllMocks();
     api.listCustomers.mockResolvedValue(page([customer]));
-    api.listReports.mockResolvedValue(page([report]));
     api.listInterventions.mockResolvedValue(page([intervention]));
     api.listContracts.mockResolvedValue(page([contract]));
-    api.getReport.mockResolvedValue(reportDetail);
     api.getIntervention.mockResolvedValue(interventionDetail);
     api.getContract.mockResolvedValue(contract);
 });
@@ -103,35 +90,33 @@ describe("GlobalSearch", () => {
         expect(dialog()).toBeInTheDocument();
         expect(within(dialog()).getByRole("option", { name: /Tecnici esterni/ })).toBeInTheDocument();
         // Senza testo non si chiede niente al server.
-        expect(api.listReports).not.toHaveBeenCalled();
+        expect(api.listInterventions).not.toHaveBeenCalled();
 
         await userEvent.keyboard("{Escape}");
         await waitFor(() => {
             expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
         });
 
-        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti, report e interventi" }));
+        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti e interventi" }));
         expect(dialog()).toBeInTheDocument();
     });
 
-    it("cerca in clienti, report e interventi insieme, e apre il risultato scelto", async () => {
+    it("cerca in clienti e interventi insieme, e apre il risultato scelto", async () => {
         renderSearch();
-        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti, report e interventi" }));
+        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti e interventi" }));
 
         await userEvent.type(input(), "rossi");
 
-        const reportOption = await within(dialog()).findByRole("option", { name: /#12.*Mario Rossi/ });
+        const interventionOption = await within(dialog()).findByRole("option", { name: /#9.*Mario Rossi.*Aperto/ });
         expect(within(dialog()).getByRole("option", { name: /Mario Rossi.*333 1234567/ })).toBeInTheDocument();
-        expect(within(dialog()).getByRole("option", { name: /#9.*Mario Rossi.*Aperto/ })).toBeInTheDocument();
-        // Nessun report escluso: la ricerca guarda anche quelli chiusi.
-        expect(api.listReports).toHaveBeenCalledWith(
+        // Nessun intervento escluso: la ricerca guarda anche quelli chiusi.
+        expect(api.listInterventions).toHaveBeenCalledWith(
             expect.objectContaining({ search: "rossi", status: "all", pageSize: 5 })
         );
-        expect(api.listInterventions).toHaveBeenCalledWith(expect.objectContaining({ search: "rossi", status: "all" }));
 
-        await userEvent.click(reportOption);
+        await userEvent.click(interventionOption);
 
-        expect(currentLocation().pathname).toBe("/reports/12");
+        expect(currentLocation().pathname).toBe("/interventions/9");
         await waitFor(() => {
             expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
         });
@@ -139,23 +124,23 @@ describe("GlobalSearch", () => {
 
     it("un numero senza cancelletto cerca ovunque, clienti compresi, e porta alla lista", async () => {
         renderSearch();
-        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti, report e interventi" }));
+        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti e interventi" }));
 
         await userEvent.type(input(), "12");
 
-        await within(dialog()).findByRole("option", { name: /#12/ });
+        await within(dialog()).findByRole("option", { name: /#9/ });
         expect(api.listCustomers).toHaveBeenCalledWith(expect.objectContaining({ search: "12" }));
-        expect(api.listReports).toHaveBeenCalledWith(expect.objectContaining({ search: "12" }));
-        expect(api.getReport).not.toHaveBeenCalled();
+        expect(api.listInterventions).toHaveBeenCalledWith(expect.objectContaining({ search: "12" }));
+        expect(api.getIntervention).not.toHaveBeenCalled();
 
-        await userEvent.click(within(dialog()).getByRole("option", { name: "Vedi tutti i report trovati" }));
+        await userEvent.click(within(dialog()).getByRole("option", { name: "Vedi tutti gli interventi trovati" }));
 
-        expect(currentLocation()).toEqual({ pathname: "/reports", params: { status: "all", q: "12" } });
+        expect(currentLocation()).toEqual({ pathname: "/interventions", params: { q: "12" } });
     });
 
     it("mostra i contratti con cliente, dispositivo, tipo e stato, e apre quello scelto", async () => {
         renderSearch();
-        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti, report e interventi" }));
+        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti e interventi" }));
 
         await userEvent.type(input(), "portatile");
 
@@ -174,7 +159,7 @@ describe("GlobalSearch", () => {
 
     it("con un numero di una cifra cerca anche nei contratti, e porta alla loro lista", async () => {
         renderSearch();
-        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti, report e interventi" }));
+        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti e interventi" }));
 
         await userEvent.type(input(), "2");
 
@@ -189,21 +174,18 @@ describe("GlobalSearch", () => {
     describe("con il cancelletto", () => {
         const openAndType = async (text: string) => {
             renderSearch();
-            await userEvent.click(screen.getByRole("button", { name: "Cerca clienti, report e interventi" }));
+            await userEvent.click(screen.getByRole("button", { name: "Cerca clienti e interventi" }));
             await userEvent.type(input(), text);
         };
 
         it("#123 cerca il record con quel numero e basta, senza clienti, liste, 'Vedi tutti' né pagine", async () => {
             await openAndType("#123");
 
-            await within(dialog()).findByRole("option", { name: /#12.*Mario Rossi.*Notebook/ });
-            expect(api.getReport).toHaveBeenCalledWith(123, expect.any(AbortSignal));
+            await within(dialog()).findByRole("option", { name: /#9.*Mario Rossi.*Aperto/ });
             expect(api.getIntervention).toHaveBeenCalledWith(123, expect.any(AbortSignal));
             expect(api.getContract).toHaveBeenCalledWith(123, expect.any(AbortSignal));
-            expect(within(dialog()).getByRole("option", { name: /#9.*Mario Rossi.*Aperto/ })).toBeInTheDocument();
             expect(within(dialog()).getByRole("option", { name: /#21.*Portatile.*Noleggio/ })).toBeInTheDocument();
             expect(api.listCustomers).not.toHaveBeenCalled();
-            expect(api.listReports).not.toHaveBeenCalled();
             expect(api.listInterventions).not.toHaveBeenCalled();
             expect(api.listContracts).not.toHaveBeenCalled();
             expect(within(dialog()).queryByRole("option", { name: /Vedi tutti/ })).not.toBeInTheDocument();
@@ -216,27 +198,26 @@ describe("GlobalSearch", () => {
         });
 
         it("un 404 lascia vuoto quel gruppo senza errori, e gli altri restano", async () => {
-            api.getReport.mockRejectedValue(notFound());
+            api.getIntervention.mockRejectedValue(notFound());
             await openAndType("#123");
 
             await within(dialog()).findByRole("option", { name: /#21/ });
-            expect(within(dialog()).queryByText("Report")).not.toBeInTheDocument();
-            expect(within(dialog()).getByText("Interventi")).toBeInTheDocument();
+            expect(within(dialog()).queryByText("Interventi")).not.toBeInTheDocument();
+            expect(within(dialog()).getByText("Contratti")).toBeInTheDocument();
             expect(toastError).not.toHaveBeenCalled();
         });
 
         it("un errore diverso da 404 nasconde solo quel gruppo", async () => {
-            api.getIntervention.mockRejectedValue(new Error("Timeout"));
+            api.getContract.mockRejectedValue(new Error("Timeout"));
             await openAndType("#123");
 
-            await within(dialog()).findByRole("option", { name: /#21/ });
-            expect(within(dialog()).getByText("Report")).toBeInTheDocument();
-            expect(within(dialog()).queryByText("Interventi")).not.toBeInTheDocument();
+            await within(dialog()).findByRole("option", { name: /#9/ });
+            expect(within(dialog()).getByText("Interventi")).toBeInTheDocument();
+            expect(within(dialog()).queryByText("Contratti")).not.toBeInTheDocument();
             expect(toastError).not.toHaveBeenCalled();
         });
 
         it("se nessun record ha quel numero dice che non c'è niente", async () => {
-            api.getReport.mockRejectedValue(notFound());
             api.getIntervention.mockRejectedValue(notFound());
             api.getContract.mockRejectedValue(notFound());
             await openAndType("#123");
@@ -249,19 +230,18 @@ describe("GlobalSearch", () => {
             await openAndType("#99999999999");
 
             expect(await within(dialog()).findByText('Nessun risultato per "#99999999999".')).toBeInTheDocument();
-            expect(api.getReport).not.toHaveBeenCalled();
+            expect(api.getIntervention).not.toHaveBeenCalled();
             expect(api.getContract).not.toHaveBeenCalled();
         });
 
-        it("#server cerca il testo solo in report, interventi e contratti, con 'Vedi tutti'", async () => {
+        it("#server cerca il testo solo in interventi e contratti, con 'Vedi tutti'", async () => {
             await openAndType("#server");
 
-            await within(dialog()).findByRole("option", { name: /#12/ });
-            expect(api.listReports).toHaveBeenCalledWith(expect.objectContaining({ search: "server" }));
+            await within(dialog()).findByRole("option", { name: /#9/ });
             expect(api.listInterventions).toHaveBeenCalledWith(expect.objectContaining({ search: "server" }));
             expect(api.listContracts).toHaveBeenCalledWith(expect.objectContaining({ search: "server" }));
             expect(api.listCustomers).not.toHaveBeenCalled();
-            expect(api.getReport).not.toHaveBeenCalled();
+            expect(api.getIntervention).not.toHaveBeenCalled();
 
             await userEvent.click(within(dialog()).getByRole("option", { name: "Vedi tutti i contratti trovati" }));
 
@@ -272,22 +252,22 @@ describe("GlobalSearch", () => {
             await openAndType("#");
 
             await new Promise((resolve) => setTimeout(resolve, 350));
-            expect(api.getReport).not.toHaveBeenCalled();
-            expect(api.listReports).not.toHaveBeenCalled();
+            expect(api.getIntervention).not.toHaveBeenCalled();
+            expect(api.listInterventions).not.toHaveBeenCalled();
             expect(within(dialog()).queryByRole("option", { name: /Dashboard/ })).not.toBeInTheDocument();
         });
     });
 
     it("suggerisce il # prima di scrivere", async () => {
         renderSearch();
-        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti, report e interventi" }));
+        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti e interventi" }));
 
         expect(within(dialog()).getByText(/Digita # e un numero/)).toBeInTheDocument();
     });
 
     it("con una lettera sola non cerca, e filtra solo le pagine", async () => {
         renderSearch();
-        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti, report e interventi" }));
+        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti e interventi" }));
 
         await userEvent.type(input(), "d");
 
@@ -301,22 +281,21 @@ describe("GlobalSearch", () => {
     it("non mostra il gruppo dei contratti se la ricerca non ne trova", async () => {
         api.listContracts.mockResolvedValue(page([]));
         renderSearch();
-        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti, report e interventi" }));
+        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti e interventi" }));
 
         await userEvent.type(input(), "rossi");
 
-        await within(dialog()).findByRole("option", { name: /#12/ });
+        await within(dialog()).findByRole("option", { name: /#9/ });
         expect(within(dialog()).queryByText("Contratti")).not.toBeInTheDocument();
         expect(within(dialog()).queryByRole("option", { name: /Vedi tutti i contratti/ })).not.toBeInTheDocument();
     });
 
     it("dice quando non trova niente", async () => {
         api.listCustomers.mockResolvedValue(page([]));
-        api.listReports.mockResolvedValue(page([]));
         api.listInterventions.mockResolvedValue(page([]));
         api.listContracts.mockResolvedValue(page([]));
         renderSearch();
-        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti, report e interventi" }));
+        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti e interventi" }));
 
         await userEvent.type(input(), "zzzz");
 
@@ -328,14 +307,13 @@ describe("GlobalSearch", () => {
         api.listCustomers.mockRejectedValue(new Error("Timeout"));
         api.listContracts.mockRejectedValue(new Error("Timeout"));
         renderSearch();
-        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti, report e interventi" }));
+        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti e interventi" }));
 
         await userEvent.type(input(), "rossi");
 
-        expect(await within(dialog()).findByRole("option", { name: /#12/ })).toBeInTheDocument();
+        expect(await within(dialog()).findByRole("option", { name: /#9/ })).toBeInTheDocument();
         expect(toastError).not.toHaveBeenCalled();
 
-        api.listReports.mockRejectedValue(new Error("Timeout"));
         api.listInterventions.mockRejectedValue(new Error("Timeout"));
         await userEvent.type(input(), "x");
 

@@ -8,10 +8,9 @@ import { Link } from "react-router-dom";
 
 const empty = "-";
 
-// Un colore per tipo, leggibile nei due temi: blu e viola per i movimenti automatici, verde e rosso
+// Un colore per tipo, leggibile nei due temi: viola per i movimenti automatici, verde e rosso
 // per quelli manuali (verde = entra, rosso = esce, come le colonne Entrata e Uscita).
 const kindBadgeClassNames: Record<CashMovementKind, string> = {
-    report: "bg-blue-500/15 text-blue-800 dark:text-blue-300",
     intervention: "bg-violet-500/15 text-violet-800 dark:text-violet-300",
     deposit: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300",
     withdrawal: "bg-destructive/15 text-destructive-text",
@@ -24,14 +23,13 @@ const renderDescription = (row: CashMovementDto) => {
         return <CashReasonText reason={row.reason ?? ""} />;
     }
 
-    const isReport = row.kind === "report";
-    const targetId = isReport ? row.reportId : row.interventionId;
+    const targetId = row.interventionId;
     const label = `${cashKindLabels[row.kind]} #${targetId ?? row.id}`;
 
     return (
         <>
             {targetId != null ? (
-                <Link to={`/${isReport ? "reports" : "interventions"}/${targetId}`} className={linkClassName}>
+                <Link to={`/interventions/${targetId}`} className={linkClassName}>
                     {label}
                 </Link>
             ) : (

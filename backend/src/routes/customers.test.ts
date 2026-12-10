@@ -13,10 +13,6 @@ vi.mock("../db/queries/customer", () => ({
     deleteCustomerById: vi.fn(),
 }));
 
-vi.mock("../db/queries/report", () => ({
-    listReports: vi.fn(),
-}));
-
 vi.mock("../db/queries/intervention", () => ({
     listInterventions: vi.fn(),
 }));
@@ -31,10 +27,6 @@ vi.mock("../db/queries/customerDevice", () => ({
 
 vi.mock("../services/contractPdf", () => ({
     createCustomerContractsPdfBuffer: vi.fn(),
-}));
-
-vi.mock("../services/reportPdf", () => ({
-    createCustomerReportsPdfBuffer: vi.fn(),
 }));
 
 vi.mock("../services/interventionPdf", () => ({
@@ -54,10 +46,8 @@ import {
     updateCustomerById,
 } from "../db/queries/customer";
 import { listContracts } from "../db/queries/contract";
-import { listReports } from "../db/queries/report";
 import { createCustomerContractsPdfBuffer } from "../services/contractPdf";
 import { listInterventions } from "../db/queries/intervention";
-import { createCustomerReportsPdfBuffer } from "../services/reportPdf";
 import { createCustomerInterventionsPdfBuffer } from "../services/interventionPdf";
 import { getLabConfig } from "../config/lab";
 import customersRouter from "./customers";
@@ -367,7 +357,7 @@ describe("customers router", () => {
         vi.mocked(deleteCustomerById).mockRejectedValue(
             Object.assign(new Error('update or delete on table "customer" violates foreign key constraint'), {
                 code: "23503",
-                constraint: "report_customer_id_customer_id_fk",
+                constraint: "intervention_customer_id_customer_id_fk",
             })
         );
 
@@ -375,94 +365,6 @@ describe("customers router", () => {
 
         expect(response.status).toBe(400);
         expect(response.body.message).toContain("Impossibile eliminare il cliente");
-    });
-
-    describe("stampa PDF report del cliente", () => {
-        it("risponde 404 quando il cliente non esiste", async () => {
-            vi.mocked(getCustomerById).mockResolvedValue([] as never);
-
-            const response = await request(buildApp()).get("/api/customers/999/reports/print");
-
-            expect(response.status).toBe(404);
-            expect(listReports).not.toHaveBeenCalled();
-        });
-
-        it("rifiuta un intervallo di date mal formattato", async () => {
-            const response = await request(buildApp()).get("/api/customers/5/reports/print?dateFrom=not-a-date");
-
-            expect(response.status).toBe(400);
-            expect(getCustomerById).not.toHaveBeenCalled();
-        });
-
-        it("genera il PDF passando intestazione, intervallo e report mappati", async () => {
-            vi.mocked(getCustomerById).mockResolvedValue([customer] as never);
-            vi.mocked(listReports).mockResolvedValue([
-                {
-                    id: 42,
-                    createdAt: new Date("2026-01-15"),
-                    device: "iPhone 12",
-                    issue: "Schermo rotto",
-                    // Il problema come lo calcola ormai `listReports` (`issueTextExpr`): la
-                    // descrizione scritta a mano se c'è, altrimenti l'etichetta del difetto.
-                    // Qui non c'è una descrizione, quindi coincide con l'etichetta.
-                    issueText: "Schermo rotto",
-                    settlement: "paid",
-                    alerted: false,
-                    paymentMethod: "cash",
-                    totalPrice: 8000,
-                },
-            ] as never);
-            vi.mocked(createCustomerReportsPdfBuffer).mockResolvedValue(Buffer.from("pdf") as never);
-
-            const response = await request(buildApp()).get(
-                "/api/customers/5/reports/print?dateFrom=2026-01-01&dateTo=2026-01-31"
-            );
-
-            expect(response.status).toBe(200);
-            expect(response.headers["content-type"]).toContain("application/pdf");
-            expect(response.headers["content-disposition"]).toContain("customer-5-reports.pdf");
-            expect(listReports).toHaveBeenCalledWith({
-                customerId: 5,
-                dateFrom: "2026-01-01",
-                dateTo: "2026-01-31",
-                timeZone: "Europe/Rome",
-                unpaginatedLimit: expect.objectContaining({ maxRows: 2000, onOverflow: "reject" }),
-            });
-            expect(createCustomerReportsPdfBuffer).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    customerId: 5,
-                    customerName: "Mario Rossi",
-                    reportCount: 1,
-                    rangeLabel: expect.stringContaining("2026"),
-                    reports: [
-                        expect.objectContaining({
-                            id: 42,
-                            deviceName: "iPhone 12",
-                            issueDescription: "Schermo rotto",
-                            settlement: "paid",
-                            paymentMethod: "cash",
-                            totalPrice: 8000,
-                        }),
-                    ],
-                })
-            );
-        });
-
-        // listReports torna items+totalItems solo quando gli arrivano page/pageSize: la
-        // stampa non li passa mai, ma il ramo va comunque coperto perché la funzione è
-        // condivisa con le rotte paginate.
-        it("gestisce anche un risultato paginato di listReports", async () => {
-            vi.mocked(getCustomerById).mockResolvedValue([customer] as never);
-            vi.mocked(listReports).mockResolvedValue({ items: [], totalItems: 0 } as never);
-            vi.mocked(createCustomerReportsPdfBuffer).mockResolvedValue(Buffer.from("pdf") as never);
-
-            const response = await request(buildApp()).get("/api/customers/5/reports/print");
-
-            expect(response.status).toBe(200);
-            expect(createCustomerReportsPdfBuffer).toHaveBeenCalledWith(
-                expect.objectContaining({ reportCount: 0, reports: [] })
-            );
-        });
     });
 
     describe("stampa PDF interventi del cliente", () => {

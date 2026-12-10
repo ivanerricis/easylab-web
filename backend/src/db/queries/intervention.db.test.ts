@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { insertCollaborator, insertCustomer, insertIntervention } from "../../test/db/fixtures";
+import { eq } from "drizzle-orm";
+import { db } from "../index";
+import { cashMovementTable, interventionTable } from "../schema";
+import {
+    insertCollaborator,
+    insertCustomer,
+    insertDevice,
+    insertIntervention,
+    insertIssue,
+    insertLabIntervention,
+    insertTechnician,
+} from "../../test/db/fixtures";
+import { createIntervention, getInterventionDetailById, updateInterventionById } from "./intervention";
 import { getInterventionStats, listInterventions } from "./intervention";
 
 const timeZone = "Europe/Rome";
@@ -57,15 +69,16 @@ describe("listInterventions: ricerca libera", () => {
     });
 
     /** Campi che la ricerca libera non guarda: hanno i menù o nessun indice (vedi la query). */
-    it("non cerca nel problema, nelle note, nel tipo e nello stato", async () => {
-        await insertIntervention({
+    it("cerca anche nel problema e nelle note (0066), ma non nel tipo e nello stato", async () => {
+        const target = await insertIntervention({
             problem: "zefiro",
-            note: "zefiro",
+            note: "quarzo",
             type: "material_delivery",
             status: "completed",
         });
 
-        expect(await search("zefiro")).toEqual([]);
+        expect(await search("zefiro")).toEqual([target.id]);
+        expect(await search("quarzo")).toEqual([target.id]);
         expect(await search("consegna")).toEqual([]);
         expect(await search("completed")).toEqual([]);
     });
@@ -289,7 +302,7 @@ describe("listInterventions: righe e join", () => {
             endTime: "10:30",
         });
 
-        expect(await list({})).toEqual({
+        expect(await list({})).toMatchObject({
             totalItems: 1,
             items: [
                 {
@@ -346,10 +359,11 @@ describe("getInterventionStats", () => {
         await insertIntervention({ status: "scheduled" });
         await insertIntervention({ status: "completed" });
 
-        expect(await getInterventionStats()).toEqual({
+        expect(await getInterventionStats(undefined, timeZone)).toMatchObject({
             scheduledCount: 2,
             completedCount: 1,
             toInvoiceCount: 0,
+            lab: { openCount: 0, toInvoiceCount: 0, closedCount: 0 },
         });
     });
 
@@ -368,7 +382,7 @@ describe("getInterventionStats", () => {
         // Pagato sul posto, senza fattura.
         await insertIntervention({ settlement: "paid", paymentMethod: "card" });
 
-        expect((await getInterventionStats()).toInvoiceCount).toBe(2);
+        expect((await getInterventionStats(undefined, timeZone)).toInvoiceCount).toBe(2);
     });
 });
 
@@ -497,5 +511,271 @@ describe("vincoli CHECK su tipo e stato", () => {
         await expect(insertIntervention({ status: "completato" as never, settlement: "paid" })).rejects.toMatchObject({
             cause: { code: "23514", constraint: "intervention_status_check" },
         });
+    });
+});
+
+/** Un violazione di vincolo: il nome del CHECK o della chiave che l'ha rifiutata. */
+const violation = async (action: () => Promise<unknown>) => {
+    const error = await action().then(
+        () => {
+            throw new Error("la scrittura doveva essere rifiutata dal database");
+        },
+        (caught: unknown) => caught as { constraint?: string; cause?: { constraint?: string } }
+    );
+
+    return error.constraint ?? error.cause?.constraint;
+};
+
+describe("laboratorio (0066): vincoli di riga", () => {
+    const base = async () => ({
+        type: "lab" as const,
+        interventionDate: "2026-01-01",
+        customerId: (await insertCustomer()).id,
+        deviceId: (await insertDevice()).id,
+        issueId: (await insertIssue()).id,
+    });
+
+    it("un laboratorio aperto può non avere il collaboratore, uno chiuso no", async () => {
+        await expect(db.insert(interventionTable).values(await base())).resolves.toBeDefined();
+        expect(
+            await violation(async () =>
+                db.insert(interventionTable).values({
+                    ...(await base()),
+                    status: "completed",
+                    settlement: "not_due",
+                })
+            )
+        ).toBe("intervention_collaborator_check");
+    });
+
+    it("gli altri tipi hanno sempre il collaboratore", async () => {
+        const customer = await insertCustomer();
+
+        expect(
+            await violation(() =>
+                db
+                    .insert(interventionTable)
+                    .values({ type: "remote", interventionDate: "2026-01-01", customerId: customer.id })
+            )
+        ).toBe("intervention_collaborator_check");
+    });
+
+    it("dispositivo e difetto ci sono esattamente sul laboratorio", async () => {
+        const { deviceId, issueId, ...withoutCatalog } = await base();
+        const customer = await insertCustomer();
+        const collaborator = await insertCollaborator();
+
+        expect(await violation(() => db.insert(interventionTable).values(withoutCatalog))).toBe(
+            "intervention_lab_device_issue_check"
+        );
+        expect(
+            await violation(() => db.insert(interventionTable).values({ ...withoutCatalog, deviceId, issueId: null }))
+        ).toBe("intervention_lab_device_issue_check");
+        expect(
+            await violation(() =>
+                db.insert(interventionTable).values({
+                    type: "customer_site",
+                    interventionDate: "2026-01-01",
+                    customerId: customer.id,
+                    collaboratorId: collaborator.id,
+                    deviceId,
+                    issueId,
+                })
+            )
+        ).toBe("intervention_lab_device_issue_check");
+    });
+
+    it("password, caselle e tecnico solo sul laboratorio", async () => {
+        const customer = await insertCustomer();
+        const collaborator = await insertCollaborator();
+        const technician = await insertTechnician();
+        const row = {
+            type: "remote" as const,
+            interventionDate: "2026-01-01",
+            customerId: customer.id,
+            collaboratorId: collaborator.id,
+        };
+
+        for (const extra of [
+            { password: "x" },
+            { dataBackup: true },
+            { charger: true },
+            { alerted: true },
+            { pickedUp: true },
+            { technicianId: technician.id },
+        ]) {
+            expect(await violation(() => db.insert(interventionTable).values({ ...row, ...extra }))).toBe(
+                "intervention_lab_only_fields_check"
+            );
+        }
+    });
+
+    it("il laboratorio non ha orari", async () => {
+        expect(
+            await violation(async () => db.insert(interventionTable).values({ ...(await base()), startTime: "09:00" }))
+        ).toBe("intervention_lab_times_check");
+    });
+
+    it("il compenso del tecnico c'è solo con il tecnico, e i prezzi non sono negativi", async () => {
+        expect(
+            await violation(async () => db.insert(interventionTable).values({ ...(await base()), technicianPrice: 10 }))
+        ).toBe("intervention_technician_price_check");
+        expect(await violation(async () => db.insert(interventionTable).values({ ...(await base()), price: -1 }))).toBe(
+            "intervention_prices_check"
+        );
+    });
+});
+
+describe("laboratorio (0066): lista e dettaglio", () => {
+    it("la lista porta dispositivo, difetto, tecnico e totale, anche senza collaboratore", async () => {
+        const device = await insertDevice("Notebook HP");
+        const issue = await insertIssue("Non si accende");
+        const technician = await insertTechnician({ firstName: "Paolo", lastName: "Bruni" });
+        const lab = await insertLabIntervention({
+            deviceId: device.id,
+            issueId: issue.id,
+            password: "pwd1",
+            technicianId: technician.id,
+            technicianPrice: 30,
+            price: 100,
+            alerted: true,
+        });
+
+        const [row] = (await list({ type: "lab" })).items;
+
+        expect(row).toMatchObject({
+            id: lab.id,
+            collaboratorId: null,
+            collaborator: null,
+            device: "Notebook HP",
+            issue: "Non si accende",
+            password: "pwd1",
+            alerted: true,
+            technicianName: "Paolo Bruni",
+            technicianPrice: 30,
+            price: 100,
+            totalPrice: 130,
+        });
+        const [detail] = await getInterventionDetailById(lab.id);
+        expect(detail).toMatchObject({ device: "Notebook HP", issue: "Non si accende", collaboratorName: null });
+    });
+
+    it("totalPrice è null senza prezzo né compenso", async () => {
+        await insertLabIntervention();
+
+        expect((await list({ type: "lab" })).items[0].totalPrice).toBeNull();
+    });
+
+    it("filtra per tecnico esterno", async () => {
+        const technician = await insertTechnician();
+        const mine = await insertLabIntervention({ technicianId: technician.id });
+        await insertLabIntervention();
+
+        expect(await findIds({ technicianId: technician.id })).toEqual([mine.id]);
+    });
+
+    it("la ricerca trova dispositivo, difetto, problema, note e password", async () => {
+        const device = await insertDevice("Zenbook Quarzo");
+        const issue = await insertIssue("Tastiera sporcata");
+        const byDevice = await insertLabIntervention({ deviceId: device.id });
+        const byIssue = await insertLabIntervention({ issueId: issue.id });
+        const byProblem = await insertLabIntervention({ problem: "Ventola rumorosa gialla" });
+        const byNote = await insertLabIntervention({ note: "Cliente porta scatola verdastra" });
+        const byPassword = await insertLabIntervention({ password: "segreto-ametista" });
+
+        expect(await search("quarzo")).toEqual([byDevice.id]);
+        expect(await search("sporcata")).toEqual([byIssue.id]);
+        expect(await search("gialla")).toEqual([byProblem.id]);
+        expect(await search("verdastra")).toEqual([byNote.id]);
+        expect(await search("ametista")).toEqual([byPassword.id]);
+    });
+});
+
+describe("laboratorio (0066): cassa col tecnico", () => {
+    it("l'importo in cassa è prezzo più compenso del tecnico, e segue le modifiche", async () => {
+        const collaborator = await insertCollaborator();
+        const technician = await insertTechnician();
+        const base = await insertLabIntervention();
+
+        const [created] = await createIntervention(
+            {
+                type: "lab",
+                interventionDate: "2026-01-01",
+                customerId: base.customerId,
+                deviceId: base.deviceId,
+                issueId: base.issueId,
+                collaboratorId: collaborator.id,
+                status: "completed",
+                settlement: "paid",
+                paymentMethod: "cash",
+                price: 50,
+                technicianId: technician.id,
+                technicianPrice: 20,
+            },
+            null
+        );
+        const cash = () => db.select().from(cashMovementTable).where(eq(cashMovementTable.interventionId, created.id));
+
+        expect((await cash())[0].amountCents).toBe(7000);
+
+        await updateInterventionById(created.id, { technicianPrice: 35 }, null);
+        expect((await cash())[0].amountCents).toBe(8500);
+    });
+});
+
+describe("getInterventionStats: incasso e laboratorio (0066)", () => {
+    const now = new Date("2026-11-20T10:00:00Z");
+
+    it("conta i laboratori per stato e somma l'incasso del mese su tutti gli interventi, al netto dei tecnici", async () => {
+        const technician = await insertTechnician();
+        const collaborator = await insertCollaborator();
+        // Novembre: un in sede pagato (100), un laboratorio da fatturare (200 + 50 del tecnico).
+        await insertIntervention({
+            interventionDate: "2026-11-05",
+            settlement: "paid",
+            paymentMethod: "cash",
+            price: 100,
+        });
+        await insertLabIntervention({
+            interventionDate: "2026-11-10",
+            collaboratorId: collaborator.id,
+            settlement: "to_invoice",
+            price: 200,
+            technicianId: technician.id,
+            technicianPrice: 50,
+        });
+        // Non contano: non dovuto, contratto/aperto, un altro mese.
+        await insertIntervention({ interventionDate: "2026-11-06", settlement: "not_due" });
+        await insertLabIntervention({ interventionDate: "2026-11-07", price: 999 });
+        await insertIntervention({
+            interventionDate: "2026-10-05",
+            settlement: "paid",
+            paymentMethod: "cash",
+            price: 70,
+        });
+        await insertLabIntervention({
+            interventionDate: "2026-10-06",
+            collaboratorId: collaborator.id,
+            settlement: "paid",
+            paymentMethod: "card",
+            price: 30,
+        });
+
+        const stats = await getInterventionStats(undefined, timeZone, now);
+
+        expect(stats.lab).toEqual({ openCount: 1, toInvoiceCount: 1, closedCount: 2 });
+        expect(stats.monthlyRevenue).toBe(350);
+        expect(stats.monthlyNetRevenue).toBe(300);
+        expect(stats.series.at(-1)).toEqual({ monthKey: "2026-11", value: 350, netValue: 300 });
+        expect(stats.series.find((point) => point.monthKey === "2026-10")).toEqual({
+            monthKey: "2026-10",
+            value: 100,
+            netValue: 100,
+        });
+        // Mese in corso: confronto con ottobre fino allo stesso giorno (il 20).
+        expect(stats.previousMonthToDate).toEqual({ revenue: 100, days: 20 });
+        // Un mese passato si confronta col mese intero prima: niente confronto "fino a oggi".
+        expect((await getInterventionStats("2026-10", timeZone, now)).previousMonthToDate).toBeNull();
+        expect((await getInterventionStats("2026-10", timeZone, now)).monthlyRevenue).toBe(100);
     });
 });

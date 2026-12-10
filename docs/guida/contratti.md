@@ -8,7 +8,7 @@ L'elenco ha le colonne **Cliente**, **Fornitore**, **Tipo**, **Pacchetto**, **Di
 
 ## Creare un contratto
 
-Usa **Crea nuovo contratto** (o ++n++). In alto scegli il **Tipo**: **Assistenza** o **Noleggio**. Il tipo non si cambia dopo la creazione.
+Usa **Crea contratto** (o ++n++). In alto scegli il **Tipo**: **Assistenza** o **Noleggio**. Il tipo non si cambia dopo la creazione.
 
 ![La finestra Nuovo contratto](img/contract-new.png)
 
@@ -91,7 +91,7 @@ Un contratto di assistenza si fattura **una volta all'anno**. **Quindici giorni 
 
 ## I fornitori
 
-Il fornitore è chi dà l'assistenza o il noleggio di un contratto. Li trovi in **Contratti → Fornitori**, un elenco come gli altri (vedi [Elenchi e filtri](elenchi.md)) con le colonne **ID**, **Fornitore**, **Referente**, **Email**, **Telefono** e **Creato il**. Per aggiungerne uno usa **Crea nuovo fornitore** (o ++n++), oppure il **+** accanto al campo **Fornitore** di un contratto.
+Il fornitore è chi dà l'assistenza o il noleggio di un contratto. Li trovi in **Contratti → Fornitori**, un elenco come gli altri (vedi [Elenchi e filtri](elenchi.md)) con le colonne **ID**, **Fornitore**, **Referente**, **Email**, **Telefono** e **Creato il**. Per aggiungerne uno usa **Crea fornitore** (o ++n++), oppure il **+** accanto al campo **Fornitore** di un contratto.
 
 | Campo | Note |
 |---|---|

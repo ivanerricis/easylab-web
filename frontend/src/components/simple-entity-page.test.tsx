@@ -74,7 +74,7 @@ describe("SimpleEntityPage", () => {
         createDevice.mockResolvedValue({ id: 3 });
         await renderDevices();
 
-        await userEvent.click(screen.getByRole("button", { name: "Crea nuovo dispositivo" }));
+        await userEvent.click(screen.getByRole("button", { name: "Crea dispositivo" }));
         const dialog = screen.getByRole("dialog", { name: "Nuovo dispositivo" });
         await userEvent.type(within(dialog).getByLabelText(/Nome dispositivo/), "  Tablet  ");
         await userEvent.click(within(dialog).getByRole("button", { name: "Salva" }));
@@ -92,7 +92,7 @@ describe("SimpleEntityPage", () => {
     it("non crea una riga con il nome vuoto e lo dice sotto il campo", async () => {
         await renderDevices();
 
-        await userEvent.click(screen.getByRole("button", { name: "Crea nuovo dispositivo" }));
+        await userEvent.click(screen.getByRole("button", { name: "Crea dispositivo" }));
         const dialog = screen.getByRole("dialog");
         await userEvent.click(within(dialog).getByRole("button", { name: "Salva" }));
 
@@ -125,7 +125,7 @@ describe("SimpleEntityPage", () => {
         createDevice.mockRejectedValue(new Error("Dispositivo già esistente"));
         await renderDevices();
 
-        await userEvent.click(screen.getByRole("button", { name: "Crea nuovo dispositivo" }));
+        await userEvent.click(screen.getByRole("button", { name: "Crea dispositivo" }));
         const dialog = screen.getByRole("dialog");
         await userEvent.type(within(dialog).getByLabelText(/Nome dispositivo/), "Notebook");
         await userEvent.click(within(dialog).getByRole("button", { name: "Salva" }));

@@ -129,7 +129,7 @@ describe("CustomersPage", () => {
     it("crea il cliente con i campi vuoti a null e gli spazi tolti", async () => {
         await renderPage();
 
-        await userEvent.click(screen.getByRole("button", { name: "Crea nuovo cliente" }));
+        await userEvent.click(screen.getByRole("button", { name: "Crea cliente" }));
         const dialog = screen.getByRole("dialog", { name: "Nuovo cliente" });
         await userEvent.type(within(dialog).getByLabelText(/^Nome/), "  Anna ");
         await userEvent.type(within(dialog).getByLabelText(/Telefono 1/), " 347 123456 ");

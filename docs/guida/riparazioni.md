@@ -11,7 +11,7 @@ Apri **Interventi** e, nei filtri, scegli **Tipo = Laboratorio**. L'elenco mostr
 
 ## Accettare un dispositivo
 
-Premi **Crea nuovo intervento** nell'elenco e scegli **Tipo intervento = Intervento in laboratorio**. Dalla dashboard c'è anche **Nuovo intervento in laboratorio** (o ++r++).
+Premi **Crea intervento** nell'elenco e scegli **Tipo intervento = Intervento in laboratorio**. Dalla dashboard c'è anche **Laboratorio** (o ++r++).
 
 I campi con l'asterisco rosso **\*** sono obbligatori.
 

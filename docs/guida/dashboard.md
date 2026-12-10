@@ -8,8 +8,8 @@ La **Dashboard** è la prima pagina che vedi dopo l'accesso: ti dice a colpo d'o
 
 In alto a destra ci sono due pulsanti per iniziare subito:
 
-- **Nuovo intervento in laboratorio** per registrare un dispositivo appena arrivato (vedi [Interventi in laboratorio](riparazioni.md));
-- **Nuovo intervento** per programmare o registrare un lavoro (vedi [Interventi](interventi.md)).
+- **Laboratorio** per registrare un dispositivo appena arrivato (vedi [Interventi in laboratorio](riparazioni.md));
+- **Intervento** per programmare o registrare un lavoro (vedi [Interventi](interventi.md)).
 
 Il pulsante con le due frecce **ricarica** i numeri e il calendario. Con la tastiera puoi usare ++r++ (laboratorio) e ++i++.
 

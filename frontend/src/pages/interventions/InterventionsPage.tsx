@@ -180,7 +180,7 @@ const InterventionsPage = () => {
                     title="Interventi"
                     action={
                         <CreateEntityButton
-                            label="Crea nuovo intervento"
+                            label="Crea intervento"
                             shortcut="n"
                             onClick={() => setIsCreateDialogOpen(true)}
                             onPointerEnter={prefetchCreateInterventionDialog}

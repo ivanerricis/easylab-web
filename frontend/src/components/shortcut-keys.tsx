@@ -12,7 +12,7 @@ type ShortcutKeysProps = {
 };
 
 /**
- * La scorciatoia di un pulsante, in coda al testo del suo suggerimento: "Crea nuovo cliente n".
+ * La scorciatoia di un pulsante, in coda al testo del suo suggerimento: "Crea cliente n".
  * Prima le scorciatoie si scoprivano solo dall'elenco aperto con "?"; così chi passa con il
  * mouse sul pulsante le vede dove servono.
  *

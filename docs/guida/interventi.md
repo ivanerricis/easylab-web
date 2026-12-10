@@ -30,7 +30,7 @@ Gli interventi di oggi compaiono anche nelle [notifiche](muoversi.md#le-notifich
 
 ## Creare un intervento
 
-Premi **Crea nuovo intervento** nell'elenco o **Nuovo intervento** nella dashboard (oppure ++n++ / ++i++). Se il tuo account è collegato a un collaboratore, il campo **Collaboratore** è già compilato con il tuo nome (puoi cambiarlo). Dal calendario puoi anche fare **doppio clic su un giorno**: la data è già compilata.
+Premi **Crea intervento** nell'elenco o **Intervento** nella dashboard (oppure ++n++ / ++i++). Se il tuo account è collegato a un collaboratore, il campo **Collaboratore** è già compilato con il tuo nome (puoi cambiarlo). Dal calendario puoi anche fare **doppio clic su un giorno**: la data è già compilata.
 
 ![La finestra Nuovo intervento, di default una consegna di materiale](img/intervention-new.png)
 

@@ -156,11 +156,7 @@ const CustomersPage = () => {
                 // L'esportazione CSV sta in Impostazioni → Esportazione: è un'operazione
                 // sull'archivio, non una delle azioni quotidiane di questa pagina.
                 action={
-                    <CreateEntityButton
-                        label="Crea nuovo cliente"
-                        shortcut="n"
-                        onClick={() => setIsCreateDialogOpen(true)}
-                    />
+                    <CreateEntityButton label="Crea cliente" shortcut="n" onClick={() => setIsCreateDialogOpen(true)} />
                 }
             />
 

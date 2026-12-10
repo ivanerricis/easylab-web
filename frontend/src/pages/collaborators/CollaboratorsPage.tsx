@@ -12,7 +12,7 @@ const CollaboratorsPage = () => {
     return (
         <SimpleEntityPage<CollaboratorDto, CollaboratorSubmitValues>
             title="Collaboratori"
-            createLabel="Crea nuovo collaboratore"
+            createLabel="Crea collaboratore"
             searchPlaceholder="Cerca collaboratore..."
             entityLabel="collaboratore"
             tableKey="collaborators"

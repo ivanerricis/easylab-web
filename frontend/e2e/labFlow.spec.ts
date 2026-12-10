@@ -241,7 +241,7 @@ test("crea un intervento in laboratorio con un cliente nuovo, scegliendo disposi
     const api = await mockApi(page, { handlers: backend.handlers });
 
     await page.goto("/interventions?type=lab");
-    await page.getByRole("button", { name: "Crea nuovo intervento" }).click();
+    await page.getByRole("button", { name: "Crea intervento" }).click();
     const dialog = page.getByRole("dialog", { name: "Nuovo intervento" });
     await expect(dialog).toBeVisible();
 
@@ -390,7 +390,7 @@ test.describe("su telefono", () => {
         const api = await mockApi(page, { handlers: backend.handlers });
 
         await page.goto("/interventions?type=lab");
-        await page.getByRole("button", { name: "Crea nuovo intervento" }).click();
+        await page.getByRole("button", { name: "Crea intervento" }).click();
         const labDialog = page.getByRole("dialog", { name: "Nuovo intervento" });
         await expect(labDialog).toBeVisible();
 

@@ -7,6 +7,10 @@ import { ensureCatchAllIssue } from "./services/issueCatalog";
 import { getCompanySettings } from "./services/companyManager";
 import { ensureDefaultAdmin, startSessionCleanupScheduler, stopSessionCleanupScheduler } from "./services/authManager";
 import { startPurchaseCleanupScheduler, stopPurchaseCleanupScheduler } from "./services/purchaseRetention";
+import {
+    startContractInvoiceReminderScheduler,
+    stopContractInvoiceReminderScheduler,
+} from "./services/contractInvoiceReminder";
 import { startRentalBillingScheduler, stopRentalBillingScheduler } from "./services/rentalBilling";
 import { pool } from "./db";
 import { installConsoleFormat } from "./middleware/consoleFormat";
@@ -25,6 +29,7 @@ const server = app.listen(3000, "0.0.0.0", () => {
     startSessionCleanupScheduler();
     startPurchaseCleanupScheduler();
     startRentalBillingScheduler();
+    startContractInvoiceReminderScheduler();
     // Il `.catch` non è decorativo: senza, un errore qui diventa una rejection non
     // gestita e su Node 24 abbatte il processo appena avviato. In produzione il
     // database è già sano (depends_on: service_healthy), ma un intoppo momentaneo non
@@ -65,6 +70,7 @@ const shutdown = (signal: NodeJS.Signals) => {
     stopSessionCleanupScheduler();
     stopPurchaseCleanupScheduler();
     stopRentalBillingScheduler();
+    stopContractInvoiceReminderScheduler();
 
     // Se una richiesta resta appesa non possiamo aspettarla all'infinito: Docker manderebbe
     // comunque SIGKILL. Meglio forzare noi l'uscita dopo il timeout, dopo aver almeno

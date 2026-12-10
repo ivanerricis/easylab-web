@@ -85,6 +85,10 @@ Un noleggio si fattura **a periodi** (il **Periodo di fatturazione** del contrat
 
 **Tre giorni prima** di ogni scadenza il **fornitore** del contratto riceve un'email con il cliente, i dispositivi e il periodo da fatturare. Se l'email non è configurata o l'invio non riesce, l'avviso compare tra le [notifiche](muoversi.md#le-notifiche) dell'app («Fattura noleggio il …»). Gli avvisi partono solo per i contratti **Attivi**: bozze e annullati no. Le scadenze già passate non vengono avvisate.
 
+## Il promemoria di fatturazione dell'assistenza
+
+Un contratto di assistenza si fattura **una volta all'anno**. **Quindici giorni dopo** l'inizio del contratto, e poi ogni anno alla stessa data (l'anniversario dell'inizio più 15 giorni), il **fornitore** riceve un'email che ricorda di fatturare l'anno appena cominciato, con cliente, pacchetto e periodo. Se l'email non è configurata o l'invio non riesce, il promemoria compare tra le [notifiche](muoversi.md#le-notifiche) dell'app («Fattura contratto di assistenza …»). Partono solo per i contratti **Attivi** e non scaduti, e non dopo la fine del contratto. Se un contratto è già oltre i 15 giorni quando lo inserisci, arriva un solo promemoria, per l'anno in corso: non per gli anni passati.
+
 ## I fornitori
 
 Il fornitore è chi dà l'assistenza o il noleggio di un contratto. Li trovi in **Contratti → Fornitori**, un elenco come gli altri (vedi [Elenchi e filtri](elenchi.md)) con le colonne **ID**, **Fornitore**, **Referente**, **Email**, **Telefono** e **Creato il**. Per aggiungerne uno usa **Crea nuovo fornitore** (o ++n++), oppure il **+** accanto al campo **Fornitore** di un contratto.

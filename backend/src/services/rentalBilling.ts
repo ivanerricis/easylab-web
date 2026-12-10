@@ -10,6 +10,7 @@ import { formatBillingPeriod } from "./contractLabels";
 import { isEmailConfigured, sendEmail } from "./emailManager";
 import { formatDay } from "./interventionEmail";
 import { recordNotification } from "./notificationManager";
+import { createHourlyScheduler } from "./periodicScheduler";
 
 /**
  * Gli avvisi di fatturazione dei noleggi: qualche giorno prima della fine di ogni periodo di
@@ -20,8 +21,6 @@ import { recordNotification } from "./notificationManager";
 
 /** Quanti giorni prima della scadenza parte l'avviso. */
 export const rentalBillingLeadDays = 3;
-
-const checkIntervalMs = 60 * 60 * 1000;
 
 /** Il giorno prima di `day` (YYYY-MM-DD): l'ultimo giorno del periodo che scade in `day`. */
 const previousDay = (day: string) => {
@@ -118,37 +117,9 @@ export const checkRentalBillings = async (now = new Date()): Promise<number> => 
     return notified;
 };
 
-let checkTimer: NodeJS.Timeout | null = null;
-
-const runCheck = async () => {
-    try {
-        await checkRentalBillings();
-    } catch (error) {
-        console.error("Errore controllo fatturazione noleggi:", error);
-    }
-};
+const scheduler = createHourlyScheduler("controllo fatturazione noleggi", () => checkRentalBillings());
 
 /** Ogni ora, e subito all'avvio: una scadenza arrivata a server spento si avvisa alla ripartenza. */
-export const startRentalBillingScheduler = () => {
-    if (checkTimer) {
-        return;
-    }
+export const startRentalBillingScheduler = scheduler.start;
 
-    void runCheck();
-
-    checkTimer = setInterval(() => {
-        void runCheck();
-    }, checkIntervalMs);
-
-    // Come gli altri scheduler: non deve tenere vivo il processo allo spegnimento.
-    checkTimer.unref();
-};
-
-export const stopRentalBillingScheduler = () => {
-    if (!checkTimer) {
-        return;
-    }
-
-    clearInterval(checkTimer);
-    checkTimer = null;
-};
+export const stopRentalBillingScheduler = scheduler.stop;

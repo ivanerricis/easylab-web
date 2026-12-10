@@ -228,6 +228,17 @@ const TablePagination = ({
         return null;
     }
 
+    // Mentre arriva il blocco successivo (scorrendo o col pulsante) un'etichetta appoggiata sul bordo
+    // basso della lista dice che le righe stanno arrivando: il conteggio cambia solo a blocco arrivato,
+    // e la rotellina del pulsante da sola si notava poco. Posizionata in assoluto sopra il fondo, così
+    // non entra nella lista (che è il fratello precedente, vedi `getList`) e non sposta niente.
+    const loadingMoreLabel = loadMore?.isLoading ? (
+        <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-6 flex -translate-x-1/2 items-center gap-2 rounded-full border bg-background px-3 py-1.5 text-sm text-muted-foreground shadow-md">
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            Caricamento altre righe…
+        </div>
+    ) : null;
+
     const loadMoreButton = loadMore?.hasMore ? (
         <Button
             type="button"
@@ -244,7 +255,8 @@ const TablePagination = ({
         // Niente legenda qui: sul telefono il badge delle schede dice già cosa vuol dire il colore.
         // Niente scorrimento in cima: le schede nuove arrivano sotto quelle già lette.
         return (
-            <div className="flex items-center justify-between gap-3">
+            <div className="relative flex items-center justify-between gap-3">
+                {loadingMoreLabel}
                 <p role="status" className="min-w-0 truncate text-sm text-muted-foreground">
                     {loadMore.loaded} di {totalItems}
                 </p>
@@ -268,10 +280,11 @@ const TablePagination = ({
             ref={setRootRef}
             className={
                 isCompact
-                    ? "flex items-center justify-between gap-2"
-                    : "grid grid-cols-[1fr_auto_1fr] items-center gap-4"
+                    ? "relative flex items-center justify-between gap-2"
+                    : "relative grid grid-cols-[1fr_auto_1fr] items-center gap-4"
             }
         >
+            {legend ? null : loadingMoreLabel}
             {/* `role="status"` fa di questa riga l'annuncio dell'esito per chi usa uno screen
                 reader: cambia da sola a ogni ricerca, filtro e cambio pagina, quindi è già la
                 frase giusta ("Visualizzati 1-10 di 16") nel momento giusto. Senza, il
@@ -384,7 +397,8 @@ const TablePagination = ({
     }
 
     return (
-        <div ref={wrapperRef} className="grid gap-2">
+        <div ref={wrapperRef} className="relative grid gap-2">
+            {loadingMoreLabel}
             {scrollToTop}
             {/* Solo dove c'è la tabella: le schede su telefono (`sm:hidden`) dicono il significato
             nel badge, e la legenda lì occupava due righe del fondo fisso. */}

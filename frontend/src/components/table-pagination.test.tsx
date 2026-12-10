@@ -284,6 +284,32 @@ describe("TablePagination: righe che si accumulano con «Tutte»", () => {
         expect(loadMore.onLoadMore).toHaveBeenCalledTimes(1);
     });
 
+    it("mentre arriva il blocco dice che sta caricando altre righe, e poi lo toglie", () => {
+        const { rerender } = render(
+            <TablePagination
+                currentPage={1}
+                totalPages={1}
+                totalItems={1000}
+                pageSize={5000}
+                onPageChange={() => {}}
+                loadMore={loadMoreState({ isLoading: true })}
+            />
+        );
+        expect(screen.getByText("Caricamento altre righe…")).toBeInTheDocument();
+
+        rerender(
+            <TablePagination
+                currentPage={1}
+                totalPages={1}
+                totalItems={1000}
+                pageSize={5000}
+                onPageChange={() => {}}
+                loadMore={loadMoreState({ loaded: 200 })}
+            />
+        );
+        expect(screen.queryByText("Caricamento altre righe…")).not.toBeInTheDocument();
+    });
+
     it("chiede il blocco successivo quando si scorre vicino al fondo, non prima", () => {
         const loadMore = loadMoreState();
         const scroller = renderList(loadMore);

@@ -208,9 +208,16 @@ describe("chiusura (migration 0064_report_settlement)", () => {
         // Aperto, da fatturare e fatturato tengono il prezzo anche senza incasso.
         await expect(insertReport({ settlement: null, price: 30 })).resolves.toMatchObject({ price: 30 });
         await expect(
-            insertReport({ settlement: "to_invoice", paymentMethod: "non_paid", price: 30, collaboratorId: collaborator.id })
+            insertReport({
+                settlement: "to_invoice",
+                paymentMethod: "non_paid",
+                price: 30,
+                collaboratorId: collaborator.id,
+            })
         ).resolves.toMatchObject({ price: 30 });
-        await expect(insertReport({ settlement: "not_due", price: 0, collaboratorId: collaborator.id })).resolves.toMatchObject({
+        await expect(
+            insertReport({ settlement: "not_due", price: 0, collaboratorId: collaborator.id })
+        ).resolves.toMatchObject({
             price: 0,
         });
         await expect(

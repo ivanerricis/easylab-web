@@ -182,10 +182,9 @@ describe("DashboardPage", () => {
         expect(api.getInterventionStats).toHaveBeenCalledWith("2026-09", expect.any(AbortSignal));
         for (const [label, value] of [
             ["Laboratorio aperti", "12"],
-            ["Laboratorio da fatturare", "19"],
             ["Laboratorio chiusi", "30"],
             ["Interventi aperti", "4"],
-            ["Interventi da fatturare", "2"],
+            ["Da fatturare", "2"],
             ["Interventi completati", "7"],
         ]) {
             expect(screen.getByRole("button", { name: new RegExp(`${label}.*${value}`) })).toBeInTheDocument();
@@ -202,15 +201,13 @@ describe("DashboardPage", () => {
         });
     });
 
-    it("ogni contatore porta all'elenco già filtrato", async () => {
+    it("ogni contatore porta all'elenco già filtrato, con un solo «Da fatturare» per laboratorio e interventi", async () => {
         await renderPage();
 
         await userEvent.click(screen.getByRole("button", { name: /Laboratorio chiusi/ }));
-        await userEvent.click(screen.getByRole("button", { name: /Laboratorio da fatturare/ }));
-        await userEvent.click(screen.getByRole("button", { name: /Interventi da fatturare/ }));
+        await userEvent.click(screen.getByRole("button", { name: /^Da fatturare.*2/ }));
 
         expect(navigate).toHaveBeenCalledWith("/interventions?type=lab&status=completed");
-        expect(navigate).toHaveBeenCalledWith("/interventions?type=lab&status=to_invoice");
         expect(navigate).toHaveBeenCalledWith("/interventions?status=to_invoice");
     });
 

@@ -24,6 +24,10 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-10 — Il tooltip del pulsante non resta a schermo dopo la chiusura di un dialogo](changelog/2026-12.md#2026-12-10-il-tooltip-del-pulsante-non-resta-a-schermo-dopo-la-chiusura-di-un-dialogo)
+- [2026-12-10 — Le select si aprono senza ricalcolare tutta la pagina](changelog/2026-12.md#2026-12-10-le-select-si-aprono-senza-ricalcolare-tutta-la-pagina)
+- [2026-12-10 — Una sola card «Da fatturare» in dashboard](changelog/2026-12.md#2026-12-10-una-sola-card-da-fatturare-in-dashboard)
+- [2026-12-10 — Righe «Tutte» caricate a blocchi mentre si scorre](changelog/2026-12.md#2026-12-10-righe-tutte-caricate-a-blocchi-mentre-si-scorre)
 - [2026-12-10 — I report diventano interventi in laboratorio](changelog/2026-12.md#2026-12-10-i-report-diventano-interventi-in-laboratorio)
 - [2026-12-10 — Promemoria di fatturazione per i contratti di assistenza](changelog/2026-12.md#2026-12-10-promemoria-di-fatturazione-per-i-contratti-di-assistenza)
 - [2026-12-10 — Report: un solo Stato con Fatturato, come gli interventi](changelog/2026-12.md#2026-12-10-report-un-solo-stato-con-fatturato-come-gli-interventi)

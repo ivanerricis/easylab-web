@@ -13,6 +13,7 @@ import { useContractRowActions } from "@/hooks/useContractRowActions";
 import { useEntityDetail } from "@/hooks/useEntityDetail";
 import { useGoBack } from "@/hooks/useGoBack";
 import { usePaginatedRows } from "@/hooks/usePaginatedRows";
+import { useListAccumulation } from "@/hooks/useListAccumulation";
 import { useTablePagination } from "@/hooks/useTablePagination";
 import { useTableRowsPerPage } from "@/hooks/useTableRowsPerPage";
 import { deleteProvider, getProvider, getProviderContractsPrintUrl, listContracts, updateProvider } from "@/lib/api";
@@ -57,6 +58,9 @@ const ProviderPage = () => {
     const [pageSize, setPageSize] = useTableRowsPerPage("provider-contracts");
     const { currentPage, setCurrentPage } = useTablePagination({ resetDependencies: [pageSize] });
 
+    // Con «Tutte» le righe si accumulano scorrendo, a blocchi: vedi `useListAccumulation`.
+    const { fetchPage, fetchPageSize, accumulate } = useListAccumulation(currentPage, pageSize, setCurrentPage);
+
     const {
         rows: contracts,
         totalItems,
@@ -66,14 +70,24 @@ const ProviderPage = () => {
         isLoading: areContractsLoading,
         error: contractsLoadError,
         reload: reloadContracts,
+        loadMore,
     } = usePaginatedRows<ContractDto>({
-        fetchRows: (signal) =>
-            listContracts({ page: currentPage, pageSize, providerId, sortBy: "startDate", sortOrder: "desc", signal }),
-        queryKey: [providerId, currentPage, pageSize],
+        fetchRows: (signal, override) =>
+            listContracts({
+                page: fetchPage,
+                pageSize: fetchPageSize,
+                providerId,
+                sortBy: "startDate",
+                sortOrder: "desc",
+                ...override,
+                signal,
+            }),
+        queryKey: [providerId, fetchPage, fetchPageSize],
         errorMessage: "Impossibile caricare i contratti del fornitore",
         initialLoading: false,
-        page: currentPage,
+        page: fetchPage,
         onPageOutOfRange: setCurrentPage,
+        accumulate,
     });
 
     // Il nome e il riquadro si aggiornano con il fornitore che il server restituisce, senza un
@@ -214,6 +228,7 @@ const ProviderPage = () => {
                     pageSize={pageSize}
                     onPageChange={setCurrentPage}
                     onPageSizeChange={setPageSize}
+                    loadMore={loadMore}
                     legend={contractLegend}
                 />
             </div>

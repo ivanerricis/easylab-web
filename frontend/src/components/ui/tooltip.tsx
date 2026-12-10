@@ -13,8 +13,37 @@ function Tooltip({ ...props }: React.ComponentProps<typeof TooltipPrimitive.Root
     return <TooltipPrimitive.Root data-slot="tooltip" {...props} />;
 }
 
-function TooltipTrigger({ ...props }: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
-    return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
+/**
+ * Il focus apre il tooltip solo se è un focus da tastiera (`:focus-visible`).
+ *
+ * Radix lo apre a ogni focus, anche a quello che un dialogo restituisce al pulsante che l'aveva
+ * aperto quando si chiude: chiudendo con un clic il tooltip compariva e restava a schermo finché
+ * non si spostava il focus. Con `preventDefault` Radix salta il suo `onFocus`
+ * (`composeEventHandlers`). Da tastiera il tooltip continua ad aprirsi, e il passaggio del mouse
+ * resta com'era.
+ */
+const isKeyboardFocus = (element: Element) => {
+    try {
+        return element.matches(":focus-visible");
+    } catch {
+        // Un ambiente che non conosce il selettore (jsdom vecchi): come prima, si apre.
+        return true;
+    }
+};
+
+function TooltipTrigger({ onFocus, ...props }: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
+    return (
+        <TooltipPrimitive.Trigger
+            data-slot="tooltip-trigger"
+            onFocus={(event) => {
+                onFocus?.(event);
+                if (!isKeyboardFocus(event.currentTarget)) {
+                    event.preventDefault();
+                }
+            }}
+            {...props}
+        />
+    );
 }
 
 function TooltipContent({

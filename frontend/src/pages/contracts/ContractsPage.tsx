@@ -1,4 +1,4 @@
-import { usePhoneLoadMore } from "@/hooks/usePhoneLoadMore";
+import { useListAccumulation } from "@/hooks/useListAccumulation";
 import { contractStatusColor } from "@/lib/contracts";
 import ColumnVisibilityMenu from "@/components/column-visibility-menu";
 import CreateEntityButton from "@/components/create-entity-button";
@@ -49,8 +49,10 @@ const ContractsPage = () => {
         updateParams({ [listUrlParams.search]: value })
     );
     const [pageSize, setStoredPageSize] = useTableRowsPerPage("contracts");
-    // Sul telefono «Carica altri» al posto delle pagine: vedi `usePhoneLoadMore`.
-    const { fetchPage, fetchPageSize } = usePhoneLoadMore(currentPage, pageSize);
+    // Con «Tutte» (e sul telefono) le righe si accumulano invece di cambiare pagina: vedi `useListAccumulation`.
+    const { fetchPage, fetchPageSize, accumulate } = useListAccumulation(currentPage, pageSize, setCurrentPage, {
+        onPhone: true,
+    });
     const { hiddenColumnKeys, setColumnVisible, showAllColumns } = useHiddenColumns("contracts", contractColumns);
     // L'ordine delle colonne vale per tabella e menu insieme: entrambi ricevono `orderedColumns`.
     const { orderedColumns, moveColumn, moveColumnBy, resetColumnOrder, isCustomOrder } = useColumnOrder(
@@ -66,6 +68,7 @@ const ContractsPage = () => {
         isRefetching,
         loadError,
         loadContracts,
+        loadMore,
     } = useContractsRows({
         searchText: committedSearchText,
         typeFilter,
@@ -74,6 +77,7 @@ const ContractsPage = () => {
         currentPage: fetchPage,
         pageSize: fetchPageSize,
         onPageOutOfRange: setCurrentPage,
+        accumulate,
     });
     // Modifica, stampa ed eliminazione sono le stesse delle schede di cliente e fornitore.
     const { getRowActions, dialogs: rowActionDialogs } = useContractRowActions({ onChanged: loadContracts });
@@ -176,7 +180,7 @@ const ContractsPage = () => {
                     totalItems={totalItems}
                     pageSize={pageSize}
                     onPageChange={setCurrentPage}
-                    loadMoreOnPhone
+                    loadMore={loadMore}
                     onPageSizeChange={setPageSize}
                     legend={contractLegend}
                 />

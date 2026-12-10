@@ -10,6 +10,18 @@ body,
     margin: 0;
 }
 
+/* Le `Select` di Radix sono sempre modali: aprendosi scrivono `pointer-events: none` e la variabile
+   `--removed-body-scroll-bar-size` sul <body>, due valori che si ereditano, e il browser ricalcola lo
+   stile di tutta la pagina. Con una lista lunga dietro (righe «Tutte») era quasi un secondo a ogni
+   apertura, misurato 800 → 240 ms. Fissati qui su #root, la pagina non eredita più il cambio: si
+   ricalcola solo il menu. Servono tutti e due (lo stesso del 2026-12-02 per i dialoghi). Il prezzo:
+   con una Select aperta un clic sulla pagina, oltre a chiuderla, arriva anche all'elemento cliccato,
+   come già succede con i menu non modali; nei dialoghi il velo copre comunque la pagina. */
+#root {
+    pointer-events: auto;
+    --removed-body-scroll-bar-size: 0px;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 /* `motion-reduce:` e `motion-safe:` di Tailwind seguono l'impostazione «Animazioni» (`data-motion`

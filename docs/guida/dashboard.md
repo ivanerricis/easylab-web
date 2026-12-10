@@ -19,9 +19,9 @@ Le schede in alto contano:
 
 | Scheda | Cosa conta |
 |---|---|
-| **Laboratorio aperti** / **da fatturare** / **chiusi** | I dispositivi ancora in laboratorio, quelli nello stato **Da fatturare** (la fattura non è ancora stata emessa) e quelli già chiusi. |
+| **Laboratorio aperti** / **chiusi** | I dispositivi ancora in laboratorio e quelli già chiusi. |
 | **Interventi aperti** | I lavori da fare o non ancora chiusi. |
-| **Interventi da fatturare** | Gli interventi nello stato **Da fatturare**: la fattura non è ancora stata emessa. |
+| **Da fatturare** | Tutti gli interventi nello stato **Da fatturare**, quelli in laboratorio compresi: la fattura non è ancora stata emessa. |
 | **Interventi completati** | Tutti gli interventi chiusi, qualunque sia lo stato (pagato, fatturato, contratto…). |
 | **Incassi mese** | Il totale degli interventi chiusi del mese (vedi sotto). |
 

@@ -3,6 +3,7 @@ import { listInterventions } from "@/lib/api";
 import type { InterventionDto } from "@/types/dtos";
 import type { InterventionStatusFilter } from "@/pages/interventions/components/types";
 import { usePaginatedRows } from "@/hooks/usePaginatedRows";
+import { useListAccumulation } from "@/hooks/useListAccumulation";
 import { useTablePagination } from "@/hooks/useTablePagination";
 import { useTableRowsPerPage } from "@/hooks/useTableRowsPerPage";
 
@@ -32,22 +33,31 @@ export const useInterventionsOf = ({ owner, tableKeyPrefix, ownerLabel }: UseInt
         resetDependencies: [interventionStatusFilter, interventionsPageSize],
     });
 
+    // Con «Tutte» le righe si accumulano scorrendo, a blocchi: vedi `useListAccumulation`.
+    const { fetchPage, fetchPageSize, accumulate } = useListAccumulation(
+        interventionsPage,
+        interventionsPageSize,
+        setInterventionsPage
+    );
+
     const interventions = usePaginatedRows<InterventionDto>({
-        fetchRows: (signal) =>
+        fetchRows: (signal, override) =>
             listInterventions({
-                page: interventionsPage,
-                pageSize: interventionsPageSize,
+                page: fetchPage,
+                pageSize: fetchPageSize,
                 status: interventionStatusFilter,
                 ...owner,
+                ...override,
                 signal,
             }),
-        queryKey: [ownerId, interventionsPage, interventionsPageSize, interventionStatusFilter],
+        queryKey: [ownerId, fetchPage, fetchPageSize, interventionStatusFilter],
         errorMessage: `Impossibile caricare gli interventi ${ownerLabel}`,
         initialLoading: false,
         // D11: l'unica riga dell'ultima pagina eliminata non deve lasciare la tabella vuota
         // su una pagina che non esiste più.
-        page: interventionsPage,
+        page: fetchPage,
         onPageOutOfRange: setInterventionsPage,
+        accumulate,
     });
 
     return {

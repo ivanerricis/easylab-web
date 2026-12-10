@@ -369,3 +369,173 @@ describe("usePaginatedRows", () => {
         });
     });
 });
+
+describe("usePaginatedRows: modalità accumula", () => {
+    const rowsFrom = (from: number, count: number): Row[] =>
+        Array.from({ length: count }, (_, index) => ({ id: from + index, name: `Riga ${from + index}` }));
+
+    const respond = (items: Row[], totalItems: number): PaginatedResponse<Row> => ({
+        items,
+        totalItems,
+        page: 1,
+        pageSize: items.length,
+        totalPages: 1,
+    });
+
+    /** Un hook montato come lo monta una pagina: la chiave dipende dalla pagina dell'indirizzo e dal filtro. */
+    const renderAccumulating = (
+        fetchRows: (
+            signal: AbortSignal,
+            override?: { page: number; pageSize: number }
+        ) => Promise<PaginatedResponse<Row>>,
+        initial: { urlPage?: number; filter?: string } = {}
+    ) => {
+        const setUrlPage = vi.fn();
+        const hook = renderHook(
+            ({ urlPage, filter }) =>
+                usePaginatedRows<Row>({
+                    fetchRows,
+                    // Come le pagine: la dimensione chiesta cresce con la pagina dell'indirizzo.
+                    queryKey: [urlPage, filter],
+                    errorMessage: "Errore",
+                    accumulate: { chunk: 100, urlPage, setUrlPage },
+                }),
+            { initialProps: { urlPage: initial.urlPage ?? 1, filter: initial.filter ?? "" } }
+        );
+
+        return { ...hook, setUrlPage };
+    };
+
+    it("al montaggio non passa override: valgono i parametri del chiamante (pagina * blocco)", async () => {
+        const fetchRows = vi.fn().mockResolvedValue(respond(rowsFrom(1, 300), 1000));
+        const { result } = renderAccumulating(fetchRows, { urlPage: 3 });
+
+        await waitFor(() => expect(result.current.rows).toHaveLength(300));
+
+        expect(fetchRows).toHaveBeenCalledTimes(1);
+        expect(fetchRows.mock.calls[0][1]).toBeUndefined();
+        expect(result.current.loadMore).toMatchObject({ hasMore: true, loaded: 300 });
+    });
+
+    it("loadMore chiede la pagina successiva di un blocco, accoda senza duplicati e aggiorna la pagina senza rifare la richiesta", async () => {
+        const fetchRows = vi
+            .fn()
+            .mockResolvedValueOnce(respond(rowsFrom(1, 100), 250))
+            // Nel frattempo è nata una riga: il blocco successivo ripete l'ultima già caricata.
+            .mockResolvedValueOnce(respond(rowsFrom(100, 100), 251));
+        const { result, rerender, setUrlPage } = renderAccumulating(fetchRows);
+
+        await waitFor(() => expect(result.current.rows).toHaveLength(100));
+
+        await act(async () => {
+            await result.current.loadMore?.onLoadMore();
+        });
+
+        expect(fetchRows).toHaveBeenLastCalledWith(expect.any(AbortSignal), { page: 2, pageSize: 100 });
+        expect(result.current.rows.map((row) => row.id)).toEqual(Array.from({ length: 199 }, (_, index) => index + 1));
+        expect(result.current.totalItems).toBe(251);
+        expect(setUrlPage).toHaveBeenCalledWith(2);
+
+        // L'indirizzo ora dice pagina 2: la chiave cambia ma le righe sono già in tabella.
+        rerender({ urlPage: 2, filter: "" });
+        await act(async () => {});
+
+        expect(fetchRows).toHaveBeenCalledTimes(2);
+        expect(result.current.rows).toHaveLength(199);
+    });
+
+    it("non chiede altro quando le righe sono tutte", async () => {
+        const fetchRows = vi.fn().mockResolvedValue(respond(rowsFrom(1, 40), 40));
+        const { result } = renderAccumulating(fetchRows);
+
+        await waitFor(() => expect(result.current.rows).toHaveLength(40));
+        expect(result.current.loadMore?.hasMore).toBe(false);
+
+        await act(async () => {
+            await result.current.loadMore?.onLoadMore();
+        });
+
+        expect(fetchRows).toHaveBeenCalledTimes(1);
+    });
+
+    it("un filtro cambiato mentre arriva il blocco annulla l'accodamento", async () => {
+        const more = createDeferred<PaginatedResponse<Row>>();
+        const fetchRows = vi
+            .fn()
+            .mockResolvedValueOnce(respond(rowsFrom(1, 100), 500))
+            .mockReturnValueOnce(more.promise)
+            .mockResolvedValueOnce(respond(rowsFrom(1000, 100), 300));
+        const { result, rerender, setUrlPage } = renderAccumulating(fetchRows);
+
+        await waitFor(() => expect(result.current.rows).toHaveLength(100));
+
+        let pending!: Promise<void>;
+        act(() => {
+            pending = Promise.resolve(result.current.loadMore?.onLoadMore());
+        });
+        await waitFor(() => expect(result.current.loadMore?.isLoading).toBe(true));
+
+        const signal = fetchRows.mock.calls[1][0] as AbortSignal;
+        rerender({ urlPage: 1, filter: "nuovo" });
+        await waitFor(() => expect(result.current.rows[0]?.id).toBe(1000));
+        expect(signal.aborted).toBe(true);
+
+        // La risposta del blocco superato arriva tardi: non deve toccare la tabella.
+        await act(async () => {
+            more.resolve(respond(rowsFrom(101, 100), 500));
+            await pending;
+        });
+
+        expect(result.current.rows).toHaveLength(100);
+        expect(result.current.rows[0].id).toBe(1000);
+        expect(setUrlPage).not.toHaveBeenCalled();
+        expect(result.current.loadMore?.isLoading).toBe(false);
+    });
+
+    it("reload rifà la richiesta di tutte le righe già caricate, non solo del primo blocco", async () => {
+        const fetchRows = vi
+            .fn()
+            .mockResolvedValueOnce(respond(rowsFrom(1, 100), 250))
+            .mockResolvedValueOnce(respond(rowsFrom(101, 100), 250))
+            .mockResolvedValueOnce(respond(rowsFrom(1, 200), 250));
+        const { result } = renderAccumulating(fetchRows);
+
+        await waitFor(() => expect(result.current.rows).toHaveLength(100));
+        await act(async () => {
+            await result.current.loadMore?.onLoadMore();
+        });
+        expect(result.current.rows).toHaveLength(200);
+
+        await act(async () => {
+            await result.current.reload();
+        });
+
+        expect(fetchRows).toHaveBeenLastCalledWith(expect.any(AbortSignal), { page: 1, pageSize: 200 });
+        expect(result.current.rows).toHaveLength(200);
+    });
+
+    it("un blocco che non arriva lascia le righe, segnala l'errore e permette di riprovare", async () => {
+        const fetchRows = vi
+            .fn()
+            .mockResolvedValueOnce(respond(rowsFrom(1, 100), 250))
+            .mockRejectedValueOnce(new Error("rete"))
+            .mockResolvedValueOnce(respond(rowsFrom(101, 100), 250));
+        const { result } = renderAccumulating(fetchRows);
+
+        await waitFor(() => expect(result.current.rows).toHaveLength(100));
+        await act(async () => {
+            await result.current.loadMore?.onLoadMore();
+        });
+
+        expect(result.current.rows).toHaveLength(100);
+        expect(result.current.loadMore?.failed).toBe(true);
+        expect(toastError).toHaveBeenCalled();
+
+        await act(async () => {
+            await result.current.loadMore?.onLoadMore();
+        });
+
+        expect(result.current.rows).toHaveLength(200);
+        expect(result.current.loadMore?.failed).toBe(false);
+    });
+});

@@ -14,6 +14,7 @@ import EntityCardList, { LoadErrorState, type EntityCardColumn } from "@/compone
 import TablePagination from "@/components/table-pagination";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePaginatedRows } from "@/hooks/usePaginatedRows";
+import { useListAccumulation } from "@/hooks/useListAccumulation";
 import { useTablePagination } from "@/hooks/useTablePagination";
 import { useTableRowsPerPage } from "@/hooks/useTableRowsPerPage";
 import { useSettingsForm } from "@/hooks/useSettingsForm";
@@ -129,6 +130,8 @@ const LogsSettingsPanel = () => {
     // limitarsi a scartarne la risposta. Prima una ricerca o un cambio di pagina veloci
     // potevano far arrivare per ultima la risposta più vecchia, sovrascrivendo la tabella
     // con risultati non più validi.
+    // Con «Tutte» le righe si accumulano scorrendo, a blocchi: vedi `useListAccumulation`.
+    const { fetchPage, fetchPageSize, accumulate } = useListAccumulation(currentPage, pageSize, setCurrentPage);
     const {
         rows: entries,
         totalItems,
@@ -136,13 +139,29 @@ const LogsSettingsPanel = () => {
         isLoading: isLoadingEntries,
         error: entriesLoadError,
         reload: reloadEntries,
+        loadMore,
     } = usePaginatedRows<LogEntryDto>({
-        fetchRows: (signal) =>
+        fetchRows: (signal, override) =>
             selectedDayKey
-                ? listLogEntries(selectedDayKey, { page: currentPage, pageSize, search: debouncedSearchText, signal })
-                : Promise.resolve({ items: [], totalItems: 0, totalPages: 1, page: currentPage, pageSize }),
-        queryKey: [selectedDayKey, currentPage, pageSize, debouncedSearchText],
+                ? listLogEntries(selectedDayKey, {
+                      page: fetchPage,
+                      pageSize: fetchPageSize,
+                      search: debouncedSearchText,
+                      ...override,
+                      signal,
+                  })
+                : Promise.resolve({
+                      items: [],
+                      totalItems: 0,
+                      totalPages: 1,
+                      page: fetchPage,
+                      pageSize: fetchPageSize,
+                  }),
+        queryKey: [selectedDayKey, fetchPage, fetchPageSize, debouncedSearchText],
         errorMessage: "Impossibile caricare il log selezionato",
+        accumulate,
+        // Le voci non hanno un id: la stessa chiave che la tabella usa per le righe.
+        getRowId: (entry) => `${entry.timestamp}-${entry.ip}-${entry.action}-${entry.status}`,
     });
 
     useEffect(() => {
@@ -341,6 +360,7 @@ const LogsSettingsPanel = () => {
                             totalItems={totalItems}
                             pageSize={pageSize}
                             onPageChange={setCurrentPage}
+                            loadMore={loadMore}
                             onPageSizeChange={setPageSize}
                         />
                     </>

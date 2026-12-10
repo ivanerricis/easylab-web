@@ -82,6 +82,7 @@ export const CustomerDevicesTable = ({ devices, getRowActions, onEdit }: Custome
             pageSize={devices.pageSize}
             onPageChange={devices.setPage}
             onPageSizeChange={devices.setPageSize}
+            loadMore={devices.loadMore}
         />
     </>
 );

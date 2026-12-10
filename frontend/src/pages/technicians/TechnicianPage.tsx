@@ -25,6 +25,7 @@ import { resolveEmptyListMessage } from "@/lib/emptyListMessage";
 import { useEntityDetail } from "@/hooks/useEntityDetail";
 import { entityPaths } from "@/lib/entityPaths";
 import { usePaginatedRows } from "@/hooks/usePaginatedRows";
+import { useListAccumulation } from "@/hooks/useListAccumulation";
 import { useTablePagination } from "@/hooks/useTablePagination";
 import { useTableRowsPerPage } from "@/hooks/useTableRowsPerPage";
 import { technicianInterventionColumns } from "./components/technician-detail-columns";
@@ -79,6 +80,9 @@ const TechnicianPage = () => {
         resetDependencies: [statusFilter, pageSize],
     });
 
+    // Con «Tutte» le righe si accumulano scorrendo, a blocchi: vedi `useListAccumulation`.
+    const { fetchPage, fetchPageSize, accumulate } = useListAccumulation(currentPage, pageSize, setCurrentPage);
+
     const {
         rows: interventions,
         totalItems,
@@ -88,16 +92,25 @@ const TechnicianPage = () => {
         isLoading: areInterventionsLoading,
         error: interventionsLoadError,
         reload: reloadInterventions,
+        loadMore,
     } = usePaginatedRows<InterventionDto>({
-        fetchRows: (signal) =>
-            listInterventions({ page: currentPage, pageSize, status: statusFilter, technicianId, signal }),
-        queryKey: [technicianId, currentPage, pageSize, statusFilter],
+        fetchRows: (signal, override) =>
+            listInterventions({
+                page: fetchPage,
+                pageSize: fetchPageSize,
+                status: statusFilter,
+                technicianId,
+                ...override,
+                signal,
+            }),
+        queryKey: [technicianId, fetchPage, fetchPageSize, statusFilter],
         errorMessage: "Impossibile caricare gli interventi del tecnico",
         initialLoading: false,
         // D11: l'unica riga dell'ultima pagina eliminata (o un cambio di filtro) non deve
         // lasciare la tabella vuota su una pagina che non esiste più.
-        page: currentPage,
+        page: fetchPage,
         onPageOutOfRange: setCurrentPage,
+        accumulate,
     });
 
     // Modifica, stampa, email ed eliminazione sono quelle della lista principale.
@@ -233,6 +246,7 @@ const TechnicianPage = () => {
                     pageSize={pageSize}
                     onPageChange={setCurrentPage}
                     onPageSizeChange={setPageSize}
+                    loadMore={loadMore}
                     legend={interventionLegend}
                 />
             </div>

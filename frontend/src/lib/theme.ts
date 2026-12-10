@@ -70,10 +70,10 @@ type FontSize = {
  * invece di quella non paginata (array semplice), che avrebbe voluto dire due forme di
  * risposta da gestire in ogni tabella.
  *
- * Il valore è lo stesso tetto del backend (`maxPageSize`, a sua volta `unpaginatedMaxRows`).
- * Oltre quelle righe "Tutte" non mostra davvero tutto, ma degrada bene: `totalPages` torna a
- * 2 e i controlli di pagina riappaiono, quindi le righe restano raggiungibili invece di
- * sparire in silenzio.
+ * Non è però mai un numero di righe da chiedere al server: è solo il segno che la preferenza
+ * salvata usa per dire "Tutte" (`useListAccumulation` lo riconosce e chiede le righe a blocchi di
+ * 100 mentre si scorre, `accumulate` di `usePaginatedRows`). Prima valeva davvero 5000 righe in una
+ * richiesta sola, e oltre quelle il resto spariva in silenzio; ora non c'è un tetto.
  */
 export const allTableRowsPageSize = 5000;
 
@@ -200,7 +200,7 @@ export const tableRowsPerPageOptions: TableRowsPerPage[] = [
     {
         key: allTableRowsPageSize,
         label: "Tutte",
-        description: "Una pagina sola: si scorre invece di cambiare pagina.",
+        description: "Una pagina sola: le righe arrivano mentre si scorre.",
     },
 ];
 

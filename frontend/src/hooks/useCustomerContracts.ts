@@ -2,6 +2,7 @@ import { useState } from "react";
 import { listContracts } from "@/lib/api";
 import type { ContractDto, ContractEffectiveStatus } from "@/types/dtos";
 import { usePaginatedRows } from "@/hooks/usePaginatedRows";
+import { useListAccumulation } from "@/hooks/useListAccumulation";
 import { useTablePagination } from "@/hooks/useTablePagination";
 import { useTableRowsPerPage } from "@/hooks/useTableRowsPerPage";
 
@@ -19,22 +20,27 @@ export const useCustomerContracts = (customerId: number) => {
         resetDependencies: [statusFilter, pageSize],
     });
 
+    // Con «Tutte» le righe si accumulano scorrendo, a blocchi: vedi `useListAccumulation`.
+    const { fetchPage, fetchPageSize, accumulate } = useListAccumulation(page, pageSize, setPage);
+
     const contracts = usePaginatedRows<ContractDto>({
-        fetchRows: (signal) =>
+        fetchRows: (signal, override) =>
             listContracts({
-                page,
-                pageSize,
+                page: fetchPage,
+                pageSize: fetchPageSize,
                 customerId,
                 status: statusFilter,
                 sortBy: "startDate",
                 sortOrder: "desc",
+                ...override,
                 signal,
             }),
-        queryKey: [customerId, page, pageSize, statusFilter],
+        queryKey: [customerId, fetchPage, fetchPageSize, statusFilter],
         errorMessage: "Impossibile caricare i contratti del cliente",
         initialLoading: false,
-        page,
+        page: fetchPage,
         onPageOutOfRange: setPage,
+        accumulate,
     });
 
     return {

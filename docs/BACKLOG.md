@@ -94,12 +94,6 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
   **L'ordinamento per "Totale" aveva lo stesso costo ed è
   stato tolto lo stesso giorno** (CHANGELOG), non risolto: la colonna resta in tabella, solo non
   più cliccabile per ordinare.
-- Le `Select` (filtro di stato delle liste, righe per pagina, campi dei dialoghi) ci mettono
-  ~80-90 ms ad aprirsi (quasi 1 s con la CPU rallentata 4 volte), per la stessa causa dei menu a
-  tendina resi non modali il 2026-12-02 (CHANGELOG): la `Select` di Radix è sempre modale
-  (`aria-hidden` sul resto della pagina e scorrimento bloccato) e non ha l'opzione per evitarlo.
-  Strade possibili: un `DropdownMenu` con `DropdownMenuRadioGroup` al posto delle `Select` usate
-  come filtro, oppure aspettare un'opzione di Radix. Da decidere se il ritardo dà fastidio.
 - I dialoghi di creazione (intervento, anche in laboratorio) caricano `listDevices()` e `listIssues()` interi
   all'apertura. Oggi sono cataloghi piccoli (pochi KB); il tetto delle 5000 righe li
   troncherebbe senza avviso se crescessero. Il cliente invece è già cercato sul server

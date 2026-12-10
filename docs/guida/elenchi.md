@@ -53,6 +53,8 @@ Prima di eliminare qualcosa l'app chiede conferma: nella finestra devi scrivere 
 
 In fondo alla tabella vedi quante righe stai guardando («Visualizzati 1-7 di 7»), i numeri delle pagine e **Righe per pagina**: scegli **10**, **20**, **50** oppure **Tutte**. L'app si ricorda la scelta per ogni elenco e la ritrovi su ogni dispositivo.
 
+Con **Tutte** non ci sono pagine: le righe si caricano **100 alla volta mentre scorri**, senza un limite sul totale. In fondo vedi «100 di 1234» e il pulsante **Carica altri**, utile se non scorri (per esempio da tastiera). Sul telefono lo stesso pulsante aggiunge le schede successive.
+
 ### Tornare in cima con «Tutte»
 
 Con **Tutte** l'elenco non ha pagine e può diventare lunghissimo. Dopo che sei sceso di un po' (circa una schermata) compare in basso a destra, all'altezza della legenda dei colori, un **pulsante rotondo con la freccia in su** (**Torna in cima alla lista**). Cliccandolo la lista risale da sola, con un'animazione, fino alle prime righe e ai filtri (con **Animazioni: Assenti** in [Impostazioni → Tema](impostazioni.md#tema) salta subito in cima). Sparisce quando sei di nuovo in cima.

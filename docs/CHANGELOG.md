@@ -24,6 +24,9 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-10 — Impostazioni riordinate: Stati e colori, Tastiera e Conservazione dati](changelog/2026-12.md#2026-12-10-impostazioni-riordinate-stati-e-colori-tastiera-e-conservazione-dati)
+- [2026-12-10 — Nuovo intervento in laboratorio su una schermata, senza scorrere](changelog/2026-12.md#2026-12-10-nuovo-intervento-in-laboratorio-su-una-schermata-senza-scorrere)
+- [2026-12-10 — Pulsanti di creazione senza «nuovo»](changelog/2026-12.md#2026-12-10-pulsanti-di-creazione-senza-nuovo)
 - [2026-12-10 — Il tooltip del pulsante non resta a schermo dopo la chiusura di un dialogo](changelog/2026-12.md#2026-12-10-il-tooltip-del-pulsante-non-resta-a-schermo-dopo-la-chiusura-di-un-dialogo)
 - [2026-12-10 — Le select si aprono senza ricalcolare tutta la pagina](changelog/2026-12.md#2026-12-10-le-select-si-aprono-senza-ricalcolare-tutta-la-pagina)
 - [2026-12-10 — Una sola card «Da fatturare» in dashboard](changelog/2026-12.md#2026-12-10-una-sola-card-da-fatturare-in-dashboard)

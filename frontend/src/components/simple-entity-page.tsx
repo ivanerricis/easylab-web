@@ -1,4 +1,4 @@
-import { usePhoneLoadMore } from "@/hooks/usePhoneLoadMore";
+import { useListAccumulation } from "@/hooks/useListAccumulation";
 import ConfirmDeleteDialog from "@/components/dialogs/delete/confirmDeleteDialog";
 import { resolveEmptyListMessage } from "@/lib/emptyListMessage";
 import CreateEntityButton from "@/components/create-entity-button";
@@ -115,9 +115,11 @@ const SimpleEntityPage = <TRow extends { id: number }, TValues>({
     // disallinearsi da essa (aperto ma senza riga, o viceversa), come succedeva prima.
     const [rowToEdit, setRowToEdit] = useState<TRow | null>(null);
     const [pageSize, setStoredPageSize] = useTableRowsPerPage(tableKey);
-    // Sul telefono «Carica altri» al posto delle pagine: vedi `usePhoneLoadMore`.
-    const { fetchPage, fetchPageSize } = usePhoneLoadMore(currentPage, pageSize);
-    const { rows, totalItems, totalPages, isLoading, isInitialLoading, isRefetching, error, reload } =
+    // Con «Tutte» (e sul telefono) le righe si accumulano invece di cambiare pagina: vedi `useListAccumulation`.
+    const { fetchPage, fetchPageSize, accumulate } = useListAccumulation(currentPage, pageSize, setCurrentPage, {
+        onPhone: true,
+    });
+    const { rows, totalItems, totalPages, isLoading, isInitialLoading, isRefetching, error, reload, loadMore } =
         useSearchableRows<TRow>({
             fetchRows: listRows,
             searchText: committedSearchText,
@@ -125,6 +127,7 @@ const SimpleEntityPage = <TRow extends { id: number }, TValues>({
             pageSize: fetchPageSize,
             errorMessage: loadErrorMessage,
             onPageOutOfRange: setCurrentPage,
+            accumulate,
         });
     const deleteAction = usePendingAction({
         run: onDelete,
@@ -228,7 +231,7 @@ const SimpleEntityPage = <TRow extends { id: number }, TValues>({
                     totalItems={totalItems}
                     pageSize={pageSize}
                     onPageChange={setCurrentPage}
-                    loadMoreOnPhone
+                    loadMore={loadMore}
                     onPageSizeChange={setPageSize}
                 />
             </div>

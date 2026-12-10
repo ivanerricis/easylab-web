@@ -135,6 +135,7 @@ const InterventionsTabs = ({
                     pageSize={interventions.pageSize}
                     onPageChange={interventions.setPage}
                     onPageSizeChange={interventions.setPageSize}
+                    loadMore={interventions.loadMore}
                     legend={interventionLegend}
                 />
             </TabsContent>

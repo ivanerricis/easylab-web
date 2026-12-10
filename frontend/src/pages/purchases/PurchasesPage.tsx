@@ -12,6 +12,7 @@ import type { RowAction } from "@/components/row-actions";
 import { listUrlParams, useListUrlState, useUrlSearchText } from "@/hooks/useListUrlState";
 import { usePageShortcut } from "@/hooks/usePageShortcut";
 import { usePaginatedRows } from "@/hooks/usePaginatedRows";
+import { useListAccumulation } from "@/hooks/useListAccumulation";
 import { usePendingAction } from "@/hooks/usePendingAction";
 import { useTableRowsPerPage } from "@/hooks/useTableRowsPerPage";
 import {
@@ -66,22 +67,26 @@ const PurchasesPage = () => {
     // Di serie «Tutte»: è una lista della spesa, si guarda tutta insieme senza sfogliare pagine.
     const [pageSize, setStoredPageSize] = useTableRowsPerPage(tableKey, allTableRowsPageSize);
 
-    const { rows, totalItems, totalPages, isLoading, isInitialLoading, isRefetching, error, reload } =
+    // Con «Tutte» (il valore di serie) le righe si accumulano scorrendo, a blocchi: vedi `useListAccumulation`.
+    const { fetchPage, fetchPageSize, accumulate } = useListAccumulation(currentPage, pageSize, setCurrentPage);
+    const { rows, totalItems, totalPages, isLoading, isInitialLoading, isRefetching, error, reload, loadMore } =
         usePaginatedRows<PurchaseItemDto>({
-            fetchRows: (signal) =>
+            fetchRows: (signal, override) =>
                 listPurchases({
-                    page: currentPage,
-                    pageSize,
+                    page: fetchPage,
+                    pageSize: fetchPageSize,
                     search: committedSearchText,
                     view,
                     sortBy: sortParams?.sortBy,
                     sortOrder: sortParams?.sortOrder,
+                    ...override,
                     signal,
                 }),
-            queryKey: [currentPage, pageSize, committedSearchText, view, sortValue],
+            queryKey: [fetchPage, fetchPageSize, committedSearchText, view, sortValue],
             errorMessage: "Impossibile caricare la lista",
-            page: currentPage,
+            page: fetchPage,
             onPageOutOfRange: setCurrentPage,
+            accumulate,
         });
 
     const columns = useMemo(() => getPurchaseColumns(view), [view]);
@@ -377,6 +382,7 @@ const PurchasesPage = () => {
                     totalItems={totalItems}
                     pageSize={pageSize}
                     onPageChange={setCurrentPage}
+                    loadMore={loadMore}
                     onPageSizeChange={(nextPageSize) => {
                         setStoredPageSize(nextPageSize);
                         resetPage();

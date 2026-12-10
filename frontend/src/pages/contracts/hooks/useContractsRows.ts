@@ -1,6 +1,6 @@
 import { listContracts } from "@/lib/api";
 import type { ContractSortBy } from "@/lib/api/contracts";
-import { usePaginatedRows } from "@/hooks/usePaginatedRows";
+import { usePaginatedRows, type AccumulateOptions } from "@/hooks/usePaginatedRows";
 import { parseSortParams } from "@/lib/tableSort";
 import type { ContractDto } from "@/types/dtos";
 import {
@@ -28,6 +28,8 @@ type UseContractsRowsParams = {
     pageSize: number;
     /** Chiamato con l'ultima pagina valida quando `currentPage` la supera. Vedi `usePaginatedRows`. */
     onPageOutOfRange?: (lastPage: number) => void;
+    /** Con «Tutte» e sul telefono le righe si accumulano: vedi `useListAccumulation`. */
+    accumulate?: AccumulateOptions;
 };
 
 export const useContractsRows = ({
@@ -38,6 +40,7 @@ export const useContractsRows = ({
     currentPage,
     pageSize,
     onPageOutOfRange,
+    accumulate,
 }: UseContractsRowsParams) => {
     const { sortBy, sortOrder } = parseSortParams(sortOption, CONTRACT_SORT_FIELDS, DEFAULT_CONTRACT_SORT_OPTION);
     const params = {
@@ -49,15 +52,16 @@ export const useContractsRows = ({
         sortBy,
         sortOrder,
     };
-    const { rows, totalItems, totalPages, isLoading, isInitialLoading, isRefetching, error, reload } =
+    const { rows, totalItems, totalPages, isLoading, isInitialLoading, isRefetching, error, reload, loadMore } =
         usePaginatedRows<ContractDto>({
-            fetchRows: (signal) => listContracts({ ...params, signal }),
+            fetchRows: (signal, override) => listContracts({ ...params, ...override, signal }),
             // Costruita dagli stessi parametri della richiesta: vedi `useInterventionsRows`.
             queryKey: Object.values(params),
             errorMessage: "Impossibile caricare i contratti",
             initialLoading: false,
             page: currentPage,
             onPageOutOfRange,
+            accumulate,
         });
 
     return {
@@ -69,5 +73,6 @@ export const useContractsRows = ({
         isRefetching,
         loadError: error,
         loadContracts: reload,
+        loadMore,
     };
 };

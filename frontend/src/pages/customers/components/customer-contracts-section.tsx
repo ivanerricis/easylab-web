@@ -69,6 +69,7 @@ export const CustomerContractsTable = ({ contracts, getRowActions }: CustomerCon
                 pageSize={contracts.pageSize}
                 onPageChange={contracts.setPage}
                 onPageSizeChange={contracts.setPageSize}
+                loadMore={contracts.loadMore}
                 legend={contractLegend}
             />
         </>

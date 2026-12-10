@@ -1,4 +1,4 @@
-import { usePhoneLoadMore } from "@/hooks/usePhoneLoadMore";
+import { useListAccumulation } from "@/hooks/useListAccumulation";
 import CreateEntityButton from "@/components/create-entity-button";
 import PageHeader from "@/components/page-header";
 import ColumnVisibilityMenu from "@/components/column-visibility-menu";
@@ -102,8 +102,10 @@ const InterventionsPage = () => {
         updateParams({ [listUrlParams.search]: value })
     );
     const [pageSize, setStoredPageSize] = useTableRowsPerPage("interventions");
-    // Sul telefono «Carica altri» al posto delle pagine: vedi `usePhoneLoadMore`.
-    const { fetchPage, fetchPageSize } = usePhoneLoadMore(currentPage, pageSize);
+    // Con «Tutte» (e sul telefono) le righe si accumulano invece di cambiare pagina: vedi `useListAccumulation`.
+    const { fetchPage, fetchPageSize, accumulate } = useListAccumulation(currentPage, pageSize, setCurrentPage, {
+        onPhone: true,
+    });
     // Due insiemi di colonne (interventi e laboratorio), ciascuno con le sue preferenze: i due hook si
     // chiamano sempre tutti e due e se ne usa uno, così nascoste, ordine e larghezze non si mescolano.
     const standardHidden = useHiddenColumns("interventions", interventionColumns);
@@ -124,6 +126,7 @@ const InterventionsPage = () => {
         isRefetching,
         loadError,
         loadInterventions,
+        loadMore,
     } = useInterventionsRows({
         searchText: committedSearchText,
         statusFilter,
@@ -135,6 +138,7 @@ const InterventionsPage = () => {
         currentPage: fetchPage,
         pageSize: fetchPageSize,
         onPageOutOfRange: setCurrentPage,
+        accumulate,
     });
 
     const { getRowActions, dialogs: rowActionDialogs } = useInterventionRowActions({
@@ -269,7 +273,7 @@ const InterventionsPage = () => {
                         totalItems={totalItems}
                         pageSize={pageSize}
                         onPageChange={setCurrentPage}
-                        loadMoreOnPhone
+                        loadMore={loadMore}
                         onPageSizeChange={setPageSize}
                         legend={interventionLegend}
                     />

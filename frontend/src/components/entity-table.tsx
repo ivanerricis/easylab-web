@@ -11,7 +11,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { useListScrollRestoration } from "@/hooks/useListScrollRestoration";
 import { withoutLockedColumns } from "@/hooks/useHiddenColumns";
-import { useProgressiveRows } from "@/hooks/useProgressiveRows";
 import { useResizableColumns } from "@/hooks/useResizableColumns";
 import type { SortDirection, TableSort } from "@/lib/tableSort";
 import { cn } from "@/lib/utils";
@@ -202,7 +201,7 @@ const idColumnClassName = "min-w-[calc(5ch+1rem)] tabular-nums";
  * Quante righe-scheletro disegnare al massimo, qualunque cosa chieda il chiamante.
  *
  * Le pagine passano le proprie righe per pagina, che è la cosa giusta finché sono 10 o 50; ma
- * "Tutte" vale 5000 (`allTableRowsPageSize`), e una riga-scheletro per record voleva dire
+ * "Tutte" valeva 5000 righe in una richiesta sola, e una riga-scheletro per record voleva dire
  * 45.000 nodi animati prima ancora che i dati arrivassero: misurato, il thread principale
  * restava bloccato per oltre tre minuti e la pagina sembrava piantata.
  *
@@ -288,7 +287,7 @@ const RowMenuButton = <TRow,>({
  * Una riga della tabella, isolata in un componente a parte e avvolta in `memo`.
  *
  * Prima ogni riga veniva ridisegnata da capo a ogni render di `EntityTable`, anche quando né
- * lei né le sue colonne erano cambiate: con "Tutte" (fino a 5000 righe) digitare nel campo di
+ * lei né le sue colonne erano cambiate: con "Tutte" (migliaia di righe) digitare nel campo di
  * ricerca o trascinare una colonna ricalcolava tutte le celle di tutte le righe, anche quelle
  * che il risultato non tocca. Qui `memo` (con `areRowPropsEqual` sopra) salta il render quando
  * `row` non è cambiata.
@@ -520,17 +519,9 @@ const EntityTable = <TRow,>({
     // un `.filter` dentro il JSX, perché altrimenti ogni render di `EntityTable` produceva un
     // array nuovo e invalidava da solo il `memo` di ogni scheda più sotto.
     const cardColumns = useMemo(() => allColumns.filter((column) => column.key !== actionsColumnKey), [allColumns]);
-    // Le righe si disegnano a blocchi mentre si scorre: con "Tutte" sono fino a 5000. Un'unica
-    // sentinella sta sotto tabella e schede (una delle due è sempre nascosta e senza layout).
-    const {
-        visibleRows: rows,
-        hasMore,
-        sentinelRef,
-    } = useProgressiveRows({
-        rows: allRows,
-        tableKey,
-        resetKey: allRows.length > 0 ? getRowKey(allRows[0]) : null,
-    });
+    // Con "Tutte" le righe arrivano dal server a blocchi mentre si scorre (vedi `useListAccumulation`):
+    // qui ci sono già solo quelle caricate, non serve disegnarle a parte.
+    const rows = allRows;
     const visibleSkeletonRows = Math.min(skeletonRowCount, maxSkeletonRows);
 
     const { tableRef, isResizable, getColumnWidth, getResizeHandleProps, tableStyle } = useResizableColumns({
@@ -949,8 +940,6 @@ const EntityTable = <TRow,>({
                 isInitialLoading={isInitialLoading}
                 skeletonCardCount={Math.min(visibleSkeletonRows, 4)}
             />
-
-            {hasMore ? <div ref={sentinelRef} aria-hidden="true" className="h-px" /> : null}
         </>
     );
 };

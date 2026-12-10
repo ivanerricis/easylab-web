@@ -19,6 +19,7 @@ import {
     useUrlSearchText,
 } from "@/hooks/useListUrlState";
 import { usePaginatedRows } from "@/hooks/usePaginatedRows";
+import { useListAccumulation } from "@/hooks/useListAccumulation";
 import { usePendingAction } from "@/hooks/usePendingAction";
 import { useTableRowsPerPage } from "@/hooks/useTableRowsPerPage";
 import { deleteCashMovement, getCashPrintUrl, getCashSummary, listCashMovements, type ManualCashKind } from "@/lib/api";
@@ -88,23 +89,27 @@ const CashPage = () => {
     const dateFrom = hasPeriodParams ? urlDateFrom : defaultRange.dateFrom;
     const dateTo = hasPeriodParams ? urlDateTo : defaultRange.dateTo;
 
-    const { rows, totalItems, totalPages, isLoading, isInitialLoading, isRefetching, error, reload } =
+    // Con «Tutte» le righe si accumulano scorrendo, a blocchi: vedi `useListAccumulation`.
+    const { fetchPage, fetchPageSize, accumulate } = useListAccumulation(currentPage, pageSize, setCurrentPage);
+    const { rows, totalItems, totalPages, isLoading, isInitialLoading, isRefetching, error, reload, loadMore } =
         usePaginatedRows<CashMovementDto>({
-            fetchRows: (signal) =>
+            fetchRows: (signal, override) =>
                 listCashMovements({
-                    page: currentPage,
-                    pageSize,
+                    page: fetchPage,
+                    pageSize: fetchPageSize,
                     search: committedSearchText,
                     kind: kindFilter === "all" ? undefined : kindFilter,
                     dateFrom,
                     dateTo,
                     sortOrder,
+                    ...override,
                     signal,
                 }),
-            queryKey: [currentPage, pageSize, committedSearchText, kindFilter, dateFrom, dateTo, sortOrder],
+            queryKey: [fetchPage, fetchPageSize, committedSearchText, kindFilter, dateFrom, dateTo, sortOrder],
             errorMessage: "Impossibile caricare i movimenti di cassa",
-            page: currentPage,
+            page: fetchPage,
             onPageOutOfRange: setCurrentPage,
+            accumulate,
         });
 
     // --- Riquadri ---
@@ -345,6 +350,7 @@ const CashPage = () => {
                     totalItems={totalItems}
                     pageSize={pageSize}
                     onPageChange={setCurrentPage}
+                    loadMore={loadMore}
                     onPageSizeChange={(nextPageSize) => {
                         setStoredPageSize(nextPageSize);
                         resetPage();

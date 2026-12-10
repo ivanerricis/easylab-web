@@ -11,12 +11,30 @@ import RowsPerPageSelect from "@/components/rows-per-page-select";
 import StatusLegend from "@/components/status-legend";
 import type { StatusLegendItem } from "@/lib/statusLegends";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { PHONE_LIST_BREAKPOINT } from "@/hooks/usePhoneLoadMore";
+import { PHONE_LIST_BREAKPOINT } from "@/hooks/useListAccumulation";
 import { Button } from "@/components/ui/button";
-import { scrollListToTop } from "@/lib/listScroll";
+import { getListScrollContainers, scrollListToTop } from "@/lib/listScroll";
 import ScrollToTopButton from "@/components/scroll-to-top-button";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { allTableRowsPageSize, type TableRowsPerPageKey } from "@/lib/theme";
+import { Loader2 } from "lucide-react";
+
+/** Quanto prima del fondo scatta il blocco successivo: si scorre senza vedere il vuoto. */
+const LOAD_MORE_MARGIN_PX = 800;
+
+/**
+ * Lo stato delle righe che si accumulano (`loadMore` di `usePaginatedRows`): con «Tutte» e sul
+ * telefono le righe arrivano a blocchi invece che a pagine.
+ */
+export type LoadMoreState = {
+    hasMore: boolean;
+    isLoading: boolean;
+    /** L'ultimo blocco non è arrivato: lo scorrimento smette di riprovare da solo, resta il pulsante. */
+    failed: boolean;
+    /** Quante righe sono già in tabella. */
+    loaded: number;
+    onLoadMore: () => void | Promise<void>;
+};
 
 /**
  * Sotto questa larghezza conteggio, pagine e righe-per-pagina non hanno spazio per stare
@@ -54,12 +72,76 @@ type TablePaginationProps = {
      */
     legend?: StatusLegendItem[];
     /**
-     * Sul telefono, al posto delle pagine, il pulsante «Carica altri»: le schede si accumulano. Solo
-     * per le liste che chiedono al server con `usePhoneLoadMore`, perché lì `currentPage` vuol dire
-     * «le prime N pagine»; senza, la pagina successiva sostituirebbe le schede invece di aggiungerle.
+     * Righe che si accumulano invece di sostituirsi (`loadMore` di `usePaginatedRows`, che c'è solo
+     * con «Tutte» e, dove la lista lo prevede, sul telefono). Al posto delle pagine c'è il conteggio
+     * «N di M» e il pulsante «Carica altri»; sul desktop le righe arrivano anche da sole scorrendo
+     * (vedi `useLoadMoreOnScroll`), il pulsante resta per chi non scorre — la tastiera, o la rotella
+     * ferma in fondo a una lista corta.
      */
-    loadMoreOnPhone?: boolean;
+    loadMore?: LoadMoreState;
 };
+
+/**
+ * Chiede il blocco successivo quando la lista è scesa quasi fino all'ultima riga, e anche quando è
+ * troppo corta per scorrere (altrimenti non ci sarebbe modo di scorrerla).
+ *
+ * Non è una sentinella dentro la tabella ma un ascolto dello scorrimento, come `ScrollToTopButton`:
+ * così non serve far passare niente per le tabelle e per le loro varianti. La lista è il fratello
+ * che precede il controllo (`getList`); la fine dei suoi contenuti si misura sui contenitori che
+ * scorrono dentro di lei e, per quelli che la avvolgono (il `<main>` delle pagine di dettaglio),
+ * sulla distanza fra il suo bordo basso e il loro.
+ *
+ * Una lista senza altezza (jsdom, o una scheda nascosta) non carica niente da sola.
+ */
+const useLoadMoreOnScroll = (
+    isActive: boolean,
+    loaded: number,
+    onLoadMore: () => void | Promise<void>,
+    getList: () => Element | null | undefined
+) => {
+    useEffect(() => {
+        if (!isActive) {
+            return;
+        }
+
+        const check = () => {
+            const list = getList();
+
+            if (!(list instanceof HTMLElement) || list.clientHeight === 0) {
+                return;
+            }
+
+            const listBottom = list.getBoundingClientRect().bottom;
+            const inner = [list, ...list.querySelectorAll<HTMLElement>('[data-slot="table-container"]')];
+            const outer = getListScrollContainers(list).slice(1);
+            const isNearEnd =
+                inner.every(
+                    (container) =>
+                        container.scrollHeight - container.scrollTop - container.clientHeight <= LOAD_MORE_MARGIN_PX
+                ) &&
+                outer.every(
+                    (container) => listBottom - container.getBoundingClientRect().bottom <= LOAD_MORE_MARGIN_PX
+                ) &&
+                listBottom - window.innerHeight <= LOAD_MORE_MARGIN_PX;
+
+            if (isNearEnd) {
+                void onLoadMore();
+            }
+        };
+
+        check();
+        document.addEventListener("scroll", check, { capture: true, passive: true });
+        window.addEventListener("resize", check);
+
+        return () => {
+            document.removeEventListener("scroll", check, { capture: true });
+            window.removeEventListener("resize", check);
+        };
+        // `loaded` rilancia il controllo a ogni blocco arrivato: se la lista è ancora corta, ne serve un altro.
+    }, [isActive, loaded, onLoadMore, getList]);
+};
+
+const noop = () => {};
 
 const getVisiblePages = (currentPage: number, totalPages: number) => {
     if (totalPages <= 5) {
@@ -85,7 +167,7 @@ const TablePagination = ({
     onPageChange,
     onPageSizeChange,
     legend,
-    loadMoreOnPhone = false,
+    loadMore,
 }: TablePaginationProps) => {
     // Sotto `sm` la lista numerata di pagine (fino a 7 pulsanti con "..." per le liste con
     // centinaia di pagine) non ci sta accanto a conteggio e selettore sulla stessa riga: qui
@@ -134,25 +216,39 @@ const TablePagination = ({
         }
     };
 
+    // Sul telefono il blocco successivo si chiede col pulsante: lì la lista scorre dentro la pagina intera.
+    useLoadMoreOnScroll(
+        loadMore != null && !isPhone && loadMore.hasMore && !loadMore.isLoading && !loadMore.failed,
+        loadMore?.loaded ?? 0,
+        loadMore?.onLoadMore ?? noop,
+        getList
+    );
+
     if (totalItems <= 0) {
         return null;
     }
 
-    if (loadMoreOnPhone && isPhone) {
-        const shownItems = Math.min(currentPage * pageSize, totalItems);
+    const loadMoreButton = loadMore?.hasMore ? (
+        <Button
+            type="button"
+            variant="outline"
+            disabled={loadMore.isLoading}
+            onClick={() => void loadMore.onLoadMore()}
+        >
+            {loadMore.isLoading ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+            Carica altri
+        </Button>
+    ) : null;
 
+    if (loadMore && isPhone) {
         // Niente legenda qui: sul telefono il badge delle schede dice già cosa vuol dire il colore.
         // Niente scorrimento in cima: le schede nuove arrivano sotto quelle già lette.
         return (
             <div className="flex items-center justify-between gap-3">
                 <p role="status" className="min-w-0 truncate text-sm text-muted-foreground">
-                    {shownItems} di {totalItems}
+                    {loadMore.loaded} di {totalItems}
                 </p>
-                {shownItems < totalItems ? (
-                    <Button type="button" variant="outline" onClick={() => onPageChange(currentPage + 1)}>
-                        Carica altri
-                    </Button>
-                ) : null}
+                {loadMoreButton}
             </div>
         );
     }
@@ -184,14 +280,16 @@ const TablePagination = ({
                 troncamento è solo visivo, non tocca il testo letto dallo screen reader. */}
             <p role="status" className="min-w-0 truncate text-sm text-muted-foreground">
                 {isCompact ? null : "Visualizzati "}
-                {startItem}-{endItem} di {totalItems}
+                {loadMore ? `${loadMore.loaded} di ${totalItems}` : `${startItem}-${endItem} di ${totalItems}`}
             </p>
 
             {/* `empty:hidden` evita che il contenitore vuoto (pagina unica) si porti dietro un
                 gap in più in forma compatta; nella griglia resta visibile, altrimenti la cella
                 vuota sparisce dalla griglia e il selettore scivola nella colonna centrale. */}
             <div className={isCompact ? "flex shrink-0 justify-center empty:hidden" : "flex shrink-0 justify-center"}>
-                {totalPages <= 1 ? null : isCompact ? (
+                {loadMore ? (
+                    loadMoreButton
+                ) : totalPages <= 1 ? null : isCompact ? (
                     // Solo le frecce e "pagina/totale": la lista numerata (fino a 7 pulsanti
                     // con centinaia di pagine) non ci sta su una riga sotto `sm` insieme a
                     // conteggio e selettore.

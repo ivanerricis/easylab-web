@@ -1,4 +1,4 @@
-import { usePaginatedRows } from "@/hooks/usePaginatedRows";
+import { usePaginatedRows, type AccumulateOptions, type PageOverride } from "@/hooks/usePaginatedRows";
 import type { PaginatedResponse } from "@/lib/api/client";
 
 type ListParams = {
@@ -23,6 +23,8 @@ type UseSearchableRowsParams<TRow> = {
      * risultati). Facoltativo: senza, resta il comportamento di prima. Vedi `usePaginatedRows`.
      */
     onPageOutOfRange?: (lastPage: number) => void;
+    /** Con «Tutte» e sul telefono le righe si accumulano: vedi `useListAccumulation`. */
+    accumulate?: AccumulateOptions;
 };
 
 /**
@@ -42,12 +44,15 @@ export const useSearchableRows = <TRow>({
     pageSize,
     errorMessage,
     onPageOutOfRange,
+    accumulate,
 }: UseSearchableRowsParams<TRow>) => {
     return usePaginatedRows<TRow>({
-        fetchRows: (signal) => fetchRows({ page: currentPage, pageSize, search: searchText, signal }),
+        fetchRows: (signal, override?: PageOverride) =>
+            fetchRows({ page: currentPage, pageSize, search: searchText, ...override, signal }),
         queryKey: [currentPage, pageSize, searchText],
         errorMessage,
         page: currentPage,
         onPageOutOfRange,
+        accumulate,
     });
 };

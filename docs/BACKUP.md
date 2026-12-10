@@ -8,12 +8,12 @@ Ogni backup produce un archivio `db-backup-YYYYMMDD-HHMMSS.tar.gz`, **cifrato** 
 
 | Contenuto | Note |
 |---|---|
-| `dump.sql` | tutti i dati: clienti, report, interventi, utenti |
+| `dump.sql` | tutti i dati: clienti, interventi (compresi quelli in laboratorio, già report fino alla v1.12), utenti |
 | `data/email-settings.json` | server SMTP, porta, utente, mittente, email per gli avvisi tecnici |
 | `data/backup-settings.json` | pianificazione, destinazione NAS, retention |
 | `data/company-settings.json` | dati azienda (nome, email, indirizzo, telefono) nell'intestazione dei PDF |
 | `data/purchase-settings.json` | giorni di conservazione dello storico di «Da acquistare» |
-| `data/status-colors-settings.json` | i colori di stato scelti dall'amministratore (interventi, report, contratti) |
+| `data/status-colors-settings.json` | i colori di stato scelti dall'amministratore (interventi e contratti) |
 | `data/logo/` | logo del laboratorio usato nei PDF |
 | `data/signed-contracts/` | i PDF dei contratti firmati caricati, uno per contratto (`<id>.pdf`); nel database ce n'è solo nome e dimensione |
 

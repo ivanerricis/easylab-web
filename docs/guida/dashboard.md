@@ -8,10 +8,10 @@ La **Dashboard** è la prima pagina che vedi dopo l'accesso: ti dice a colpo d'o
 
 In alto a destra ci sono due pulsanti per iniziare subito:
 
-- **Nuovo report** per registrare un dispositivo appena arrivato (vedi [Report](riparazioni.md));
+- **Nuovo intervento in laboratorio** per registrare un dispositivo appena arrivato (vedi [Interventi in laboratorio](riparazioni.md));
 - **Nuovo intervento** per programmare o registrare un lavoro (vedi [Interventi](interventi.md)).
 
-Il pulsante con le due frecce **ricarica** i numeri e il calendario. Con la tastiera puoi usare ++r++ e ++i++.
+Il pulsante con le due frecce **ricarica** i numeri e il calendario. Con la tastiera puoi usare ++r++ (laboratorio) e ++i++.
 
 ## I numeri
 
@@ -19,14 +19,13 @@ Le schede in alto contano:
 
 | Scheda | Cosa conta |
 |---|---|
-| **Report aperti** / **chiusi** | I dispositivi ancora in laboratorio e quelli già consegnati. |
+| **Laboratorio aperti** / **da fatturare** / **chiusi** | I dispositivi ancora in laboratorio, quelli nello stato **Da fatturare** (la fattura non è ancora stata emessa) e quelli già chiusi. |
 | **Interventi aperti** | I lavori da fare o non ancora chiusi. |
 | **Interventi da fatturare** | Gli interventi nello stato **Da fatturare**: la fattura non è ancora stata emessa. |
-| **Report da fatturare** | I report nello stato **Da fatturare**, come sopra. |
 | **Interventi completati** | Tutti gli interventi chiusi, qualunque sia lo stato (pagato, fatturato, contratto…). |
-| **Incassi mese** | Il totale dei report chiusi del mese (vedi sotto). |
+| **Incassi mese** | Il totale degli interventi chiusi del mese (vedi sotto). |
 
-**Ogni scheda è cliccabile**: ti porta all'elenco già filtrato. Per esempio, cliccando «Report aperti» vedi solo i report aperti.
+**Ogni scheda è cliccabile**: ti porta all'elenco già filtrato. Per esempio, cliccando «Laboratorio aperti» vedi gli interventi di tipo Laboratorio ancora aperti.
 
 ### Gli incassi del mese
 
@@ -34,13 +33,12 @@ La scheda **Incassi mese** nasconde la cifra (al suo posto ci sono dei puntini),
 
 Cosa viene contato:
 
-- solo i **report chiusi**: un report ancora aperto non entra nel totale;
-- per ogni report, il **prezzo interno** più il **compenso del tecnico esterno**, se c'è. «Al netto tecnici esterni» toglie quest'ultimo;
-- un report appartiene al mese in cui è stato **creato** (secondo il fuso orario del laboratorio), non a quello in cui è stato chiuso o pagato. Il metodo di pagamento non conta;
-- gli **interventi non sono compresi**, nemmeno quelli segnati come pagati.
+- **tutti gli interventi** (di ogni tipo) **chiusi** con un incasso: pagati, da fatturare o fatturati; quelli aperti, non dovuti o coperti da contratto non entrano nel totale;
+- per ogni intervento, il **prezzo** più il **compenso del tecnico esterno** (solo in laboratorio), se c'è. «Al netto tecnici esterni» toglie quest'ultimo;
+- un intervento appartiene al mese della sua **data intervento** (secondo il fuso orario del laboratorio), non a quello in cui è stato chiuso o pagato. Il metodo di pagamento non conta.
 
 !!! note "Incassi del mese e Cassa non sono la stessa cosa"
-    Gli incassi del mese sommano i prezzi dei report chiusi, con qualunque metodo di pagamento. I **contanti** che ci sono davvero nel cassetto li trovi in [Cassa](cassa.md).
+    Gli incassi del mese sommano i prezzi degli interventi chiusi, con qualunque metodo di pagamento. I **contanti** che ci sono davvero nel cassetto li trovi in [Cassa](cassa.md).
 
 Se il mese precedente ha un totale, la finestra mostra anche la **variazione in percentuale**. Per il mese in corso il confronto è con lo **stesso numero di giorni** del mese prima (per esempio i primi 10 giorni).
 

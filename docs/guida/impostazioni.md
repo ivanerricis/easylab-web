@@ -46,7 +46,7 @@ Le scelte sono **personali** e ti seguono su ogni computer e telefono da cui ent
 
 ### Colori di stato
 
-Nella sezione **Tema**, in una card a parte sotto **Aspetto**, c'è **Colori di stato**: per ogni stato di **Interventi**, **Report** e **Contratti** (per esempio «Da fatturare» o «Aperto») si sceglie uno di otto colori: rosso, arancione, giallo, verde, azzurro, blu, viola, grigio. Sotto ogni gruppo c'è la legenda, che fa da anteprima. **Ripristina predefiniti** riporta i colori di serie.
+Nella sezione **Tema**, in una card a parte sotto **Aspetto**, c'è **Colori di stato**: per ogni stato di **Interventi** e **Contratti** (per esempio «Da fatturare» o «Aperto») si sceglie uno di otto colori: rosso, arancione, giallo, verde, azzurro, blu, viola, grigio. Sotto ogni gruppo c'è la legenda, che fa da anteprima. **Ripristina predefiniti** riporta i colori di serie.
 
 A differenza del resto del Tema, questa scelta vale per **tutti gli utenti** e la fa solo l'**amministratore**; gli altri vedono i colori ma non li cambiano. Si applica a tabelle, schede su telefono, calendario e legende.
 
@@ -96,7 +96,7 @@ La password viene salvata **cifrata**. Se la lasci vuota nei salvataggi successi
 
 ## Esportazione
 
-Scarica i tuoi dati in file **CSV**, che si aprono con Excel: **Clienti**, **Report** e **Interventi**. Nel file dei clienti le colonne **Tipo** e **Azienda** dicono se è un privato o un'azienda. Per report e interventi puoi restringere per **stato**, per **tipo** (interventi) e per **periodo** con **Dal** e **Al**; senza filtri esce l'archivio intero.
+Scarica i tuoi dati in file **CSV**, che si aprono con Excel: **Clienti** e **Interventi**. Nel file dei clienti le colonne **Tipo** e **Azienda** dicono se è un privato o un'azienda. Per gli interventi puoi restringere per **stato**, per **tipo** e per **periodo** con **Dal** e **Al**; senza filtri esce l'archivio intero.
 
 ![La sezione Esportazione](img/settings-export.png)
 
@@ -168,7 +168,7 @@ Se la sezione dice che il servizio di aggiornamento non è configurato, l'aggior
 
 ## Log
 
-*(Amministratore)* Il **registro delle azioni**: chi ha fatto cosa e quando. Ogni riga ha **data e ora**, **IP** (l'indirizzo di rete da cui è partita la richiesta), **utente**, **azione** (per esempio «creato report» o «tentativo di accesso»), **stato** ed eventuale **errore**: gli accessi falliti compaiono con lo stato in rosso e il motivo.
+*(Amministratore)* Il **registro delle azioni**: chi ha fatto cosa e quando. Ogni riga ha **data e ora**, **IP** (l'indirizzo di rete da cui è partita la richiesta), **utente**, **azione** (per esempio «creato intervento» o «tentativo di accesso»), **stato** ed eventuale **errore**: gli accessi falliti compaiono con lo stato in rosso e il motivo.
 
 ![La sezione Log (i valori sono d'esempio)](img/settings-logs.png)
 

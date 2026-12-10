@@ -11,10 +11,10 @@ Al posto del codice scrivi uno degli otto **codici di recupero** («Usa un codic
 **L'app mi ha scollegato.**
 La sessione dura 7 giorni senza usare l'app. Rientra normalmente.
 
-## Report e interventi
+## Interventi e laboratorio
 
-**Non riesco a chiudere un report.**
-Per chiudere un report serve il **Collaboratore**: aprilo con **Modifica**, scegli chi l'ha seguito e riprova.
+**Non riesco a chiudere un intervento in laboratorio.**
+Per chiuderlo serve il **Collaboratore** (da aperto si può lasciare vuoto): aprilo con **Modifica**, scegli chi l'ha seguito e riprova.
 
 **Non riesco a segnare «Contanti» o «Carta».**
 Il **prezzo** deve essere maggiore di zero. Scrivi il **Prezzo interno** e riprova.
@@ -22,25 +22,25 @@ Il **prezzo** deve essere maggiore di zero. Scrivi il **Prezzo interno** e ripro
 **Non riesco a chiudere un intervento (Pagato, Da fatturare, Fatturato…).**
 Servono la descrizione di cosa è stato fatto (**Assistenza effettuata** o i materiali consegnati) e, per gli interventi in sede, in laboratorio o da remoto, **Ora inizio** e **Ora fine**. Un intervento **Aperto** si salva anche senza.
 
-**Ho sbagliato cliente in un report.**
-Il cliente di un report già creato non si può cambiare. Elimina il report e creane uno nuovo con il cliente giusto.
+**Ho sbagliato cliente in un intervento.**
+Il cliente di un intervento già creato non si può cambiare. Elimina l'intervento e creane uno nuovo con il cliente giusto.
 
 **Ho eliminato qualcosa per sbaglio.**
 L'eliminazione non si annulla. Se serve davvero recuperare dei dati, l'amministratore può ripristinare un backup, ma il ripristino **sostituisce tutti i dati attuali** con quelli del backup: parlane prima con chi gestisce il server.
 
 **Non posso eliminare un cliente, un collaboratore, un dispositivo o un difetto.**
-È ancora collegato a dei report o interventi. Elimina o sistema prima quelli, oppure lascia l'elemento dov'è.
+È ancora collegato a degli interventi. Elimina o sistema prima quelli, oppure lascia l'elemento dov'è.
 
 ## Cassa
 
-**Un report pagato in contanti non compare in Cassa.**
-Report e interventi entrano quando sono **Pagati** in **Contanti**: **Da fatturare** e **Fatturato** no. I report chiusi in contanti **prima** dell'arrivo della Cassa non sono stati inseriti: la cassa è partita da un'aggiunta con i contanti di quel giorno. Vedi [Cassa](cassa.md).
+**Un intervento pagato in contanti non compare in Cassa.**
+Gli interventi (anche in laboratorio) entrano quando sono **Pagati** in **Contanti**: **Da fatturare** e **Fatturato** no. Gli interventi chiusi in contanti **prima** dell'arrivo della Cassa non sono stati inseriti: la cassa è partita da un'aggiunta con i contanti di quel giorno. Vedi [Cassa](cassa.md).
 
 **Non riesco a salvare un prelievo.**
-Controlla che la **Motivazione** sia scritta, che l'importo sia maggiore di zero e che in cassa ci siano abbastanza contanti: il prelievo non può portare il saldo sotto zero. Se hai scritto `#` e un numero nella motivazione, quel report deve esistere.
+Controlla che la **Motivazione** sia scritta, che l'importo sia maggiore di zero e che in cassa ci siano abbastanza contanti: il prelievo non può portare il saldo sotto zero. Se hai scritto `#` e un numero nella motivazione, quell'intervento deve esistere.
 
 **Devo correggere un incasso della Cassa.**
-Le righe di report e interventi si correggono dal report o dall'intervento (prezzo, pagamento, stato): la cassa le segue da sola. Solo le aggiunte e i prelievi si modificano dalla Cassa.
+Le righe degli interventi si correggono dall'intervento (prezzo, pagamento, stato): la cassa le segue da sola. Solo le aggiunte e i prelievi si modificano dalla Cassa.
 
 ## Email e stampe
 
@@ -55,8 +55,11 @@ Li decide l'amministratore in Impostazioni → Azienda. I PDF già stampati non 
 
 ## Elenchi e schermo
 
-**Non vedo un report che mi aspetto.**
-L'elenco dei report mostra di default solo quelli **aperti**. Cambia il filtro in «Tutti i report» o «Report chiusi». Controlla anche che non ci siano date nei campi **Dal** / **Al** o testo nella ricerca.
+**Non trovo più i report.**
+I report sono diventati interventi di tipo **Laboratorio**, con un numero nuovo: in **Interventi** scegli **Tipo = Laboratorio** (vedi [Interventi in laboratorio](riparazioni.md)).
+
+**Non vedo un intervento in laboratorio che mi aspetto.**
+Con il filtro Laboratorio l'elenco mostra di default solo gli **aperti**. Cambia il filtro di stato in «Tutti» o «Chiusi». Controlla anche che non ci siano date nei campi **Dal** / **Al** o testo nella ricerca.
 
 **Ho tolto una colonna e la rivoglio.**
 Premi **Colonne** sopra la tabella e **Mostra tutte**.

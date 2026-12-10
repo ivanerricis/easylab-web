@@ -2,18 +2,18 @@
 
 L'app prepara dei **moduli in PDF** con l'intestazione del laboratorio (nome, indirizzo, email, telefono e logo, che l'amministratore imposta in [Impostazioni → Azienda](impostazioni.md#azienda)). Un PDF si può stampare, salvare o inviare.
 
-## Stampare un report
+## Stampare la ricevuta di un intervento in laboratorio
 
-Nell'elenco dei report premi la **stampante** sulla riga, oppure **Stampa** nella scheda del report. Il PDF si apre in una nuova finestra: stampalo dal visualizzatore o salvalo.
+Nell'elenco degli interventi premi la **stampante** sulla riga, oppure **Stampa** nella scheda dell'intervento in laboratorio. Il PDF si apre in una nuova finestra: stampalo dal visualizzatore o salvalo.
 
-![Il PDF di un report](img/pdf-report.png)
-
-Contiene i dati del **cliente**, del **dispositivo** (con password, backup dati e alimentatore) e i **dettagli** del problema e delle note. In fondo alla pagina c'è la nota sul ritiro dei dispositivi e una riga con **Completato/Avvisato**, **Importo** e **Pagamento** (**Contanti**, **Carta**, **Da fatturare**, con la voce scelta già evidenziata se il report è da fatturare).
+Contiene i dati del **cliente**, del **dispositivo** (con password, backup dati e alimentatore) e i **dettagli** del problema e delle note. In fondo alla pagina c'è la nota sul ritiro dei dispositivi e una riga con **Completato/Avvisato**, **Importo** e **Pagamento** (**Contanti**, **Carta**, **Da fatturare**, con la voce scelta già evidenziata se l'intervento è da fatturare).
 
 !!! tip "Due copie nella stessa pagina"
     Il modulo è ripetuto due volte nella pagina, separato da una **linea tratteggiata**: una copia può restare in laboratorio e l'altra andare al cliente.
 
 ## Stampare un intervento
+
+Questo vale per gli interventi in sede, da remoto e per le consegne; quelli **in laboratorio** stampano la ricevuta qui sopra.
 
 **Stampa** nella scheda dell'intervento (o la stampante nell'elenco) crea il modulo dell'intervento.
 
@@ -23,7 +23,7 @@ Riporta cliente, tipo e data, prezzo, il pagamento, la fattura (da emettere, opp
 
 ## Stampare un resoconto
 
-Dalla scheda di un [cliente](clienti.md#stampare-il-resoconto) o di un [collaboratore](collaboratori-tecnici.md) il pulsante **Stampa** crea l'elenco di report o interventi di un periodo, con la data di inizio e di fine che scegli.
+Dalla scheda di un [cliente](clienti.md#stampare-il-resoconto) o di un [collaboratore](collaboratori-tecnici.md) il pulsante **Stampa** crea l'elenco degli interventi di un periodo, con la data di inizio e di fine che scegli.
 
 ## Altri PDF
 
@@ -36,6 +36,8 @@ Dalla scheda dell'intervento (o con la **busta** nell'elenco) puoi spedire l'int
 
 1. Premi **Email**.
 2. L'app chiede conferma: «Sei sicuro di voler inviare l'email per l'intervento…?». Premi **Invia**.
+
+Per un intervento **in laboratorio** l'email porta in allegato la ricevuta di accettazione.
 
 ![La conferma di invio email](img/intervention-email.png)
 

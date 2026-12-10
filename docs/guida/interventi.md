@@ -5,7 +5,7 @@ Un **intervento** è un lavoro che si programma o si registra, di solito fuori d
 | Tipo | Quando si usa |
 |---|---|
 | **Intervento in sede** | Vai dal cliente a fare un lavoro. |
-| **Intervento in laboratorio** | Fai il lavoro in laboratorio. |
+| **Intervento in laboratorio** | Fai il lavoro in laboratorio, o accetti un dispositivo da riparare: ha campi suoi, vedi [Interventi in laboratorio](riparazioni.md). |
 | **Intervento da remoto** | Fai assistenza a distanza. |
 | **Consegna materiale** | Porti o consegni del materiale (cavi, alimentatori, un nuovo router…). |
 
@@ -94,4 +94,4 @@ I pulsanti in alto: **ricarica**, **Modifica**, **Stampa**, **Email** ed **Elimi
 
 ## Eliminare un intervento
 
-Come per i report: **Elimina** nella scheda o il **cestino** nell'elenco, poi scrivi la parola **ELIMINA** nella finestra di conferma.
+**Elimina** nella scheda o il **cestino** nell'elenco, poi scrivi la parola **ELIMINA** nella finestra di conferma.

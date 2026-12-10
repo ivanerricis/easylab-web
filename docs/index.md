@@ -1,12 +1,12 @@
 # easylab-web
 
-Applicazione full stack per la gestione di un laboratorio: report di riparazione, interventi, clienti e calendario.
+Applicazione full stack per la gestione di un laboratorio: interventi (anche di riparazione in laboratorio), clienti e calendario.
 
 <div class="grid cards" markdown>
 
 - **[Guida all'uso](guida/index.md)**
 
-    Per chi usa l'app ogni giorno: come registrare un report, programmare un intervento, cercare un cliente, stampare i moduli. Con le schermate.
+    Per chi usa l'app ogni giorno: come registrare un dispositivo in riparazione, programmare un intervento, cercare un cliente, stampare i moduli. Con le schermate.
 
 - **[Documentazione tecnica](tecnica.md)**
 

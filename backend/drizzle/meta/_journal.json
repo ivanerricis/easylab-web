@@ -456,6 +456,13 @@
       "when": 1777493227000,
       "tag": "0064_report_settlement",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1777579627000,
+      "tag": "0065_contract_invoice_reminder",
+      "breakpoints": true
     }
   ]
 }

@@ -354,6 +354,14 @@ cls("alert", "AssistanceHoursAlert", C2, 1470, [
     "+ notified_at: datetime [1]",
 ], color=NEW)
 enum("alertkind", "AlertKind", C2, 1640, ["warning", "exhausted"])
+# Il promemoria di fatturazione dell'assistenza (15 giorni dopo ogni anniversario dell'inizio): sotto AlertKind, collegato ad Assistance dal corridoio a destra.
+cls("invreminder", "ContractInvoiceReminder", C2, 1790, [
+    "+ id: int PK [1]",
+    "+ contract_id: int FK [1]  {→ Contract, CASCADE}",
+    "+ period_start: date [1]  {anniversario dell'inizio}",
+    "+ created_at: datetime [1]",
+    "{UNIQUE (contract_id, period_start)}",
+], color=NEW, new_rows=(0, 1, 2, 3))
 
 note_id = nid("n")
 note = (
@@ -500,6 +508,8 @@ cells.append(
     f'fontStyle=2;" vertex="1" parent="1"><mxGeometry x="{mid("contract") + 12}" y="{gen_y + 1}" width="140" height="20" as="geometry"/></mxCell>'
 )
 edge("assistance", "bottom", "alert", "top", mid("assistance"), "1", "0..*", style=COMPOSITION)
+edge("assistance", "right", "invreminder", "right", 1420, "1", "0..*", style=COMPOSITION,
+     tgt_at=1830, pts=[(C2 + W + 30, 1420), (C2 + W + 30, 1830)])
 ax, ay = anchor("assistance", "right", 1190)
 cells.append(
     f'<mxCell id="{nid("e")}" style="endArrow=none;dashed=1;html=1;strokeColor=#82b366;exitX=0;exitY=0.3;exitDx=0;exitDy=0;'

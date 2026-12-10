@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
     getCustomersExportUrl: vi.fn((params?: object) => `clienti:${JSON.stringify(params ?? null)}`),
-    getReportsExportUrl: vi.fn((params?: object) => `report:${JSON.stringify(params ?? null)}`),
     getInterventionsExportUrl: vi.fn((params?: object) => `interventi:${JSON.stringify(params ?? null)}`),
 }));
 
@@ -29,7 +28,7 @@ const stubLocation = () => {
 };
 
 /**
- * Le tre righe hanno gli stessi campi ("Stato", "Data di inizio"...): ogni ricerca parte dalla
+ * Le due righe hanno gli stessi campi ("Stato", "Data di inizio"...): ogni ricerca parte dalla
  * riga del proprio pulsante, altrimenti trova quella sbagliata o ne trova due.
  */
 const cardOf = (exportButtonName: string) =>
@@ -38,7 +37,6 @@ const cardOf = (exportButtonName: string) =>
 describe("ExportSettingsSection", () => {
     beforeEach(() => {
         api.getCustomersExportUrl.mockClear();
-        api.getReportsExportUrl.mockClear();
         api.getInterventionsExportUrl.mockClear();
     });
 
@@ -56,30 +54,11 @@ describe("ExportSettingsSection", () => {
         const location = stubLocation();
         renderWithProviders(<ExportSettingsSection />);
 
-        await userEvent.click(screen.getByRole("button", { name: "Esporta report" }));
-        expect(location.href).toBe('report:{"status":"all"}');
-
         await userEvent.click(screen.getByRole("button", { name: "Esporta interventi" }));
         expect(location.href).toBe('interventi:{"status":"all","type":"all"}');
     });
 
-    /** Il filtro della vecchia pagina Report non si è perso: qui è esplicito. */
-    it("passa stato e periodo scelti nella card dei report", async () => {
-        const location = stubLocation();
-        renderWithProviders(<ExportSettingsSection />);
-        const card = cardOf("Esporta report");
-
-        await userEvent.click(card.getByRole("combobox", { name: /Stato/ }));
-        // Il menù del Select vive in un portale, fuori dalla card: si cerca su tutto lo schermo.
-        await userEvent.click(screen.getByRole("option", { name: "Solo chiusi" }));
-        await pickDate(userEvent.setup(), card.getByRole("button", { name: "Data di inizio" }), "2026-01-01");
-        await pickDate(userEvent.setup(), card.getByRole("button", { name: "Data di fine" }), "2026-01-31");
-        await userEvent.click(screen.getByRole("button", { name: "Esporta report" }));
-
-        expect(location.href).toBe('report:{"status":"closed","dateFrom":"2026-01-01","dateTo":"2026-01-31"}');
-        // Due date in mesi passati: quattro menu di Radix, lenti con la suite in parallelo.
-    }, 15_000);
-
+    /** Il filtro della vecchia pagina Report non si è perso: i lavori in laboratorio sono il Tipo «Laboratorio». */
     it("passa stato, tipo e periodo scelti nella card degli interventi", async () => {
         const location = stubLocation();
         renderWithProviders(<ExportSettingsSection />);
@@ -93,5 +72,6 @@ describe("ExportSettingsSection", () => {
         await userEvent.click(screen.getByRole("button", { name: "Esporta interventi" }));
 
         expect(location.href).toBe('interventi:{"status":"paid","type":"customer_site","dateFrom":"2026-02-01"}');
-    });
+        // Menu di Radix e un calendario in un mese passato: lenti con la suite in parallelo.
+    }, 15_000);
 });

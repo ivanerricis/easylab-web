@@ -21,6 +21,7 @@ import {
     toInterventionSubmitFields,
     toInterventionUpdatePayload,
     validateInterventionForm,
+    isCollaboratorRequired,
 } from "./interventionForm";
 
 const shared = {
@@ -39,6 +40,16 @@ const shared = {
     interventionDate: "2026-09-10",
     startTime: "09:00",
     endTime: "10:15",
+    // I campi del laboratorio: vuoti sugli altri tipi.
+    deviceId: null,
+    issueId: null,
+    password: null,
+    dataBackup: false,
+    charger: false,
+    alerted: false,
+    pickedUp: false,
+    technicianId: null,
+    technicianPrice: null,
 };
 
 describe("interventionForm", () => {
@@ -266,5 +277,114 @@ describe("submitNewIntervention", () => {
             /cliente esistente/
         );
         expect(createIntervention).not.toHaveBeenCalled();
+    });
+});
+
+/** L'intervento in laboratorio (ex report): dispositivo e difetto del catalogo, niente orari. */
+describe("intervento in laboratorio", () => {
+    const lab = {
+        ...emptyInterventionFormState("2026-09-10"),
+        type: "lab" as const,
+        device: "Notebook",
+        deviceId: "10",
+        issue: "Schermo rotto",
+        issueId: "21",
+        charger: true,
+        dataBackup: false,
+    };
+
+    it("un modulo completo non ha errori, anche senza collaboratore finché è aperto", () => {
+        expect(validateInterventionForm(lab)).toEqual({});
+        expect(isCollaboratorRequired(lab)).toBe(false);
+    });
+
+    it("chiuso, il collaboratore diventa obbligatorio", () => {
+        const closed = { ...lab, state: "paid" as const, paymentMethod: "cash" as const, price: "50" };
+
+        expect(isCollaboratorRequired(closed)).toBe(true);
+        expect(validateInterventionForm(closed)).toEqual({ collaboratorId: "Seleziona un collaboratore" });
+    });
+
+    it("dà gli errori di dispositivo, difetto e delle due risposte Sì/No", () => {
+        expect(
+            validateInterventionForm({
+                ...lab,
+                device: "",
+                deviceId: "",
+                issue: "",
+                issueId: "",
+                charger: null,
+                dataBackup: null,
+            })
+        ).toEqual({
+            deviceId: "Seleziona un dispositivo",
+            issueId: "Seleziona un difetto",
+            charger: "Seleziona se l'alimentatore è presente",
+            dataBackup: "Seleziona se deve essere effettuato il backup dati",
+        });
+        // Un testo digitato che non è nel catalogo non vale come scelta.
+        expect(validateInterventionForm({ ...lab, deviceId: "" })).toHaveProperty("deviceId");
+    });
+
+    it("il problema scritto a mano serve solo con il difetto «Altro»", () => {
+        expect(validateInterventionForm({ ...lab, issue: "Altro", issueId: "3", problem: "" })).toEqual({
+            problem: 'Con il difetto "Altro" va descritto il problema',
+        });
+        expect(validateInterventionForm({ ...lab, issue: "Altro", issueId: "3", problem: "Non si accende" })).toEqual(
+            {}
+        );
+    });
+
+    it("il compenso del tecnico si chiede solo se c'è un tecnico", () => {
+        expect(validateInterventionForm({ ...lab, technicianId: "", technicianPrice: "x" })).toEqual({});
+        expect(validateInterventionForm({ ...lab, technicianId: "50", technicianPrice: "x" })).toHaveProperty(
+            "technicianPrice"
+        );
+        expect(validateInterventionForm({ ...lab, technicianId: "50", technicianPrice: "25" })).toEqual({});
+    });
+
+    it("non servono gli orari, nemmeno da chiuso", () => {
+        expect(
+            validateInterventionForm({
+                ...lab,
+                state: "paid",
+                paymentMethod: "cash",
+                price: "5",
+                collaboratorId: "40",
+                startTime: "",
+                endTime: "",
+                description: "",
+            })
+        ).toEqual({});
+    });
+
+    it("il payload non manda orari, e porta dispositivo, difetto, tecnico e risposte Sì/No", () => {
+        const fields = toInterventionSubmitFields({
+            ...lab,
+            collaboratorId: "40",
+            technicianId: "50",
+            technicianPrice: "25",
+            alerted: true,
+            password: " 0000 ",
+        });
+
+        expect(fields).toMatchObject({
+            type: "lab",
+            startTime: null,
+            endTime: null,
+            deviceId: 10,
+            issueId: 21,
+            password: "0000",
+            charger: true,
+            dataBackup: false,
+            alerted: true,
+            technicianId: 50,
+            technicianPrice: 25,
+            collaboratorId: 40,
+        });
+    });
+
+    it("aperto e senza collaboratore, il collaboratore parte come null", () => {
+        expect(toInterventionSubmitFields(lab).collaboratorId).toBeNull();
     });
 });

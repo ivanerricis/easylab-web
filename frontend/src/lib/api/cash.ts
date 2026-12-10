@@ -2,7 +2,7 @@ import type { CashMovementDto, CashMovementKind, CashSummaryDto } from "@/types/
 import { api, createEntityApi } from "./client";
 import type { EntityListParams } from "./client";
 
-/** I movimenti che si registrano a mano: gli altri nascono da report e interventi. */
+/** I movimenti che si registrano a mano: gli altri nascono dagli interventi. */
 export type ManualCashKind = "deposit" | "withdrawal";
 
 export type CashPeriodParams = {
@@ -40,9 +40,9 @@ export const deleteCashMovement = cashApi.remove;
 export const getCashSummary = async (params: CashPeriodParams, signal?: AbortSignal) =>
     (await api.get<CashSummaryDto>("/cash/summary", { params, signal })).data;
 
-/** Quali dei report citati con `#numero` non esistono: serve al dialogo per bloccare il salvataggio. */
-export const getMissingCashReportRefs = async (ids: number[], signal?: AbortSignal) =>
-    (await api.get<{ missing: number[] }>("/cash/report-refs", { params: { ids: ids.join(",") }, signal })).data
+/** Quali degli interventi citati con `#numero` non esistono: serve al dialogo per bloccare il salvataggio. */
+export const getMissingCashInterventionRefs = async (ids: number[], signal?: AbortSignal) =>
+    (await api.get<{ missing: number[] }>("/cash/intervention-refs", { params: { ids: ids.join(",") }, signal })).data
         .missing;
 
 /** Il resoconto PDF del periodo, da aprire con `openPrintWindow`. */

@@ -8,25 +8,25 @@ import { mockApi } from "./support/mockApi";
  * con modifiche non salvate il dialogo NON si chiude e compare "Modifiche non salvate", senza
  * modifiche si chiude.
  *
- * Il dialogo è "Nuovo report", che passa da `CustomDialog` come tutti gli altri.
+ * Il dialogo è "Nuovo intervento" (in laboratorio), che passa da `CustomDialog` come tutti gli altri.
  */
 
 /** Un punto dell'oscuramento, fuori dal dialogo (che sta al centro): l'angolo in alto a sinistra. */
 const clickOutside = (page: Page) => page.mouse.click(5, 5);
 
-const openReportDialog = async (page: Page) => {
+const openLabDialog = async (page: Page) => {
     await mockApi(page);
-    await page.goto("/reports");
-    await page.getByRole("button", { name: "Crea nuovo report" }).click();
+    await page.goto("/interventions?type=lab");
+    await page.getByRole("button", { name: "Crea nuovo intervento" }).click();
 
-    const dialog = page.getByRole("dialog", { name: "Nuovo report" });
+    const dialog = page.getByRole("dialog", { name: "Nuovo intervento" });
     await expect(dialog).toBeVisible();
 
     return dialog;
 };
 
 test("con modifiche non salvate il clic fuori chiede conferma e non chiude il dialogo", async ({ page }) => {
-    const dialog = await openReportDialog(page);
+    const dialog = await openLabDialog(page);
     const passwordField = dialog.getByLabel("Password sblocco");
     await passwordField.fill("1234");
 
@@ -53,7 +53,7 @@ test("con modifiche non salvate il clic fuori chiede conferma e non chiude il di
 });
 
 test("senza modifiche il clic fuori chiude il dialogo, senza chiedere niente", async ({ page }) => {
-    const dialog = await openReportDialog(page);
+    const dialog = await openLabDialog(page);
 
     await clickOutside(page);
 

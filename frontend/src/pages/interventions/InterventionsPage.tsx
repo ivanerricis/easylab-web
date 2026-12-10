@@ -8,7 +8,7 @@ import { formatSortOption, parseSortOption, type TableSort } from "@/lib/tableSo
 import TablePagination from "@/components/table-pagination";
 import { Suspense, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { interventionColumns } from "./components/intervention-columns";
+import { interventionColumns, labInterventionColumns } from "./components/intervention-columns";
 import InterventionsFilters from "./components/interventions-filters";
 import InterventionsTable from "./components/interventions-table";
 import {
@@ -70,8 +70,18 @@ const InterventionsPage = () => {
     const hasOpenedCreateDialog = useHasBeenOpen(isCreateDialogOpen);
     // Filtri, ordinamento, ricerca e pagina stanno nell'indirizzo: vedi `useListUrlState`.
     // "status" è il nome che usa già la dashboard nei suoi collegamenti.
-    const statusParam = readEnumParam(searchParams, "status", statusFilters, "all", fromLegacyInterventionValue);
     const typeFilter = readEnumParam(searchParams, "type", typeFilters, "all", fromLegacyInterventionValue);
+    // Con il filtro Tipo = Laboratorio (che ha preso il posto della vecchia pagina Report) si parte dagli
+    // aperti, come facevano i report: "Tutti gli stati" va quindi scritto nell'indirizzo, l'aperto no.
+    const isLabView = typeFilter === "lab";
+    const defaultStatusFilter: InterventionStatusFilter = isLabView ? "open" : "all";
+    const statusParam = readEnumParam(
+        searchParams,
+        "status",
+        statusFilters,
+        defaultStatusFilter,
+        fromLegacyInterventionValue
+    );
     // `?billing=to_invoice` era il collegamento della card "Da fatturare" della dashboard prima della
     // 0054: i link salvati valgono ancora come `?status=to_invoice` (lo stato nell'indirizzo vince).
     const legacyBilling = searchParams.get("billing") === "to_invoice";
@@ -94,15 +104,17 @@ const InterventionsPage = () => {
     const [pageSize, setStoredPageSize] = useTableRowsPerPage("interventions");
     // Sul telefono «Carica altri» al posto delle pagine: vedi `usePhoneLoadMore`.
     const { fetchPage, fetchPageSize } = usePhoneLoadMore(currentPage, pageSize);
-    const { hiddenColumnKeys, setColumnVisible, showAllColumns } = useHiddenColumns(
-        "interventions",
-        interventionColumns
-    );
+    // Due insiemi di colonne (interventi e laboratorio), ciascuno con le sue preferenze: i due hook si
+    // chiamano sempre tutti e due e se ne usa uno, così nascoste, ordine e larghezze non si mescolano.
+    const standardHidden = useHiddenColumns("interventions", interventionColumns);
+    const labHidden = useHiddenColumns("interventions-lab", labInterventionColumns);
+    const { hiddenColumnKeys, setColumnVisible, showAllColumns } = isLabView ? labHidden : standardHidden;
     // L'ordine delle colonne vale per tabella e menu insieme: entrambi ricevono `orderedColumns`.
-    const { orderedColumns, moveColumn, moveColumnBy, resetColumnOrder, isCustomOrder } = useColumnOrder(
-        "interventions",
-        interventionColumns
-    );
+    const standardOrder = useColumnOrder("interventions", interventionColumns);
+    const labOrder = useColumnOrder("interventions-lab", labInterventionColumns);
+    const { orderedColumns, moveColumn, moveColumnBy, resetColumnOrder, isCustomOrder } = isLabView
+        ? labOrder
+        : standardOrder;
     const {
         interventionRows,
         totalItems,
@@ -154,7 +166,7 @@ const InterventionsPage = () => {
 
     const handleStatusFilterChange = (value: InterventionStatusFilter) => {
         // Il vecchio `billing` va tolto insieme: altrimenti "Tutti gli stati" lo rileggerebbe come da fatturare.
-        updateParams({ status: value === "all" ? null : value, billing: null });
+        updateParams({ status: value === defaultStatusFilter ? null : value, billing: null });
     };
 
     return (
@@ -179,6 +191,8 @@ const InterventionsPage = () => {
                             open={isCreateDialogOpen}
                             onOpenChange={setIsCreateDialogOpen}
                             onSubmit={handleCreateIntervention}
+                            // Dall'elenco dei lavori in laboratorio si parte da un intervento in laboratorio.
+                            initialType={isLabView ? "lab" : undefined}
                         />
                     </Suspense>
                 ) : null}
@@ -189,6 +203,7 @@ const InterventionsPage = () => {
                     searchText={searchText}
                     onSearchTextChange={setSearchText}
                     statusFilter={statusFilter}
+                    defaultStatusFilter={defaultStatusFilter}
                     onStatusFilterChange={handleStatusFilterChange}
                     typeFilter={typeFilter}
                     onTypeFilterChange={(value: InterventionTypeFilter) =>
@@ -236,6 +251,7 @@ const InterventionsPage = () => {
                             loadError={loadError}
                             onRetry={() => void loadInterventions()}
                             searchText={committedSearchText}
+                            tableKey={isLabView ? "interventions-lab" : "interventions"}
                             hasActiveFilters={
                                 statusFilter !== "all" ||
                                 typeFilter !== "all" ||

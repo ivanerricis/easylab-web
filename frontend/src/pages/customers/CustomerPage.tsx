@@ -7,7 +7,6 @@ import { useGoBack } from "@/hooks/useGoBack";
 import { useEntityDetail } from "@/hooks/useEntityDetail";
 import { entityPaths } from "@/lib/entityPaths";
 import PrintRangeDialog from "@/components/dialogs/printRangeDialog";
-import CreateReportDialog from "@/components/dialogs/create/createReportDialog";
 import CreateInterventionDialog from "@/components/dialogs/create/createInterventionDialog";
 import DetailDeleteButton from "@/components/detail-delete-button";
 import {
@@ -16,7 +15,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useCreateInterventionFlow, useCreateReportFlow } from "@/hooks/useCreateEntityFlow";
+import { useCreateInterventionFlow } from "@/hooks/useCreateEntityFlow";
 import CreateCustomerDialog, { type CustomerSubmitValues } from "@/components/dialogs/create/createCustomerDialog";
 import { formatCustomerName, toCustomerPayload } from "@/lib/customers";
 import { Button } from "@/components/ui/button";
@@ -27,19 +26,17 @@ import {
     getCustomer,
     getCustomerContractsPrintUrl,
     getCustomerInterventionsPrintUrl,
-    getCustomerReportsPrintUrl,
     updateCustomer,
 } from "@/lib/api";
 import { formatDateTime, openPrintWindow } from "@/lib/utils";
 import { useCallback, useState } from "react";
-import { ClipboardList, FileSignature, HardHat, Monitor, Pencil, Plus, Printer } from "lucide-react";
+import { FileSignature, FlaskConical, HardHat, Monitor, Pencil, Plus, Printer } from "lucide-react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { customerInterventionColumns, customerReportColumns } from "./components/customer-detail-columns";
-import ReportsInterventionsTabs, { type ReportsInterventionsTab } from "@/components/reports-interventions-tabs";
-import { useReportsAndInterventionsOf } from "@/hooks/useReportsAndInterventionsOf";
+import { customerInterventionColumns } from "./components/customer-detail-columns";
+import InterventionsTabs, { type InterventionsTab } from "@/components/interventions-tabs";
+import { useInterventionsOf } from "@/hooks/useInterventionsOf";
 import { useContractRowActions } from "@/hooks/useContractRowActions";
 import { useInterventionRowActions } from "@/hooks/useInterventionRowActions";
-import { useReportRowActions } from "@/hooks/useReportRowActions";
 import CreateContractDialog, { type ContractSubmitValues } from "@/components/dialogs/create/createContractDialog";
 import { CustomerContractsFilter, CustomerContractsTable } from "./components/customer-contracts-section";
 import { useCustomerContracts } from "@/hooks/useCustomerContracts";
@@ -52,22 +49,16 @@ import { useCustomerDevices } from "@/hooks/useCustomerDevices";
 import { useCustomerDeviceRowActions } from "@/hooks/useCustomerDeviceRowActions";
 
 /**
- * La scheda del cliente: i suoi dati, i suoi report e i suoi interventi.
+ * La scheda del cliente: i suoi dati e i suoi interventi (quelli in laboratorio, i vecchi report, compresi),
+ * più contratti e dispositivi.
  *
- * Ha la stessa forma della scheda del collaboratore — intestazione, due tab, `EntityTable`
- * con filtro a destra e impaginazione in fondo — più il riquadro con i dati di contatto, che
- * prima non c'era: per sapere il telefono del cliente di cui si stava guardando la scheda
- * bisognava tornare all'elenco clienti.
- *
- * Prima i report e gli interventi erano due pagine distinte, ciascuna con una tabella di tre
- * o quattro colonne, un'etichetta e un filtro rientrati di 48px rispetto al resto. Ora sono
- * due tab della stessa pagina, e l'indirizzo segue il tab: `/clients/:id` apre i report,
- * `/clients/:id/interventions` gli interventi. Così i due pulsanti dell'elenco clienti e i
- * collegamenti già salvati continuano a portare dove portavano, e ricaricare la pagina non fa
+ * Ha la stessa forma della scheda del collaboratore — intestazione, tab, `EntityTable` con filtro a
+ * destra e impaginazione in fondo — più il riquadro con i dati di contatto. L'indirizzo segue il tab:
+ * `/clients/:id` apre gli interventi (anche `/clients/:id/interventions`), poi `/contracts` e
+ * `/devices`, così i collegamenti già salvati portano dove portavano e ricaricare la pagina non fa
  * perdere il tab.
  *
- * Filtro e impaginazione sono del server: l'elenco completo senza paginazione si ferma a 5000
- * righe, e sul database di sviluppo un cliente con cinque report risultava non averne.
+ * Filtro e impaginazione sono del server: l'elenco completo senza paginazione si ferma a 5000 righe.
  */
 const CustomerPage = () => {
     const navigate = useNavigate();
@@ -77,13 +68,11 @@ const CustomerPage = () => {
     // sanno cosa farsene di un id non valido, ma in quel caso la pagina mostra comunque
     // "non trovato" prima di arrivare a renderizzarle.
     const customerId = Number(id);
-    const activeTab: ReportsInterventionsTab = location.pathname.endsWith("/interventions")
-        ? "interventions"
-        : location.pathname.endsWith("/contracts")
-          ? "contracts"
-          : location.pathname.endsWith("/devices")
-            ? "devices"
-            : "reports";
+    const activeTab: InterventionsTab = location.pathname.endsWith("/contracts")
+        ? "contracts"
+        : location.pathname.endsWith("/devices")
+          ? "devices"
+          : "interventions";
 
     const {
         data: customer,
@@ -110,27 +99,22 @@ const CustomerPage = () => {
     const [isPrintDialogOpen, setIsPrintDialogOpen] = useState(false);
     // Solo su telefono: la card dei dati parte chiusa, con nome e telefono (vedi sotto).
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
-    const [isCreateReportDialogOpen, setIsCreateReportDialogOpen] = useState(false);
+    const [isCreateLabDialogOpen, setIsCreateLabDialogOpen] = useState(false);
     const [isCreateInterventionDialogOpen, setIsCreateInterventionDialogOpen] = useState(false);
     const [isCreateContractDialogOpen, setIsCreateContractDialogOpen] = useState(false);
     const [isCreateDeviceDialogOpen, setIsCreateDeviceDialogOpen] = useState(false);
 
     const handleBack = useGoBack("/clients");
 
-    const handleTabChange = (value: ReportsInterventionsTab) => {
-        navigate(value === "reports" ? `/clients/${customerId}` : `/clients/${customerId}/${value}`, {
+    const handleTabChange = (value: InterventionsTab) => {
+        navigate(value === "interventions" ? `/clients/${customerId}` : `/clients/${customerId}/${value}`, {
             replace: true,
         });
     };
 
-    // La stampa segue il tab: report e interventi chiedono prima l'intervallo di date, i contratti
+    // La stampa segue il tab: gli interventi chiedono prima l'intervallo di date, i contratti
     // aprono subito il PDF (tutti i contratti del cliente, senza intervallo).
-    const printTitle =
-        activeTab === "contracts"
-            ? "Stampa i contratti del cliente"
-            : activeTab === "interventions"
-              ? "Stampa resoconto interventi"
-              : "Stampa resoconto report";
+    const printTitle = activeTab === "contracts" ? "Stampa i contratti del cliente" : "Stampa resoconto interventi";
 
     const handlePrint = () => {
         if (activeTab === "contracts") {
@@ -141,27 +125,18 @@ const CustomerPage = () => {
     };
 
     const handleConfirmPrint = (range: { dateFrom?: string; dateTo?: string }) => {
-        openPrintWindow(
-            activeTab === "interventions"
-                ? getCustomerInterventionsPrintUrl(customerId, range)
-                : getCustomerReportsPrintUrl(customerId, range)
-        );
-    };
-
-    const handleOpenReport = (reportId: number) => {
-        navigate(entityPaths.report(reportId));
+        openPrintWindow(getCustomerInterventionsPrintUrl(customerId, range));
     };
 
     const handleOpenIntervention = (interventionId: number) => {
         navigate(entityPaths.intervention(interventionId));
     };
 
-    const lists = useReportsAndInterventionsOf({
+    const lists = useInterventionsOf({
         owner: { customerId },
         tableKeyPrefix: "customer",
         ownerLabel: "del cliente",
     });
-    const { reload: reloadReports } = lists.reports;
     const { reload: reloadInterventions } = lists.interventions;
 
     const contracts = useCustomerContracts(customerId);
@@ -176,11 +151,9 @@ const CustomerPage = () => {
         setCustomer(await updateCustomer(customerId, toCustomerPayload(values)));
     };
 
-    // Report e intervento nuovi partono da questo cliente (vedi `initialCustomer` nei due
-    // dialoghi): prima bisognava aprire il dialogo altrove e ricercarlo. Il resto è come
+    // L'intervento nuovo (anche in laboratorio) parte da questo cliente (vedi `initialCustomer`): prima bisognava aprire il dialogo altrove e ricercarlo. Il resto è come
     // nell'elenco: niente try/catch, l'errore lo mostra il dialogo; dopo si ricarica la lista
     // e l'avviso offre di aprire o stampare.
-    const handleCreateReport = useCreateReportFlow(reloadReports);
     const handleCreateIntervention = useCreateInterventionFlow(reloadInterventions);
 
     const handleCreateContract = async (values: ContractSubmitValues) => {
@@ -195,20 +168,11 @@ const CustomerPage = () => {
     };
 
     const handleRefresh = useCallback(async () => {
-        await Promise.all([
-            reloadCustomer(),
-            reloadReports(),
-            reloadInterventions(),
-            reloadContracts(),
-            reloadDevices(),
-        ]);
-    }, [reloadCustomer, reloadInterventions, reloadReports, reloadContracts, reloadDevices]);
+        await Promise.all([reloadCustomer(), reloadInterventions(), reloadContracts(), reloadDevices()]);
+    }, [reloadCustomer, reloadInterventions, reloadContracts, reloadDevices]);
 
     // Dopo una modifica o un'eliminazione si ricarica tutta la scheda: anche i contatori.
     const { getRowActions: getInterventionActions, dialogs: interventionActionDialogs } = useInterventionRowActions({
-        onChanged: handleRefresh,
-    });
-    const { getRowActions: getReportActions, dialogs: reportActionDialogs } = useReportRowActions({
         onChanged: handleRefresh,
     });
     const { getRowActions: getContractActions, dialogs: contractActionDialogs } = useContractRowActions({
@@ -221,7 +185,7 @@ const CustomerPage = () => {
     } = useCustomerDeviceRowActions({ customerName, onChanged: handleRefresh });
 
     // Il caricamento a tutta pagina solo senza dati: su "Aggiorna" la scheda resta, con la card
-    // dei dati attenuata (`isBusy`), invece di sparire e ricomparire. Vedi `ReportPage`.
+    // dei dati attenuata (`isBusy`), invece di sparire e ricomparire. Vedi `InterventionPage`.
     if (isNotFound || (isCustomerLoading && !customer)) {
         return (
             <EntityDetailGate
@@ -247,10 +211,11 @@ const CustomerPage = () => {
                 onConfirm={handleConfirmPrint}
             />
 
-            <CreateReportDialog
-                open={isCreateReportDialogOpen}
-                onOpenChange={setIsCreateReportDialogOpen}
-                onSubmit={handleCreateReport}
+            <CreateInterventionDialog
+                open={isCreateLabDialogOpen}
+                onOpenChange={setIsCreateLabDialogOpen}
+                onSubmit={handleCreateIntervention}
+                initialType="lab"
                 initialCustomer={customer}
             />
 
@@ -299,7 +264,7 @@ const CustomerPage = () => {
                         <Button
                             variant="outline"
                             size="lg"
-                            aria-label="Nuovo report, intervento, contratto o dispositivo"
+                            aria-label="Nuovo intervento, intervento in laboratorio, contratto o dispositivo"
                         >
                             <Plus className="size-5" />
                             {/* A 14px come le altre azioni dell'intestazione: vedi `DetailHeaderAction`. */}
@@ -309,9 +274,9 @@ const CustomerPage = () => {
                     {/* Largo quanto le voci, non quanto il pulsante: da solo prende la larghezza
                         del trigger, che su mobile è un'icona. */}
                     <DropdownMenuContent align="end" className="w-auto">
-                        <DropdownMenuItem onSelect={() => setIsCreateReportDialogOpen(true)}>
-                            <ClipboardList />
-                            Nuovo report
+                        <DropdownMenuItem onSelect={() => setIsCreateLabDialogOpen(true)}>
+                            <FlaskConical />
+                            Nuovo intervento in laboratorio
                         </DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => setIsCreateInterventionDialogOpen(true)}>
                             <HardHat />
@@ -353,7 +318,7 @@ const CustomerPage = () => {
             </DetailHeader>
 
             {customer ? (
-                // Le stesse card dei numeri in cima alla scheda report: qui sono i dati del cliente.
+                // Le stesse card dei numeri in cima alla scheda intervento: qui sono i dati del cliente.
                 // Sotto `sm` diventano una card sola con il nome come titolo (vedi `DetailStats`).
                 <DetailStats
                     mobileTitle={customerName}
@@ -381,22 +346,18 @@ const CustomerPage = () => {
             ) : null}
 
             {interventionActionDialogs}
-            {reportActionDialogs}
             {contractActionDialogs}
             {deviceActionDialogs}
 
-            <ReportsInterventionsTabs
+            <InterventionsTabs
                 activeTab={activeTab}
                 onTabChange={handleTabChange}
                 lists={lists}
-                reportColumns={customerReportColumns}
                 interventionColumns={customerInterventionColumns}
                 tableKeyPrefix="customer"
                 ownerNoun="cliente"
-                onOpenReport={handleOpenReport}
                 onOpenIntervention={handleOpenIntervention}
                 getInterventionActions={getInterventionActions}
-                getReportActions={getReportActions}
                 contractsTab={{
                     filter: <CustomerContractsFilter contracts={contracts} />,
                     content: <CustomerContractsTable contracts={contracts} getRowActions={getContractActions} />,

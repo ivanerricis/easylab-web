@@ -1,14 +1,14 @@
 import { toast } from "sonner";
 
 type CreatedToastOptions = {
-    /** Es. "Report #123 creato". */
+    /** Es. "Intervento #123 creato". */
     message: string;
     onOpen: () => void;
     onPrint: () => void;
 };
 
 /**
- * L'avviso dopo la creazione di un report o di un intervento, con le due cose che si fanno
+ * L'avviso dopo la creazione di un intervento, con le due cose che si fanno
  * più spesso subito dopo: aprirne la scheda o stamparlo.
  *
  * Prima c'era un `window.confirm("Vuoi stamparlo adesso?")`: la finestra del browser, con un

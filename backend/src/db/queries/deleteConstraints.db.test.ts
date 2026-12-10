@@ -5,31 +5,29 @@ import { db, pool } from "../index";
 import { assistanceHoursAlertTable } from "../schema";
 import {
     insertAssistanceContract,
-    insertCollaborator,
     insertContract,
     insertCustomer,
     insertDevice,
     insertIntervention,
     insertIssue,
     insertProvider,
-    insertReport,
+    insertLabIntervention,
+    insertTechnician,
 } from "../../test/db/fixtures";
 import { deleteCollaboratorById } from "./collaborator";
 import { deleteContractById } from "./contract";
 import { deleteCustomerById } from "./customer";
 import { deleteDeviceById } from "./device";
 import { deleteIssueById } from "./issue";
+import { deleteTechnicianById } from "./technician";
 import { deleteProviderById } from "./provider";
 
 /**
  * Cosa succede a eliminare un cliente, un collaboratore, un dispositivo o un guasto ancora
- * referenziato da un report o da un intervento. Nessuna delle chiavi esterne coinvolte è in
+ * referenziato da un intervento (laboratori compresi: dispositivo, difetto e tecnico esterno). Nessuna delle chiavi esterne coinvolte è in
  * cascata (vedi `drizzle/0000_mushy_morph.sql`, `0011_add_intervention.sql`,
  * `0012_intervention_collaborator.sql`: tutte `ON DELETE no action`), quindi Postgres deve
  * rifiutare la cancellazione con una violazione di chiave esterna (23503).
- *
- * Il tecnico esterno su un report è già coperto da `reportWrite.db.test.ts` (la cascata della
- * migration 0032): qui restano gli altri quattro riferimenti, quelli senza cascata.
  *
  * Ogni test spinge l'errore vero di Postgres dentro `errorHandler` (lo stesso middleware che
  * traduce ogni eccezione della API in risposta HTTP), invece di limitarsi al `rejects`: un mock
@@ -70,42 +68,35 @@ const deleteAndTranslate = async (remove: () => Promise<unknown>) => {
     return res;
 };
 
-describe("eliminare un'anagrafica ancora referenziata da un report", () => {
-    it("il cliente: 400 con il messaggio sul report, non il dettaglio Postgres", async () => {
-        const report = await insertReport();
+describe("eliminare un'anagrafica ancora referenziata da un laboratorio", () => {
+    it("il dispositivo: 400 con il messaggio sul laboratorio, non il dettaglio Postgres", async () => {
+        const lab = await insertLabIntervention();
 
-        const res = await deleteAndTranslate(() => deleteCustomerById(report.customerId));
+        const res = await deleteAndTranslate(() => deleteDeviceById(lab.deviceId!));
 
         expect(res.statusCode).toBe(400);
-        expect(res.body.message).toBe("Impossibile eliminare il cliente: è ancora associato a uno o più report.");
+        expect(res.body.message).toBe(
+            "Impossibile eliminare il dispositivo: è ancora associato a uno o più laboratori."
+        );
     });
 
-    it("il dispositivo: 400 con il messaggio sul report", async () => {
-        const report = await insertReport();
+    it("il guasto: 400 con il messaggio sul laboratorio", async () => {
+        const lab = await insertLabIntervention();
 
-        const res = await deleteAndTranslate(() => deleteDeviceById(report.deviceId));
+        const res = await deleteAndTranslate(() => deleteIssueById(lab.issueId!));
 
         expect(res.statusCode).toBe(400);
-        expect(res.body.message).toBe("Impossibile eliminare il dispositivo: è ancora associato a uno o più report.");
+        expect(res.body.message).toBe("Impossibile eliminare il guasto: è ancora associato a uno o più laboratori.");
     });
 
-    it("il guasto: 400 con il messaggio sul report", async () => {
-        const report = await insertReport();
+    it("il tecnico esterno: 400 con il messaggio sul laboratorio", async () => {
+        const technician = await insertTechnician();
+        await insertLabIntervention({ technicianId: technician.id });
 
-        const res = await deleteAndTranslate(() => deleteIssueById(report.issueId));
-
-        expect(res.statusCode).toBe(400);
-        expect(res.body.message).toBe("Impossibile eliminare il guasto: è ancora associato a uno o più report.");
-    });
-
-    it("il collaboratore quando è quello del report: 400 con il messaggio sul report", async () => {
-        const collaborator = await insertCollaborator();
-        await insertReport({ collaboratorId: collaborator.id });
-
-        const res = await deleteAndTranslate(() => deleteCollaboratorById(collaborator.id));
+        const res = await deleteAndTranslate(() => deleteTechnicianById(technician.id));
 
         expect(res.statusCode).toBe(400);
-        expect(res.body.message).toBe("Impossibile eliminare il collaboratore: è ancora associato a uno o più report.");
+        expect(res.body.message).toBe("Impossibile eliminare il tecnico: è ancora assegnato a uno o più laboratori.");
     });
 });
 
@@ -122,7 +113,7 @@ describe("eliminare un'anagrafica ancora referenziata da un intervento", () => {
     it("il collaboratore: 400 con il messaggio sull'intervento", async () => {
         const intervention = await insertIntervention();
 
-        const res = await deleteAndTranslate(() => deleteCollaboratorById(intervention.collaboratorId));
+        const res = await deleteAndTranslate(() => deleteCollaboratorById(intervention.collaboratorId!));
 
         expect(res.statusCode).toBe(400);
         expect(res.body.message).toBe(
@@ -184,7 +175,7 @@ describe("eliminare cliente, fornitore o contratto ancora referenziati da un con
 });
 
 describe("eliminare un'anagrafica non referenziata", () => {
-    it("un cliente, un dispositivo e un guasto senza report né interventi si eliminano normalmente", async () => {
+    it("un cliente, un dispositivo e un guasto senza interventi si eliminano normalmente", async () => {
         const customer = await insertCustomer();
         const device = await insertDevice();
         const issue = await insertIssue();

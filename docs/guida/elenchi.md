@@ -1,12 +1,10 @@
 # Elenchi e filtri
 
-Report, interventi, clienti, contratti, fornitori, collaboratori, tecnici, dispositivi, difetti, la [Cassa](cassa.md) e [Da acquistare](da-acquistare.md) sono tutti elenchi fatti allo stesso modo: imparandone uno li sai usare tutti.
-
-![L'elenco dei report](img/reports-list.png)
+Interventi, clienti, contratti, fornitori, collaboratori, tecnici, dispositivi, difetti, la [Cassa](cassa.md) e [Da acquistare](da-acquistare.md) sono tutti elenchi fatti allo stesso modo: imparandone uno li sai usare tutti.
 
 ## Cercare
 
-Scrivi nella casella **Cerca…** sopra la tabella: l'elenco si restringe mentre scrivi. Cerca in più campi insieme. Nei report, per esempio, trova il numero del report, il nome, il telefono o l'email del cliente, il dispositivo, il difetto, il collaboratore e i testi scritti nel report (note, password, descrizioni).
+Scrivi nella casella **Cerca…** sopra la tabella: l'elenco si restringe mentre scrivi. Cerca in più campi insieme. Negli interventi in laboratorio, per esempio, trova il numero, il nome, il telefono o l'email del cliente, il dispositivo, il difetto, il collaboratore e i testi scritti nell'intervento (problema, note, password, descrizioni).
 
 Per portarti subito nella casella premi ++slash++. Per svuotarla premi ++esc++.
 
@@ -14,12 +12,10 @@ Per portarti subito nella casella premi ++slash++. Per svuotarla premi ++esc++.
 
 Accanto alla ricerca trovi i filtri di quella pagina:
 
-- il **filtro di stato**: nei report «Tutti i report», «Aperto» (quello iniziale), «Chiusi» e i quattro stati di chiusura («Pagato», «Da fatturare», «Fatturato», «Non dovuto»); negli interventi «Tutti gli stati» e i sei stati («Aperto», «Pagato», «Da fatturare», «Fatturato», «Non dovuto», «Completato (contratto)»). Cliccando «Interventi completati» nella dashboard vedi anche «Tutti i chiusi»;
+- il **filtro di stato**: negli interventi «Tutti gli stati» e i sei stati («Aperto», «Pagato», «Da fatturare», «Fatturato», «Non dovuto», «Completato (contratto)»). Cliccando «Interventi completati» nella dashboard vedi anche «Tutti i chiusi»;
 - negli interventi, il filtro del **tipo** («Tutti i tipi», in sede, in laboratorio, da remoto, consegna materiale) e **I miei interventi**, se il tuo account è collegato a un collaboratore;
 - l'**ordinamento**: per esempio «Più recenti», «Meno recenti», «Cliente (A-Z)»; negli interventi anche per data dell'intervento e per stato;
 - le due date **Dal** e **Al** per guardare solo un periodo. Cliccando una data si apre il **calendario** dell'app, lo stesso di tutti i campi data: i menu del **mese** e dell'**anno** cambiano subito periodo, **Oggi** salta al giorno corrente e, dove la data può restare vuota, **Cancella** la svuota. Il giorno di fine non può precedere quello di inizio. **Pulisci date** (un'icona, il nome compare passandoci sopra) toglie entrambe le date.
-
-![Il filtro di stato dei report](img/reports-filter.png)
 
 Puoi anche **ordinare cliccando l'intestazione** di una colonna che ha le frecce ⇅ (per esempio **Cliente** o **Creato il**): un clic ordina in un verso, il successivo nel verso opposto.
 
@@ -34,15 +30,13 @@ Puoi anche cambiare l'**ordine delle colonne**: trascina l'intestazione di una c
 
 Per **allargare o stringere** una colonna passa il mouse sull'intestazione: a destra di ogni colonna compare un trattino. Trascinalo; diventa blu quando ci sei sopra.
 
-![Il menu delle colonne](img/reports-columns.png)
-
 ## Colori e dettagli
 
 - Le tabelle sono leggere: intestazione bianca con un bordo colorato intorno, solo linee orizzontali sottili e la riga sotto il mouse che si evidenzia. I **prezzi** sono allineati a destra, un valore **vuoto** si vede come «—» in grigio, **Sì** e **No** restano parole, il **metodo di pagamento** è una piccola etichetta e nelle date l'**ora** è in grigio dopo il giorno.
-- Il **colore dell'ID** a sinistra di ogni riga dice lo stato, e sotto la tabella una **legenda** lo ricorda. I colori qui sotto sono quelli di serie: l'amministratore può cambiarli in [Impostazioni → Tema](impostazioni.md#colori-di-stato). Nei contratti: **verde** = attivo, **giallo** = bozza, **rosso** = scaduto o annullato. Report e interventi usano gli stessi colori, uno per stato: **rosso** = aperto, **blu** = pagato, **giallo** = da fatturare, **verde** = fatturato, **grigio** = non dovuto, e solo negli interventi **viola** = completato col contratto (vedi [Interventi](interventi.md)).
+- Il **colore dell'ID** a sinistra di ogni riga dice lo stato, e sotto la tabella una **legenda** lo ricorda. I colori qui sotto sono quelli di serie: l'amministratore può cambiarli in [Impostazioni → Tema](impostazioni.md#colori-di-stato). Nei contratti: **verde** = attivo, **giallo** = bozza, **rosso** = scaduto o annullato. Gli interventi usano un colore per stato: **rosso** = aperto, **blu** = pagato, **giallo** = da fatturare, **verde** = fatturato, **grigio** = non dovuto, e **viola** = completato col contratto (vedi [Interventi](interventi.md)).
 - Il **nome del cliente** è un collegamento: cliccandolo si apre la sua scheda.
 - **Sul telefono** l'elenco diventa una serie di schede. Il colore è la striscia a sinistra e il riquadro in alto a destra dice cosa significa (negli interventi: **Aperto**, **Pagato**, **Da fatturare**, **Fatturato**, **Non dovuto** o **Contratto**), quindi la legenda non c'è. Il telefono del cliente si tocca per chiamare, e **Creato il** sta sotto **Altri dettagli**. In fondo, invece delle pagine, c'è **Carica altri**, che aggiunge le schede successive sotto quelle già viste; tornando indietro da una scheda le ritrovi tutte, al punto in cui eri.
-- Nei report, passando il mouse sul **difetto** compare la descrizione del problema.
+- Negli interventi in laboratorio, passando il mouse sul **difetto** compare la descrizione del problema.
 
 ## Le azioni di riga
 
@@ -50,12 +44,10 @@ A destra di ogni riga c'è la colonna **Azioni**. Di serie mostra un solo pulsan
 
 Se preferisci avere tutti i pulsanti a portata di clic (matita per **modificare**, stampante per **stampare**, cestino per **eliminare**, e negli interventi la **busta** per l'email), spunta **Azioni** nel menu **Colonne**. La colonna non sparisce mai: togliendo la spunta torna il solo **⋯**. Cliccando la riga (o l'ID) si apre la **scheda** con tutti i dettagli.
 
-![Le azioni di riga](img/reports-actions.png)
-
 Prima di eliminare qualcosa l'app chiede conferma: nella finestra devi scrivere la parola **ELIMINA** e premere **Elimina**.
 
 !!! warning "Un elemento in uso non si elimina"
-    Non puoi eliminare un cliente, un collaboratore, un dispositivo o un difetto che è ancora collegato a dei report o interventi: l'app te lo dice e non cancella nulla. Per togliere un elemento prima devi eliminare o spostare ciò che lo usa.
+    Non puoi eliminare un cliente, un collaboratore, un dispositivo o un difetto che è ancora collegato a degli interventi: l'app te lo dice e non cancella nulla. Per togliere un elemento prima devi eliminare o spostare ciò che lo usa.
 
 ## Pagine e righe per pagina
 

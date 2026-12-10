@@ -1,8 +1,7 @@
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { getApiErrorMessage, getInterventionStats, getReportStats } from "@/lib/api";
+import { getApiErrorMessage, getInterventionStats } from "@/lib/api";
 import type { InterventionStatsDto } from "@/lib/api/interventions";
-import type { ReportStatsDto } from "@/lib/api/reports";
 import { getMonthKey, shiftMonthKey } from "@/lib/monthKey";
 import { useLatestRequest } from "@/hooks/useLatestRequest";
 import { getRevenueComparison } from "./revenueComparison";
@@ -15,13 +14,11 @@ type DashboardStatsState = {
     /** Il mese degli incassi, "AAAA-MM". */
     selectedMonth: string;
     // `null` finché non arriva una risposta: su errore la scheda mostra "—" e non un falso
-    // "0,00 €" (o "0 report aperti"), indistinguibile da un mese davvero vuoto.
-    reportStats: ReportStatsDto | null;
-    /** Il mese a cui si riferiscono `reportStats`: resta quello vecchio finché non arriva la risposta del nuovo. */
+    // "0,00 €" (o "0 interventi aperti"), indistinguibile da un mese davvero vuoto.
+    stats: InterventionStatsDto | null;
+    /** Il mese a cui si riferiscono `stats`: resta quello vecchio finché non arriva la risposta del nuovo. */
     loadedMonth: string | null;
-    interventionStats: InterventionStatsDto | null;
-    isReportStatsLoading: boolean;
-    isInterventionStatsLoading: boolean;
+    isStatsLoading: boolean;
     /**
      * Come nelle liste: il velo che copre tutto ha senso solo quando non c'è ancora niente da
      * vedere. Dal secondo caricamento in poi (cambio mese, pulsante Aggiorna) i numeri precedenti
@@ -41,15 +38,13 @@ type DashboardStatsState = {
 export const useDashboardStats = () => {
     const [state, setState] = useState<DashboardStatsState>(() => ({
         selectedMonth: getMonthKey(new Date()),
-        reportStats: null,
+        stats: null,
         loadedMonth: null,
-        interventionStats: null,
-        isReportStatsLoading: true,
-        isInterventionStatsLoading: true,
+        isStatsLoading: true,
         hasLoadedOnce: false,
     }));
-    const { selectedMonth, reportStats } = state;
-    // Il mese scelto anche in un ref, per chi lo legge dopo un `await`: la creazione di un report
+    const { selectedMonth, stats } = state;
+    // Il mese scelto anche in un ref, per chi lo legge dopo un `await`: la creazione di un intervento
     // ricaricava gli incassi del mese catturato all'apertura del dialogo, anche se nel frattempo
     // se n'era scelto un altro.
     const selectedMonthRef = useRef(state.selectedMonth);
@@ -60,32 +55,31 @@ export const useDashboardStats = () => {
     // una richiesta per mese, e quella di un mese già superato poteva arrivare per ultima e
     // scrivere i suoi incassi sotto l'etichetta dell'altro. All'uscita dalla dashboard la
     // richiesta in volo viene annullata, senza avviso d'errore.
-    const startReportStatsRequest = useLatestRequest();
-    const startInterventionStatsRequest = useLatestRequest();
+    const startStatsRequest = useLatestRequest();
 
     /**
-     * Gli incassi (e i contatori dei report) di un mese. Il mese si chiede qui, non con un
-     * effetto sul mese scelto: così su errore l'etichetta può tornare all'ultimo mese caricato
-     * senza che quel ritorno faccia partire un'altra richiesta, destinata a fallire di nuovo.
+     * I contatori e gli incassi di un mese, in una richiesta sola (`GET /interventions/stats?month=`). Il mese si
+     * chiede qui, non con un effetto sul mese scelto: così su errore l'etichetta può tornare all'ultimo mese
+     * caricato senza che quel ritorno faccia partire un'altra richiesta, destinata a fallire di nuovo.
      *
      * La richiesta superata viene anche annullata, come nel calendario: il controllo sull'id
      * basterebbe a scartarne la risposta, ma così il server non calcola un mese che nessuno
      * guarderà più.
      */
-    const loadReportStats = useCallback(
+    const loadStats = useCallback(
         async (month: string) => {
-            const request = startReportStatsRequest();
-            setState((previous) => ({ ...previous, isReportStatsLoading: true }));
+            const request = startStatsRequest();
+            setState((previous) => ({ ...previous, isStatsLoading: true }));
 
             try {
-                const stats = await getReportStats(month, request.signal);
+                const nextStats = await getInterventionStats(month, request.signal);
 
                 if (!request.isCurrent()) {
                     return;
                 }
 
                 loadedMonthRef.current = month;
-                setState((previous) => ({ ...previous, reportStats: stats, loadedMonth: month }));
+                setState((previous) => ({ ...previous, stats: nextStats, loadedMonth: month }));
             } catch (error) {
                 if (!request.isCurrent()) {
                     return;
@@ -102,59 +96,33 @@ export const useDashboardStats = () => {
                 }
             } finally {
                 if (request.isCurrent()) {
-                    setState((previous) => ({ ...previous, isReportStatsLoading: false }));
+                    setState((previous) => ({ ...previous, isStatsLoading: false }));
                 }
             }
         },
-        [startReportStatsRequest]
+        [startStatsRequest]
     );
 
     /**
-     * I contatori degli interventi non dipendono dal mese: prima si richiedevano a ogni freccia
-     * del grafico degli incassi. Ora al montaggio, con "Aggiorna" e dopo la creazione di un
-     * intervento, cioè quando possono essere cambiati.
-     */
-    const reloadInterventionStats = useCallback(async () => {
-        const request = startInterventionStatsRequest();
-        setState((previous) => ({ ...previous, isInterventionStatsLoading: true }));
-
-        try {
-            const stats = await getInterventionStats(request.signal);
-
-            if (request.isCurrent()) {
-                setState((previous) => ({ ...previous, interventionStats: stats }));
-            }
-        } catch (error) {
-            if (request.isCurrent()) {
-                toast.error(getApiErrorMessage(error, "Impossibile caricare i dati dashboard"));
-            }
-        } finally {
-            if (request.isCurrent()) {
-                setState((previous) => ({ ...previous, isInterventionStatsLoading: false }));
-            }
-        }
-    }, [startInterventionStatsRequest]);
-
-    /**
-     * Ricarica gli incassi del mese scelto *adesso*, letto dal ref: dopo la creazione di un report
+     * Ricarica i numeri del mese scelto *adesso*, letto dal ref: dopo la creazione di un intervento
      * (che arriva dopo un `await`) o con "Aggiorna". Stabile, così la si può passare a
-     * `useCreateReportFlow` senza ricreare il gestore a ogni ridisegno.
+     * `useCreateInterventionFlow` senza ricreare il gestore a ogni ridisegno.
      */
-    const reloadReportStats = useCallback(() => loadReportStats(selectedMonthRef.current), [loadReportStats]);
+    const reloadStats = useCallback(() => loadStats(selectedMonthRef.current), [loadStats]);
 
     // Solo al montaggio: il cambio di mese chiede i suoi dati da sé (`selectMonth`).
     useEffect(() => {
         startTransition(() => {
-            void Promise.all([loadReportStats(selectedMonthRef.current), reloadInterventionStats()]).finally(() =>
+            void loadStats(selectedMonthRef.current).finally(() =>
                 setState((previous) => ({ ...previous, hasLoadedOnce: true }))
             );
         });
-    }, [reloadInterventionStats, loadReportStats]);
+    }, [loadStats]);
 
     const selectMonth = (month: string) => {
         selectedMonthRef.current = month;
         setState((previous) => ({ ...previous, selectedMonth: month }));
-        void loadReportStats(month);
+        void loadStats(month);
     };
 
     const isCurrentMonth = selectedMonth === getMonthKey(new Date());
@@ -168,9 +136,9 @@ export const useDashboardStats = () => {
         selectMonth(shiftMonthKey(selectedMonthRef.current, 1));
     };
 
-    const monthlyRevenue = reportStats?.monthlyRevenue ?? null;
-    const monthlyRevenueSeries = useMemo(() => reportStats?.series ?? [], [reportStats]);
-    const previousMonthToDate = reportStats?.previousMonthToDate ?? null;
+    const monthlyRevenue = stats?.monthlyRevenue ?? null;
+    const monthlyRevenueSeries = useMemo(() => stats?.series ?? [], [stats]);
+    const previousMonthToDate = stats?.previousMonthToDate ?? null;
 
     // Etichetta e confronto seguono i numeri a schermo e non il clic: scritti per il mese nuovo
     // sopra la cifra del vecchio, cambiavano due volte (subito, poi all'arrivo dei dati) e
@@ -198,14 +166,12 @@ export const useDashboardStats = () => {
         selectMonth,
         selectPreviousMonth,
         selectNextMonth,
-        reportStats,
-        interventionStats: state.interventionStats,
+        stats,
         monthlyRevenue,
         monthlyRevenueSeries,
         revenueComparison,
-        isLoading: state.isReportStatsLoading || state.isInterventionStatsLoading,
+        isLoading: state.isStatsLoading,
         hasLoadedOnce: state.hasLoadedOnce,
-        reloadReportStats,
-        reloadInterventionStats,
+        reloadStats,
     };
 };

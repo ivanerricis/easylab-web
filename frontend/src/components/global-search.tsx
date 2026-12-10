@@ -18,11 +18,9 @@ import {
     getApiErrorStatus,
     getContract,
     getIntervention,
-    getReport,
     listContracts,
     listCustomers,
     listInterventions,
-    listReports,
 } from "@/lib/api";
 import { formatContractStatus, formatContractType, formatDeviceNames } from "@/lib/contracts";
 import { isSearchable, parseGlobalQuery } from "@/lib/globalSearchQuery";
@@ -30,12 +28,11 @@ import { entityPaths } from "@/lib/entityPaths";
 import { formatInterventionState, formatInterventionType } from "@/lib/interventions";
 import { formatDate, isMacLike, modifierKey } from "@/lib/utils";
 import Kbd from "@/components/ui/kbd";
-import type { ContractDto, CustomerDto, InterventionDto, ReportDto } from "@/types/dtos";
+import type { ContractDto, CustomerDto, InterventionDto } from "@/types/dtos";
 import {
     BookUser,
     Bug,
     Building2,
-    ClipboardList,
     FileSignature,
     HardHat,
     LayoutDashboard,
@@ -54,7 +51,6 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { formatCustomerName } from "@/lib/customers";
-import { formatReportStatus, reportStateOf } from "@/lib/reports";
 
 /** Quanti risultati per gruppo: è una scorciatoia, non un elenco. Per il resto c'è "Vedi tutti". */
 const resultsPerGroup = 5;
@@ -63,18 +59,15 @@ type SearchResults = {
     /** La ricerca a cui questi risultati rispondono: vedi `isSearching` più sotto. */
     query: string;
     customers: CustomerDto[];
-    reports: ReportRow[];
     interventions: InterventionRow[];
     contracts: ContractDto[];
 };
 
 /** Quello che serve alle righe: la lista e il dettaglio lo danno con nomi diversi, qui si uniscono. */
-type ReportRow = Pick<ReportDto, "id" | "customer" | "device" | "issue" | "settlement">;
 type InterventionRow = Pick<InterventionDto, "id" | "customer" | "type" | "settlement" | "interventionDate">;
 
 const pages: { label: string; path: string; icon: LucideIcon }[] = [
     { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
-    { label: "Report", path: "/reports", icon: ClipboardList },
     { label: "Interventi", path: "/interventions", icon: HardHat },
     { label: "Clienti", path: "/clients", icon: Users },
     { label: "Collaboratori", path: "/collaborators", icon: BookUser },
@@ -99,15 +92,15 @@ const shortcutLabel = `${modifierKey} K`;
 const customerName = (customer: CustomerDto) => formatCustomerName(customer);
 
 /**
- * La ricerca globale: una casella sola per clienti, report, interventi e contratti, più le pagine
+ * La ricerca globale: una casella sola per clienti, interventi (laboratorio compreso) e contratti, più le pagine
  * dell'app. Si apre dal pulsante nell'intestazione o con Ctrl+K (⌘K su Mac).
  *
- * Prima per trovare qualcosa bisognava sapere in quale sezione stava: il report di un
- * cliente si cercava da Report, il cliente da Clienti, e il numero di un report scritto su
- * una ricevuta non si poteva digitare da nessuna parte senza prima scegliere la pagina.
+ * Prima per trovare qualcosa bisognava sapere in quale sezione stava: il cliente si
+ * cercava da Clienti, e il numero scritto su una ricevuta non si poteva digitare da nessuna
+ * parte senza prima scegliere la pagina.
  *
  * I risultati arrivano dalle stesse ricerche delle tre liste (le stesse regole, compreso il
- * numero esatto), quattro richieste in parallelo con pochi risultati ciascuna. "Vedi tutti"
+ * numero esatto), tre richieste in parallelo con pochi risultati ciascuna. "Vedi tutti"
  * porta alla lista con la ricerca già scritta, grazie a `?q=` (vedi `useListUrlState`).
  */
 const GlobalSearch = () => {
@@ -165,13 +158,6 @@ const GlobalSearch = () => {
         const customersRequest = scope === "all" ? listCustomers(common).then((page) => page.items) : null;
         const numberedRequests: Promise<unknown[]>[] = exact
             ? [
-                  findById(getReport, (report) => ({
-                      id: report.id,
-                      customer: report.customerName ?? "",
-                      device: report.deviceName,
-                      issue: report.issueName,
-                      settlement: report.settlement,
-                  })),
                   findById(getIntervention, (intervention) => ({
                       id: intervention.id,
                       customer: intervention.customerName ?? "",
@@ -182,7 +168,6 @@ const GlobalSearch = () => {
                   findById(getContract, (contract) => contract),
               ]
             : [
-                  listReports({ ...common, status: "all" }).then((page) => page.items),
                   listInterventions({ ...common, status: "all" }).then((page) => page.items),
                   listContracts(common).then((page) => page.items),
               ];
@@ -201,14 +186,13 @@ const GlobalSearch = () => {
                 toast.error(getApiErrorMessage(failed[0].reason, "Impossibile completare la ricerca"));
             }
 
-            const [customers, reports, interventions, contracts] = settled.map((result) =>
+            const [customers, interventions, contracts] = settled.map((result) =>
                 result.status === "fulfilled" ? result.value : []
             );
 
             setResults({
                 query: trimmedQuery,
                 customers: customers as CustomerDto[],
-                reports: reports as ReportRow[],
                 interventions: interventions as InterventionRow[],
                 contracts: contracts as ContractDto[],
             });
@@ -251,11 +235,7 @@ const GlobalSearch = () => {
     const showSeeAll = !parsedQuery.exact;
     const hasAnyResult =
         currentResults != null &&
-        currentResults.customers.length +
-            currentResults.reports.length +
-            currentResults.interventions.length +
-            currentResults.contracts.length >
-            0;
+        currentResults.customers.length + currentResults.interventions.length + currentResults.contracts.length > 0;
 
     return (
         <>
@@ -264,7 +244,7 @@ const GlobalSearch = () => {
                 size="icon-lg"
                 className="sm:w-auto sm:justify-start sm:gap-2 sm:px-3 sm:text-muted-foreground"
                 onClick={() => setOpen(true)}
-                aria-label="Cerca clienti, report e interventi"
+                aria-label="Cerca clienti e interventi"
                 aria-keyshortcuts={isMacLike ? "Meta+K" : "Control+K"}
             >
                 <Search className="size-5" />
@@ -276,7 +256,7 @@ const GlobalSearch = () => {
                 open={open}
                 onOpenChange={handleOpenChange}
                 title="Ricerca"
-                description="Cerca clienti, report, interventi e contratti, o vai a una pagina."
+                description="Cerca clienti, interventi e contratti, o vai a una pagina."
                 className="sm:max-w-xl"
             >
                 {/* Il filtro di cmdk resta spento: i risultati li sceglie già il server, e
@@ -285,7 +265,7 @@ const GlobalSearch = () => {
                     <CommandInput
                         value={query}
                         onValueChange={setQuery}
-                        placeholder="Cliente, telefono, numero di report…"
+                        placeholder="Cliente, telefono, numero di intervento…"
                         // Su telefono la ricerca non aveva modo visibile di chiudersi: niente Esc
                         // su una tastiera virtuale, e il velo attorno è una striscia sottile. La X
                         // sta nella riga del campo, dopo il testo, invece che nell'angolo del
@@ -340,42 +320,6 @@ const GlobalSearch = () => {
                                     >
                                         <Search className="text-primary" />
                                         Vedi tutti i clienti trovati
-                                    </CommandItem>
-                                ) : null}
-                            </CommandGroup>
-                        ) : null}
-
-                        {currentResults && currentResults.reports.length > 0 ? (
-                            <CommandGroup heading="Report">
-                                {currentResults.reports.map((report) => (
-                                    <CommandItem
-                                        key={report.id}
-                                        value={`report-${report.id}`}
-                                        onSelect={() => go(entityPaths.report(report.id))}
-                                    >
-                                        <ClipboardList />
-                                        <div className="flex min-w-0 flex-col">
-                                            <span className="truncate">
-                                                <span className="font-medium tabular-nums">#{report.id}</span> ·{" "}
-                                                {report.customer}
-                                            </span>
-                                            <span className="truncate text-xs text-muted-foreground">
-                                                {report.device} · {report.issue}
-                                            </span>
-                                        </div>
-                                        <CommandShortcut className="tracking-normal">
-                                            {formatReportStatus(reportStateOf(report))}
-                                        </CommandShortcut>
-                                    </CommandItem>
-                                ))}
-                                {showSeeAll ? (
-                                    <CommandItem
-                                        value="reports-all"
-                                        onSelect={() => go(`/reports?status=all&q=${searchParam}`)}
-                                        className="text-primary"
-                                    >
-                                        <Search className="text-primary" />
-                                        Vedi tutti i report trovati
                                     </CommandItem>
                                 ) : null}
                             </CommandGroup>
@@ -461,7 +405,7 @@ const GlobalSearch = () => {
 
                         {query.trim() === "" ? (
                             <p className="px-2 pt-3 pb-1 text-xs text-muted-foreground">
-                                Digita # e un numero per trovare un report, un intervento o un contratto.
+                                Digita # e un numero per trovare un intervento o un contratto.
                             </p>
                         ) : null}
 

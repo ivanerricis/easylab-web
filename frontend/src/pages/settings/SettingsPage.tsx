@@ -123,7 +123,7 @@ const settingsSections: Array<{
         key: "export",
         group: "system",
         label: "Esportazione",
-        description: "Scarica clienti e report in CSV",
+        description: "Scarica clienti e interventi in CSV",
         icon: FileDown,
     },
     {

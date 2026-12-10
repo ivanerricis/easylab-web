@@ -7,8 +7,7 @@ Il menu laterale ti porta a tutte le pagine:
 | Voce | A cosa serve |
 |---|---|
 | **Dashboard** | La panoramica: i numeri del laboratorio e il calendario degli interventi. |
-| **Report** | I dispositivi lasciati in laboratorio per una riparazione. |
-| **Interventi** | I lavori da fare o fatti: in sede dal cliente, da remoto, consegne di materiale. |
+| **Interventi** | I lavori da fare o fatti: in sede dal cliente, da remoto, consegne di materiale e i dispositivi lasciati in laboratorio ([filtro Tipo = Laboratorio](riparazioni.md)). |
 | **Clienti** | L'anagrafica dei clienti e la loro storia. |
 | **Contratti** | I contratti di assistenza e di noleggio dei clienti ([Contratti](contratti.md)). |
 | **Fornitori** | Chi fornisce l'assistenza o il noleggio di un contratto. |
@@ -58,13 +57,13 @@ Premi ++question++ da qualunque pagina per vedere l'elenco. Le principali:
 
 | Tasto | Cosa fa |
 |---|---|
-| ++ctrl+k++ | Cerca clienti, report e interventi (su Mac ++cmd+k++) |
+| ++ctrl+k++ | Cerca clienti, interventi e contratti (su Mac ++cmd+k++) |
 | ++ctrl+b++ | Apre o chiude il menu a sinistra (su Mac ++cmd+b++) |
 | ++question++ | Mostra l'elenco delle scorciatoie |
 | ++slash++ | Va alla casella di ricerca della pagina |
 | ++esc++ | Svuota la ricerca (se è già vuota, toglie il cursore dalla casella); chiude una finestra |
-| ++n++ | Crea un nuovo elemento (report, intervento, cliente, dispositivo…) |
-| ++r++ / ++i++ | Nella dashboard: nuovo **r**eport / nuovo **i**ntervento |
+| ++n++ | Crea un nuovo elemento (intervento, cliente, dispositivo…) |
+| ++r++ / ++i++ | Nella dashboard: nuovo intervento in laboratorio (**r**iparazione) / nuovo **i**ntervento |
 | ++ctrl+enter++ | Salva nella finestra aperta |
 
 ![L'elenco delle scorciatoie](img/shortcuts.png)
@@ -75,5 +74,3 @@ Premi ++question++ da qualunque pagina per vedere l'elenco. Le principali:
 ## Sul telefono e sul tablet
 
 L'app si adatta allo schermo: le tabelle diventano **schede** una sotto l'altra, e le finestre di creazione lunghe diventano **a passi** (con una barra «Passo 1 di 2» in alto).
-
-![Un elenco sul telefono](img/mobile-reports.png)

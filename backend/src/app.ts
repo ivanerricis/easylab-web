@@ -12,7 +12,6 @@ import cors from "cors";
 import compression from "compression";
 import cookieParser from "cookie-parser";
 import path from "node:path";
-import reportsRouter from "./routes/reports";
 import customersRouter from "./routes/customers";
 import collaboratorsRouter from "./routes/collaborators";
 import techniciansRouter from "./routes/technicians";
@@ -115,7 +114,6 @@ app.use("/api/auth", authRouter);
 app.use("/api", requireAuth, requirePasswordChangeCompleted, requireTwoFactorSetupCompleted);
 
 app.use("/api/users", requireAdmin, usersRouter);
-app.use("/api/reports", reportsRouter);
 app.use("/api/customers", customersRouter);
 app.use("/api/collaborators", collaboratorsRouter);
 app.use("/api/technicians", techniciansRouter);

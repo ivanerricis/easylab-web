@@ -42,9 +42,6 @@ const InterventionsCalendar = lazy(() => import("@/pages/calendar/components/int
  * con la scorciatoia da tastiera arrivano un attimo dopo, e fino ad allora non si vede niente
  * (`fallback={null}`) invece di un caricamento che lampeggia.
  */
-const { Component: CreateReportDialog, prefetch: prefetchCreateReportDialog } = lazyWithPrefetch(
-    () => import("@/components/dialogs/create/createReportDialog")
-);
 const { Component: CreateInterventionDialog, prefetch: prefetchCreateInterventionDialog } = lazyWithPrefetch(
     () => import("@/components/dialogs/create/createInterventionDialog")
 );
@@ -54,7 +51,7 @@ import { getMonthLabel, getMonthShortLabel } from "@/lib/monthKey";
 import { useNavigate } from "react-router-dom";
 import { useCalendarInterventions, type CalendarRange } from "@/pages/calendar/hooks/useCalendarInterventions";
 import { usePageShortcut } from "@/hooks/usePageShortcut";
-import { useCreateInterventionFlow, useCreateReportFlow } from "@/hooks/useCreateEntityFlow";
+import { useCreateInterventionFlow } from "@/hooks/useCreateEntityFlow";
 import { lazyWithPrefetch, useHasBeenOpen } from "@/lib/lazyDialog";
 import { useDashboardStats } from "./useDashboardStats";
 
@@ -80,13 +77,13 @@ const formatAmount = (value: number | null | undefined) => (value == null ? "—
 
 const DashboardPage = () => {
     const navigate = useNavigate();
-    const [dialogCreateReportOpen, setDialogCreateReportOpen] = useState(false);
+    const [dialogCreateLabOpen, setDialogCreateLabOpen] = useState(false);
     const [dialogCreateInterventionOpen, setDialogCreateInterventionOpen] = useState(false);
-    const hasOpenedCreateReport = useHasBeenOpen(dialogCreateReportOpen);
+    const hasOpenedCreateLab = useHasBeenOpen(dialogCreateLabOpen);
     const hasOpenedCreateIntervention = useHasBeenOpen(dialogCreateInterventionOpen);
     // Qui i pulsanti di creazione sono due, quindi non c'è una "n" sola che possa valere per
     // entrambi: una lettera per ciascuno, l'iniziale di quello che aprono.
-    usePageShortcut("r", () => setDialogCreateReportOpen(true));
+    usePageShortcut("r", () => setDialogCreateLabOpen(true));
     usePageShortcut("i", () => setDialogCreateInterventionOpen(true));
     // L'intervallo lo decide il calendario, che è l'unico a sapere quali giorni sta
     // disegnando; qui viene solo tenuto in stato per poterlo passare al caricamento.
@@ -113,15 +110,13 @@ const DashboardPage = () => {
         selectMonth: selectRevenueMonth,
         selectPreviousMonth: handlePreviousRevenueMonth,
         selectNextMonth: handleNextRevenueMonth,
-        reportStats,
-        interventionStats,
+        stats,
         monthlyRevenue,
         monthlyRevenueSeries,
         revenueComparison,
         isLoading,
         hasLoadedOnce: hasLoadedMetricsOnce,
-        reloadReportStats,
-        reloadInterventionStats,
+        reloadStats,
     } = useDashboardStats();
 
     // Finché non sono arrivati i primi contatori le schede mostrano un segnaposto al posto del
@@ -135,26 +130,24 @@ const DashboardPage = () => {
         [monthlyRevenueSeries]
     );
 
-    // Un report nuovo cambia contatori e incassi: si ricaricano quelli del mese scelto adesso
-    // (`reloadReportStats` lo legge dal ref), non di quello di quando si è aperto il dialogo.
-    const handleCreateReport = useCreateReportFlow(reloadReportStats);
-
-    // Un intervento cambia il calendario e i contatori degli interventi, non gli incassi.
+    // Un intervento nuovo cambia il calendario, i contatori e gli incassi: si ricaricano quelli del mese
+    // scelto adesso (`reloadStats` lo legge dal ref), non di quello di quando si è aperto il dialogo.
     // `useCallback` perché il gestore passa al calendario, che è in `memo`: una funzione nuova a
     // ogni ridisegno della dashboard lo ridisegnerebbe ogni volta.
     const reloadAfterInterventionCreated = useCallback(
-        () => Promise.all([loadCalendarEvents(), reloadInterventionStats()]),
-        [loadCalendarEvents, reloadInterventionStats]
+        () => Promise.all([loadCalendarEvents(), reloadStats()]),
+        [loadCalendarEvents, reloadStats]
     );
     const handleCreateIntervention = useCreateInterventionFlow(reloadAfterInterventionCreated);
 
     const handleRefreshDashboard = async () => {
-        await Promise.all([reloadReportStats(), reloadInterventionStats(), loadCalendarEvents()]);
+        await Promise.all([reloadStats(), loadCalendarEvents()]);
     };
 
-    // Dalla 0064 anche i report hanno un solo "Stato": le card portano al filtro già impostato.
-    const goToReportsPage = (statusFilter: "open" | "closed" | "to_invoice") => {
-        navigate(`/reports?status=${statusFilter}`);
+    // Il laboratorio è il filtro Tipo = Laboratorio degli interventi: le card portano al filtro già impostato
+    // ("completed" = tutti i chiusi).
+    const goToLabPage = (statusFilter: "open" | "completed" | "to_invoice") => {
+        navigate(`/interventions?type=lab&status=${statusFilter}`);
     };
 
     const goToInterventionsPage = (statusFilter: "open" | "completed") => {
@@ -172,7 +165,7 @@ const DashboardPage = () => {
                 title="Dashboard"
                 action={
                     <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-start">
-                        {/* Refresh a sinistra, creazioni (report poi intervento) a destra: sotto
+                        {/* Refresh a sinistra, creazioni (laboratorio poi intervento) a destra: sotto
                             `sm` il gruppo prende una riga intera sotto il titolo (`w-full`, perché
                             `PageHeader` affianca titolo e azione) e si allarga ai due estremi con
                             `justify-between`; da `sm` in su torna affiancato al titolo, nello stesso
@@ -183,12 +176,12 @@ const DashboardPage = () => {
                         />
                         <div className="flex flex-wrap items-center gap-2">
                             <CreateEntityButton
-                                label="Nuovo report"
-                                mobileLabel="Report"
+                                label="Nuovo intervento in laboratorio"
+                                mobileLabel="Laboratorio"
                                 shortcut="r"
-                                onClick={() => setDialogCreateReportOpen(true)}
-                                onPointerEnter={prefetchCreateReportDialog}
-                                onFocus={prefetchCreateReportDialog}
+                                onClick={() => setDialogCreateLabOpen(true)}
+                                onPointerEnter={prefetchCreateInterventionDialog}
+                                onFocus={prefetchCreateInterventionDialog}
                             />
                             <CreateEntityButton
                                 label="Nuovo intervento"
@@ -210,7 +203,7 @@ const DashboardPage = () => {
                 dove capitava ("Incassi mese" restava da sola sulla seconda riga a 1440 con la barra
                 laterale chiusa) e con `items-start` ognuna era alta quanto il suo testo. Ora le
                 celle si stirano (tutte alte uguali per riga, compresa quella degli incassi) e le
-                colonne sono 2, 3 o 7. Le schede sono sette (sei contatori, report da fatturare compreso, e gli
+                colonne sono 2, 3 o 7. Le schede sono sette (sei contatori, laboratorio compreso, e gli
                 incassi): con 2 o 3 colonne gli incassi occupano da soli l'ultima riga a tutta larghezza,
                 così nessuna scheda resta sola in un angolo.
 
@@ -231,38 +224,38 @@ const DashboardPage = () => {
                     )}
                 >
                     <CardDashboard
-                        text="Report aperti"
+                        text="Laboratorio aperti"
                         mobileText="Aperti"
                         icon={CircleDashed}
-                        number={formatCount(reportStats?.openCount)}
+                        number={formatCount(stats?.lab.openCount)}
                         iconColor="text-destructive"
                         isLoading={isFirstLoad}
-                        onClick={() => goToReportsPage("open")}
+                        onClick={() => goToLabPage("open")}
                     />
                     <CardDashboard
-                        text="Report da fatturare"
+                        text="Laboratorio da fatturare"
                         mobileText="Da fatturare"
                         icon={ReceiptText}
-                        number={formatCount(reportStats?.toInvoiceCount)}
+                        number={formatCount(stats?.lab.toInvoiceCount)}
                         iconColor="text-status-yellow-foreground"
                         isLoading={isFirstLoad}
-                        onClick={() => goToReportsPage("to_invoice")}
+                        onClick={() => goToLabPage("to_invoice")}
                     />
                     <CardDashboard
-                        text="Report chiusi"
+                        text="Laboratorio chiusi"
                         mobileText="Chiusi"
                         icon={CircleCheck}
-                        number={formatCount(reportStats?.closedCount)}
+                        number={formatCount(stats?.lab.closedCount)}
                         iconColor="text-status-green-foreground"
                         isLoading={isFirstLoad}
-                        onClick={() => goToReportsPage("closed")}
+                        onClick={() => goToLabPage("completed")}
                     />
 
                     <CardDashboard
                         text="Interventi aperti"
                         mobileText="Aperti"
                         icon={CalendarClock}
-                        number={formatCount(interventionStats?.scheduledCount)}
+                        number={formatCount(stats?.scheduledCount)}
                         iconColor="text-destructive"
                         isLoading={isFirstLoad}
                         onClick={() => goToInterventionsPage("open")}
@@ -271,7 +264,7 @@ const DashboardPage = () => {
                         text="Interventi da fatturare"
                         mobileText="Da fatturare"
                         icon={ReceiptText}
-                        number={formatCount(interventionStats?.toInvoiceCount)}
+                        number={formatCount(stats?.toInvoiceCount)}
                         iconColor="text-status-yellow-foreground"
                         isLoading={isFirstLoad}
                         onClick={goToInterventionsToInvoice}
@@ -280,7 +273,7 @@ const DashboardPage = () => {
                         text="Interventi completati"
                         mobileText="Completati"
                         icon={CircleCheck}
-                        number={formatCount(interventionStats?.completedCount)}
+                        number={formatCount(stats?.completedCount)}
                         iconColor="text-status-green-foreground"
                         isLoading={isFirstLoad}
                         onClick={() => goToInterventionsPage("completed")}
@@ -398,7 +391,7 @@ const DashboardPage = () => {
                                         <div className="mt-2 text-sm text-muted-foreground">
                                             Al netto tecnici esterni:{" "}
                                             <span className="font-semibold text-foreground">
-                                                {formatAmount(reportStats?.monthlyNetRevenue)}
+                                                {formatAmount(stats?.monthlyNetRevenue)}
                                             </span>
                                         </div>
                                     </div>
@@ -506,12 +499,13 @@ const DashboardPage = () => {
                 />
             </Suspense>
 
-            {hasOpenedCreateReport ? (
+            {hasOpenedCreateLab ? (
                 <Suspense fallback={null}>
-                    <CreateReportDialog
-                        open={dialogCreateReportOpen}
-                        onOpenChange={setDialogCreateReportOpen}
-                        onSubmit={handleCreateReport}
+                    <CreateInterventionDialog
+                        open={dialogCreateLabOpen}
+                        onOpenChange={setDialogCreateLabOpen}
+                        onSubmit={handleCreateIntervention}
+                        initialType="lab"
                     />
                 </Suspense>
             ) : null}

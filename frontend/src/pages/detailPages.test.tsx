@@ -12,16 +12,13 @@ vi.mock("react-router-dom", async () => {
 // `vi.hoisted`: il mock qui sotto viene sollevato in cima al file e legge l'oggetto subito,
 // non dentro una funzione chiamata più tardi.
 const api = vi.hoisted(() => ({
-    getReport: vi.fn(),
     getIntervention: vi.fn(),
     getCustomer: vi.fn(),
     listDevices: vi.fn(),
     listIssues: vi.fn(),
     listCollaborators: vi.fn(),
     listTechnicians: vi.fn(),
-    updateReport: vi.fn(),
     updateIntervention: vi.fn(),
-    deleteReport: vi.fn(),
     deleteIntervention: vi.fn(),
     sendInterventionEmail: vi.fn(),
 }));
@@ -37,7 +34,6 @@ vi.mock("@/lib/api", async () => {
     return {
         ...errors,
         ...forwarded,
-        getReportPrintUrl: (id: number) => `/api/reports/${id}/print`,
         getInterventionPrintUrl: (id: number) => `/api/interventions/${id}/print`,
     };
 });
@@ -68,29 +64,29 @@ const confirmDelete = async () => {
 let editValues: unknown;
 
 /**
- * Quante volte il dialogo di modifica del report è stato montato: il `reload()` dopo "Salva"
+ * Quante volte il dialogo di modifica dell'intervento è stato montato: il `reload()` dopo "Salva"
  * lo smontava (la pagina passava al caricamento a tutta pagina) e lo rimontava da capo.
  */
-const editReportDialogMounts = vi.hoisted(() => ({ count: 0 }));
+const editDialogMounts = vi.hoisted(() => ({ count: 0 }));
 
-vi.mock("@/components/dialogs/edit/editReportDialog", async () => {
+vi.mock("@/components/dialogs/edit/editInterventionDialog", async () => {
     const { useEffect } = await vi.importActual<typeof import("react")>("react");
-    const MockEditReportDialog = ({ open, onSubmit }: { open: boolean; onSubmit: (v: unknown) => Promise<void> }) => {
+    const MockEditInterventionDialog = ({
+        open,
+        onSubmit,
+    }: {
+        open: boolean;
+        onSubmit: (v: unknown) => Promise<void>;
+    }) => {
         useEffect(() => {
-            editReportDialogMounts.count += 1;
+            editDialogMounts.count += 1;
         }, []);
         return open ? <button onClick={() => void onSubmit(editValues)}>Invia modifica</button> : null;
     };
-    return { default: MockEditReportDialog };
+    return { default: MockEditInterventionDialog };
 });
 
-vi.mock("@/components/dialogs/edit/editInterventionDialog", () => ({
-    default: ({ open, onSubmit }: { open: boolean; onSubmit: (v: unknown) => Promise<void> }) =>
-        open ? <button onClick={() => void onSubmit(editValues)}>Invia modifica</button> : null,
-}));
-
 import InterventionPage from "./interventions/InterventionPage";
-import ReportPage from "./reports/ReportPage";
 import { renderWithProviders } from "@/test/render";
 
 /** Come arriva da axios una risposta 404: `getApiErrorStatus` guarda solo questi campi. */
@@ -108,44 +104,9 @@ const detailValue = (label: string) => {
     return labelElement?.nextElementSibling?.textContent;
 };
 
-const report = {
-    id: 5,
-    customerId: 30,
-    deviceId: 10,
-    issueId: 21,
-    collaboratorId: 40,
-    technicianId: 50,
-    technicianPrice: 25,
-    // I nomi arrivano con il report (`GET /reports/:id`), non dai cataloghi.
-    technicianName: "Paolo",
-    customerName: "Mario Rossi",
-    customerPhone: "06 123456",
-    deviceName: "Notebook",
-    issueName: "Altro",
-    collaboratorName: "Luca Bianchi",
-    note: "Graffio sul coperchio",
-    password: "0000",
-    issueDescription: "Non carica",
-    serviceDescription: null,
-    dataBackup: true,
-    charger: false,
-    alerted: true,
-    pickedUp: true,
-    settlement: "invoiced",
-    invoiceNumber: "12",
-    invoiceDate: "2026-12-03",
-    price: 80,
-    // Calcolato dal server con la stessa espressione di `listReports` (Q2): la pagina non
-    // lo ricalcola più da sé sommando prezzo e compenso tecnico.
-    totalPrice: 105,
-    paymentMethod: "card",
-    created_at: "2026-09-01T10:00:00.000Z",
-    updated_at: null,
-};
-
 beforeEach(() => {
     vi.clearAllMocks();
-    editReportDialogMounts.count = 0;
+    editDialogMounts.count = 0;
     document.title = "EasyLab";
     api.getCustomer.mockResolvedValue({
         id: 30,
@@ -159,196 +120,7 @@ beforeEach(() => {
     api.listIssues.mockResolvedValue([{ id: 21, description: "Altro", ...timestamps }]);
     api.listCollaborators.mockResolvedValue([{ id: 40, firstName: "Luca", lastName: "Bianchi", ...timestamps }]);
     api.listTechnicians.mockResolvedValue([{ id: 50, firstName: "Paolo", lastName: null, ...timestamps }]);
-    api.getReport.mockResolvedValue(report);
-    api.updateReport.mockResolvedValue({});
     api.updateIntervention.mockResolvedValue({});
-});
-
-describe("ReportPage", () => {
-    const renderPage = async (id = "5") => {
-        renderWithProviders(<ReportPage />, { route: `/reports/${id}`, path: "/reports/:id" });
-        await screen.findByRole("heading", { level: 1 });
-    };
-
-    it("mostra il report con i nomi che arrivano insieme a lui, senza scaricare i cataloghi", async () => {
-        await renderPage();
-
-        expect(api.getReport).toHaveBeenCalledTimes(1);
-        for (const catalog of [api.listDevices, api.listIssues, api.listCollaborators, api.listTechnicians]) {
-            expect(catalog).not.toHaveBeenCalled();
-        }
-        expect(api.getCustomer).not.toHaveBeenCalled();
-
-        expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Report #5 - Mario Rossi");
-        expect(document.title).toBe("Report #5 - Mario Rossi · EasyLab");
-        expect(detailValue("Telefono")).toBe("06 123456");
-        // Il nome del cliente nell'intestazione porta alla sua scheda; in anagrafica resta testo.
-        expect(
-            within(screen.getByRole("heading", { level: 1 })).getByRole("link", { name: "Mario Rossi" })
-        ).toHaveAttribute("href", "/clients/30");
-        expect(screen.getAllByRole("link", { name: "Mario Rossi" })).toHaveLength(1);
-        expect(detailValue("Cliente")).toBe("Mario Rossi");
-        expect(detailValue("Dispositivo")).toBe("Notebook");
-        expect(detailValue("Difetto catalogo")).toBe("Altro");
-        expect(detailValue("Collaboratore")).toBe("Luca Bianchi");
-        expect(detailValue("Problema riscontrato")).toBe("Non carica");
-        expect(detailValue("Avvisato")).toBe("Sì");
-        expect(detailValue("Ritirato")).toBe("Sì");
-        expect(detailValue("Fattura")).toBe("N. 12 del 03/12/2026");
-        expect(detailValue("Alimentatore")).toBe("No");
-        expect(screen.getByText("Carta")).toBeInTheDocument();
-        expect(screen.getByText("Paolo")).toBeInTheDocument();
-    });
-
-    it("un report aperto non mostra né pagamento né fattura", async () => {
-        api.getReport.mockResolvedValue({ ...report, settlement: null, invoiceNumber: null, invoiceDate: null });
-        await renderPage();
-
-        expect(screen.getAllByText("Aperto").length).toBeGreaterThan(0);
-        expect(screen.queryByText("Pagamento")).not.toBeInTheDocument();
-        expect(screen.queryByText("Fattura")).not.toBeInTheDocument();
-    });
-
-    /** Il totale (prezzo interno più tecnico) arriva già calcolato dal server: vedi Q2. */
-    it("mostra il totale calcolato dal server", async () => {
-        await renderPage();
-
-        const euro = (text: string) => text.replace(/\s/g, " ");
-        const totalCard = screen.getByText("Totale").closest("[data-slot='detail-stat']");
-        expect(euro(totalCard?.textContent ?? "")).toContain("105,00 €");
-    });
-
-    it("senza tecnico lo dice invece di mostrare una tabella vuota", async () => {
-        api.getReport.mockResolvedValue({ ...report, technicianId: null, technicianPrice: 0, totalPrice: 80 });
-        await renderPage();
-
-        expect(screen.getByText("Nessun tecnico associato a questo report.")).toBeInTheDocument();
-    });
-
-    it("regge un report senza nome del cliente", async () => {
-        api.getReport.mockResolvedValue({ ...report, customerName: null });
-        await renderPage();
-
-        expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Report #5 - Cliente sconosciuto");
-    });
-
-    /**
-     * Un indirizzo con un id impossibile resta dov'è e dice che cosa è successo: prima
-     * riportava all'elenco con un avviso che spariva da solo.
-     */
-    it("mostra 'non trovato' con un id non valido, senza chiedere niente al server", async () => {
-        renderWithProviders(<ReportPage />, { route: "/reports/abc", path: "/reports/:id" });
-
-        expect(await screen.findByRole("heading", { name: "Report non trovato" })).toBeInTheDocument();
-        expect(screen.getByRole("link", { name: "Vai ai report" })).toHaveAttribute("href", "/reports");
-        expect(navigate).not.toHaveBeenCalled();
-        expect(toastError).not.toHaveBeenCalled();
-        expect(api.getReport).not.toHaveBeenCalled();
-    });
-
-    it("mostra 'non trovato' se il server risponde 404", async () => {
-        api.getReport.mockRejectedValue(notFoundError());
-        renderWithProviders(<ReportPage />, { route: "/reports/999", path: "/reports/:id" });
-
-        expect(await screen.findByRole("heading", { name: "Report non trovato" })).toBeInTheDocument();
-        expect(navigate).not.toHaveBeenCalled();
-        expect(toastError).not.toHaveBeenCalled();
-    });
-
-    it("torna all'elenco se il report non si carica", async () => {
-        api.getReport.mockRejectedValue(new Error("Report non trovato"));
-        renderWithProviders(<ReportPage />, { route: "/reports/5", path: "/reports/:id" });
-
-        await waitFor(() => {
-            expect(navigate).toHaveBeenCalledWith("/reports");
-        });
-        expect(toastError).toHaveBeenCalledWith("Report non trovato");
-    });
-
-    it("stampa e, dopo una modifica che toglie il tecnico, ricarica la scheda", async () => {
-        editValues = { reportId: 5, technicianId: null, technicianPrice: 0, internalPrice: 80 };
-        await renderPage();
-
-        await userEvent.click(screen.getByRole("button", { name: "Stampa report" }));
-        expect(openPrintWindow).toHaveBeenCalledWith("/api/reports/5/print");
-
-        await userEvent.click(screen.getByRole("button", { name: "Modifica report" }));
-        await userEvent.click(screen.getByRole("button", { name: "Invia modifica" }));
-
-        await waitFor(() => {
-            expect(api.updateReport).toHaveBeenCalledWith(5, expect.objectContaining({ technicianId: null }));
-        });
-        await waitFor(() => {
-            expect(api.getReport).toHaveBeenCalledTimes(2);
-        });
-    });
-
-    /**
-     * Il difetto del lampo dopo "Salva": `reload()` rimetteva `isLoading`, la pagina passava al
-     * caricamento a tutta pagina e smontava il dialogo di modifica a metà salvataggio (che poi
-     * veniva rimontato da capo). Ora la scheda resta, attenuata e `aria-busy`, fino ai dati nuovi.
-     */
-    it("dopo 'Salva' ricarica tenendo la scheda e il dialogo montati", async () => {
-        editValues = { reportId: 5, technicianId: 50, technicianPrice: 25, internalPrice: 90 };
-        await renderPage();
-
-        let resolveReload!: (value: typeof report) => void;
-        api.getReport.mockReturnValueOnce(
-            new Promise((resolve) => {
-                resolveReload = resolve;
-            })
-        );
-
-        await userEvent.click(screen.getByRole("button", { name: "Modifica report" }));
-        await userEvent.click(screen.getByRole("button", { name: "Invia modifica" }));
-
-        await waitFor(() => expect(api.getReport).toHaveBeenCalledTimes(2));
-
-        // A metà ricaricamento: niente caricamento a tutta pagina, la scheda c'è ancora.
-        expect(screen.queryByText("Caricamento in corso")).not.toBeInTheDocument();
-        expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Report #5 - Mario Rossi");
-        expect(screen.getByRole("button", { name: "Invia modifica" })).toBeInTheDocument();
-        expect(
-            screen.getByRole("heading", { level: 2, name: "Anagrafica" }).closest("[aria-busy='true']")
-        ).not.toBeNull();
-
-        resolveReload({ ...report, price: 90 });
-
-        await waitFor(() => {
-            expect(
-                screen.getByRole("heading", { level: 2, name: "Anagrafica" }).closest("[aria-busy='true']")
-            ).toBeNull();
-        });
-        expect(editReportDialogMounts.count).toBe(1);
-    });
-
-    it("elimina il report dopo la conferma e torna all'elenco, senza lasciare la scheda nella cronologia", async () => {
-        api.deleteReport.mockResolvedValue({});
-        await renderPage();
-
-        await userEvent.click(screen.getByRole("button", { name: "Elimina report" }));
-        await confirmDelete();
-
-        await waitFor(() => {
-            expect(navigate).toHaveBeenCalledWith("/reports", { replace: true });
-        });
-        expect(api.deleteReport).toHaveBeenCalledWith(5);
-        expect(toastSuccess).toHaveBeenCalledWith("Report eliminato con successo");
-    });
-
-    it("se l'eliminazione fallisce resta sulla scheda e lo dice", async () => {
-        api.deleteReport.mockRejectedValue(new Error("boom"));
-        await renderPage();
-
-        await userEvent.click(screen.getByRole("button", { name: "Elimina report" }));
-        await confirmDelete();
-
-        await waitFor(() => {
-            expect(toastError).toHaveBeenCalled();
-        });
-        expect(navigate).not.toHaveBeenCalled();
-        expect(screen.getByRole("dialog")).toBeInTheDocument();
-    });
 });
 
 describe("InterventionPage", () => {
@@ -482,5 +254,179 @@ describe("InterventionPage", () => {
             expect(navigate).toHaveBeenCalledWith("/interventions", { replace: true });
         });
         expect(api.deleteIntervention).toHaveBeenCalledWith(9);
+    });
+});
+
+describe("InterventionPage: scheda mancante", () => {
+    /**
+     * Un indirizzo con un id impossibile resta dov'è e dice che cosa è successo: prima
+     * riportava all'elenco con un avviso che spariva da solo.
+     */
+    it("mostra 'non trovato' con un id non valido, senza chiedere niente al server", async () => {
+        renderWithProviders(<InterventionPage />, { route: "/interventions/abc", path: "/interventions/:id" });
+
+        expect(await screen.findByRole("heading", { name: "Intervento non trovato" })).toBeInTheDocument();
+        expect(navigate).not.toHaveBeenCalled();
+        expect(toastError).not.toHaveBeenCalled();
+        expect(api.getIntervention).not.toHaveBeenCalled();
+    });
+
+    it("mostra 'non trovato' se il server risponde 404", async () => {
+        api.getIntervention.mockRejectedValue(notFoundError());
+        renderWithProviders(<InterventionPage />, { route: "/interventions/999", path: "/interventions/:id" });
+
+        expect(await screen.findByRole("heading", { name: "Intervento non trovato" })).toBeInTheDocument();
+        expect(navigate).not.toHaveBeenCalled();
+        expect(toastError).not.toHaveBeenCalled();
+    });
+});
+
+describe("InterventionPage in laboratorio", () => {
+    // I nomi arrivano con l'intervento (`GET /interventions/:id`), non dai cataloghi.
+    const lab = {
+        id: 5,
+        type: "lab",
+        description: null,
+        problem: "Non carica",
+        note: "Graffio sul coperchio",
+        status: "completed",
+        settlement: "invoiced",
+        paymentMethod: "card",
+        invoiceNumber: "12",
+        invoiceDate: "2026-12-03",
+        interventionDate: "2026-09-01",
+        startTime: null,
+        endTime: null,
+        customerId: 30,
+        collaboratorId: 40,
+        contractId: null,
+        deviceId: 10,
+        device: "Notebook",
+        issueId: 21,
+        issue: "Altro",
+        password: "0000",
+        dataBackup: true,
+        charger: false,
+        alerted: true,
+        pickedUp: true,
+        technicianId: 50,
+        technicianName: "Paolo",
+        technicianPrice: 25,
+        price: 80,
+        totalPrice: 105,
+        created_at: "2026-09-01T10:00:00.000Z",
+        updated_at: null,
+        customerName: "Mario Rossi",
+        customerPhone: "06 123456",
+        collaboratorName: "Luca Bianchi",
+    };
+
+    const renderPage = async () => {
+        renderWithProviders(<InterventionPage />, { route: "/interventions/5", path: "/interventions/:id" });
+        await screen.findByRole("heading", { level: 1 });
+    };
+
+    beforeEach(() => {
+        api.getIntervention.mockResolvedValue(lab);
+    });
+
+    it("mostra l'intervento con i nomi che arrivano insieme a lui, senza scaricare i cataloghi", async () => {
+        await renderPage();
+
+        expect(api.getIntervention).toHaveBeenCalledTimes(1);
+        for (const catalog of [api.listDevices, api.listIssues, api.listCollaborators, api.listTechnicians]) {
+            expect(catalog).not.toHaveBeenCalled();
+        }
+        expect(api.getCustomer).not.toHaveBeenCalled();
+
+        expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Mario Rossi");
+        expect(document.title).toBe("Intervento #5 - Mario Rossi · EasyLab");
+        expect(detailValue("Telefono")).toBe("06 123456");
+        expect(detailValue("Dispositivo")).toBe("Notebook");
+        expect(detailValue("Difetto catalogo")).toBe("Altro");
+        expect(detailValue("Collaboratore")).toBe("Luca Bianchi");
+        expect(detailValue("Problema riscontrato")).toBe("Non carica");
+        expect(detailValue("Password")).toBe("0000");
+        expect(detailValue("Avvisato")).toBe("Sì");
+        expect(detailValue("Ritirato")).toBe("Sì");
+        expect(detailValue("Fattura")).toBe("N. 12 del 03/12/2026");
+        expect(detailValue("Alimentatore")).toBe("No");
+        expect(detailValue("Backup dati")).toBe("Sì");
+        expect(screen.getByText("Paolo")).toBeInTheDocument();
+    });
+
+    it("aperto non mostra la fattura, e senza collaboratore mette un trattino", async () => {
+        api.getIntervention.mockResolvedValue({
+            ...lab,
+            status: "scheduled",
+            settlement: null,
+            invoiceNumber: null,
+            invoiceDate: null,
+            collaboratorId: null,
+            collaboratorName: null,
+        });
+        await renderPage();
+
+        expect(screen.getAllByText("Aperto").length).toBeGreaterThan(0);
+        expect(screen.queryByText("Fattura")).not.toBeInTheDocument();
+        expect(detailValue("Collaboratore")).toBe("-");
+    });
+
+    /** Prezzo più compenso del tecnico: la scheda lo somma da sé, senza orari. */
+    it("mostra il totale, e niente orari", async () => {
+        await renderPage();
+
+        const euro = (text: string) => text.replace(/\s/g, " ");
+        const totalCard = screen.getByText("Totale").closest("[data-slot='detail-stat']");
+        expect(euro(totalCard?.textContent ?? "")).toContain("105,00 €");
+        expect(screen.queryByText("Ora inizio")).not.toBeInTheDocument();
+    });
+
+    it("senza tecnico lo dice invece di mostrare una tabella vuota", async () => {
+        api.getIntervention.mockResolvedValue({
+            ...lab,
+            technicianId: null,
+            technicianName: null,
+            technicianPrice: null,
+        });
+        await renderPage();
+
+        expect(screen.getByText("Nessun tecnico associato a questo intervento.")).toBeInTheDocument();
+    });
+
+    /**
+     * Il difetto del lampo dopo "Salva": `reload()` rimetteva `isLoading`, la pagina passava al
+     * caricamento a tutta pagina e smontava il dialogo di modifica a metà salvataggio. Ora la
+     * scheda resta, attenuata e `aria-busy`, fino ai dati nuovi.
+     */
+    it("dopo 'Salva' ricarica tenendo la scheda e il dialogo montati", async () => {
+        editValues = { interventionId: 5, type: "lab", settlement: "invoiced", technicianId: 50, technicianPrice: 25 };
+        await renderPage();
+
+        let resolveReload!: (value: typeof lab) => void;
+        api.getIntervention.mockReturnValueOnce(
+            new Promise((resolve) => {
+                resolveReload = resolve;
+            })
+        );
+
+        await userEvent.click(screen.getByRole("button", { name: "Modifica intervento" }));
+        await userEvent.click(screen.getByRole("button", { name: "Invia modifica" }));
+
+        await waitFor(() => expect(api.getIntervention).toHaveBeenCalledTimes(2));
+
+        // A metà ricaricamento: niente caricamento a tutta pagina, la scheda c'è ancora.
+        expect(screen.queryByText("Caricamento in corso")).not.toBeInTheDocument();
+        expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Mario Rossi");
+        expect(screen.getByRole("button", { name: "Invia modifica" })).toBeInTheDocument();
+
+        resolveReload({ ...lab, price: 90 });
+
+        await waitFor(() => {
+            expect(
+                screen.getByRole("heading", { level: 2, name: "Anagrafica" }).closest("[aria-busy='true']")
+            ).toBeNull();
+        });
+        expect(editDialogMounts.count).toBe(1);
     });
 });

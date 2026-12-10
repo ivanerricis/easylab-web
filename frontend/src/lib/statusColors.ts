@@ -20,7 +20,7 @@ export const statusColorLabels: Record<StatusColor, string> = {
 };
 
 /**
- * I significati che hanno un colore: le funzioni `getInterventionRowColor`, `reportStatusColor` e
+ * I significati che hanno un colore: le funzioni `getInterventionRowColor` e
  * `contractStatusColor` restituiscono una di queste chiavi, non un colore. Lo stesso elenco è nel
  * backend (`backend/src/services/statusColors.ts`).
  */

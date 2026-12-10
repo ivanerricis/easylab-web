@@ -11,7 +11,6 @@ vi.mock("react-router-dom", async () => {
 
 const api = vi.hoisted(() => ({
     getCustomer: vi.fn(),
-    listReports: vi.fn(),
     listInterventions: vi.fn(),
     updateCustomer: vi.fn(),
     deleteCustomer: vi.fn(),
@@ -25,7 +24,6 @@ const api = vi.hoisted(() => ({
     deleteIntervention: vi.fn(),
     sendInterventionEmail: vi.fn(),
     deleteContract: vi.fn(),
-    deleteReport: vi.fn(),
     listCustomerDevices: vi.fn(),
     createCustomerDevice: vi.fn(),
     updateCustomerDevice: vi.fn(),
@@ -37,7 +35,6 @@ vi.mock("@/lib/api", async () => {
     return {
         ...errors,
         getCustomer: (...args: unknown[]) => api.getCustomer(...args),
-        listReports: (...args: unknown[]) => api.listReports(...args),
         listInterventions: (...args: unknown[]) => api.listInterventions(...args),
         updateCustomer: (...args: unknown[]) => api.updateCustomer(...args),
         deleteCustomer: (...args: unknown[]) => api.deleteCustomer(...args),
@@ -51,16 +48,13 @@ vi.mock("@/lib/api", async () => {
         deleteIntervention: (...args: unknown[]) => api.deleteIntervention(...args),
         sendInterventionEmail: (...args: unknown[]) => api.sendInterventionEmail(...args),
         deleteContract: (...args: unknown[]) => api.deleteContract(...args),
-        deleteReport: (...args: unknown[]) => api.deleteReport(...args),
         listCustomerDevices: (...args: unknown[]) => api.listCustomerDevices(...args),
         createCustomerDevice: (...args: unknown[]) => api.createCustomerDevice(...args),
         updateCustomerDevice: (...args: unknown[]) => api.updateCustomerDevice(...args),
         deleteCustomerDevice: (...args: unknown[]) => api.deleteCustomerDevice(...args),
-        getReportPrintUrl: (id: number) => `/api/reports/${id}/print`,
         getInterventionPrintUrl: (id: number) => `/api/interventions/${id}/print`,
         getContractPrintUrl: (id: number) => `/api/contracts/${id}/print`,
         getCustomerContractsPrintUrl: (id: number) => `/api/customers/${id}/contracts/print`,
-        getCustomerReportsPrintUrl: (id: number) => `reports:${id}`,
         getCustomerInterventionsPrintUrl: (id: number) => `interventions:${id}`,
     };
 });
@@ -152,19 +146,6 @@ beforeEach(() => {
         createdAt: "2026-01-01T00:00:00.000Z",
         updatedAt: null,
     });
-    api.listReports.mockResolvedValue(
-        page([
-            {
-                id: 5,
-                customer: "Mario Rossi",
-                device: "Notebook",
-                issue: "Schermo rotto",
-                settlement: null,
-                totalPrice: 0,
-                createdAt: "2026-09-01T10:00:00.000Z",
-            },
-        ])
-    );
     api.listInterventions.mockResolvedValue(
         page([
             {
@@ -178,25 +159,41 @@ beforeEach(() => {
                 endTime: null,
                 createdAt: "2026-09-01T10:00:00.000Z",
             },
+            {
+                id: 5,
+                type: "lab",
+                status: "scheduled",
+                customer: "Mario Rossi",
+                collaborator: null,
+                device: "Notebook",
+                issue: "Schermo rotto",
+                interventionDate: "2026-09-01",
+                startTime: null,
+                endTime: null,
+                createdAt: "2026-09-01T10:00:00.000Z",
+            },
         ])
     );
 });
 
 describe("CustomerPage", () => {
-    it("mostra i dati del cliente e i suoi report", async () => {
+    it("mostra i dati del cliente e i suoi interventi, quelli in laboratorio compresi", async () => {
         await renderPage("/clients/3", "/clients/:id");
 
-        expect(document.title).toBe("Mario Rossi · EasyLab");
+        expect(document.title).toBe("Interventi di Mario Rossi · EasyLab");
         expect(screen.getByText("mario@example.com")).toBeInTheDocument();
-        expect(screen.getByRole("tab", { name: "Report" })).toHaveAttribute("aria-selected", "true");
-        expect(api.listReports).toHaveBeenCalledWith(expect.objectContaining({ customerId: 3, status: "all" }));
+        expect(screen.getByRole("tab", { name: "Interventi" })).toHaveAttribute("aria-selected", "true");
+        expect(screen.queryByRole("tab", { name: "Report" })).not.toBeInTheDocument();
+        expect(api.listInterventions).toHaveBeenCalledWith(expect.objectContaining({ customerId: 3, status: "all" }));
         expect(
-            await within(within(screen.getByRole("tabpanel")).getByRole("table")).findByText("Notebook")
+            await within(within(screen.getByRole("tabpanel")).getByRole("table")).findByText(
+                "Intervento in laboratorio"
+            )
         ).toBeInTheDocument();
     });
 
     /** L'indirizzo dice il tab: i collegamenti salvati e il ricaricamento non lo perdono. */
-    it("apre il tab degli interventi dall'indirizzo", async () => {
+    it("apre il tab degli interventi anche dall'indirizzo esplicito", async () => {
         await renderPage("/clients/3/interventions", "/clients/:id/interventions");
 
         expect(screen.getByRole("tab", { name: "Interventi" })).toHaveAttribute("aria-selected", "true");
@@ -221,48 +218,25 @@ describe("CustomerPage", () => {
         await waitFor(() => expect(api.sendInterventionEmail).toHaveBeenCalledWith(9));
     });
 
-    it("i report del cliente hanno le azioni di riga, ed eliminarne uno ricarica la scheda", async () => {
-        api.deleteReport.mockResolvedValue(undefined);
-        await renderPage("/clients/3", "/clients/:id");
-
-        const panel = screen.getByRole("tabpanel");
-        for (const action of ["Modifica", "Stampa", "Elimina"]) {
-            expect(
-                (await within(panel).findAllByRole("button", { name: `${action} report 5` })).length
-            ).toBeGreaterThan(0);
-        }
-        await userEvent.click(within(panel).getAllByRole("button", { name: "Stampa report 5" })[0]);
-        expect(openPrintWindow).toHaveBeenCalledWith("/api/reports/5/print");
-
-        const customerLoads = api.getCustomer.mock.calls.length;
-        await userEvent.click(within(panel).getAllByRole("button", { name: "Elimina report 5" })[0]);
-        const dialog = await screen.findByRole("dialog", { name: "Elimina report" });
-        await userEvent.type(within(dialog).getByRole("textbox"), "ELIMINA");
-        await userEvent.click(within(dialog).getByRole("button", { name: "Elimina" }));
-
-        await waitFor(() => expect(api.deleteReport).toHaveBeenCalledWith(5));
-        await waitFor(() => expect(api.getCustomer.mock.calls.length).toBeGreaterThan(customerLoads));
-    });
-
     it("cambiando tab cambia l'indirizzo, senza aggiungere voci alla cronologia", async () => {
         await renderPage("/clients/3", "/clients/:id");
 
-        await userEvent.click(screen.getByRole("tab", { name: "Interventi" }));
+        await userEvent.click(screen.getByRole("tab", { name: "Contratti" }));
 
-        expect(navigate).toHaveBeenCalledWith("/clients/3/interventions", { replace: true });
+        expect(navigate).toHaveBeenCalledWith("/clients/3/contracts", { replace: true });
     });
 
-    it("la stampa segue il tab", async () => {
+    it("la stampa degli interventi parte dal dialogo con l'intervallo", async () => {
         await renderPage("/clients/3", "/clients/:id");
 
-        await userEvent.click(screen.getByRole("button", { name: "Stampa resoconto report" }));
+        await userEvent.click(screen.getByRole("button", { name: "Stampa resoconto interventi" }));
         await userEvent.click(screen.getByRole("button", { name: "Stampa" }));
         await userEvent.click(screen.getByRole("button", { name: "Stampa tutto" }));
 
-        expect(openPrintWindow).toHaveBeenCalledWith("reports:3");
+        expect(openPrintWindow).toHaveBeenCalledWith("interventions:3");
     });
 
-    it("sulle tab report e interventi la stampa apre ancora il dialogo con l'intervallo", async () => {
+    it("sul tab interventi la stampa apre ancora il dialogo con l'intervallo", async () => {
         await renderPage("/clients/3/interventions", "/clients/:id/interventions");
 
         await userEvent.click(screen.getByRole("button", { name: "Stampa resoconto interventi" }));
@@ -302,13 +276,13 @@ describe("CustomerPage", () => {
 
     /** Il cliente della scheda è già scritto e già risolto: il modulo non risulta modificato. */
     it.each([
-        ["Nuovo report", "Nuovo report"],
+        ["Nuovo intervento in laboratorio", "Nuovo intervento"],
         ["Nuovo intervento", "Nuovo intervento"],
     ])('"%s" apre il dialogo con il cliente già compilato', async (item, dialogTitle) => {
         await renderPage("/clients/3", "/clients/:id");
 
         await userEvent.click(
-            screen.getByRole("button", { name: "Nuovo report, intervento, contratto o dispositivo" })
+            screen.getByRole("button", { name: "Nuovo intervento, intervento in laboratorio, contratto o dispositivo" })
         );
         await userEvent.click(await screen.findByRole("menuitem", { name: item }));
 
@@ -350,7 +324,7 @@ describe("CustomerPage", () => {
         await renderPage("/clients/3/devices", "/clients/:id/devices");
 
         await userEvent.click(
-            screen.getByRole("button", { name: "Nuovo report, intervento, contratto o dispositivo" })
+            screen.getByRole("button", { name: "Nuovo intervento, intervento in laboratorio, contratto o dispositivo" })
         );
         await userEvent.click(await screen.findByRole("menuitem", { name: "Nuovo dispositivo" }));
         const dialog = await screen.findByRole("dialog", { name: "Nuovo dispositivo" });
@@ -445,14 +419,14 @@ describe("CustomerPage", () => {
         expect(api.deleteCustomer).toHaveBeenCalledWith(3);
     });
 
-    it("filtra i report per stato sul server", async () => {
+    it("filtra gli interventi per stato sul server", async () => {
         await renderPage("/clients/3", "/clients/:id");
 
-        await userEvent.click(screen.getByRole("combobox", { name: "Filtra i report per stato" }));
-        await userEvent.click(await screen.findByRole("option", { name: "Chiusi" }));
+        await userEvent.click(screen.getByRole("combobox", { name: "Filtra gli interventi per stato" }));
+        await userEvent.click(await screen.findByRole("option", { name: "Pagato" }));
 
         await waitFor(() => {
-            expect(api.listReports).toHaveBeenLastCalledWith(expect.objectContaining({ status: "closed" }));
+            expect(api.listInterventions).toHaveBeenLastCalledWith(expect.objectContaining({ status: "paid" }));
         });
     });
 
@@ -502,7 +476,7 @@ describe("CustomerPage", () => {
         await renderPage("/clients/3", "/clients/:id");
 
         await userEvent.click(
-            screen.getByRole("button", { name: "Nuovo report, intervento, contratto o dispositivo" })
+            screen.getByRole("button", { name: "Nuovo intervento, intervento in laboratorio, contratto o dispositivo" })
         );
         await userEvent.click(await screen.findByRole("menuitem", { name: "Nuovo contratto" }));
 
@@ -510,14 +484,14 @@ describe("CustomerPage", () => {
         expect(screen.getByLabelText(/^Cliente/)).toHaveValue("Mario Rossi - 333");
     });
 
-    it("apre il report dalla riga", async () => {
+    it("apre l'intervento dalla riga", async () => {
         await renderPage("/clients/3", "/clients/:id");
 
         const table = within(screen.getByRole("tabpanel")).getByRole("table");
-        await within(table).findByText("5");
+        await within(table).findByText("Intervento in laboratorio");
         expect(within(table).queryByRole("link", { name: /^Apri / })).not.toBeInTheDocument();
         fireEvent.keyDown(within(table).getAllByRole("row")[1], { key: "Enter" });
-        expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/^\/reports\/\d+$/));
+        expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/^\/interventions\/\d+$/));
     });
 
     it("mostra 'non trovato' con un id non valido", async () => {

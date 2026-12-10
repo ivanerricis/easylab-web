@@ -45,9 +45,8 @@ import { getCashColumns } from "./components/cash-columns";
 const tableKey = "cash";
 const kindParam = "kind";
 
-const kindFilters: readonly CashMovementKind[] = ["report", "intervention", "deposit", "withdrawal"];
+const kindFilters: readonly CashMovementKind[] = ["intervention", "deposit", "withdrawal"];
 const kindFilterLabels: Record<CashMovementKind, string> = {
-    report: "Solo report",
     intervention: "Solo interventi",
     deposit: "Solo aggiunte",
     withdrawal: "Solo prelievi",
@@ -66,7 +65,7 @@ const currentMonthRange = () => {
 type SummaryState = { data: CashSummaryDto | null; isLoading: boolean };
 
 /**
- * La cassa dei contanti: i report e gli interventi pagati in contanti entrano da soli, le aggiunte e
+ * La cassa dei contanti: gli interventi pagati in contanti entrano da soli, le aggiunte e
  * i prelievi si registrano a mano con una motivazione. In alto il saldo di oggi e i totali del
  * periodo; la pagina non scorre, scorre solo la tabella (come «Da acquistare»).
  */
@@ -138,7 +137,7 @@ const CashPage = () => {
 
     const totals = summary.data?.totals;
     const money = (value: number | undefined) => (value == null ? "—" : formatEuro(value));
-    const incomeAmount = totals ? totals.report.amount + totals.intervention.amount : undefined;
+    const incomeAmount = totals?.intervention.amount;
 
     // --- Dialogo di registrazione / modifica ---
     // `open` separato da quello che si sta modificando: alla chiusura il dialogo non cambia titolo
@@ -162,7 +161,7 @@ const CashPage = () => {
     });
 
     const getRowActions = (row: CashMovementDto): RowAction[] =>
-        // Report e interventi si correggono dal report o dall'intervento: qui non hanno azioni.
+        // Gli interventi si correggono dall'intervento: qui non hanno azioni.
         isManualCashMovement(row)
             ? [
                   {
@@ -267,7 +266,7 @@ const CashPage = () => {
                         isLoading={summary.isLoading}
                     />
                     <CardDashboard
-                        text="Incassi report e interventi"
+                        text="Incassi interventi"
                         mobileText="Incassi"
                         icon={Banknote}
                         number={money(incomeAmount)}

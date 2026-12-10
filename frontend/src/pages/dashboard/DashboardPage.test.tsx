@@ -10,23 +10,18 @@ vi.mock("react-router-dom", async () => {
 });
 
 const api = vi.hoisted(() => ({
-    getReportStats: vi.fn(),
     getInterventionStats: vi.fn(),
     listInterventions: vi.fn(),
     createIntervention: vi.fn(),
-    createReport: vi.fn(),
 }));
 
 vi.mock("@/lib/api", async () => {
     const errors = await vi.importActual<typeof import("@/lib/api/errors")>("@/lib/api/errors");
     return {
         ...errors,
-        getReportStats: (...args: unknown[]) => api.getReportStats(...args),
         getInterventionStats: (...args: unknown[]) => api.getInterventionStats(...args),
         listInterventions: (...args: unknown[]) => api.listInterventions(...args),
         createIntervention: (...args: unknown[]) => api.createIntervention(...args),
-        createReport: (...args: unknown[]) => api.createReport(...args),
-        getReportPrintUrl: (id: number) => `/api/reports/${id}/print`,
         getInterventionPrintUrl: (id: number) => `/api/interventions/${id}/print`,
     };
 });
@@ -91,41 +86,69 @@ vi.mock("@/pages/calendar/components/interventions-calendar", async () => {
 });
 
 /**
- * I dialoghi di creazione hanno i loro test: qui sono pulsanti che consegnano i valori scelti dal
- * test, e che esistono solo a dialogo aperto (la pagina li carica pigramente alla prima apertura).
- * Il report arriva con dispositivo e difetto già risolti dal dialogo: il cliente lo risolve il
- * mock di `resolveCustomerId`, e nessun catalogo viene chiesto.
+ * Il dialogo di creazione ha i suoi test: qui è un pulsante che consegna i valori scelti dal test, e
+ * che esiste solo a dialogo aperto (la pagina lo carica pigramente alla prima apertura). Lo stesso
+ * dialogo serve all'intervento normale e a quello in laboratorio (`initialType`): il cliente lo
+ * risolve il mock di `resolveCustomerId`, e nessun catalogo viene chiesto.
  */
-const reportValues = {
+const labValues = {
+    type: "lab",
+    settlement: null,
+    description: null,
+    problem: null,
+    note: null,
+    price: null,
+    paymentMethod: "non_paid",
+    invoiceNumber: null,
+    invoiceDate: null,
     customer: "Mario Rossi - 333",
-    deviceType: "Notebook",
-    issue: "Schermo rotto",
-    issueDescription: null,
-    password: "",
-    notes: "",
-    charger: false,
-    dataBackup: false,
     customerId: 30,
+    collaboratorId: null,
+    contractId: null,
+    customerDeviceId: null,
+    interventionDate: "2026-09-11",
+    startTime: null,
+    endTime: null,
     deviceId: 10,
     issueId: 20,
+    password: null,
+    dataBackup: false,
+    charger: false,
+    alerted: false,
+    pickedUp: false,
+    technicianId: null,
+    technicianPrice: null,
 };
 
-vi.mock("@/components/dialogs/create/createReportDialog", () => ({
-    default: ({ open, onSubmit }: { open: boolean; onSubmit: (values: unknown) => Promise<void> }) =>
-        open ? <button onClick={() => void onSubmit(reportValues)}>Invia report</button> : null,
-}));
-
 vi.mock("@/components/dialogs/create/createInterventionDialog", () => ({
-    default: ({ open }: { open: boolean }) => (open ? <div role="dialog" aria-label="Nuovo intervento" /> : null),
+    default: ({
+        open,
+        initialType,
+        onSubmit,
+    }: {
+        open: boolean;
+        initialType?: string;
+        onSubmit: (values: unknown) => Promise<void>;
+    }) =>
+        open ? (
+            <div
+                role="dialog"
+                aria-label={initialType === "lab" ? "Nuovo intervento in laboratorio" : "Nuovo intervento"}
+            >
+                <button onClick={() => void onSubmit(labValues)}>Invia intervento</button>
+            </div>
+        ) : null,
 }));
 
 import DashboardPage from "./DashboardPage";
 import { renderWithProviders } from "@/test/render";
 
-const reportStats = {
-    openCount: 12,
-    closedCount: 30,
-    toInvoiceCount: 19,
+const dashboardStats = {
+    scheduledCount: 4,
+    completedCount: 7,
+    toInvoiceCount: 2,
+    lab: { openCount: 12, toInvoiceCount: 19, closedCount: 30 },
+    previousMonthToDate: null,
     monthlyRevenue: 1520.5,
     monthlyNetRevenue: 1320.5,
     series: [
@@ -144,8 +167,7 @@ beforeEach(() => {
     interventionError = undefined;
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 8, 11, 10, 0));
-    api.getReportStats.mockResolvedValue(reportStats);
-    api.getInterventionStats.mockResolvedValue({ scheduledCount: 4, completedCount: 7, toInvoiceCount: 2 });
+    api.getInterventionStats.mockResolvedValue(dashboardStats);
     api.listInterventions.mockResolvedValue({ items: [], totalItems: 0, page: 1, pageSize: 1000, totalPages: 0 });
 });
 
@@ -157,10 +179,11 @@ describe("DashboardPage", () => {
     it("mostra i contatori del mese corrente", async () => {
         await renderPage();
 
-        expect(api.getReportStats).toHaveBeenCalledWith("2026-09", expect.any(AbortSignal));
+        expect(api.getInterventionStats).toHaveBeenCalledWith("2026-09", expect.any(AbortSignal));
         for (const [label, value] of [
-            ["Report aperti", "12"],
-            ["Report chiusi", "30"],
+            ["Laboratorio aperti", "12"],
+            ["Laboratorio da fatturare", "19"],
+            ["Laboratorio chiusi", "30"],
             ["Interventi aperti", "4"],
             ["Interventi da fatturare", "2"],
             ["Interventi completati", "7"],
@@ -182,22 +205,22 @@ describe("DashboardPage", () => {
     it("ogni contatore porta all'elenco già filtrato", async () => {
         await renderPage();
 
-        await userEvent.click(screen.getByRole("button", { name: /Report chiusi/ }));
-        await userEvent.click(screen.getByRole("button", { name: /Report da fatturare/ }));
+        await userEvent.click(screen.getByRole("button", { name: /Laboratorio chiusi/ }));
+        await userEvent.click(screen.getByRole("button", { name: /Laboratorio da fatturare/ }));
         await userEvent.click(screen.getByRole("button", { name: /Interventi da fatturare/ }));
 
-        expect(navigate).toHaveBeenCalledWith("/reports?status=closed");
-        expect(navigate).toHaveBeenCalledWith("/reports?status=to_invoice");
+        expect(navigate).toHaveBeenCalledWith("/interventions?type=lab&status=completed");
+        expect(navigate).toHaveBeenCalledWith("/interventions?type=lab&status=to_invoice");
         expect(navigate).toHaveBeenCalledWith("/interventions?status=to_invoice");
     });
 
     it("i contatori si attivano anche da tastiera", async () => {
         await renderPage();
 
-        screen.getByRole("button", { name: /Report aperti/ }).focus();
+        screen.getByRole("button", { name: /Laboratorio aperti/ }).focus();
         await userEvent.keyboard("{Enter}");
 
-        expect(navigate).toHaveBeenCalledWith("/reports?status=open");
+        expect(navigate).toHaveBeenCalledWith("/interventions?type=lab&status=open");
     });
 
     /** L'incasso è nascosto finché non si apre la card: la dashboard sta spesso in vista al banco. */
@@ -226,7 +249,7 @@ describe("DashboardPage", () => {
         await userEvent.click(within(dialog).getByRole("button", { name: "Mese precedente" }));
 
         await waitFor(() => {
-            expect(api.getReportStats).toHaveBeenLastCalledWith("2026-08", expect.any(AbortSignal));
+            expect(api.getInterventionStats).toHaveBeenLastCalledWith("2026-08", expect.any(AbortSignal));
         });
         expect(within(dialog).getByText("agosto 2026")).toBeInTheDocument();
         expect(within(dialog).getByRole("button", { name: "Mese successivo" })).toBeEnabled();
@@ -239,7 +262,10 @@ describe("DashboardPage", () => {
      * contro tutto agosto, il calo usciva quasi sempre anche a parità di lavoro.
      */
     it("per il mese in corso confronta con il mese prima fino allo stesso giorno", async () => {
-        api.getReportStats.mockResolvedValue({ ...reportStats, previousMonthToDate: { revenue: 500, days: 11 } });
+        api.getInterventionStats.mockResolvedValue({
+            ...dashboardStats,
+            previousMonthToDate: { revenue: 500, days: 11 },
+        });
         await renderPage();
 
         await userEvent.click(screen.getByRole("button", { name: /Incassi mese/ }));
@@ -250,7 +276,7 @@ describe("DashboardPage", () => {
     });
 
     it("segnala se i contatori non si caricano", async () => {
-        api.getReportStats.mockRejectedValue(new Error("Database non raggiungibile"));
+        api.getInterventionStats.mockRejectedValue(new Error("Database non raggiungibile"));
         renderWithProviders(<DashboardPage />);
 
         await waitFor(() => {
@@ -289,9 +315,8 @@ describe("DashboardPage", () => {
         await waitFor(() => {
             expect(api.listInterventions).toHaveBeenCalledTimes(2);
         });
-        // Un intervento cambia i contatori degli interventi, non gli incassi dei report.
+        // Un intervento cambia contatori e incassi: una richiesta sola li ricarica.
         expect(api.getInterventionStats).toHaveBeenCalledTimes(2);
-        expect(api.getReportStats).toHaveBeenCalledTimes(1);
         expect(toastSuccess).toHaveBeenCalledWith("Intervento #77 creato", expect.any(Object));
         expect(openPrintWindow).not.toHaveBeenCalled();
     });
@@ -319,20 +344,6 @@ describe("DashboardPage", () => {
         expect(dialog).toHaveFocus();
     });
 
-    /** I contatori degli interventi non dipendono dal mese degli incassi. */
-    it("cambiando mese non richiede i contatori degli interventi", async () => {
-        await renderPage();
-        expect(api.getInterventionStats).toHaveBeenCalledTimes(1);
-
-        await userEvent.click(screen.getByRole("button", { name: /Incassi mese/ }));
-        await userEvent.click(screen.getByRole("button", { name: "Mese precedente" }));
-
-        await waitFor(() => {
-            expect(api.getReportStats).toHaveBeenLastCalledWith("2026-08", expect.any(AbortSignal));
-        });
-        expect(api.getInterventionStats).toHaveBeenCalledTimes(1);
-    });
-
     /**
      * Due clic veloci sulla freccia: la risposta di agosto arriva dopo quella di luglio, e prima
      * scriveva i suoi incassi sotto l'etichetta di luglio.
@@ -340,7 +351,9 @@ describe("DashboardPage", () => {
     it("sfogliando in fretta vale solo la risposta dell'ultimo mese scelto", async () => {
         await renderPage();
         const pending = new Map<string, (value: unknown) => void>();
-        api.getReportStats.mockImplementation((month: string) => new Promise((resolve) => pending.set(month, resolve)));
+        api.getInterventionStats.mockImplementation(
+            (month: string) => new Promise((resolve) => pending.set(month, resolve))
+        );
 
         await userEvent.click(screen.getByRole("button", { name: /Incassi mese/ }));
         const dialog = screen.getByRole("dialog", { name: "Incassi mese" });
@@ -350,10 +363,10 @@ describe("DashboardPage", () => {
         expect(within(dialog).queryByText("luglio 2026")).not.toBeInTheDocument();
 
         await act(async () => {
-            pending.get("2026-07")?.({ ...reportStats, monthlyRevenue: 700, monthlyNetRevenue: 600 });
+            pending.get("2026-07")?.({ ...dashboardStats, monthlyRevenue: 700, monthlyNetRevenue: 600 });
         });
         await act(async () => {
-            pending.get("2026-08")?.({ ...reportStats, monthlyRevenue: 800, monthlyNetRevenue: 750 });
+            pending.get("2026-08")?.({ ...dashboardStats, monthlyRevenue: 800, monthlyNetRevenue: 750 });
         });
 
         expect(within(dialog).getByText("luglio 2026")).toBeInTheDocument();
@@ -364,7 +377,7 @@ describe("DashboardPage", () => {
     it("sfogliando i mesi annulla la richiesta del mese superato", async () => {
         await renderPage();
         const signals = new Map<string, AbortSignal>();
-        api.getReportStats.mockImplementation((month: string, signal: AbortSignal) => {
+        api.getInterventionStats.mockImplementation((month: string, signal: AbortSignal) => {
             signals.set(month, signal);
             return new Promise(() => {});
         });
@@ -381,7 +394,7 @@ describe("DashboardPage", () => {
     /** Su errore l'etichetta torna al mese dei numeri a schermo, invece di mentire. */
     it("se il mese scelto non si carica, l'etichetta torna al mese caricato", async () => {
         await renderPage();
-        api.getReportStats.mockRejectedValue(new Error("Database non raggiungibile"));
+        api.getInterventionStats.mockRejectedValue(new Error("Database non raggiungibile"));
 
         await userEvent.click(screen.getByRole("button", { name: /Incassi mese/ }));
         const dialog = screen.getByRole("dialog", { name: "Incassi mese" });
@@ -393,17 +406,16 @@ describe("DashboardPage", () => {
         expect(within(dialog).getByText("settembre 2026")).toBeInTheDocument();
         expect(within(dialog).getByText(/^1\.520,50/)).toBeInTheDocument();
         // Un solo tentativo: tornare al mese caricato non deve far partire un'altra richiesta.
-        expect(api.getReportStats).toHaveBeenCalledTimes(2);
+        expect(api.getInterventionStats).toHaveBeenCalledTimes(2);
     });
 
     /** Senza dati il riquadro dice "—", non "0,00 €": un mese vuoto e un errore non si confondono. */
     it("se i dati non arrivano mostra un trattino, non zero", async () => {
-        api.getReportStats.mockRejectedValue(new Error("Database non raggiungibile"));
         api.getInterventionStats.mockRejectedValue(new Error("Database non raggiungibile"));
         renderWithProviders(<DashboardPage />);
 
         await waitFor(() => {
-            expect(screen.getByRole("button", { name: /Report aperti/ })).toHaveTextContent("—");
+            expect(screen.getByRole("button", { name: /Laboratorio aperti/ })).toHaveTextContent("—");
         });
         expect(screen.getByRole("button", { name: /Interventi completati/ })).toHaveTextContent("—");
 
@@ -415,35 +427,36 @@ describe("DashboardPage", () => {
 
     /** Il dialogo si scarica alla prima apertura: le scorciatoie devono aprirlo lo stesso. */
     it.each([
-        ["r", "Invia report"],
+        ["r", "Nuovo intervento in laboratorio"],
         ["i", "Nuovo intervento"],
     ])("la scorciatoia %s apre il dialogo di creazione", async (key, name) => {
         await renderPage();
 
         await userEvent.keyboard(key);
 
-        expect(await screen.findByRole(key === "r" ? "button" : "dialog", { name })).toBeInTheDocument();
+        expect(await screen.findByRole("dialog", { name })).toBeInTheDocument();
     });
 
-    it("dopo aver creato un report ricarica gli incassi del mese scelto", async () => {
+    it("dopo aver creato un intervento in laboratorio ricarica gli incassi del mese scelto", async () => {
         resolveCustomerId.mockResolvedValue(30);
-        api.createReport.mockResolvedValue({ id: 5 });
+        api.createIntervention.mockResolvedValue({ id: 5 });
         await renderPage();
 
         await userEvent.click(screen.getByRole("button", { name: /Incassi mese/ }));
         await userEvent.click(screen.getByRole("button", { name: "Mese precedente" }));
         await waitFor(() => {
-            expect(api.getReportStats).toHaveBeenLastCalledWith("2026-08", expect.any(AbortSignal));
+            expect(api.getInterventionStats).toHaveBeenLastCalledWith("2026-08", expect.any(AbortSignal));
         });
         await userEvent.keyboard("{Escape}");
 
-        await userEvent.click(screen.getByRole("button", { name: "Nuovo report" }));
-        await userEvent.click(await screen.findByRole("button", { name: "Invia report" }));
+        await userEvent.click(screen.getByRole("button", { name: "Nuovo intervento in laboratorio" }));
+        await userEvent.click(await screen.findByRole("button", { name: "Invia intervento" }));
 
         await waitFor(() => {
-            expect(toastSuccess).toHaveBeenCalledWith("Report #5 creato", expect.any(Object));
+            expect(toastSuccess).toHaveBeenCalledWith("Intervento #5 creato", expect.any(Object));
         });
-        expect(api.getReportStats).toHaveBeenLastCalledWith("2026-08", expect.any(AbortSignal));
-        expect(api.getReportStats).toHaveBeenCalledTimes(3);
+        expect(api.createIntervention).toHaveBeenCalledWith(expect.objectContaining({ type: "lab", customerId: 30 }));
+        expect(api.getInterventionStats).toHaveBeenLastCalledWith("2026-08", expect.any(AbortSignal));
+        expect(api.getInterventionStats).toHaveBeenCalledTimes(3);
     });
 });

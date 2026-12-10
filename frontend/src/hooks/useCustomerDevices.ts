@@ -6,7 +6,7 @@ import { useTableRowsPerPage } from "@/hooks/useTableRowsPerPage";
 
 /**
  * I dispositivi di un cliente per la quarta tab della sua scheda, con l'impaginazione del server
- * come report, interventi e contratti accanto (vedi `useCustomerContracts`). Per nome.
+ * come interventi e contratti accanto (vedi `useCustomerContracts`). Per nome.
  */
 export const useCustomerDevices = (customerId: number) => {
     const [pageSize, setPageSize] = useTableRowsPerPage("customer-devices");

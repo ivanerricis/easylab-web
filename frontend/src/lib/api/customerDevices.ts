@@ -29,7 +29,7 @@ const customerDevicesApi = createEntityApi<
     extraListParams: ({ customerId, type }) => ({ customerId, type }),
 });
 
-/** Senza parametri l'elenco completo, con i parametri la pagina. Sono i dispositivi dei clienti, non il catalogo dei report. */
+/** Senza parametri l'elenco completo, con i parametri la pagina. Sono i dispositivi dei clienti, non il catalogo degli interventi. */
 export const listCustomerDevices = customerDevicesApi.list;
 export const createCustomerDevice = customerDevicesApi.create;
 export const updateCustomerDevice = customerDevicesApi.update;

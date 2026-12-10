@@ -1,468 +1,475 @@
 {
-  "version": "7",
-  "dialect": "postgresql",
-  "entries": [
-    {
-      "idx": 0,
-      "version": "7",
-      "when": 1776104621091,
-      "tag": "0000_mushy_morph",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1776112000000,
-      "tag": "0001_soft_puma",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1776115000000,
-      "tag": "0002_hardy_changeling",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1776200000000,
-      "tag": "0003_witty_talos",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1776201000000,
-      "tag": "0004_single_technician_per_report",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1776250000000,
-      "tag": "0005_customer_second_phone",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "7",
-      "when": 1776336000000,
-      "tag": "0006_drop_customer_vat_number",
-      "breakpoints": true
-    },
-    {
-      "idx": 7,
-      "version": "7",
-      "when": 1776339600000,
-      "tag": "0007_add_report_payment_method",
-      "breakpoints": true
-    },
-    {
-      "idx": 8,
-      "version": "7",
-      "when": 1776339700000,
-      "tag": "0008_drop_report_to_invoice",
-      "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "7",
-      "when": 1776340000000,
-      "tag": "0009_add_report_alerted",
-      "breakpoints": true
-    },
-    {
-      "idx": 10,
-      "version": "7",
-      "when": 1776341000000,
-      "tag": "0010_add_search_and_fk_indexes",
-      "breakpoints": true
-    },
-    {
-      "idx": 11,
-      "version": "7",
-      "when": 1776350000000,
-      "tag": "0011_add_intervention",
-      "breakpoints": true
-    },
-    {
-      "idx": 12,
-      "version": "7",
-      "when": 1776351000000,
-      "tag": "0012_intervention_collaborator",
-      "breakpoints": true
-    },
-    {
-      "idx": 13,
-      "version": "7",
-      "when": 1776360000000,
-      "tag": "0013_add_users_and_sessions",
-      "breakpoints": true
-    },
-    {
-      "idx": 14,
-      "version": "7",
-      "when": 1776361000000,
-      "tag": "0014_user_must_change_password",
-      "breakpoints": true
-    },
-    {
-      "idx": 15,
-      "version": "7",
-      "when": 1776362000000,
-      "tag": "0015_user_active_flag",
-      "breakpoints": true
-    },
-    {
-      "idx": 16,
-      "version": "7",
-      "when": 1776363000000,
-      "tag": "0016_add_created_at_indexes",
-      "breakpoints": true
-    },
-    {
-      "idx": 17,
-      "version": "7",
-      "when": 1776364000000,
-      "tag": "0017_add_notification",
-      "breakpoints": true
-    },
-    {
-      "idx": 18,
-      "version": "7",
-      "when": 1776365000000,
-      "tag": "0018_add_intervention_problem",
-      "breakpoints": true
-    },
-    {
-      "idx": 19,
-      "version": "7",
-      "when": 1776366000000,
-      "tag": "0019_add_customer_city",
-      "breakpoints": true
-    },
-    {
-      "idx": 20,
-      "version": "7",
-      "when": 1776367000000,
-      "tag": "0020_hash_session_tokens",
-      "breakpoints": true
-    },
-    {
-      "idx": 21,
-      "version": "7",
-      "when": 1776368000000,
-      "tag": "0021_add_intervention_date_index",
-      "breakpoints": true
-    },
-    {
-      "idx": 22,
-      "version": "7",
-      "when": 1776369000000,
-      "tag": "0022_intervention_description_optional",
-      "breakpoints": true
-    },
-    {
-      "idx": 23,
-      "version": "7",
-      "when": 1776370000000,
-      "tag": "0023_add_user_totp",
-      "breakpoints": true
-    },
-    {
-      "idx": 24,
-      "version": "7",
-      "when": 1776370001000,
-      "tag": "0024_add_intervention_note",
-      "breakpoints": true
-    },
-    {
-      "idx": 25,
-      "version": "7",
-      "when": 1776370002000,
-      "tag": "0025_add_intervention_price",
-      "breakpoints": true
-    },
-    {
-      "idx": 26,
-      "version": "7",
-      "when": 1776370003000,
-      "tag": "0026_add_report_technician_technician_index",
-      "breakpoints": true
-    },
-    {
-      "idx": 27,
-      "version": "7",
-      "when": 1776370004000,
-      "tag": "0027_add_session_last_seen",
-      "breakpoints": true
-    },
-    {
-      "idx": 28,
-      "version": "7",
-      "when": 1776370005000,
-      "tag": "0028_add_session_user_agent",
-      "breakpoints": true
-    },
-    {
-      "idx": 29,
-      "version": "7",
-      "when": 1776370006000,
-      "tag": "0029_add_intervention_paid",
-      "breakpoints": true
-    },
-    {
-      "idx": 30,
-      "version": "7",
-      "when": 1776370007000,
-      "tag": "0030_add_intervention_to_invoice",
-      "breakpoints": true
-    },
-    {
-      "idx": 31,
-      "version": "7",
-      "when": 1776370008000,
-      "tag": "0031_device_issue_case_insensitive_unique",
-      "breakpoints": true
-    },
-    {
-      "idx": 32,
-      "version": "7",
-      "when": 1776370009000,
-      "tag": "0032_report_technician_cascade",
-      "breakpoints": true
-    },
-    {
-      "idx": 33,
-      "version": "7",
-      "when": 1776370010000,
-      "tag": "0033_report_technician_timestamps",
-      "breakpoints": true
-    },
-    {
-      "idx": 34,
-      "version": "7",
-      "when": 1776370011000,
-      "tag": "0034_customer_search_unaccent",
-      "breakpoints": true
-    },
-    {
-      "idx": 35,
-      "version": "7",
-      "when": 1776370012000,
-      "tag": "0035_report_domain_checks",
-      "breakpoints": true
-    },
-    {
-      "idx": 36,
-      "version": "7",
-      "when": 1776370013000,
-      "tag": "0036_add_user_known_devices",
-      "breakpoints": true
-    },
-    {
-      "idx": 37,
-      "version": "7",
-      "when": 1776370014000,
-      "tag": "0037_intervention_date_not_null",
-      "breakpoints": true
-    },
-    {
-      "idx": 38,
-      "version": "7",
-      "when": 1776370015000,
-      "tag": "0038_customer_phone_not_null",
-      "breakpoints": true
-    },
-    {
-      "idx": 39,
-      "version": "7",
-      "when": 1776370016000,
-      "tag": "0039_user_device_names",
-      "breakpoints": true
-    },
-    {
-      "idx": 40,
-      "version": "7",
-      "when": 1776370017000,
-      "tag": "0040_intervention_enum_english",
-      "breakpoints": true
-    },
-    {
-      "idx": 41,
-      "version": "7",
-      "when": 1776456417000,
-      "tag": "0041_add_report_picked_up",
-      "breakpoints": true
-    },
-    {
-      "idx": 42,
-      "version": "7",
-      "when": 1776456417500,
-      "tag": "0042_qualify_immutable_unaccent",
-      "breakpoints": true
-    },
-    {
-      "idx": 43,
-      "version": "7",
-      "when": 1776456418000,
-      "tag": "0043_add_contracts",
-      "breakpoints": true
-    },
-    {
-      "idx": 44,
-      "version": "7",
-      "when": 1776456419000,
-      "tag": "0044_contract_term_months_provider_logo",
-      "breakpoints": true
-    },
-    {
-      "idx": 45,
-      "version": "7",
-      "when": 1776456420000,
-      "tag": "0045_contract_billing_months",
-      "breakpoints": true
-    },
-    {
-      "idx": 46,
-      "version": "7",
-      "when": 1776456421000,
-      "tag": "0046_signed_contract",
-      "breakpoints": true
-    },
-    {
-      "idx": 47,
-      "version": "7",
-      "when": 1776456422000,
-      "tag": "0047_assistance_packages",
-      "breakpoints": true
-    },
-    {
-      "idx": 48,
-      "version": "7",
-      "when": 1776542822000,
-      "tag": "0048_report_to_invoice",
-      "breakpoints": true
-    },
-    {
-      "idx": 49,
-      "version": "7",
-      "when": 1776629222000,
-      "tag": "0049_customer_devices",
-      "breakpoints": true
-    },
-    {
-      "idx": 50,
-      "version": "7",
-      "when": 1776715622000,
-      "tag": "0050_intervention_invoiced",
-      "breakpoints": true
-    },
-    {
-      "idx": 51,
-      "version": "7",
-      "when": 1776802022000,
-      "tag": "0051_purchases",
-      "breakpoints": true
-    },
-    {
-      "idx": 52,
-      "version": "7",
-      "when": 1776888422000,
-      "tag": "0052_report_intervention_partial_indexes",
-      "breakpoints": true
-    },
-    {
-      "idx": 53,
-      "version": "7",
-      "when": 1776974822000,
-      "tag": "0053_intervention_payment_method",
-      "breakpoints": true
-    },
-    {
-      "idx": 54,
-      "version": "7",
-      "when": 1777061222000,
-      "tag": "0054_intervention_settlement",
-      "breakpoints": true
-    },
-    {
-      "idx": 55,
-      "version": "7",
-      "when": 1777147622000,
-      "tag": "0055_intervention_shared_invoice",
-      "breakpoints": true
-    },
-    {
-      "idx": 56,
-      "version": "7",
-      "when": 1777234022000,
-      "tag": "0056_customer_kind",
-      "breakpoints": true
-    },
-    {
-      "idx": 57,
-      "version": "7",
-      "when": 1777234023000,
-      "tag": "0057_firewall_package",
-      "breakpoints": true
-    },
-    {
-      "idx": 58,
-      "version": "7",
-      "when": 1777234024000,
-      "tag": "0058_customer_contact_optional",
-      "breakpoints": true
-    },
-    {
-      "idx": 59,
-      "version": "7",
-      "when": 1777234025000,
-      "tag": "0059_rental_billing_alert",
-      "breakpoints": true
-    },
-    {
-      "idx": 60,
-      "version": "7",
-      "when": 1777234026000,
-      "tag": "0060_user_collaborator_preferences",
-      "breakpoints": true
-    },
-    {
-      "idx": 61,
-      "version": "7",
-      "when": 1777234027000,
-      "tag": "0061_user_collaborator_not_unique",
-      "breakpoints": true
-    },
-    {
-      "idx": 62,
-      "version": "7",
-      "when": 1777320427000,
-      "tag": "0062_cash_movement",
-      "breakpoints": true
-    },
-    {
-      "idx": 63,
-      "version": "7",
-      "when": 1777406827000,
-      "tag": "0063_custom_assistance_package",
-      "breakpoints": true
-    },
-    {
-      "idx": 64,
-      "version": "7",
-      "when": 1777493227000,
-      "tag": "0064_report_settlement",
-      "breakpoints": true
-    },
-    {
-      "idx": 65,
-      "version": "7",
-      "when": 1777579627000,
-      "tag": "0065_contract_invoice_reminder",
-      "breakpoints": true
-    }
-  ]
+    "version": "7",
+    "dialect": "postgresql",
+    "entries": [
+        {
+            "idx": 0,
+            "version": "7",
+            "when": 1776104621091,
+            "tag": "0000_mushy_morph",
+            "breakpoints": true
+        },
+        {
+            "idx": 1,
+            "version": "7",
+            "when": 1776112000000,
+            "tag": "0001_soft_puma",
+            "breakpoints": true
+        },
+        {
+            "idx": 2,
+            "version": "7",
+            "when": 1776115000000,
+            "tag": "0002_hardy_changeling",
+            "breakpoints": true
+        },
+        {
+            "idx": 3,
+            "version": "7",
+            "when": 1776200000000,
+            "tag": "0003_witty_talos",
+            "breakpoints": true
+        },
+        {
+            "idx": 4,
+            "version": "7",
+            "when": 1776201000000,
+            "tag": "0004_single_technician_per_report",
+            "breakpoints": true
+        },
+        {
+            "idx": 5,
+            "version": "7",
+            "when": 1776250000000,
+            "tag": "0005_customer_second_phone",
+            "breakpoints": true
+        },
+        {
+            "idx": 6,
+            "version": "7",
+            "when": 1776336000000,
+            "tag": "0006_drop_customer_vat_number",
+            "breakpoints": true
+        },
+        {
+            "idx": 7,
+            "version": "7",
+            "when": 1776339600000,
+            "tag": "0007_add_report_payment_method",
+            "breakpoints": true
+        },
+        {
+            "idx": 8,
+            "version": "7",
+            "when": 1776339700000,
+            "tag": "0008_drop_report_to_invoice",
+            "breakpoints": true
+        },
+        {
+            "idx": 9,
+            "version": "7",
+            "when": 1776340000000,
+            "tag": "0009_add_report_alerted",
+            "breakpoints": true
+        },
+        {
+            "idx": 10,
+            "version": "7",
+            "when": 1776341000000,
+            "tag": "0010_add_search_and_fk_indexes",
+            "breakpoints": true
+        },
+        {
+            "idx": 11,
+            "version": "7",
+            "when": 1776350000000,
+            "tag": "0011_add_intervention",
+            "breakpoints": true
+        },
+        {
+            "idx": 12,
+            "version": "7",
+            "when": 1776351000000,
+            "tag": "0012_intervention_collaborator",
+            "breakpoints": true
+        },
+        {
+            "idx": 13,
+            "version": "7",
+            "when": 1776360000000,
+            "tag": "0013_add_users_and_sessions",
+            "breakpoints": true
+        },
+        {
+            "idx": 14,
+            "version": "7",
+            "when": 1776361000000,
+            "tag": "0014_user_must_change_password",
+            "breakpoints": true
+        },
+        {
+            "idx": 15,
+            "version": "7",
+            "when": 1776362000000,
+            "tag": "0015_user_active_flag",
+            "breakpoints": true
+        },
+        {
+            "idx": 16,
+            "version": "7",
+            "when": 1776363000000,
+            "tag": "0016_add_created_at_indexes",
+            "breakpoints": true
+        },
+        {
+            "idx": 17,
+            "version": "7",
+            "when": 1776364000000,
+            "tag": "0017_add_notification",
+            "breakpoints": true
+        },
+        {
+            "idx": 18,
+            "version": "7",
+            "when": 1776365000000,
+            "tag": "0018_add_intervention_problem",
+            "breakpoints": true
+        },
+        {
+            "idx": 19,
+            "version": "7",
+            "when": 1776366000000,
+            "tag": "0019_add_customer_city",
+            "breakpoints": true
+        },
+        {
+            "idx": 20,
+            "version": "7",
+            "when": 1776367000000,
+            "tag": "0020_hash_session_tokens",
+            "breakpoints": true
+        },
+        {
+            "idx": 21,
+            "version": "7",
+            "when": 1776368000000,
+            "tag": "0021_add_intervention_date_index",
+            "breakpoints": true
+        },
+        {
+            "idx": 22,
+            "version": "7",
+            "when": 1776369000000,
+            "tag": "0022_intervention_description_optional",
+            "breakpoints": true
+        },
+        {
+            "idx": 23,
+            "version": "7",
+            "when": 1776370000000,
+            "tag": "0023_add_user_totp",
+            "breakpoints": true
+        },
+        {
+            "idx": 24,
+            "version": "7",
+            "when": 1776370001000,
+            "tag": "0024_add_intervention_note",
+            "breakpoints": true
+        },
+        {
+            "idx": 25,
+            "version": "7",
+            "when": 1776370002000,
+            "tag": "0025_add_intervention_price",
+            "breakpoints": true
+        },
+        {
+            "idx": 26,
+            "version": "7",
+            "when": 1776370003000,
+            "tag": "0026_add_report_technician_technician_index",
+            "breakpoints": true
+        },
+        {
+            "idx": 27,
+            "version": "7",
+            "when": 1776370004000,
+            "tag": "0027_add_session_last_seen",
+            "breakpoints": true
+        },
+        {
+            "idx": 28,
+            "version": "7",
+            "when": 1776370005000,
+            "tag": "0028_add_session_user_agent",
+            "breakpoints": true
+        },
+        {
+            "idx": 29,
+            "version": "7",
+            "when": 1776370006000,
+            "tag": "0029_add_intervention_paid",
+            "breakpoints": true
+        },
+        {
+            "idx": 30,
+            "version": "7",
+            "when": 1776370007000,
+            "tag": "0030_add_intervention_to_invoice",
+            "breakpoints": true
+        },
+        {
+            "idx": 31,
+            "version": "7",
+            "when": 1776370008000,
+            "tag": "0031_device_issue_case_insensitive_unique",
+            "breakpoints": true
+        },
+        {
+            "idx": 32,
+            "version": "7",
+            "when": 1776370009000,
+            "tag": "0032_report_technician_cascade",
+            "breakpoints": true
+        },
+        {
+            "idx": 33,
+            "version": "7",
+            "when": 1776370010000,
+            "tag": "0033_report_technician_timestamps",
+            "breakpoints": true
+        },
+        {
+            "idx": 34,
+            "version": "7",
+            "when": 1776370011000,
+            "tag": "0034_customer_search_unaccent",
+            "breakpoints": true
+        },
+        {
+            "idx": 35,
+            "version": "7",
+            "when": 1776370012000,
+            "tag": "0035_report_domain_checks",
+            "breakpoints": true
+        },
+        {
+            "idx": 36,
+            "version": "7",
+            "when": 1776370013000,
+            "tag": "0036_add_user_known_devices",
+            "breakpoints": true
+        },
+        {
+            "idx": 37,
+            "version": "7",
+            "when": 1776370014000,
+            "tag": "0037_intervention_date_not_null",
+            "breakpoints": true
+        },
+        {
+            "idx": 38,
+            "version": "7",
+            "when": 1776370015000,
+            "tag": "0038_customer_phone_not_null",
+            "breakpoints": true
+        },
+        {
+            "idx": 39,
+            "version": "7",
+            "when": 1776370016000,
+            "tag": "0039_user_device_names",
+            "breakpoints": true
+        },
+        {
+            "idx": 40,
+            "version": "7",
+            "when": 1776370017000,
+            "tag": "0040_intervention_enum_english",
+            "breakpoints": true
+        },
+        {
+            "idx": 41,
+            "version": "7",
+            "when": 1776456417000,
+            "tag": "0041_add_report_picked_up",
+            "breakpoints": true
+        },
+        {
+            "idx": 42,
+            "version": "7",
+            "when": 1776456417500,
+            "tag": "0042_qualify_immutable_unaccent",
+            "breakpoints": true
+        },
+        {
+            "idx": 43,
+            "version": "7",
+            "when": 1776456418000,
+            "tag": "0043_add_contracts",
+            "breakpoints": true
+        },
+        {
+            "idx": 44,
+            "version": "7",
+            "when": 1776456419000,
+            "tag": "0044_contract_term_months_provider_logo",
+            "breakpoints": true
+        },
+        {
+            "idx": 45,
+            "version": "7",
+            "when": 1776456420000,
+            "tag": "0045_contract_billing_months",
+            "breakpoints": true
+        },
+        {
+            "idx": 46,
+            "version": "7",
+            "when": 1776456421000,
+            "tag": "0046_signed_contract",
+            "breakpoints": true
+        },
+        {
+            "idx": 47,
+            "version": "7",
+            "when": 1776456422000,
+            "tag": "0047_assistance_packages",
+            "breakpoints": true
+        },
+        {
+            "idx": 48,
+            "version": "7",
+            "when": 1776542822000,
+            "tag": "0048_report_to_invoice",
+            "breakpoints": true
+        },
+        {
+            "idx": 49,
+            "version": "7",
+            "when": 1776629222000,
+            "tag": "0049_customer_devices",
+            "breakpoints": true
+        },
+        {
+            "idx": 50,
+            "version": "7",
+            "when": 1776715622000,
+            "tag": "0050_intervention_invoiced",
+            "breakpoints": true
+        },
+        {
+            "idx": 51,
+            "version": "7",
+            "when": 1776802022000,
+            "tag": "0051_purchases",
+            "breakpoints": true
+        },
+        {
+            "idx": 52,
+            "version": "7",
+            "when": 1776888422000,
+            "tag": "0052_report_intervention_partial_indexes",
+            "breakpoints": true
+        },
+        {
+            "idx": 53,
+            "version": "7",
+            "when": 1776974822000,
+            "tag": "0053_intervention_payment_method",
+            "breakpoints": true
+        },
+        {
+            "idx": 54,
+            "version": "7",
+            "when": 1777061222000,
+            "tag": "0054_intervention_settlement",
+            "breakpoints": true
+        },
+        {
+            "idx": 55,
+            "version": "7",
+            "when": 1777147622000,
+            "tag": "0055_intervention_shared_invoice",
+            "breakpoints": true
+        },
+        {
+            "idx": 56,
+            "version": "7",
+            "when": 1777234022000,
+            "tag": "0056_customer_kind",
+            "breakpoints": true
+        },
+        {
+            "idx": 57,
+            "version": "7",
+            "when": 1777234023000,
+            "tag": "0057_firewall_package",
+            "breakpoints": true
+        },
+        {
+            "idx": 58,
+            "version": "7",
+            "when": 1777234024000,
+            "tag": "0058_customer_contact_optional",
+            "breakpoints": true
+        },
+        {
+            "idx": 59,
+            "version": "7",
+            "when": 1777234025000,
+            "tag": "0059_rental_billing_alert",
+            "breakpoints": true
+        },
+        {
+            "idx": 60,
+            "version": "7",
+            "when": 1777234026000,
+            "tag": "0060_user_collaborator_preferences",
+            "breakpoints": true
+        },
+        {
+            "idx": 61,
+            "version": "7",
+            "when": 1777234027000,
+            "tag": "0061_user_collaborator_not_unique",
+            "breakpoints": true
+        },
+        {
+            "idx": 62,
+            "version": "7",
+            "when": 1777320427000,
+            "tag": "0062_cash_movement",
+            "breakpoints": true
+        },
+        {
+            "idx": 63,
+            "version": "7",
+            "when": 1777406827000,
+            "tag": "0063_custom_assistance_package",
+            "breakpoints": true
+        },
+        {
+            "idx": 64,
+            "version": "7",
+            "when": 1777493227000,
+            "tag": "0064_report_settlement",
+            "breakpoints": true
+        },
+        {
+            "idx": 65,
+            "version": "7",
+            "when": 1777579627000,
+            "tag": "0065_contract_invoice_reminder",
+            "breakpoints": true
+        },
+        {
+            "idx": 66,
+            "version": "7",
+            "when": 1777666027000,
+            "tag": "0066_lab_replaces_report",
+            "breakpoints": true
+        }
+    ]
 }

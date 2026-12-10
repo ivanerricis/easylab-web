@@ -126,7 +126,7 @@ describe("devices router", () => {
         vi.mocked(deleteDeviceById).mockRejectedValue(
             Object.assign(new Error('update or delete on table "device" violates foreign key constraint'), {
                 code: "23503",
-                constraint: "report_device_id_device_id_fk",
+                constraint: "intervention_device_id_device_id_fk",
             })
         );
 

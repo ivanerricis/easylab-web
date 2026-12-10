@@ -62,7 +62,7 @@ export const useInterventionsRows = ({
     const { rows, totalItems, totalPages, isLoading, isInitialLoading, isRefetching, error, reload } =
         usePaginatedRows<InterventionDto>({
             fetchRows: (signal) => listInterventions({ ...params, signal }),
-            // Costruita dagli stessi parametri della richiesta: vedi `useReportsRows`.
+            // Costruita dagli stessi parametri della richiesta: vedi `usePaginatedRows`.
             queryKey: Object.values(params),
             errorMessage: "Impossibile caricare gli interventi",
             initialLoading: false,

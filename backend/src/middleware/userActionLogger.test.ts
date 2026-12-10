@@ -175,7 +175,7 @@ describe("userActionLogger", () => {
         const res = createResponse(200, {});
 
         userActionLogger(
-            createRequest("GET", "/api/reports/42/print", { username: "mario" }),
+            createRequest("GET", "/api/interventions/42/print", { username: "mario" }),
             res,
             vi.fn() as NextFunction
         );
@@ -183,7 +183,7 @@ describe("userActionLogger", () => {
         await flushMicrotasks();
 
         expect(appendUserActionLog).toHaveBeenCalledOnce();
-        expect(vi.mocked(appendUserActionLog).mock.calls[0][0]).toContain("action=download ricevuta report");
+        expect(vi.mocked(appendUserActionLog).mock.calls[0][0]).toContain("action=download ricevuta intervento");
     });
 
     /**
@@ -218,23 +218,8 @@ describe("userActionLogger", () => {
     /**
      * Prima gli export CSV e i resoconti PDF non finivano nel registro: sono GET senza
      * un'etichetta dedicata, e "non registra le GET senza un'etichetta dedicata" qui sopra
-     * vale anche per loro. L'export dei report porta con sé la colonna Password.
+     * vale anche per loro. L'export dei laboratori porta con sé la colonna Password.
      */
-    it("registra l'export CSV dei report con la sua etichetta", async () => {
-        const res = createResponse(200, {});
-
-        userActionLogger(
-            createRequest("GET", "/api/reports/export.csv", { username: "mario" }),
-            res,
-            vi.fn() as NextFunction
-        );
-        res.emit("finish");
-        await flushMicrotasks();
-
-        expect(appendUserActionLog).toHaveBeenCalledOnce();
-        expect(vi.mocked(appendUserActionLog).mock.calls[0][0]).toContain("action=esportazione CSV report");
-    });
-
     it("registra l'export CSV di interventi e clienti con la loro etichetta", async () => {
         const interventionsRes = createResponse(200);
         userActionLogger(
@@ -257,9 +242,7 @@ describe("userActionLogger", () => {
 
     it("registra la stampa dei resoconti PDF di cliente e collaboratore con la loro etichetta", async () => {
         const cases: [string, string][] = [
-            ["/api/customers/7/reports/print", "stampa resoconto report cliente"],
             ["/api/customers/7/interventions/print", "stampa resoconto interventi cliente"],
-            ["/api/collaborators/3/reports/print", "stampa resoconto report collaboratore"],
             ["/api/collaborators/3/interventions/print", "stampa resoconto interventi collaboratore"],
             ["/api/contracts/7/print", "stampa contratto"],
             ["/api/customers/7/contracts/print", "stampa contratti del cliente"],

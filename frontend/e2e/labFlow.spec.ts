@@ -5,8 +5,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { ApiResponse, mockApi, type ApiHandler } from "./support/mockApi";
 
 /**
- * Il percorso di tutti i giorni sui report, nel browser vero contro l'API simulata: creare un
- * report con un cliente nuovo, aprirne uno dalla lista filtrata e tornare indietro ritrovando
+ * Il percorso di tutti i giorni sugli interventi in laboratorio (i vecchi report), nel browser vero
+ * contro l'API simulata: creare un intervento con un cliente nuovo, aprirne uno dalla lista filtrata e tornare indietro ritrovando
  * ricerca, filtro, pagina e posizione di scorrimento, modificarlo ed eliminarlo tornando alla
  * stessa lista. Le parti singole hanno i loro test in jsdom; qui si prova che stanno insieme,
  * con la cronologia, lo scorrimento e l'impaginazione veri.
@@ -21,7 +21,7 @@ const issues = [
     { id: 2, description: "Schermo rotto", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: null },
 ];
 
-type MockReport = {
+type MockLab = {
     id: number;
     customerId: number;
     customer: string;
@@ -32,89 +32,83 @@ type MockReport = {
     note: string | null;
     charger: boolean;
     dataBackup: boolean;
-    /** Come si è chiuso il report: `null` = aperto (0064). */
+    /** Come si è chiuso l'intervento: `null` = aperto. */
     settlement: "paid" | null;
 };
 
 const deviceName = (id: number) => devices.find((device) => device.id === id)?.name ?? "";
 const issueName = (id: number) => issues.find((issue) => issue.id === id)?.description ?? "";
 
-/** La riga della lista (`ReportDto`). */
-const toListRow = (report: MockReport) => ({
-    ...report,
-    collaboratorId: null,
-    issueDescription: null,
-    serviceDescription: null,
-    alerted: false,
-    pickedUp: false,
-    paymentMethod: "non_paid",
+/** La riga della lista (`InterventionDto`). */
+const toListRow = (lab: MockLab) => ({
+    id: lab.id,
+    type: "lab",
+    description: null,
+    problem: null,
+    note: lab.note,
+    status: lab.settlement ? "completed" : "scheduled",
+    settlement: lab.settlement,
+    paymentMethod: lab.settlement ? "cash" : "non_paid",
     invoiceNumber: null,
     invoiceDate: null,
+    interventionDate: "2026-09-01",
+    startTime: null,
+    endTime: null,
+    customerId: lab.customerId,
+    customer: lab.customer,
+    customerPhone: lab.customerPhone,
+    collaboratorId: null,
+    collaborator: null,
+    contractId: null,
     price: 0,
-    device: deviceName(report.deviceId),
-    issue: issueName(report.issueId),
-    collaborator: "",
+    deviceId: lab.deviceId,
+    device: deviceName(lab.deviceId),
+    issueId: lab.issueId,
+    issue: issueName(lab.issueId),
+    password: lab.password,
+    dataBackup: lab.dataBackup,
+    charger: lab.charger,
+    alerted: false,
+    pickedUp: false,
+    technicianId: null,
     technicianName: null,
-    technicianPrice: 0,
+    technicianPrice: null,
     totalPrice: 0,
     createdAt: "2026-09-01T09:00:00.000Z",
     updatedAt: null,
 });
 
-/** La scheda (`ReportDetailDto`). */
-const toDetail = (report: MockReport) => ({
-    id: report.id,
-    note: report.note,
-    password: report.password,
-    issueDescription: null,
-    serviceDescription: null,
-    dataBackup: report.dataBackup,
-    charger: report.charger,
-    alerted: false,
-    pickedUp: false,
-    settlement: report.settlement,
-    invoiceNumber: null,
-    invoiceDate: null,
-    price: 0,
-    paymentMethod: "non_paid",
-    deviceId: report.deviceId,
-    issueId: report.issueId,
-    collaboratorId: null,
-    customerId: report.customerId,
+/** La scheda (`InterventionDetailDto`). */
+const toDetail = (lab: MockLab) => ({
+    ...toListRow(lab),
     created_at: "2026-09-01T09:00:00.000Z",
     updated_at: null,
-    technicianId: null,
-    technicianPrice: 0,
-    technicianName: null,
-    customerName: report.customer,
-    customerPhone: report.customerPhone,
-    deviceName: deviceName(report.deviceId),
-    issueName: issueName(report.issueId),
+    customerName: lab.customer,
     collaboratorName: null,
-    totalPrice: 0,
+    customerDevice: null,
 });
 
 /**
- * Un backend dei report con uno stato: la lista filtra, cerca e pagina come quello vero, e
+ * Un backend degli interventi con uno stato: la lista filtra, cerca e pagina come quello vero, e
  * creazione, modifica ed eliminazione la cambiano davvero. `mockApi` risponde a chiavi esatte,
  * quindi le rotte con l'id si preparano per tutti gli id possibili.
  */
-const reportsBackend = (initial: MockReport[]) => {
-    const reports = [...initial];
+const labBackend = (initial: MockLab[]) => {
+    const labs = [...initial];
     const maxId = 200;
 
-    const byId = (id: number) => reports.find((report) => report.id === id);
+    const byId = (id: number) => labs.find((lab) => lab.id === id);
 
     const handlers: Record<string, ApiHandler> = {
-        "GET /api/reports": ({ url }) => {
+        "GET /api/interventions": ({ url }) => {
             const search = (url.searchParams.get("search") ?? "").toLowerCase();
             const status = url.searchParams.get("status") ?? "all";
             const page = Number(url.searchParams.get("page") ?? 1);
             const pageSize = Number(url.searchParams.get("pageSize") ?? 10);
-            const matching = reports.filter(
-                (report) =>
-                    report.customer.toLowerCase().includes(search) &&
-                    (status === "all" || (report.settlement !== null) === (status === "closed"))
+            const matching = labs.filter(
+                (lab) =>
+                    lab.customer.toLowerCase().includes(search) &&
+                    (status === "all" || (status === "open") === (lab.settlement === null))
             );
 
             return {
@@ -133,10 +127,10 @@ const reportsBackend = (initial: MockReport[]) => {
             createdAt: "2026-09-01T09:00:00.000Z",
             updatedAt: null,
         }),
-        "POST /api/reports": ({ body }) => {
-            const input = body as { customerId: number; deviceId: number; issueId: number } & Partial<MockReport>;
-            const report: MockReport = {
-                id: Math.max(0, ...reports.map((item) => item.id)) + 1,
+        "POST /api/interventions": ({ body }) => {
+            const input = body as { customerId: number; deviceId: number; issueId: number } & Partial<MockLab>;
+            const lab: MockLab = {
+                id: Math.max(0, ...labs.map((item) => item.id)) + 1,
                 customerId: input.customerId,
                 customer: "Giulia Verdi",
                 customerPhone: "333 1234567",
@@ -149,39 +143,39 @@ const reportsBackend = (initial: MockReport[]) => {
                 settlement: null,
             };
             // In testa, come l'ordinamento predefinito (i più recenti prima).
-            reports.unshift(report);
-            return toDetail(report);
+            labs.unshift(lab);
+            return toDetail(lab);
         },
     };
 
     for (let id = 1; id <= maxId; id++) {
-        handlers[`GET /api/reports/${id}`] = () => {
-            const report = byId(id);
-            return report ? toDetail(report) : new ApiResponse(404, { message: "Report non trovato" });
+        handlers[`GET /api/interventions/${id}`] = () => {
+            const lab = byId(id);
+            return lab ? toDetail(lab) : new ApiResponse(404, { message: "Intervento non trovato" });
         };
-        handlers[`PUT /api/reports/${id}`] = ({ body }) => {
-            const report = byId(id);
-            if (!report) {
-                return new ApiResponse(404, { message: "Report non trovato" });
+        handlers[`PUT /api/interventions/${id}`] = ({ body }) => {
+            const lab = byId(id);
+            if (!lab) {
+                return new ApiResponse(404, { message: "Intervento non trovato" });
             }
-            Object.assign(report, body as Partial<MockReport>);
-            return toDetail(report);
+            Object.assign(lab, body as Partial<MockLab>);
+            return toDetail(lab);
         };
-        handlers[`DELETE /api/reports/${id}`] = () => {
-            const index = reports.findIndex((report) => report.id === id);
+        handlers[`DELETE /api/interventions/${id}`] = () => {
+            const index = labs.findIndex((lab) => lab.id === id);
             if (index === -1) {
-                return new ApiResponse(404, { message: "Report non trovato" });
+                return new ApiResponse(404, { message: "Intervento non trovato" });
             }
-            const [removed] = reports.splice(index, 1);
+            const [removed] = labs.splice(index, 1);
             return toDetail(removed);
         };
     }
 
-    return { handlers, reports };
+    return { handlers, labs };
 };
 
-/** 50 report di clienti "Rossi" (aperti e chiusi) e qualche "Bianchi" che la ricerca esclude. */
-const seedReports = (): MockReport[] =>
+/** 50 interventi in laboratorio di clienti "Rossi" (aperti e chiusi) e qualche "Bianchi" che la ricerca esclude. */
+const seedLabs = (): MockLab[] =>
     Array.from({ length: 56 }, (_, index) => {
         const id = index + 1;
         const isRossi = id <= 50;
@@ -197,16 +191,16 @@ const seedReports = (): MockReport[] =>
             note: null,
             charger: false,
             dataBackup: false,
-            // Uno su cinque chiuso: col filtro "Tutti gli stati" devono comparire anche quelli.
+            // Uno su cinque chiuso: col filtro "Tutti" devono comparire anche quelli.
             settlement: id % 5 === 3 ? "paid" : null,
         };
     });
 
 /**
- * La riga di un report nella tabella, riconosciuta dall'ID. Non c'è più il pulsante "Apri": la riga
+ * La riga di un intervento nella tabella, riconosciuta dall'ID. Non c'è più il pulsante "Apri": la riga
  * si apre con il doppio click (qui sul bordo della cella ID, dove non c'è un link).
  */
-const reportRow = (page: Page, id: number) =>
+const labRow = (page: Page, id: number) =>
     page.getByRole("row").filter({ has: page.getByRole("cell", { name: String(id), exact: true }) });
 
 /**
@@ -238,18 +232,20 @@ const listScrollTop = (page: Page, depth: number) =>
 
 /** Le righe per pagina si ricordano per tabella: 20, così la seconda pagina scorre di sicuro. */
 const useTwentyRowsPerPage = (page: Page) =>
-    page.addInitScript(() => localStorage.setItem("easylab-web-table-rows-per-page:reports", "20"));
+    page.addInitScript(() => localStorage.setItem("easylab-web-table-rows-per-page:interventions", "20"));
 
-test("crea un report con un cliente nuovo, scegliendo dispositivo e difetto dai suggerimenti", async ({ page }) => {
-    const backend = reportsBackend(seedReports());
+test("crea un intervento in laboratorio con un cliente nuovo, scegliendo dispositivo e difetto dai suggerimenti", async ({
+    page,
+}) => {
+    const backend = labBackend(seedLabs());
     const api = await mockApi(page, { handlers: backend.handlers });
 
-    await page.goto("/reports");
-    await page.getByRole("button", { name: "Crea nuovo report" }).click();
-    const dialog = page.getByRole("dialog", { name: "Nuovo report" });
+    await page.goto("/interventions?type=lab");
+    await page.getByRole("button", { name: "Crea nuovo intervento" }).click();
+    const dialog = page.getByRole("dialog", { name: "Nuovo intervento" });
     await expect(dialog).toBeVisible();
 
-    // Il cliente non esiste: lo si crea dal "+" accanto al campo, senza uscire dal report.
+    // Il cliente non esiste: lo si crea dal "+" accanto al campo, senza uscire dall'intervento.
     await dialog.getByRole("button", { name: "Crea nuovo cliente" }).click();
     const customerDialog = page.getByRole("dialog", { name: "Nuovo cliente" });
     await customerDialog.getByLabel(/^Nome/).fill("Giulia");
@@ -261,7 +257,7 @@ test("crea un report con un cliente nuovo, scegliendo dispositivo e difetto dai 
     await expect(dialog.getByRole("combobox", { name: /Cliente/ })).toHaveValue("Giulia Verdi - 333 1234567");
 
     // Dispositivo: si scrive per cercare, e si sceglie la voce della lista.
-    const deviceField = dialog.getByRole("combobox", { name: /Tipologia dispositivo/ });
+    const deviceField = dialog.getByRole("combobox", { name: /Dispositivo/ });
     await deviceField.fill("iph");
     await expect(deviceField).toHaveAttribute("aria-expanded", "true");
     await page.getByRole("option", { name: "iPhone 13" }).click();
@@ -283,24 +279,26 @@ test("crea un report con un cliente nuovo, scegliendo dispositivo e difetto dai 
     await dialog.getByRole("button", { name: "Salva" }).click();
 
     await expect(dialog).toBeHidden();
-    await expect(page.getByText("Report #57 creato")).toBeVisible();
-    // La lista si è ricaricata e il report nuovo c'è.
-    await expect(reportRow(page, 57)).toBeVisible();
+    await expect(page.getByText("Intervento #57 creato")).toBeVisible();
+    // La lista si è ricaricata e l'intervento nuovo c'è.
+    await expect(labRow(page, 57)).toBeVisible();
 
     expect(api.calls("POST /api/customers")).toEqual([
         expect.objectContaining({ firstName: "Giulia", lastName: "Verdi", phoneNumber: "333 1234567" }),
     ]);
-    expect(api.calls("POST /api/reports")).toEqual([
-        {
+    expect(api.calls("POST /api/interventions")).toEqual([
+        expect.objectContaining({
+            type: "lab",
             customerId: 900,
             deviceId: 1,
             issueId: 2,
             note: null,
             password: null,
-            issueDescription: null,
             charger: true,
             dataBackup: false,
-        },
+            startTime: null,
+            endTime: null,
+        }),
     ]);
     expect(api.unhandled).toEqual([]);
 });
@@ -308,46 +306,46 @@ test("crea un report con un cliente nuovo, scegliendo dispositivo e difetto dai 
 test("la lista filtrata si ritrova tornando dal dettaglio, e modifica ed eliminazione riportano lì", async ({
     page,
 }) => {
-    const backend = reportsBackend(seedReports());
+    const backend = labBackend(seedLabs());
     const api = await mockApi(page, { handlers: backend.handlers });
     await useTwentyRowsPerPage(page);
 
     // Il filtro arriva dall'indirizzo (come dai collegamenti della dashboard), ricerca e pagina
     // dall'interfaccia.
-    await page.goto("/reports?status=all");
-    await page.getByRole("searchbox", { name: "Cerca report..." }).fill("rossi");
+    await page.goto("/interventions?type=lab&status=all");
+    await page.getByRole("searchbox", { name: "Cerca intervento..." }).fill("rossi");
     await expect(page).toHaveURL(/[?&]q=rossi/);
-    await expect(reportRow(page, 51)).toHaveCount(0);
+    await expect(labRow(page, 51)).toHaveCount(0);
 
     await page.getByRole("button", { name: "Vai alla pagina 2" }).click();
     await expect(page).toHaveURL(/[?&]page=2/);
     // Seconda pagina: dal 21 al 40, chiusi compresi (il 23 lo è).
-    await expect(reportRow(page, 23)).toBeVisible();
-    await expect(reportRow(page, 20)).toHaveCount(0);
+    await expect(labRow(page, 23)).toBeVisible();
+    await expect(labRow(page, 20)).toHaveCount(0);
     const listUrl = page.url();
 
-    // In fondo alla pagina, e si apre l'ultimo report.
+    // In fondo alla pagina, e si apre l'ultimo intervento.
     const scrolled = await scrollListToBottom(page);
     expect(scrolled.top).toBeGreaterThan(0);
     // Il salvataggio della posizione aspetta un frame: si lascia passare prima di uscire.
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    await reportRow(page, 40).dblclick({ position: { x: 5, y: 5 } });
+    await labRow(page, 40).dblclick({ position: { x: 5, y: 5 } });
 
-    await expect(page).toHaveURL(/\/reports\/40$/);
+    await expect(page).toHaveURL(/\/interventions\/40$/);
     await expect(page.getByText("Mario Rossi 40").first()).toBeVisible();
 
     // "Indietro" del browser: stessa ricerca, stesso filtro, stessa pagina, stesso punto.
     await page.goBack();
     await expect(page).toHaveURL(listUrl);
-    await expect(page.getByRole("searchbox", { name: "Cerca report..." })).toHaveValue("rossi");
-    await expect(reportRow(page, 40)).toBeVisible();
+    await expect(page.getByRole("searchbox", { name: "Cerca intervento..." })).toHaveValue("rossi");
+    await expect(labRow(page, 40)).toBeVisible();
     await expect.poll(() => listScrollTop(page, scrolled.depth)).toBe(scrolled.top);
 
     // Modifica dalla scheda.
-    await reportRow(page, 40).dblclick({ position: { x: 5, y: 5 } });
-    await expect(page).toHaveURL(/\/reports\/40$/);
-    await page.getByRole("button", { name: "Modifica report" }).click();
-    const editDialog = page.getByRole("dialog", { name: "Modifica report #40" });
+    await labRow(page, 40).dblclick({ position: { x: 5, y: 5 } });
+    await expect(page).toHaveURL(/\/interventions\/40$/);
+    await page.getByRole("button", { name: "Modifica intervento" }).click();
+    const editDialog = page.getByRole("dialog", { name: "Modifica intervento #40" });
     const passwordField = editDialog.getByLabel("Password sblocco");
     await expect(passwordField).toBeVisible();
     await passwordField.fill("1234");
@@ -356,29 +354,29 @@ test("la lista filtrata si ritrova tornando dal dettaglio, e modifica ed elimina
 
     await expect(editDialog).toBeHidden();
     await expect(page.getByText("Graffio sul retro")).toBeVisible();
-    expect(api.calls("PUT /api/reports/40")).toEqual([
+    expect(api.calls("PUT /api/interventions/40")).toEqual([
         expect.objectContaining({ password: "1234", note: "Graffio sul retro", deviceId: 1, issueId: 1 }),
     ]);
     // Il dialogo ha consumato la sua voce di cronologia: siamo ancora sulla scheda.
-    await expect(page).toHaveURL(/\/reports\/40$/);
+    await expect(page).toHaveURL(/\/interventions\/40$/);
 
     // Eliminazione dalla scheda: conferma scrivendo ELIMINA, poi si torna alla lista di prima.
-    await page.getByRole("button", { name: "Elimina report" }).click();
-    const deleteDialog = page.getByRole("dialog", { name: "Elimina report" });
+    await page.getByRole("button", { name: "Elimina intervento" }).click();
+    const deleteDialog = page.getByRole("dialog", { name: "Elimina intervento" });
     const confirmButton = deleteDialog.getByRole("button", { name: "Elimina", exact: true });
     await expect(confirmButton).toBeDisabled();
     await deleteDialog.getByLabel("Digita ELIMINA per confermare").fill("ELIMINA");
     await confirmButton.click();
 
     await expect(page).toHaveURL(listUrl);
-    await expect(page.getByText("Report eliminato con successo")).toBeVisible();
-    await expect(page.getByRole("searchbox", { name: "Cerca report..." })).toHaveValue("rossi");
-    await expect(reportRow(page, 39)).toBeVisible();
-    await expect(reportRow(page, 40)).toHaveCount(0);
+    await expect(page.getByText("Intervento eliminato con successo")).toBeVisible();
+    await expect(page.getByRole("searchbox", { name: "Cerca intervento..." })).toHaveValue("rossi");
+    await expect(labRow(page, 39)).toBeVisible();
+    await expect(labRow(page, 40)).toHaveCount(0);
     // Il 41 scivola dalla terza pagina alla seconda.
-    await expect(reportRow(page, 41)).toBeVisible();
-    expect(api.calls("DELETE /api/reports/40")).toHaveLength(1);
-    expect(backend.reports.some((report) => report.id === 40)).toBe(false);
+    await expect(labRow(page, 41)).toBeVisible();
+    expect(api.calls("DELETE /api/interventions/40")).toHaveLength(1);
+    expect(backend.labs.some((report) => report.id === 40)).toBe(false);
     expect(api.unhandled).toEqual([]);
 });
 
@@ -388,15 +386,15 @@ test.describe("su telefono", () => {
     test("il dialogo del cliente nuovo sta nello schermo, e Indietro chiude i dialoghi senza cambiare pagina", async ({
         page,
     }) => {
-        const backend = reportsBackend(seedReports());
+        const backend = labBackend(seedLabs());
         const api = await mockApi(page, { handlers: backend.handlers });
 
-        await page.goto("/reports");
-        await page.getByRole("button", { name: "Crea nuovo report" }).click();
-        const reportDialog = page.getByRole("dialog", { name: "Nuovo report" });
-        await expect(reportDialog).toBeVisible();
+        await page.goto("/interventions?type=lab");
+        await page.getByRole("button", { name: "Crea nuovo intervento" }).click();
+        const labDialog = page.getByRole("dialog", { name: "Nuovo intervento" });
+        await expect(labDialog).toBeVisible();
 
-        await reportDialog.getByRole("button", { name: "Crea nuovo cliente" }).click();
+        await labDialog.getByRole("button", { name: "Crea nuovo cliente" }).click();
         const customerDialog = page.getByRole("dialog", { name: "Nuovo cliente" });
         await expect(customerDialog).toBeVisible();
 
@@ -412,14 +410,14 @@ test.describe("su telefono", () => {
         // Indietro chiude il dialogo in primo piano, e solo lui.
         await page.goBack();
         await expect(customerDialog).toBeHidden();
-        await expect(reportDialog).toBeVisible();
-        await expect(page).toHaveURL(/\/reports$/);
+        await expect(labDialog).toBeVisible();
+        await expect(page).toHaveURL(/\/interventions\?type=lab$/);
 
-        // Ancora Indietro: si chiude anche il report, e si resta sulla lista.
+        // Ancora Indietro: si chiude anche l'intervento, e si resta sulla lista.
         await page.goBack();
-        await expect(reportDialog).toBeHidden();
-        await expect(page).toHaveURL(/\/reports$/);
-        await expect(page.getByRole("heading", { name: "Report", exact: true })).toBeVisible();
+        await expect(labDialog).toBeHidden();
+        await expect(page).toHaveURL(/\/interventions\?type=lab$/);
+        await expect(page.getByRole("heading", { name: "Interventi", exact: true })).toBeVisible();
         expect(api.calls("POST /api/customers")).toEqual([]);
         expect(api.unhandled).toEqual([]);
     });

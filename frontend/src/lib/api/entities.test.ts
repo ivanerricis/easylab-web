@@ -13,7 +13,6 @@ import {
     getCustomer,
     getCustomerContractsPrintUrl,
     getCustomerInterventionsPrintUrl,
-    getCustomerReportsPrintUrl,
     listCustomers,
     updateCustomer,
 } from "./customers";
@@ -211,11 +210,11 @@ describe("api clienti e tecnici per id", () => {
     });
 
     it("costruisce gli URL di stampa con l'intervallo di date, se indicato", () => {
-        const reportsUrl = getCustomerReportsPrintUrl(3, { dateFrom: "2026-01-01", dateTo: "2026-01-31" });
+        const rangedUrl = getCustomerInterventionsPrintUrl(3, { dateFrom: "2026-01-01", dateTo: "2026-01-31" });
 
-        expect(reportsUrl).toContain("/customers/3/reports/print");
-        expect(reportsUrl).toContain("dateFrom=2026-01-01");
-        expect(reportsUrl).toContain("dateTo=2026-01-31");
+        expect(rangedUrl).toContain("/customers/3/interventions/print");
+        expect(rangedUrl).toContain("dateFrom=2026-01-01");
+        expect(rangedUrl).toContain("dateTo=2026-01-31");
 
         const interventionsUrl = getCustomerInterventionsPrintUrl(3);
         expect(interventionsUrl).toContain("/customers/3/interventions/print");

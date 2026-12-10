@@ -2,18 +2,18 @@
 import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
-/** `#1471`: il numero di un report scritto nella motivazione di un movimento di cassa. */
-const reportRefPattern = /#(\d+)/g;
+/** `#1471`: il numero di un intervento scritto nella motivazione di un movimento di cassa. */
+const interventionRefPattern = /#(\d+)/g;
 
 /**
- * I numeri dei report citati con `#numero`, senza doppioni e nell'ordine in cui compaiono. Un numero
- * oltre i limiti di un intero sicuro è scartato: il server lo rifiuterebbe come report inesistente,
+ * I numeri degli interventi citati con `#numero`, senza doppioni e nell'ordine in cui compaiono. Un numero
+ * oltre i limiti di un intero sicuro è scartato: il server lo rifiuterebbe come intervento inesistente,
  * ma qui non vale la pena nemmeno chiederglielo.
  */
-export const extractReportRefs = (reason: string): number[] => {
+export const extractInterventionRefs = (reason: string): number[] => {
     const ids: number[] = [];
 
-    for (const match of reason.matchAll(reportRefPattern)) {
+    for (const match of reason.matchAll(interventionRefPattern)) {
         const id = Number(match[1]);
 
         if (Number.isSafeInteger(id) && id > 0 && !ids.includes(id)) {
@@ -25,15 +25,15 @@ export const extractReportRefs = (reason: string): number[] => {
 };
 
 /**
- * La motivazione con ogni `#numero` trasformato in un link al report. Il testo resta testo (React
+ * La motivazione con ogni `#numero` trasformato in un link all'intervento. Il testo resta testo (React
  * lo protegge da solo), solo i numeri diventano `Link`: in tabella e nell'anteprima del dialogo la
- * motivazione si legge uguale e si può cliccare per aprire il report citato.
+ * motivazione si legge uguale e si può cliccare per aprire l'intervento citato.
  */
 export const CashReasonText = ({ reason, linkClassName }: { reason: string; linkClassName?: string }) => {
     const parts: ReactNode[] = [];
     let lastIndex = 0;
 
-    for (const match of reason.matchAll(reportRefPattern)) {
+    for (const match of reason.matchAll(interventionRefPattern)) {
         const start = match.index ?? 0;
 
         if (start > lastIndex) {
@@ -42,9 +42,9 @@ export const CashReasonText = ({ reason, linkClassName }: { reason: string; link
 
         parts.push(
             <Link
-                to={`/reports/${match[1]}`}
+                to={`/interventions/${match[1]}`}
                 className={linkClassName ?? "text-primary underline-offset-4 hover:underline"}
-                title={`Apre il report #${match[1]}`}
+                title={`Apre l'intervento #${match[1]}`}
                 // Dentro una riga o una scheda cliccabile il clic sul link non deve aprire anche quella.
                 onClick={(event) => event.stopPropagation()}
             >
@@ -68,4 +68,4 @@ export const CashReasonText = ({ reason, linkClassName }: { reason: string; link
 };
 
 /** Il testo ha almeno un `#numero`? Serve a mostrare l'anteprima dei link solo quando ce n'è uno. */
-export const hasReportRefs = (reason: string) => extractReportRefs(reason).length > 0;
+export const hasInterventionRefs = (reason: string) => extractInterventionRefs(reason).length > 0;

@@ -1,7 +1,5 @@
 import pdfmake from "pdfmake";
 import {
-    buildCustomerSummaryHeader,
-    buildCustomerSummaryInfoSection,
     dualFieldRow,
     formatEuro,
     labelColumnWidth,
@@ -10,11 +8,9 @@ import {
     sectionBarCell,
     sectionBarRow,
     tableLayout,
-    wrapPdfDocument,
 } from "./pdf/shared";
-import { formatYesNo } from "./reportLabels";
-import { formatInterventionPayment, formatInterventionSettlement, formatIsoDay } from "./interventionLabels";
-import type { ReportPaymentMethod, ReportSettlement } from "../db/schema";
+import { formatIsoDay, formatYesNo } from "./interventionLabels";
+import type { InterventionSettlement, PaymentMethod } from "../db/schema";
 
 /** Altezza A4 in punti, come la usa pdfmake. */
 const PAGE_HEIGHT = 841.89;
@@ -32,7 +28,7 @@ const WORK_ROW_TARGET_HEIGHT = 18;
 const ROW_PADDING_MIN = 2.5;
 const ROW_PADDING_MAX = 8;
 
-const CONTENT_END_ID = "reportContentEnd";
+const CONTENT_END_ID = "receiptContentEnd";
 
 type MeasuredNode = {
     id?: string;
@@ -41,7 +37,7 @@ type MeasuredNode = {
 
 type MeasureCallback = (top: number, pageNumber: number) => void;
 
-export type ReportPrintData = {
+export type LabReceiptData = {
     id: number;
     labName: string;
     labEmail: string;
@@ -58,45 +54,14 @@ export type ReportPrintData = {
     charger: boolean;
     alerted: boolean;
     /** Come è stato pagato: la casella corrispondente si segna nel riquadro PAGAMENTO. */
-    paymentMethod: ReportPaymentMethod;
-    /** La chiusura (0064): NULL se aperto. Le caselle del PAGAMENTO si segnano da qui e da `paymentMethod`. */
-    settlement: ReportSettlement | null;
+    paymentMethod: PaymentMethod;
+    /** La chiusura: NULL se aperto. Le caselle del PAGAMENTO si segnano da qui e da `paymentMethod`. */
+    settlement: InterventionSettlement | null;
     /** Numero e data (`YYYY-MM-DD`) della fattura emessa: ci sono solo su un report fatturato. */
     invoiceNumber: string | null;
     invoiceDate: string | null;
     totalPrice: number;
     createdAtLabel: string;
-};
-
-export type CustomerReportSummaryItem = {
-    id: number;
-    createdAtLabel: string;
-    deviceName: string;
-    issueDescription: string;
-    /** La chiusura (0064): NULL se aperto. */
-    settlement: ReportSettlement | null;
-    alerted: boolean;
-    paymentMethod: ReportPaymentMethod;
-    totalPrice: number;
-    /** Solo nel riepilogo del collaboratore, dove i report sono di clienti diversi. */
-    customerName?: string;
-};
-
-export type CustomerReportsPrintData = {
-    customerId: number;
-    customerName: string;
-    customerPhone: string;
-    customerEmail?: string;
-    subjectLabel?: string;
-    /** Aggiunge la colonna "Cliente": il riepilogo del collaboratore elenca clienti diversi. */
-    showCustomerColumn?: boolean;
-    labName: string;
-    labEmail: string;
-    labAddress: string;
-    labPhone: string;
-    rangeLabel?: string;
-    reportCount: number;
-    reports: CustomerReportSummaryItem[];
 };
 
 const formatOptionalEuro = (value: number) => (Number.isFinite(value) && value > 0 ? formatEuro(value) : "");
@@ -179,14 +144,14 @@ const fullWidthRow = (text: string, style: string, margin: number[], fontSize?: 
     {},
 ];
 
-const buildReportMetaBlock = (report: ReportPrintData) => ({
+const buildReportMetaBlock = (report: LabReceiptData) => ({
     table: {
         widths: [120],
         body: [
             [
                 {
                     stack: [
-                        { text: `Report #${report.id}`, style: "metaTitle", alignment: "right" },
+                        { text: `Intervento #${report.id}`, style: "metaTitle", alignment: "right" },
                         { text: report.createdAtLabel, style: "metaDate", alignment: "right" },
                     ],
                 },
@@ -206,7 +171,7 @@ const buildReportMetaBlock = (report: ReportPrintData) => ({
     margin: [0, 0, 0, 0],
 });
 
-const buildHeader = (report: ReportPrintData, logoDataUrl: string | null, compact = false) => ({
+const buildHeader = (report: LabReceiptData, logoDataUrl: string | null, compact = false) => ({
     columns: compact
         ? [
               {
@@ -247,95 +212,9 @@ const buildHeader = (report: ReportPrintData, logoDataUrl: string | null, compac
     margin: [0, 0, 0, 5],
 });
 
-type ReportsTableCell = {
-    text?: string;
-    style?: string;
-    colSpan?: number;
-    alignment?: "left" | "center" | "right";
-    italics?: boolean;
-    bold?: boolean;
-    fontSize?: number;
-    margin?: number[];
-    fillColor?: string;
-};
-
-const buildCustomerReportsTable = (reports: CustomerReportSummaryItem[], showCustomerColumn = false) => {
-    const columnCount = showCustomerColumn ? 8 : 7;
-    // Una cella vuota per ogni colonna coperta da un `colSpan`, come vuole pdfmake.
-    const spanFillers = (count: number) => new Array<ReportsTableCell>(count).fill({});
-    const body: ReportsTableCell[][] = [
-        sectionBarRow("RESOCONTO REPORT", columnCount),
-        [
-            { text: "#", style: "summaryHeader" },
-            { text: "Data", style: "summaryHeader" },
-            ...(showCustomerColumn ? [{ text: "Cliente", style: "summaryHeader" }] : []),
-            { text: "Dispositivo", style: "summaryHeader" },
-            { text: "Problema", style: "summaryHeader" },
-            { text: "Stato", style: "summaryHeader" },
-            { text: "Pagamento", style: "summaryHeader" },
-            { text: "Totale", style: "summaryHeader" },
-        ],
-    ];
-
-    if (reports.length === 0) {
-        body.push([
-            {
-                text: "Nessun report disponibile",
-                colSpan: columnCount,
-                alignment: "center",
-                italics: true,
-                margin: [0, 8, 0, 8],
-            },
-            ...spanFillers(columnCount - 1),
-        ]);
-    } else {
-        for (const report of reports) {
-            body.push([
-                { text: String(report.id), alignment: "center", bold: true },
-                { text: report.createdAtLabel, alignment: "center" },
-                ...(showCustomerColumn ? [{ text: report.customerName ?? "-" }] : []),
-                { text: report.deviceName, bold: true },
-                { text: report.issueDescription, fontSize: 8.5 },
-                { text: formatInterventionSettlement(report.settlement), alignment: "center" },
-                {
-                    text: formatInterventionPayment(report.settlement, report.paymentMethod) || "-",
-                    alignment: "center",
-                },
-                { text: formatEuro(report.totalPrice), alignment: "right", bold: true },
-            ]);
-        }
-
-        const totalAmount = reports.reduce((sum, report) => sum + report.totalPrice, 0);
-        body.push([
-            {
-                text: "Totale complessivo",
-                colSpan: columnCount - 1,
-                alignment: "right",
-                bold: true,
-                fillColor: "#F4F8FD",
-            },
-            ...spanFillers(columnCount - 2),
-            { text: formatEuro(totalAmount), alignment: "right", bold: true, fillColor: "#F4F8FD" },
-        ]);
-    }
-
-    return {
-        table: {
-            // Barra di sezione + intestazione colonne: entrambe si ripetono a ogni pagina.
-            headerRows: 2,
-            // "#" tiene un id a cinque cifre su una riga. Con la colonna "Cliente" le colonne
-            // fisse cedono spazio: il problema resta l'unica elastica, e se le fisse lasciano meno
-            // della sua parola più lunga pdfmake la allarga oltre il margine destro.
-            widths: showCustomerColumn ? [34, 56, 76, 72, "*", 42, 54, 56] : [34, 56, 92, "*", 56, 68, 68],
-            body,
-        },
-        layout: tableLayout,
-    };
-};
-
 const sectionMargin = (compact: boolean) => (compact ? [0, 0, 0, 4] : [0, 0, 0, 5]);
 
-const buildCustomerSection = (report: ReportPrintData, rowPadding: number, valueFontSize: number, compact = false) => ({
+const buildCustomerSection = (report: LabReceiptData, rowPadding: number, valueFontSize: number, compact = false) => ({
     table: {
         widths: [labelColumnWidth, "*", labelColumnWidth, "*"],
         body: [
@@ -347,7 +226,7 @@ const buildCustomerSection = (report: ReportPrintData, rowPadding: number, value
     margin: sectionMargin(compact),
 });
 
-const buildDeviceSection = (report: ReportPrintData, rowPadding: number, valueFontSize: number, compact = false) => ({
+const buildDeviceSection = (report: LabReceiptData, rowPadding: number, valueFontSize: number, compact = false) => ({
     table: {
         widths: [labelColumnWidth, "*", labelColumnWidth, "*"],
         body: [
@@ -366,7 +245,7 @@ const buildDeviceSection = (report: ReportPrintData, rowPadding: number, valueFo
     margin: sectionMargin(compact),
 });
 
-const buildDetailsSection = (report: ReportPrintData, rowPadding: number, valueFontSize: number, compact = false) => ({
+const buildDetailsSection = (report: LabReceiptData, rowPadding: number, valueFontSize: number, compact = false) => ({
     table: {
         widths: [labelColumnWidth, "*", labelColumnWidth, "*"],
         body: [
@@ -388,7 +267,7 @@ const buildRetentionNoticeSection = () => ({
     margin: [0, 0, 0, 4],
 });
 
-const buildWorkSection = (report: ReportPrintData, rowHeight: number, rowPadding: number, valueFontSize: number) => {
+const buildWorkSection = (report: LabReceiptData, rowHeight: number, rowPadding: number, valueFontSize: number) => {
     const serviceDescription = report.serviceDescription?.trim();
 
     // Se l'intervento ha gia' una descrizione scritta in digitale, va stampata: le righe
@@ -438,7 +317,7 @@ const paymentIconCell = (iconSvg: string, label: string, marked = false) => ({
     ...(marked ? { fillColor: primaryColor } : {}),
 });
 
-const buildAmountCell = (report: ReportPrintData) => ({
+const buildAmountCell = (report: LabReceiptData) => ({
     columns: [
         // Icona ancorata al bordo sinistro, importo centrato nello spazio restante.
         { width: 26, stack: [{ svg: euroIconSvg, width: 26, height: 26 }] },
@@ -474,7 +353,7 @@ const WORK_ALERT_BOX_WIDTH = 70;
 // mano, "avvisato" arriva dal report e si segna con una spunta. Sono una tabella sola a due
 // colonne, non due riquadri affiancati, cosi' barra di sezione e riga sotto condividono altezza
 // e bordi — come fa gia' "PAGAMENTO" con le sue tre caselle.
-const buildWorkAndAlertBox = (report: ReportPrintData, rowPadding: number) => ({
+const buildWorkAndAlertBox = (report: LabReceiptData, rowPadding: number) => ({
     table: {
         widths: [WORK_ALERT_BOX_WIDTH, WORK_ALERT_BOX_WIDTH],
         heights: (row: number) => (row === 0 ? "auto" : 42),
@@ -491,7 +370,7 @@ const buildWorkAndAlertBox = (report: ReportPrintData, rowPadding: number) => ({
     layout: reportTableLayout(rowPadding),
 });
 
-const buildNotesAndPaymentSection = (report: ReportPrintData, rowPadding: number) => ({
+const buildNotesAndPaymentSection = (report: LabReceiptData, rowPadding: number) => ({
     columns: [
         {
             width: "auto",
@@ -519,7 +398,7 @@ const buildNotesAndPaymentSection = (report: ReportPrintData, rowPadding: number
  * report da fatturare o fatturato (paga con la carta ma vuole la fattura); "Da fatturare" e
  * "Fatturato" seguono la chiusura. Un report ancora aperto non ha niente di segnato.
  */
-const buildPaymentBoxes = (report: ReportPrintData) => {
+const buildPaymentBoxes = (report: LabReceiptData) => {
     const hasPayment =
         report.settlement === "paid" || report.settlement === "to_invoice" || report.settlement === "invoiced";
 
@@ -536,7 +415,7 @@ const buildPaymentBoxes = (report: ReportPrintData) => {
  * del PAGAMENTO come testo e non come riga di una tabella: una riga in più, solo su alcune
  * ricevute, cambierebbe quanto costa un punto di padding (`PADDING_COST_PER_POINT`).
  */
-const buildInvoiceLine = (report: ReportPrintData) =>
+const buildInvoiceLine = (report: LabReceiptData) =>
     report.settlement === "invoiced" && report.invoiceNumber && report.invoiceDate
         ? [
               {
@@ -560,7 +439,7 @@ type ReceiptLayout = {
 };
 
 const buildReceiptDefinition = (
-    report: ReportPrintData,
+    report: LabReceiptData,
     logoDataUrl: string | null,
     { workRowHeight, rowPadding, valueFontSize }: ReceiptLayout,
     onMeasure?: MeasureCallback
@@ -623,7 +502,7 @@ const buildReceiptDefinition = (
  * Esportata per il test che tiene d'occhio `PADDING_COST_PER_POINT`.
  */
 export const measureReceiptContentBottom = async (
-    report: ReportPrintData,
+    report: LabReceiptData,
     logoDataUrl: string | null,
     layout: ReceiptLayout
 ): Promise<number | null> => {
@@ -685,7 +564,7 @@ const fillPage = (layout: ReceiptLayout, contentBottom: number): ReceiptLayout =
  * Altrimenti si prova, in quest'ordine, ad abbassare le righe a mano e poi a ridurre il testo, un
  * gradino alla volta: prima la ricevuta usciva su due pagine.
  */
-const planReceiptLayout = async (report: ReportPrintData, logoDataUrl: string | null): Promise<ReceiptLayout> => {
+const planReceiptLayout = async (report: LabReceiptData, logoDataUrl: string | null): Promise<ReceiptLayout> => {
     const attempts: ReceiptLayout[] = [
         { workRowHeight: WORK_ROW_TARGET_HEIGHT, rowPadding: ROW_PADDING_MIN, valueFontSize: VALUE_FONT_SIZES[0] },
         ...VALUE_FONT_SIZES.map((valueFontSize) => ({
@@ -707,28 +586,14 @@ const planReceiptLayout = async (report: ReportPrintData, logoDataUrl: string | 
     return attempts[attempts.length - 1];
 };
 
-const createSectionedReportPdfBuffer = async (report: ReportPrintData, logoDataUrl: string | null) => {
+const createSectionedReceiptPdfBuffer = async (report: LabReceiptData, logoDataUrl: string | null) => {
     const layout = await planReceiptLayout(report, logoDataUrl);
 
     return await pdfmake.createPdf(buildReceiptDefinition(report, logoDataUrl, layout)).getBuffer();
 };
 
-export const createReportPdfBuffer = async (report: ReportPrintData) => {
+export const createLabReceiptPdfBuffer = async (report: LabReceiptData) => {
     const logoDataUrl = await loadLogoDataUrl();
 
-    return await createSectionedReportPdfBuffer(report, logoDataUrl);
-};
-
-export const createCustomerReportsPdfBuffer = async (customer: CustomerReportsPrintData) => {
-    const logoDataUrl = await loadLogoDataUrl();
-
-    const documentDefinition = wrapPdfDocument([
-        buildCustomerSummaryHeader(customer, logoDataUrl, `${customer.reportCount} report`),
-        buildCustomerSummaryInfoSection(customer),
-        buildCustomerReportsTable(customer.reports, customer.showCustomerColumn),
-    ]);
-
-    const pdfDocument = pdfmake.createPdf(documentDefinition);
-
-    return await pdfDocument.getBuffer();
+    return await createSectionedReceiptPdfBuffer(report, logoDataUrl);
 };

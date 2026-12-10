@@ -1,6 +1,6 @@
 # Guida all'uso
 
-Questa guida è per chi usa l'applicazione in laboratorio ogni giorno: come registrare un report di riparazione, programmare un intervento, ritrovare un cliente, stampare un modulo. È scritta passo per passo, con le schermate dell'app.
+Questa guida è per chi usa l'applicazione in laboratorio ogni giorno: come registrare un dispositivo in riparazione, programmare un intervento, ritrovare un cliente, stampare un modulo. È scritta passo per passo, con le schermate dell'app.
 
 !!! info "Le schermate usano dati inventati"
     Tutti i nomi, i numeri di telefono e gli importi che vedi nelle immagini sono di fantasia. Nel tuo laboratorio vedrai i tuoi dati.
@@ -18,7 +18,7 @@ Se è la prima volta che entri, leggi nell'ordine:
 | Cosa vuoi fare | Dove si spiega |
 |---|---|
 | Vedere cosa c'è da fare oggi e nei prossimi giorni | [Dashboard e calendario](dashboard.md) |
-| Registrare un dispositivo lasciato in laboratorio | [Report](riparazioni.md) |
+| Registrare un dispositivo lasciato in laboratorio | [Interventi in laboratorio](riparazioni.md) |
 | Programmare o registrare un lavoro (in sede, in laboratorio, da remoto, consegna di materiale) | [Interventi](interventi.md) |
 | Trovare un cliente, vedere la sua storia, stamparla | [Clienti](clienti.md) |
 | Seguire un contratto di assistenza o di noleggio e le sue ore | [Contratti](contratti.md) |

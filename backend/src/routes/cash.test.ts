@@ -8,7 +8,7 @@ vi.mock("../db/queries/cashMovement", () => ({
     listCashMovements: vi.fn(),
     getCashMovementById: vi.fn(),
     getCashSummary: vi.fn(),
-    findMissingReportIds: vi.fn(),
+    findMissingInterventionIds: vi.fn(),
     createManualCashMovement: vi.fn(),
     updateManualCashMovement: vi.fn(),
     deleteManualCashMovement: vi.fn(),
@@ -29,7 +29,7 @@ vi.mock("./summaryPrint", () => ({
 import {
     createManualCashMovement,
     deleteManualCashMovement,
-    findMissingReportIds,
+    findMissingInterventionIds,
     getCashSummary,
     listCashMovements,
     updateManualCashMovement,
@@ -59,7 +59,6 @@ const item = {
     amount: 30.5,
     occurredAt: new Date("2026-03-10T09:00:00Z"),
     reason: "Fondo cassa",
-    reportId: null,
     interventionId: null,
     customer: null,
     description: null,
@@ -120,20 +119,20 @@ describe("cash router", () => {
         });
     });
 
-    it("report-refs elenca i numeri mancanti", async () => {
-        vi.mocked(findMissingReportIds).mockResolvedValue([2]);
+    it("intervention-refs elenca i numeri mancanti", async () => {
+        vi.mocked(findMissingInterventionIds).mockResolvedValue([2]);
 
-        const response = await request(buildApp()).get("/api/cash/report-refs?ids=1,2,3");
+        const response = await request(buildApp()).get("/api/cash/intervention-refs?ids=1,2,3");
 
         expect(response.body).toEqual({ missing: [2] });
-        expect(findMissingReportIds).toHaveBeenCalledWith([1, 2, 3]);
+        expect(findMissingInterventionIds).toHaveBeenCalledWith([1, 2, 3]);
     });
 
-    it("report-refs rifiuta elenchi non numerici o oltre 50 numeri", async () => {
+    it("intervention-refs rifiuta elenchi non numerici o oltre 50 numeri", async () => {
         const tooMany = Array.from({ length: 51 }, (_, index) => index + 1).join(",");
 
-        expect((await request(buildApp()).get("/api/cash/report-refs?ids=1,abc")).status).toBe(400);
-        expect((await request(buildApp()).get(`/api/cash/report-refs?ids=${tooMany}`)).status).toBe(400);
+        expect((await request(buildApp()).get("/api/cash/intervention-refs?ids=1,abc")).status).toBe(400);
+        expect((await request(buildApp()).get(`/api/cash/intervention-refs?ids=${tooMany}`)).status).toBe(400);
     });
 
     it("crea un'aggiunta in centesimi, con la motivazione ripulita, a nome dell'utente", async () => {
@@ -171,9 +170,9 @@ describe("cash router", () => {
         ["con importo negativo", { kind: "deposit", amount: -1, reason: "X" }],
         ["con tre decimali", { kind: "deposit", amount: 1.005, reason: "X" }],
         ["con importo testuale", { kind: "deposit", amount: "5", reason: "X" }],
-        ["con un tipo automatico", { kind: "report", amount: 5, reason: "X" }],
+        ["con un tipo automatico", { kind: "intervention", amount: 5, reason: "X" }],
         ["con una data non valida", { kind: "deposit", amount: 5, reason: "X", occurredAt: "ieri" }],
-        ["con un campo sconosciuto", { kind: "deposit", amount: 5, reason: "X", reportId: 1 }],
+        ["con un campo sconosciuto", { kind: "deposit", amount: 5, reason: "X", interventionId: 1 }],
     ])("rifiuta la creazione %s", async (_label, body) => {
         const response = await request(buildApp()).post("/api/cash").send(body);
 
@@ -191,12 +190,12 @@ describe("cash router", () => {
     });
 
     it("gli errori italiani della query arrivano al client con il loro stato", async () => {
-        vi.mocked(createManualCashMovement).mockRejectedValue(new ApiError("Il report #9 non esiste.", 400));
+        vi.mocked(createManualCashMovement).mockRejectedValue(new ApiError("L'intervento #9 non esiste.", 400));
 
         const response = await request(buildApp()).post("/api/cash").send({ kind: "deposit", amount: 5, reason: "#9" });
 
         expect(response.status).toBe(400);
-        expect(response.body).toEqual({ message: "Il report #9 non esiste." });
+        expect(response.body).toEqual({ message: "L'intervento #9 non esiste." });
     });
 
     it("la modifica tocca solo i campi inviati", async () => {
@@ -215,12 +214,12 @@ describe("cash router", () => {
         expect((await request(buildApp()).put("/api/cash/5").send({ reason: "X" })).status).toBe(404);
 
         vi.mocked(updateManualCashMovement).mockRejectedValue(
-            new ApiError("Questo movimento si modifica dal report", 409)
+            new ApiError("Questo movimento si modifica dall'intervento", 409)
         );
         const conflict = await request(buildApp()).put("/api/cash/5").send({ reason: "X" });
 
         expect(conflict.status).toBe(409);
-        expect(conflict.body.message).toBe("Questo movimento si modifica dal report");
+        expect(conflict.body.message).toBe("Questo movimento si modifica dall'intervento");
     });
 
     it("elimina e risponde 404 se non esiste, 409 se è automatico", async () => {
@@ -249,8 +248,7 @@ describe("cash router", () => {
             openingBalance: 10,
             closingBalance: 90,
             totals: {
-                report: { amount: 60, count: 1 },
-                intervention: { amount: 0, count: 0 },
+                intervention: { amount: 60, count: 1 },
                 deposit: { amount: 40, count: 1 },
                 withdrawal: { amount: 20, count: 1 },
             },
@@ -263,10 +261,10 @@ describe("cash router", () => {
                 {
                     ...item,
                     id: 1,
-                    kind: "report",
+                    kind: "intervention",
                     amount: 60,
                     reason: null,
-                    reportId: 12,
+                    interventionId: 12,
                     customer: "Anna Neri",
                     description: "iPhone - Schermo rotto",
                     balance: 70,
@@ -294,8 +292,8 @@ describe("cash router", () => {
             });
             expect(data.rows).toEqual([
                 expect.objectContaining({
-                    kindLabel: "Report",
-                    text: "#12 Anna Neri – iPhone - Schermo rotto",
+                    kindLabel: "Intervento",
+                    text: "Intervento #12 Anna Neri – iPhone - Schermo rotto",
                     income: 60,
                     expense: null,
                     balance: 70,

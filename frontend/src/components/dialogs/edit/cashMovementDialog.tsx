@@ -8,11 +8,11 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import {
     createCashMovement,
     getApiErrorMessage,
-    getMissingCashReportRefs,
+    getMissingCashInterventionRefs,
     updateCashMovement,
     type ManualCashKind,
 } from "@/lib/api";
-import { CashReasonText, extractReportRefs, hasReportRefs } from "@/lib/cashReason";
+import { CashReasonText, extractInterventionRefs, hasInterventionRefs } from "@/lib/cashReason";
 import { invalidEuroAmountMessage, parseEuroAmount } from "@/lib/euroAmount";
 import { fieldProps, hasFormChanged, reportFieldErrors } from "@/lib/formField";
 import { cn, formatDateISO, formatEuro } from "@/lib/utils";
@@ -86,7 +86,7 @@ const kindOptions: {
 
 /**
  * Registrare o correggere un'aggiunta o un prelievo di cassa. La motivazione è obbligatoria perché
- * finisce nel resoconto stampato; scrivendo `#numero` si collega un report, e un numero che non
+ * finisce nel resoconto stampato; scrivendo `#numero` si collega un intervento, e un numero che non
  * esiste blocca il salvataggio (lo chiede al server mentre si scrive, senza aspettare l'invio).
  * Blocca il salvataggio anche un prelievo oltre i contanti presenti: il server lo controlla di
  * nuovo, qui lo si dice prima.
@@ -104,7 +104,7 @@ const CashMovementDialog = ({
     const [errors, setErrors] = useState<FieldErrors>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState<string | null>(null);
-    // L'esito dell'ultimo controllo dei report citati, legato ai numeri controllati: se la
+    // L'esito dell'ultimo controllo degli interventi citati, legato ai numeri controllati: se la
     // motivazione cambia l'esito vecchio non vale più e il salvataggio aspetta quello nuovo.
     const [refCheck, setRefCheck] = useState<{ key: string; missing: number[] }>({ key: "", missing: [] });
 
@@ -133,10 +133,10 @@ const CashMovementDialog = ({
         }
     };
 
-    // --- Report citati ---
+    // --- Interventi citati ---
     const debouncedReason = useDebouncedValue(values.reason, 400);
-    const checkedKey = extractReportRefs(debouncedReason).join(",");
-    const currentKey = extractReportRefs(values.reason).join(",");
+    const checkedKey = extractInterventionRefs(debouncedReason).join(",");
+    const currentKey = extractInterventionRefs(values.reason).join(",");
 
     useEffect(() => {
         if (!open || checkedKey === "") {
@@ -145,7 +145,7 @@ const CashMovementDialog = ({
 
         const controller = new AbortController();
 
-        getMissingCashReportRefs(checkedKey.split(",").map(Number), controller.signal)
+        getMissingCashInterventionRefs(checkedKey.split(",").map(Number), controller.signal)
             .then((missing) => setRefCheck({ key: checkedKey, missing }))
             .catch(() => {
                 // Se il controllo non riesce non si blocca niente: il server lo ripete al salvataggio.
@@ -163,8 +163,8 @@ const CashMovementDialog = ({
         missingRefs.length === 0
             ? null
             : missingRefs.length === 1
-              ? `Il report #${missingRefs[0]} non esiste.`
-              : `I report ${missingRefs.map((id) => `#${id}`).join(", ")} non esistono.`;
+              ? `L'intervento #${missingRefs[0]} non esiste.`
+              : `Gli interventi ${missingRefs.map((id) => `#${id}`).join(", ")} non esistono.`;
 
     // --- Saldo ---
     const amount = parseEuroAmount(values.amount);
@@ -242,7 +242,7 @@ const CashMovementDialog = ({
                       : "Aggiunta registrata"
             );
         } catch (error) {
-            // Dentro il dialogo e non in un toast: i rifiuti del server (cassa insufficiente, report
+            // Dentro il dialogo e non in un toast: i rifiuti del server (cassa insufficiente, intervento
             // inesistente) riguardano quello che si sta scrivendo, e il dialogo resta aperto.
             setSubmitError(getApiErrorMessage(error, "Impossibile salvare il movimento"));
         } finally {
@@ -332,7 +332,7 @@ const CashMovementDialog = ({
                         label="Motivazione"
                         required
                         error={errors.reason}
-                        description="Obbligatoria: comparirà nel resoconto stampato. Scrivi #numero (es. #1471) per collegare un report, anche più di uno."
+                        description="Obbligatoria: comparirà nel resoconto stampato. Scrivi #numero (es. #1471) per collegare un intervento, anche più di uno."
                     >
                         <Textarea
                             {...fieldProps("cash-reason", { error: errors.reason, required: true })}
@@ -344,7 +344,7 @@ const CashMovementDialog = ({
                         />
                     </FormField>
 
-                    {hasReportRefs(values.reason) ? (
+                    {hasInterventionRefs(values.reason) ? (
                         <p className="text-sm text-muted-foreground">
                             Anteprima: <CashReasonText reason={values.reason} />
                         </p>

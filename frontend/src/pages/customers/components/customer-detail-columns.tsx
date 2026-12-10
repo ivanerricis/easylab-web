@@ -1,60 +1,19 @@
 import type { EntityColumn } from "@/components/entity-table";
 import HoverDetailCell from "@/components/hover-detail-cell";
 import { formatInterventionCardStatus, formatInterventionState, formatInterventionType } from "@/lib/interventions";
-import { DateTimeValue, MoneyValue, moneyColumnClassName } from "@/components/table-cells";
-import type { InterventionDto, ReportDto } from "@/types/dtos";
-import { formatReportStatus, reportStateOf } from "@/lib/reports";
+import { DateTimeValue } from "@/components/table-cells";
+import type { InterventionDto } from "@/types/dtos";
 import InterventionSchedule from "@/components/intervention-schedule";
 
 /**
- * Colonne delle due tabelle della scheda cliente.
+ * Colonne della tabella degli interventi nella scheda cliente.
  *
  * Stesse colonne della scheda collaboratore, meno quelle che qui ripeterebbero il cliente
  * (nome e telefono stanno già nella scheda dati in alto). In un file a parte per lo stesso
  * motivo di `collaborator-detail-columns`: `EntityTable` ricorda le larghezze per chiave di
- * colonna, e l'array non va ricreato a ogni render.
- *
- * Prima la scheda aveva tre sole colonne (numero, dispositivo, stato): per sapere di che
- * guasto si trattasse o quando fosse entrato il dispositivo bisognava aprire ogni report.
+ * colonna, e l'array non va ricreato a ogni render. Gli interventi in laboratorio mostrano anche
+ * dispositivo e difetto.
  */
-export const customerReportColumns: EntityColumn<ReportDto>[] = [
-    {
-        key: "id",
-        header: "ID",
-        render: (row) => row.id,
-    },
-    {
-        key: "device",
-        header: "Dispositivo",
-        cardSlot: "title",
-        render: (row) => row.device,
-    },
-    {
-        key: "issue",
-        header: "Difetto",
-        cardSlot: "wide",
-        render: (row) => <HoverDetailCell text={row.issue} detail={row.issueDescription} />,
-    },
-    {
-        key: "totalPrice",
-        header: "Prezzo totale",
-        className: moneyColumnClassName,
-        render: (row) => <MoneyValue value={row.totalPrice} />,
-    },
-    {
-        key: "settlement",
-        header: "Stato",
-        hiddenByDefault: true,
-        cardSlot: "badge",
-        render: (row) => formatReportStatus(reportStateOf(row)),
-    },
-    {
-        key: "createdAt",
-        header: "Creato il",
-        render: (row) => <DateTimeValue value={row.createdAt} />,
-    },
-];
-
 export const customerInterventionColumns: EntityColumn<InterventionDto>[] = [
     {
         key: "id",
@@ -64,13 +23,20 @@ export const customerInterventionColumns: EntityColumn<InterventionDto>[] = [
     {
         key: "collaborator",
         header: "Collaboratore",
-        render: (row) => row.collaborator,
+        render: (row) => row.collaborator ?? "-",
     },
     {
         key: "type",
         header: "Tipo",
         cardSlot: "title",
-        render: (row) => <HoverDetailCell text={formatInterventionType(row.type)} detail={row.description} />,
+        render: (row) => (
+            <HoverDetailCell
+                text={formatInterventionType(row.type)}
+                detail={
+                    row.type === "lab" ? [row.device, row.issue].filter(Boolean).join(" · ") || null : row.description
+                }
+            />
+        ),
     },
     {
         key: "schedule",

@@ -1,41 +1,5 @@
 export type PaymentMethod = "non_paid" | "cash" | "card";
 
-export type ReportDto = {
-    id: number;
-    customerId: number;
-    deviceId: number;
-    issueId: number;
-    collaboratorId: number | null;
-    note: string | null;
-    password: string | null;
-    issueDescription: string | null;
-    serviceDescription: string | null;
-    dataBackup: boolean;
-    charger: boolean;
-    alerted: boolean;
-    pickedUp: boolean;
-    paymentMethod: PaymentMethod;
-    price: number;
-    /** Come si è chiuso il report: `null` = aperto. Stesse chiusure degli interventi, senza il contratto. */
-    settlement: ReportSettlement | null;
-    /** Numero e data (YYYY-MM-DD) della fattura emessa: solo con `settlement` = `invoiced`. */
-    invoiceNumber: string | null;
-    invoiceDate: string | null;
-    customer: string;
-    customerPhone: string | null;
-    device: string;
-    issue: string;
-    /** Il collaboratore che ha portato il report: prima il campo si chiamava (a torto)
-     * "technician", nome rimasto da quando il laboratorio non distingueva le due figure. */
-    collaborator: string;
-    /** Il tecnico esterno a cui è affidato il report, se c'è: `null` se non ne ha uno. */
-    technicianName: string | null;
-    technicianPrice: number;
-    totalPrice: number;
-    createdAt: string;
-    updatedAt: string | null;
-};
-
 /** Persona privata o azienda: l'azienda ha un solo referente, nei campi nome/cognome/telefono. */
 export type CustomerKind = "private" | "company";
 
@@ -117,9 +81,6 @@ export type InterventionStatus = "scheduled" | "completed";
  */
 export type InterventionSettlement = "paid" | "to_invoice" | "invoiced" | "not_due" | "contract";
 
-/** Le chiusure di un report: quelle degli interventi, senza il contratto. */
-export type ReportSettlement = Exclude<InterventionSettlement, "contract">;
-
 export type InterventionDto = {
     id: number;
     type: InterventionType;
@@ -137,12 +98,33 @@ export type InterventionDto = {
     startTime: string | null;
     endTime: string | null;
     customerId: number;
-    collaboratorId: number;
+    /** `null` solo su un intervento in laboratorio ancora aperto: il collaboratore serve alla chiusura. */
+    collaboratorId: number | null;
     /** Il contratto di assistenza a cui sono imputate le ore dell'intervento, se c'è. */
     contractId: number | null;
     customer: string;
     customerPhone: string | null;
-    collaborator: string;
+    collaborator: string | null;
+    /** Il prezzo dell'intervento (senza il compenso del tecnico esterno); `null` se non c'è. */
+    price: number | null;
+    /** Il testo libero del problema (nel laboratorio, solo con il difetto «Altro»). */
+    problem: string | null;
+    // I campi del laboratorio (tipo `lab`): `null` / `false` sugli altri tipi.
+    deviceId: number | null;
+    /** Il dispositivo del catalogo (non quello del cliente). */
+    device: string | null;
+    issueId: number | null;
+    issue: string | null;
+    password: string | null;
+    dataBackup: boolean;
+    charger: boolean;
+    alerted: boolean;
+    pickedUp: boolean;
+    technicianId: number | null;
+    technicianName: string | null;
+    technicianPrice: number | null;
+    /** Prezzo più compenso del tecnico esterno: `null` se non c'è né l'uno né l'altro. */
+    totalPrice: number | null;
     createdAt: string;
     updatedAt: string | null;
 };
@@ -284,11 +266,11 @@ export type PurchaseItemDto = {
     updatedAt: string | null;
 };
 
-export type CashMovementKind = "report" | "intervention" | "deposit" | "withdrawal";
+export type CashMovementKind = "intervention" | "deposit" | "withdrawal";
 
 /**
- * Un movimento della cassa dei contanti. Report e interventi pagati in contanti entrano da soli
- * (`reportId` / `interventionId` valorizzati, `reason` vuota); aggiunte e prelievi sono manuali, con
+ * Un movimento della cassa dei contanti. Gli interventi pagati in contanti (laboratorio compreso)
+ * entrano da soli (`interventionId` valorizzato, `reason` vuota); aggiunte e prelievi sono manuali, con
  * una motivazione obbligatoria. `balance` è il saldo dopo questo movimento, calcolato dal server su
  * tutti i movimenti: resta giusto anche quando la lista è filtrata.
  */
@@ -299,7 +281,6 @@ export type CashMovementDto = {
     amount: number;
     occurredAt: string;
     reason: string | null;
-    reportId: number | null;
     interventionId: number | null;
     customer: string | null;
     description: string | null;

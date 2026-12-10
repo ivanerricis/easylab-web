@@ -7,13 +7,15 @@ import { mockApi } from "./support/mockApi";
  * "Compila questo campo" e non invierebbe nemmeno il form: i messaggi dei dialoghi non
  * comparirebbero mai. jsdom segue la specifica ma non è un browser: questo è il controllo vero.
  */
-test("salvando un report vuoto mostra gli errori sotto i campi, senza la validazione nativa", async ({ page }) => {
+test("salvando un intervento in laboratorio vuoto mostra gli errori sotto i campi, senza la validazione nativa", async ({
+    page,
+}) => {
     const api = await mockApi(page);
 
-    await page.goto("/reports");
-    await page.getByRole("button", { name: "Crea nuovo report" }).click();
+    await page.goto("/interventions?type=lab");
+    await page.getByRole("button", { name: "Crea nuovo intervento" }).click();
 
-    const dialog = page.getByRole("dialog", { name: "Nuovo report" });
+    const dialog = page.getByRole("dialog", { name: "Nuovo intervento" });
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "Salva" }).click();
 
@@ -22,6 +24,6 @@ test("salvando un report vuoto mostra gli errori sotto i campi, senza la validaz
     await expect(dialog.getByText("Seleziona un difetto", { exact: true })).toBeVisible();
     // Il focus va sul primo campo sbagliato, e il dialogo resta aperto senza aver salvato.
     await expect(dialog.locator('[aria-invalid="true"]').first()).toBeFocused();
-    expect(api.calls("POST /api/reports")).toEqual([]);
+    expect(api.calls("POST /api/interventions")).toEqual([]);
     expect(api.unhandled).toEqual([]);
 });

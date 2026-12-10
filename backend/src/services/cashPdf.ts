@@ -5,10 +5,10 @@ import { formatEuro, loadLogoDataUrl, sectionBarRow, tableLayout, wrapPdfDocumen
 export type CashPrintRow = {
     occurredAtLabel: string;
     kindLabel: string;
-    /** Report e intervento: "#12 Cliente – descrizione"; aggiunta e prelievo: la motivazione. */
+    /** Intervento: "#12 Cliente – descrizione"; aggiunta e prelievo: la motivazione. */
     text: string;
     createdBy: string;
-    /** Entrata (report, intervento, aggiunta) o uscita (prelievo): una sola delle due, in euro. */
+    /** Entrata (intervento, aggiunta) o uscita (prelievo): una sola delle due, in euro. */
     income: number | null;
     expense: number | null;
     /** Il saldo dopo questo movimento. */
@@ -24,7 +24,6 @@ export type CashPrintData = {
     openingBalance: number;
     closingBalance: number;
     totals: {
-        report: { amount: number; count: number };
         intervention: { amount: number; count: number };
         deposit: { amount: number; count: number };
         withdrawal: { amount: number; count: number };
@@ -90,11 +89,11 @@ const buildHeader = (data: CashPrintData, logoDataUrl: string | null) => ({
 });
 
 /**
- * Il riquadro dei numeri del periodo. Le entrate sono report + interventi + aggiunte (con il
+ * Il riquadro dei numeri del periodo. Le entrate sono interventi + aggiunte (con il
  * dettaglio), le uscite i soli prelievi: saldo iniziale + entrate − uscite = saldo finale.
  */
 const buildSummarySection = ({ openingBalance, closingBalance, totals }: CashPrintData) => {
-    const income = totals.report.amount + totals.intervention.amount + totals.deposit.amount;
+    const income = totals.intervention.amount + totals.deposit.amount;
     const valueCell = (amount: number) => ({ text: formatEuro(amount), style: "value", alignment: "right" as const });
 
     return {
@@ -109,7 +108,6 @@ const buildSummarySection = ({ openingBalance, closingBalance, totals }: CashPri
                             { text: "Entrate", style: "label" },
                             {
                                 text:
-                                    `report ${formatEuro(totals.report.amount)}, ` +
                                     `interventi ${formatEuro(totals.intervention.amount)}, ` +
                                     `aggiunte ${formatEuro(totals.deposit.amount)}`,
                                 style: "label",
@@ -144,7 +142,7 @@ const amountCell = (amount: number | null, bold = false) => ({
 const textCell = (text: string, bold = false) => ({ text, fontSize: 8.5, ...(bold ? { bold: true } : {}) });
 
 const buildMovementsTable = ({ rows, totals, closingBalance }: CashPrintData) => {
-    const income = totals.report.amount + totals.intervention.amount + totals.deposit.amount;
+    const income = totals.intervention.amount + totals.deposit.amount;
     const columnCount = 7;
 
     return {

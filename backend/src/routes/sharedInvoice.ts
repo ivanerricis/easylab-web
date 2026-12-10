@@ -1,17 +1,15 @@
-import { findInvoiceConflict, type InvoiceRowKind } from "../db/queries/invoice";
+import { findInvoiceConflict } from "../db/queries/invoice";
 import { formatDayLabel } from "./formatting";
 
 type SharedInvoiceFailure = { field: "invoiceNumber" | "invoiceDate"; message: string };
 
-const kindLabel: Record<InvoiceRowKind, string> = { report: "report", intervention: "intervento" };
-
 /**
- * Lo stesso numero di fattura su più righe, report e interventi insieme, è la stessa fattura: va
- * bene solo se sono dello stesso cliente e con la stessa data di fattura. Vedi `findInvoiceConflict`.
- * `self` è la riga che si sta scrivendo (`id` null alla creazione), esclusa dal confronto.
+ * Lo stesso numero di fattura su più interventi è la stessa fattura: va bene solo se sono dello
+ * stesso cliente e con la stessa data di fattura. Vedi `findInvoiceConflict`.
+ * `selfId` è l'intervento che si sta scrivendo (null alla creazione), escluso dal confronto.
  */
 export const validateSharedInvoice = async (row: {
-    self: { kind: InvoiceRowKind; id: number | null };
+    selfId: number | null;
     customerId: number;
     settlement: string | null;
     invoiceNumber: string | null;
@@ -22,7 +20,7 @@ export const validateSharedInvoice = async (row: {
     }
 
     const conflict = await findInvoiceConflict({
-        exclude: row.self.id == null ? null : { kind: row.self.kind, id: row.self.id },
+        excludeId: row.selfId,
         customerId: row.customerId,
         invoiceNumber: row.invoiceNumber,
         invoiceDate: row.invoiceDate,
@@ -33,7 +31,7 @@ export const validateSharedInvoice = async (row: {
     }
 
     const year = row.invoiceDate.slice(0, 4);
-    const other = `${kindLabel[conflict.kind]} #${conflict.id}`;
+    const other = `intervento #${conflict.id}`;
 
     if (conflict.customerId !== row.customerId) {
         return {

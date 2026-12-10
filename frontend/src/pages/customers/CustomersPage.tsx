@@ -9,15 +9,7 @@ import { useColumnOrder } from "@/hooks/useColumnOrder";
 import { useHiddenColumns } from "@/hooks/useHiddenColumns";
 import { formatSortOption, parseSortOption, type TableSort } from "@/lib/tableSort";
 import TablePagination from "@/components/table-pagination";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import {
-    createCustomer,
-    deleteCustomer,
-    updateCustomer,
-    getCustomerReportsPrintUrl,
-    getCustomerInterventionsPrintUrl,
-} from "@/lib/api";
+import { createCustomer, deleteCustomer, updateCustomer, getCustomerInterventionsPrintUrl } from "@/lib/api";
 import { useState } from "react";
 import type { CustomerDto } from "@/types/dtos";
 import { toast } from "sonner";
@@ -43,8 +35,6 @@ import { entityPaths } from "@/lib/entityPaths";
 const kindFilters: CustomerKindFilter[] = ["all", "private", "company"];
 const sortOptionValues = customerSortOptions.map((option) => option.value);
 
-type CustomerPrintKind = "reports" | "interventions";
-
 const CustomersPage = () => {
     const navigate = useNavigate();
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
@@ -61,7 +51,6 @@ const CustomersPage = () => {
     // niente booleano separato da tenere allineato.
     const [customerToEdit, setCustomerToEdit] = useState<CustomerDto | null>(null);
     const [printCustomerId, setPrintCustomerId] = useState<number | null>(null);
-    const [printKind, setPrintKind] = useState<CustomerPrintKind>("reports");
     const [pageSize, setStoredPageSize] = useTableRowsPerPage("customers");
     // Sul telefono «Carica altri» al posto delle pagine: vedi `usePhoneLoadMore`.
     const { fetchPage, fetchPageSize } = usePhoneLoadMore(currentPage, pageSize);
@@ -145,7 +134,6 @@ const CustomersPage = () => {
     };
 
     const handlePrintCustomer = (id: number) => {
-        setPrintKind("reports");
         setPrintCustomerId(id);
     };
 
@@ -154,11 +142,7 @@ const CustomersPage = () => {
             return;
         }
 
-        openPrintWindow(
-            printKind === "interventions"
-                ? getCustomerInterventionsPrintUrl(printCustomerId, range)
-                : getCustomerReportsPrintUrl(printCustomerId, range)
-        );
+        openPrintWindow(getCustomerInterventionsPrintUrl(printCustomerId, range));
     };
 
     return (
@@ -207,22 +191,6 @@ const CustomersPage = () => {
                 }}
                 title="Stampa resoconto cliente"
                 onConfirm={handleConfirmPrintCustomer}
-                extraFields={
-                    <div className="grid gap-1">
-                        <Label htmlFor="print-customer-kind" className="text-lg">
-                            Cosa stampare
-                        </Label>
-                        <Select value={printKind} onValueChange={(value) => setPrintKind(value as CustomerPrintKind)}>
-                            <SelectTrigger id="print-customer-kind" className="w-full">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent position="popper">
-                                <SelectItem value="reports">Report</SelectItem>
-                                <SelectItem value="interventions">Interventi</SelectItem>
-                            </SelectContent>
-                        </Select>
-                    </div>
-                }
             />
 
             {deleteAction.pending && (

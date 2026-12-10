@@ -13,8 +13,6 @@ import UnhandledErrorPage from "@/pages/UnhandledErrorPage";
 const LoginPage = lazy(() => import("@/pages/auth/LoginPage"));
 const MainLayout = lazy(() => import("@/pages/MainLayout").then((module) => ({ default: module.MainLayout })));
 const DashboardPage = lazy(() => import("@/pages/dashboard/DashboardPage"));
-const ReportsPage = lazy(() => import("@/pages/reports/ReportsPage"));
-const ReportPage = lazy(() => import("./pages/reports/ReportPage"));
 const InterventionsPage = lazy(() => import("@/pages/interventions/InterventionsPage"));
 const InterventionPage = lazy(() => import("./pages/interventions/InterventionPage"));
 const CustomersPage = lazy(() => import("@/pages/customers/CustomersPage"));
@@ -52,14 +50,22 @@ export function App() {
                                             <Route path="/" element={<MainLayout />}>
                                                 <Route index element={<Navigate to="/dashboard" replace />} />
                                                 <Route path="dashboard" element={<DashboardPage />} />
-                                                <Route path="reports" element={<ReportsPage />} />
-                                                <Route path="reports/:id" element={<ReportPage />} />
+                                                {/* I report sono diventati interventi in laboratorio: i vecchi indirizzi (segnalibri,
+                                                    link) portano all'elenco con il filtro Tipo = Laboratorio. */}
+                                                <Route
+                                                    path="reports"
+                                                    element={<Navigate to="/interventions?type=lab" replace />}
+                                                />
+                                                <Route
+                                                    path="reports/:id"
+                                                    element={<Navigate to="/interventions?type=lab" replace />}
+                                                />
                                                 <Route path="interventions" element={<InterventionsPage />} />
                                                 <Route path="interventions/:id" element={<InterventionPage />} />
                                                 <Route path="clients" element={<CustomersPage />} />
                                                 {/* Una sola route con il tab facoltativo (vedi `CustomerPage`): con una route
                                                     per tab, cambiare tab smontava e rimontava la pagina, che ricaricava
-                                                    cliente, report, interventi, contratti e dispositivi. */}
+                                                    cliente, interventi, contratti e dispositivi. */}
                                                 <Route path="clients/:id/:tab?" element={<CustomerPage />} />
                                                 <Route path="collaborators" element={<CollaboratorsPage />} />
                                                 <Route path="collaborators/:id" element={<CollaboratorPage />} />

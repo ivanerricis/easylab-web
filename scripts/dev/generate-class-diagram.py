@@ -151,49 +151,26 @@ def mid(key):
 
 # ================= Classi =================
 # --- Riparazioni ---
-cls("device", "Device", C0, 40, [
+cls("device", "Device", C1, 40, [
     "+ id: int PK",
     "+ name: text UQ [1]  {case-insensitive}",
     "+ created_at: datetime [1]",
     "+ updated_at: datetime",
 ])
-cls("issue", "Issue", C0, 200, [
+cls("issue", "Issue", C1, 200, [
     "+ id: int PK",
     "+ description: text UQ [1]  {case-insensitive}",
     "+ created_at: datetime [1]",
     "+ updated_at: datetime",
 ])
 enum("paymethod", "PaymentMethod", C0, 340, ["non_paid", "cash", "card"])
-cls("report", "Report", C1, 20, [
-    "+ id: int PK",
-    "+ note: text",
-    "+ password: text",
-    "+ issue_description: text",
-    "+ service_description: text",
-    "+ data_backup: boolean [1]",
-    "+ charger: boolean [1]",
-    "+ alerted: boolean [1]",
-    "+ picked_up: boolean [1]",
-    "+ settlement: ReportSettlement [0..1]",
-    "+ payment_method: PaymentMethod [1]",
-    "+ price: int [1]",
-    "+ invoice_number: string [0..1]  {stesso cliente}",
-    "+ invoice_date: date [0..1]",
-    "+ created_at: datetime [1]",
-    "+ updated_at: datetime",
-    "+ device_id: int FK [1]",
-    "+ issue_id: int FK [1]",
-    "+ collaborator_id: int FK  {obbligatorio se chiuso}",
-    "+ customer_id: int FK [1]",
-], new_rows=(9, 12, 13))
-enum("repsettle", "ReportSettlement", C4, 960, ["{NULL = aperto}", "paid  {payment_method <> non_paid}", "to_invoice", "invoiced  {sse invoice_number e invoice_date}", "not_due  {payment_method = non_paid}"])
-cls("reptech", "ReportTechnician", C2, 40, [
-    "+ report_id: int PK FK [1]",
-    "+ technician_id: int FK [1]",
-    "+ price: int [1]",
-    "+ created_at: datetime [1]",
-    "+ updated_at: datetime",
-])
+# Tabella di appoggio della 0066 (report -> laboratori): resta una versione per il controllo, poi si elimina.
+cls("repmap", "ReportMigrationMap", C0, 40, [
+    "+ report_id: int PK [1]  {numero vecchio del report}",
+    "+ intervention_id: int FK UQ [1]  {→ Intervention}",
+    "+ was_open: boolean [1]",
+    "{temporanea: si elimina in una versione successiva}",
+], color=AUTH)
 cls("technician", "Technician", C3, 40, [
     "+ id: int PK",
     "+ first_name: text [1]",
@@ -230,9 +207,9 @@ cls("intervention", "Intervention", C2, 490, [
     "+ id: int PK",
     "+ type: InterventionType [1]",
     "+ description: text",
-    "+ problem: text",
+    "+ problem: text  {lab: obbligatorio solo con difetto «Altro»}",
     "+ note: text",
-    "+ price: int",
+    "+ price: int  {lab: anche aperto; NULL se non dovuto}",
     "+ payment_method: PaymentMethod [1]",
     "+ settlement: InterventionSettlement [0..1]",
     "+ invoice_number: string [0..1]  {stesso cliente}",
@@ -240,14 +217,23 @@ cls("intervention", "Intervention", C2, 490, [
     "+ status: InterventionStatus [1]",
     "+ intervention_date: date [1]",
     "+ start_time: time",
-    "+ end_time: time",
+    "+ end_time: time  {mai sul lab}",
+    "+ password: text  {solo lab}",
+    "+ data_backup: boolean [1]  {solo lab}",
+    "+ charger: boolean [1]  {solo lab}",
+    "+ alerted: boolean [1]  {solo lab}",
+    "+ picked_up: boolean [1]  {solo lab}",
+    "+ technician_price: int  {solo lab, con technician_id}",
     "+ created_at: datetime [1]",
     "+ updated_at: datetime",
     "+ customer_id: int FK [1]",
-    "+ collaborator_id: int FK [1]",
+    "+ collaborator_id: int FK  {obbligatorio se chiuso}",
     "+ contract_id: int FK",
     "+ customer_device_id: int FK",
-], new_rows=(6, 7, 8, 9, 18, 19))
+    "+ device_id: int FK  {solo lab, con issue_id}",
+    "+ issue_id: int FK  {solo lab, con device_id}",
+    "+ technician_id: int FK  {solo lab; → Technician}",
+], new_rows=(6, 7, 8, 9, 14, 15, 16, 17, 18, 19, 23, 24, 25, 26, 27, 28))
 enum("inttype", "InterventionType", C3, 530, ["material_delivery", "customer_site", "remote", "lab"])
 enum("intstatus", "InterventionStatus", C3, 700, ["scheduled", "completed"])
 enum("intsettle", "InterventionSettlement", C3, 820, ["{NULL = aperto, sse status = scheduled}", "paid  {payment_method <> non_paid}", "to_invoice", "invoiced  {sse invoice_number e invoice_date}", "not_due  {payment_method = non_paid}", "contract  {sse contract_id; non_paid}"])
@@ -410,21 +396,19 @@ cells.append(
     f'<mxGeometry x="{C3}" y="1160" width="420" height="560" as="geometry"/></mxCell>'
 )
 
-# --- Cassa (migration 0062): nel vuoto sotto Technician (sotto la linea Collaborator-User); CASCADE su report e intervention. Il legame con Report non ha una linea
-# (non si può tirare senza incroci): sta nella riga report_id. ---
+# --- Cassa (migration 0062): nel vuoto sotto Technician (sotto la linea Collaborator-User); CASCADE su intervention (laboratori compresi, dalla 0066). ---
 cls("cash", "CashMovement", C3, 270, [
     "+ id: int PK",
     "+ kind: CashMovementKind [1]",
     "+ amount_cents: int [1]  {> 0; il segno lo dà il tipo}",
     "+ occurred_at: datetime [1]",
     "+ reason: text  {solo aggiunta e prelievo, non vuota}",
-    "+ report_id: int FK UQ  {→ Report}",
     "+ intervention_id: int FK UQ  {→ Intervention}",
     "+ created_by_user_id: int FK  {→ User, SET NULL}",
     "+ created_at: datetime [1]",
     "+ updated_at: datetime",
 ], color=NEW, new_rows=tuple(range(10)))
-enum("cashkind", "CashMovementKind", C4, 760, ["report  {report_id; chiuso in contanti}", "intervention  {intervention_id; pagato in contanti}", "deposit  {aggiunta manuale}", "withdrawal  {prelievo manuale}"])
+enum("cashkind", "CashMovementKind", C4, 760, ["intervention  {intervention_id; pagato in contanti}", "deposit  {aggiunta manuale}", "withdrawal  {prelievo manuale}"])
 
 # --- Autenticazione e sistema ---
 cls("user", "User", C4, 40, [
@@ -481,19 +465,16 @@ cls("notification", "Notification", C5, 430, [
 enum("severity", "NotificationSeverity", C5, 730, ["info", "warning"])
 
 # ================= Associazioni (tutte segmenti dritti) =================
-edge("device", "right", "report", "left", 100, "1", "0..*")
-edge("issue", "right", "report", "left", 260, "1", "0..*")
-edge("report", "right", "reptech", "left", 100, "1", "0..1", style=COMPOSITION)
-edge("technician", "left", "reptech", "right", 110, "1", "0..*")
-edge("collaborator", "left", "report", "right", 320, "0..1", "0..*")
-edge("customer", "top", "report", "bottom", mid("customer"), "1", "0..*")
-edge("collaborator", "bottom", "intervention", "top", mid("collaborator"), "1", "0..*")
+# Device e Issue stanno in C1 (dove c'era Report): i due gomiti passano nel corridoio fra C1 e C2.
+edge("device", "right", "intervention", "left", 100, "0..1", "0..*", tgt_at=520, pts=[(775, 100), (775, 520)])
+edge("issue", "right", "intervention", "left", 260, "0..1", "0..*", tgt_at=560, pts=[(755, 260), (755, 560)])
+edge("collaborator", "bottom", "intervention", "top", mid("collaborator"), "0..1", "0..*")
 edge("customer", "right", "intervention", "left", 600, "1", "0..*")
 edge("customer", "bottom", "contract", "top", mid("customer"), "1", "0..*")
 edge("provider", "right", "contract", "left", 900, "1", "0..*")
 edge("customer", "left", "custdev", "right", 600, "1", "0..*")
 edge("custdev", "bottom", "contdev", "top", mid("custdev"), "1", "0..*")
-# Dal lato alto di Customer, nel corridoio fra Report e Customer (y 470), fino a PurchaseItem.
+# Dal lato alto di Customer, nel corridoio fra Customer e il corridoio sopra (y 470), fino a PurchaseItem.
 edge("customer", "top", "purchase", "right", C1 + 30, "0..1", "0..*", tgt_at=470, pts=[(C1 + 30, 470)])
 edge("contract", "left", "contdev", "right", 1044, "1", "0..*", style=COMPOSITION)
 edge("contract", "left", "signed", "right", 1085, "1", "0..1", style=COMPOSITION)

@@ -2,7 +2,7 @@ import pdfmake from "pdfmake";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Qui pdfmake è quello vero, a differenza di `reportPdf.test.ts`. L'algoritmo che fa riempire
+ * Qui pdfmake è quello vero, a differenza di `labReceiptPdf.test.ts`. L'algoritmo che fa riempire
  * alla ricevuta esattamente un foglio (misura, ridistribuzione dello spazio avanzato, riduzione
  * del testo quando non ci sta) lavora sulle posizioni che solo un'impaginazione reale produce:
  * con pdfmake finto l'hook di misura non scatta da solo.
@@ -17,15 +17,15 @@ vi.mock("./pdf/shared", async (importOriginal) => {
 });
 
 import {
-    createReportPdfBuffer,
+    createLabReceiptPdfBuffer,
     measureReceiptContentBottom,
     PADDING_COST_PER_POINT,
-    type ReportPrintData,
-} from "./reportPdf";
+    type LabReceiptData,
+} from "./labReceiptPdf";
 
 type DocumentDefinition = { content: unknown[] };
 
-const buildReport = (overrides: Partial<ReportPrintData> = {}): ReportPrintData => ({
+const buildReport = (overrides: Partial<LabReceiptData> = {}): LabReceiptData => ({
     id: 77,
     labName: "Laboratorio Rossi",
     labEmail: "info@rossi.it",
@@ -81,7 +81,7 @@ afterEach(() => {
 /** La definizione dell'ultima impaginazione, cioè quella del PDF consegnato. */
 const finalDefinition = () => createPdf.mock.calls.at(-1)![0] as DocumentDefinition;
 
-describe("createReportPdfBuffer con l'impaginazione vera", () => {
+describe("createLabReceiptPdfBuffer con l'impaginazione vera", () => {
     it.each([
         ["con i dati essenziali", buildReport()],
         [
@@ -92,7 +92,7 @@ describe("createReportPdfBuffer con l'impaginazione vera", () => {
             }),
         ],
     ])("%s: una sola pagina, riempita fino in fondo", async (_label, report) => {
-        const pdf = await createReportPdfBuffer(report);
+        const pdf = await createLabReceiptPdfBuffer(report);
 
         expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
         expect(countPages(pdf)).toBe(1);
@@ -120,7 +120,7 @@ describe("createReportPdfBuffer con l'impaginazione vera", () => {
             buildReport({ customerName: fullText.slice(0, 120), deviceName: fullText.slice(0, 120) }),
         ],
     ])("%s: una sola pagina, riempita fino in fondo", async (_label, report) => {
-        const pdf = await createReportPdfBuffer(report);
+        const pdf = await createLabReceiptPdfBuffer(report);
 
         expect(countPages(pdf)).toBe(1);
         expect(await pagesWithExtraSpace(finalDefinition(), 6)).toBe(2);
@@ -131,7 +131,7 @@ describe("createReportPdfBuffer con l'impaginazione vera", () => {
      * accetta (i campi hanno un tetto di 255 caratteri), ma il PDF deve uscire lo stesso.
      */
     it("con un contenuto che non entra in un foglio nemmeno ridotto produce comunque il PDF", async () => {
-        const pdf = await createReportPdfBuffer(
+        const pdf = await createLabReceiptPdfBuffer(
             buildReport({ note: "Nota molto lunga che occupa spazio. ".repeat(250) })
         );
 

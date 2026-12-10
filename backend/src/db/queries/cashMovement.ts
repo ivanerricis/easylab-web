@@ -6,8 +6,6 @@ import {
     deviceTable,
     interventionTable,
     IssueTable,
-    reportTable,
-    reportTechnicianTable,
     userTable,
     type CashMovementKind,
 } from "../schema";
@@ -15,7 +13,6 @@ import { ApiError } from "../../services/apiError";
 import { formatInterventionType } from "../../services/interventionLabels";
 import { takeUnpaginated, type UnpaginatedLimit } from "./pagination";
 import { customerName } from "./personName";
-import { issueTextExpr } from "./reportExpressions";
 import { containsText, matchesAllWords, parseIdSearch } from "./search";
 
 export type CashTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -28,15 +25,20 @@ export type ManualCashKind = "deposit" | "withdrawal";
 // ---------------------------------------------------------------------------------------------
 
 /**
- * Solo i contanti contano: un report pagato con la carta, ancora aperto o da fatturare (il
- * pagamento non è ancora avvenuto, come per gli interventi) non entra in cassa.
+ * Solo i contanti contano: un intervento pagato con la carta, ancora aperto o da fatturare (il
+ * pagamento non è ancora avvenuto) non entra in cassa. Vale anche per il laboratorio, dove
+ * l'importo comprende il compenso del tecnico esterno (`technicianPrice`).
  */
-export type ReportCashState = { settlement: string | null; paymentMethod: string };
+export type InterventionCashState = {
+    settlement: string | null;
+    paymentMethod: string;
+    price: number | null;
+    technicianPrice?: number | null;
+};
 
-export type InterventionCashState = { settlement: string | null; paymentMethod: string; price: number | null };
-
-export const isReportInCash = (report: ReportCashState) =>
-    report.settlement === "paid" && report.paymentMethod === "cash";
+/** L'importo in cassa, in euro: prezzo più compenso del tecnico esterno. */
+const cashAmountOf = (intervention: InterventionCashState) =>
+    (intervention.price ?? 0) + (intervention.technicianPrice ?? 0);
 
 /**
  * Pagato in contanti: contanti e fattura possono convivere (`to_invoice`, `invoiced`), ma lì il
@@ -44,55 +46,19 @@ export const isReportInCash = (report: ReportCashState) =>
  * vincolo sul pagato, qui resta per non produrre mai un importo nullo (CHECK dell'importo).
  */
 export const isInterventionInCash = (intervention: InterventionCashState) =>
-    intervention.settlement === "paid" && intervention.paymentMethod === "cash" && (intervention.price ?? 0) > 0;
+    intervention.settlement === "paid" && intervention.paymentMethod === "cash" && cashAmountOf(intervention) > 0;
 
 /**
- * Tiene allineata la cassa a un report appena scritto, nella stessa transazione della scrittura.
+ * Tiene allineata la cassa a un intervento appena scritto, nella stessa transazione della scrittura.
  * `before` è la riga com'era prima (null alla creazione), `after` com'è adesso: la differenza dice
  * cosa fare.
  * - non più idoneo: la riga di cassa si toglie;
  * - idoneo ora e non prima: nasce adesso, con la data di adesso e l'utente che l'ha fatto;
  * - idoneo prima e adesso: cambia solo l'importo, la data resta quella dell'incasso;
- * - idoneo prima e adesso ma senza riga: è un report chiuso prima che esistesse la cassa (nessun
- *   riempimento: il saldo iniziale è un'aggiunta a mano), e ritoccarlo non lo porta in cassa.
- * Va chiamata dopo `setReportTechnician`: l'importo è prezzo più compenso del tecnico esterno.
+ * - idoneo prima e adesso ma senza riga: chiuso prima che esistesse la cassa (nessun riempimento: il
+ *   saldo iniziale è un'aggiunta a mano), e ritoccarlo non lo porta in cassa.
+ * L'importo è il prezzo più il compenso del tecnico esterno del laboratorio.
  */
-export const syncReportCash = async (
-    tx: CashTransaction,
-    before: ReportCashState | null,
-    after: ReportCashState & { id: number; price: number },
-    userId: number | null
-) => {
-    if (!isReportInCash(after)) {
-        await tx.delete(cashMovementTable).where(eq(cashMovementTable.reportId, after.id));
-        return;
-    }
-
-    const [technician] = await tx
-        .select({ price: reportTechnicianTable.price })
-        .from(reportTechnicianTable)
-        .where(eq(reportTechnicianTable.reportId, after.id));
-    const amountCents = (after.price + (technician?.price ?? 0)) * 100;
-
-    if (before == null || !isReportInCash(before)) {
-        await tx
-            .insert(cashMovementTable)
-            .values({ kind: "report", amountCents, reportId: after.id, createdByUserId: userId })
-            .onConflictDoUpdate({
-                target: cashMovementTable.reportId,
-                set: { amountCents, updated_at: sql`now()` },
-            });
-        return;
-    }
-
-    // Solo se l'importo è cambiato: altrimenti ogni ritocco al report rinfrescherebbe `updated_at`.
-    await tx
-        .update(cashMovementTable)
-        .set({ amountCents })
-        .where(and(eq(cashMovementTable.reportId, after.id), ne(cashMovementTable.amountCents, amountCents)));
-};
-
-/** Come `syncReportCash`, per gli interventi: l'importo è il prezzo. */
 export const syncInterventionCash = async (
     tx: CashTransaction,
     before: InterventionCashState | null,
@@ -104,7 +70,7 @@ export const syncInterventionCash = async (
         return;
     }
 
-    const amountCents = (after.price ?? 0) * 100;
+    const amountCents = cashAmountOf(after) * 100;
 
     if (before == null || !isInterventionInCash(before)) {
         await tx
@@ -169,8 +135,10 @@ const ledger = () =>
 
 const customerNameExpr = customerName();
 
-/** Il cliente del movimento è quello del report o dell'intervento a cui rimanda. */
-const customerIdExpr = sql<number | null>`coalesce(${reportTable.customerId}, ${interventionTable.customerId})`;
+/** Il problema del laboratorio: il testo scritto a mano se c'è, altrimenti l'etichetta del difetto dal catalogo. */
+const issueTextExpr = sql<
+    string | null
+>`coalesce(nullif(trim(${interventionTable.problem}), ''), ${IssueTable.description})`;
 
 const selectCashRows = () => {
     const cte = ledger();
@@ -183,7 +151,6 @@ const selectCashRows = () => {
             amountCents: cashMovementTable.amountCents,
             occurredAt: cashMovementTable.occurredAt,
             reason: cashMovementTable.reason,
-            reportId: cashMovementTable.reportId,
             interventionId: cashMovementTable.interventionId,
             customer: customerNameExpr,
             deviceName: deviceTable.name,
@@ -197,26 +164,26 @@ const selectCashRows = () => {
         })
         .from(cashMovementTable)
         .innerJoin(cte, eq(cte.id, cashMovementTable.id))
-        .leftJoin(reportTable, eq(reportTable.id, cashMovementTable.reportId))
         .leftJoin(interventionTable, eq(interventionTable.id, cashMovementTable.interventionId))
-        .leftJoin(customerTable, eq(customerTable.id, customerIdExpr))
-        .leftJoin(deviceTable, eq(deviceTable.id, reportTable.deviceId))
-        .leftJoin(IssueTable, eq(IssueTable.id, reportTable.issueId))
+        .leftJoin(customerTable, eq(customerTable.id, interventionTable.customerId))
+        .leftJoin(deviceTable, eq(deviceTable.id, interventionTable.deviceId))
+        .leftJoin(IssueTable, eq(IssueTable.id, interventionTable.issueId))
         .leftJoin(userTable, eq(userTable.id, cashMovementTable.createdByUserId));
 };
 
 type CashRow = Awaited<ReturnType<typeof selectCashRows>>[number];
 
-/** La riga come la vede il client: importi in euro, descrizione breve di report e intervento. */
+/** La riga come la vede il client: importi in euro, descrizione breve dell'intervento. */
 const toCashItem = (row: CashRow) => {
     let description: string | null = null;
 
-    if (row.kind === "report") {
-        description = [row.deviceName, row.issueText].filter(Boolean).join(" - ") || null;
-    } else if (row.kind === "intervention") {
+    if (row.kind === "intervention") {
+        // Il laboratorio si descrive con dispositivo e problema, come sulla ricevuta.
         description =
-            row.interventionDescription?.trim() ||
-            (row.interventionType ? formatInterventionType(row.interventionType) : null);
+            row.interventionType === "lab"
+                ? [row.deviceName, row.issueText].filter(Boolean).join(" - ") || null
+                : row.interventionDescription?.trim() ||
+                  (row.interventionType ? formatInterventionType(row.interventionType) : null);
     }
 
     return {
@@ -225,7 +192,6 @@ const toCashItem = (row: CashRow) => {
         amount: row.amountCents / 100,
         occurredAt: row.occurredAt,
         reason: row.reason,
-        reportId: row.reportId,
         interventionId: row.interventionId,
         customer: row.customer ?? null,
         description,
@@ -270,11 +236,10 @@ export const listCashMovements = async ({
     const pattern = `%${trimmedSearch ?? ""}%`;
     const idSearch = trimmedSearch ? parseIdSearch(trimmedSearch) : null;
     // Motivazione, cliente (anche "Mario Rossi" a parole sparse) e numeri: quello di riga o del
-    // report/intervento a cui rimanda.
+    // intervento a cui rimanda.
     const searchCondition = trimmedSearch
         ? or(
               idSearch != null ? eq(cashMovementTable.id, idSearch) : undefined,
-              idSearch != null ? eq(cashMovementTable.reportId, idSearch) : undefined,
               idSearch != null ? eq(cashMovementTable.interventionId, idSearch) : undefined,
               containsText(cashMovementTable.reason, pattern),
               containsText(customerTable.firstName, pattern),
@@ -309,9 +274,8 @@ export const listCashMovements = async ({
         db
             .select({ total: sql<number>`count(*)` })
             .from(cashMovementTable)
-            .leftJoin(reportTable, eq(reportTable.id, cashMovementTable.reportId))
             .leftJoin(interventionTable, eq(interventionTable.id, cashMovementTable.interventionId))
-            .leftJoin(customerTable, eq(customerTable.id, customerIdExpr))
+            .leftJoin(customerTable, eq(customerTable.id, interventionTable.customerId))
             .where(whereClause),
     ]);
 
@@ -361,7 +325,6 @@ export const getCashSummary = async ({
     ]);
 
     const totals: CashTotals = {
-        report: { amount: 0, count: 0 },
         intervention: { amount: 0, count: 0 },
         deposit: { amount: 0, count: 0 },
         withdrawal: { amount: 0, count: 0 },
@@ -383,30 +346,33 @@ export const getCashSummary = async ({
 // #numero nelle motivazioni
 // ---------------------------------------------------------------------------------------------
 
-/** I numeri dei report citati come `#123` nel testo, senza ripetizioni. */
-export const extractReportRefs = (text: string): number[] => {
-    // Fino a 10 cifre e non seguite da altre: oltre l'intero a 32 bit non è un report, e un
+/** I numeri degli interventi citati come `#123` nel testo, senza ripetizioni. */
+export const extractInterventionRefs = (text: string): number[] => {
+    // Fino a 10 cifre e non seguite da altre: oltre l'intero a 32 bit non è un intervento, e un
     // "numero" lunghissimo non va letto a pezzi.
     const matches = [...text.matchAll(/#(\d{1,10})(?!\d)/g)].map((match) => Number(match[1]));
 
     return [...new Set(matches)].filter((id) => id > 0);
 };
 
-/** Fra gli `ids` quelli che non sono un report. */
-export const findMissingReportIds = async (ids: number[]) => {
+/** Fra gli `ids` quelli che non sono un intervento. */
+export const findMissingInterventionIds = async (ids: number[]) => {
     // Oltre l'intero a 32 bit il confronto con `id` darebbe errore invece di non trovare niente.
     const candidates = ids.filter((id) => Number.isSafeInteger(id) && id > 0 && id <= 2147483647);
     const found =
         candidates.length > 0
-            ? await db.select({ id: reportTable.id }).from(reportTable).where(inArray(reportTable.id, candidates))
+            ? await db
+                  .select({ id: interventionTable.id })
+                  .from(interventionTable)
+                  .where(inArray(interventionTable.id, candidates))
             : [];
     const existing = new Set(found.map((row) => row.id));
 
     return ids.filter((id) => !existing.has(id));
 };
 
-const assertReportRefsExist = async (reason: string) => {
-    const missing = await findMissingReportIds(extractReportRefs(reason));
+const assertInterventionRefsExist = async (reason: string) => {
+    const missing = await findMissingInterventionIds(extractInterventionRefs(reason));
 
     if (missing.length === 0) {
         return;
@@ -414,7 +380,10 @@ const assertReportRefsExist = async (reason: string) => {
 
     const list = missing.map((id) => `#${id}`).join(", ");
 
-    throw new ApiError(missing.length === 1 ? `Il report ${list} non esiste.` : `I report ${list} non esistono.`, 400);
+    throw new ApiError(
+        missing.length === 1 ? `L'intervento ${list} non esiste.` : `Gli interventi ${list} non esistono.`,
+        400
+    );
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -448,7 +417,7 @@ const euroFormatter = new Intl.NumberFormat("it-IT", {
 
 /**
  * Il saldo non deve scendere sotto zero per colpa di un movimento manuale. Si rifiuta solo ciò che
- * lo peggiora: se il saldo fosse già negativo (un report riaperto ha tolto un incasso già speso),
+ * lo peggiora: se il saldo fosse già negativo (un intervento riaperto ha tolto un incasso già speso),
  * correggere la motivazione di un movimento non deve restare bloccato.
  */
 const assertEnoughCash = (currentCents: number, deltaCents: number) => {
@@ -461,18 +430,15 @@ const assertEnoughCash = (currentCents: number, deltaCents: number) => {
     }
 };
 
-const automaticMovementMessage = (kind: CashMovementKind) =>
-    kind === "report" ? "Questo movimento si modifica dal report" : "Questo movimento si modifica dall'intervento";
-
-/** Un movimento automatico si cambia solo cambiando il report o l'intervento da cui nasce. */
+/** Un movimento automatico si cambia solo cambiando l'intervento da cui nasce. */
 const assertManual = (kind: CashMovementKind) => {
-    if (kind === "report" || kind === "intervention") {
-        throw new ApiError(automaticMovementMessage(kind), 409);
+    if (kind === "intervention") {
+        throw new ApiError("Questo movimento si modifica dall'intervento", 409);
     }
 };
 
 export const createManualCashMovement = async (data: NewManualCash, userId: number | null) => {
-    await assertReportRefsExist(data.reason);
+    await assertInterventionRefsExist(data.reason);
 
     const id = await db.transaction(async (tx) => {
         await lockCash(tx);
@@ -497,7 +463,7 @@ export const createManualCashMovement = async (data: NewManualCash, userId: numb
 
 export const updateManualCashMovement = async (id: number, data: UpdateManualCash) => {
     if (data.reason !== undefined) {
-        await assertReportRefsExist(data.reason);
+        await assertInterventionRefsExist(data.reason);
     }
 
     const found = await db.transaction(async (tx) => {

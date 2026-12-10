@@ -23,9 +23,9 @@ import { sql } from "drizzle-orm";
 
 const timestamps = {
     // Scritto da drizzle a ogni `update()` delle tabelle che usano questi campi. Prima lo
-    // impostavano a mano tre query su otto (collaboratore, report, intervento): clienti,
+    // impostavano a mano due query su sette (collaboratore, intervento): clienti,
     // tecnici, dispositivi e difetti lo lasciavano NULL per sempre. Il `default` NULL serve
-    // all'inserimento: senza, drizzle chiamerebbe anche lì `$onUpdate`, e un report appena
+    // all'inserimento: senza, drizzle chiamerebbe anche lì `$onUpdate`, e un intervento appena
     // creato mostrerebbe in scheda una "Ultima modifica" che non c'è stata.
     updated_at: timestamp()
         .default(sql`null`)
@@ -39,115 +39,19 @@ const userFields = {
     phoneNumber: varchar("phone_number", { length: 20 }),
 };
 
-/**
- * I metodi di pagamento del report: prima riscritti identici in `routes/reports.ts`,
- * `services/reportPdf.ts` e `routes/summaryPrint.ts`, ciascuno con il proprio cast `as` per
- * far tornare il tipo `string` di questa colonna a un'unione letterale. `$type` qui sotto
- * cambia solo il tipo TS della colonna (nessun vincolo SQL in più: resta un `varchar`), cosí
- * chi legge `reportTable.paymentMethod` da una query ottiene già l'unione, senza cast.
- */
 // Privato o azienda: l'azienda ha una ragione sociale e un solo referente, che sta nelle colonne
 // nome, cognome e telefono di sempre. Vedi la migration 0056_customer_kind.
 export const customerKinds = ["private", "company"] as const;
 export type CustomerKind = (typeof customerKinds)[number];
 
-export const reportPaymentMethods = ["non_paid", "cash", "card"] as const;
-export type ReportPaymentMethod = (typeof reportPaymentMethods)[number];
-
-export const reportTable = pgTable(
-    "report",
-    {
-        id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
-        note: varchar("note", { length: 255 }),
-        password: varchar("password", { length: 255 }),
-        issueDescription: varchar("issue_description", { length: 255 }),
-        serviceDescription: varchar("service_description", { length: 255 }),
-        dataBackup: boolean("data_backup").notNull().default(false),
-        charger: boolean("charger").notNull().default(false),
-        alerted: boolean("alerted").notNull().default(false),
-        pickedUp: boolean("picked_up").notNull().default(false),
-        /**
-         * Com'è stato chiuso il report: NULL esattamente quando è aperto. Dalla 0064 sostituisce
-         * `closed` e `to_invoice`, come per gli interventi (0054): un solo valore per colore della
-         * riga. Valori: `paid`, `to_invoice`, `invoiced`, `not_due` (nessun contratto sui report).
-         */
-        settlement: varchar("settlement", { length: 20 }).$type<ReportSettlement>(),
-        /** Numero della fattura emessa: c'è esattamente quando `settlement` è `invoiced`. Può essere condiviso con report e interventi dello stesso cliente. */
-        invoiceNumber: varchar("invoice_number", { length: 30 }),
-        /** Data della fattura emessa: c'è esattamente quando `settlement` è `invoiced`. */
-        invoiceDate: date("invoice_date"),
-        paymentMethod: varchar("payment_method", { length: 20 })
-            .$type<ReportPaymentMethod>()
-            .notNull()
-            .default("non_paid"),
-        price: integer("price").notNull().default(0),
-        ...timestamps,
-        deviceId: integer("device_id")
-            .notNull()
-            .references(() => deviceTable.id),
-        issueId: integer("issue_id")
-            .notNull()
-            .references(() => IssueTable.id),
-        collaboratorId: integer("collaborator_id").references(() => collaboratorTable.id),
-        customerId: integer("customer_id")
-            .notNull()
-            .references(() => customerTable.id),
-    },
-    (table) => [
-        index("report_device_id_idx").on(table.deviceId),
-        index("report_issue_id_idx").on(table.issueId),
-        index("report_collaborator_id_idx").on(table.collaboratorId),
-        index("report_customer_id_idx").on(table.customerId),
-        index("report_note_trgm_idx").using("gin", sql`${table.note} gin_trgm_ops`),
-        index("report_password_trgm_idx").using("gin", sql`${table.password} gin_trgm_ops`),
-        index("report_issue_description_trgm_idx").using("gin", sql`${table.issueDescription} gin_trgm_ops`),
-        index("report_service_description_trgm_idx").using("gin", sql`${table.serviceDescription} gin_trgm_ops`),
-        index("report_created_at_idx").on(table.created_at),
-        // La lista dei report si apre sugli aperti, più recenti in cima: i chiusi crescono per
-        // sempre, gli aperti restano pochi. Parziale, così lista e conteggio leggono solo quelli.
-        index("report_open_created_at_idx")
-            .on(table.created_at.desc())
-            .where(sql`${table.settlement} IS NULL`),
-        // La card «Report da fatturare» e il filtro `billing=to_invoice` (come per gli interventi).
-        index("report_to_invoice_idx")
-            .on(table.id)
-            .where(sql`${table.settlement} = 'to_invoice'`),
-        // Una fattura può coprire più report e interventi dello stesso cliente: lo stesso numero
-        // nello stesso anno è la stessa fattura (controllo in `db/queries/invoice.ts`).
-        index("report_invoice_number_year_idx").on(table.invoiceNumber, sql`date_part('year', ${table.invoiceDate})`),
-        // Le due regole di dominio del report, prima scritte due volte ciascuna (una volta nello
-        // zod dello schema di creazione o in un `if` a mano, una volta in un altro `if` a mano
-        // sulla PUT, con la riga unione di corpo parziale e riga esistente). Un vincolo di riga
-        // qui le applica una volta sola, a qualunque scrittura, comprese quelle dirette che non
-        // passano dalla rotta. `errorHandler.ts` traduce la violazione nel messaggio italiano.
-        check("report_paid_price_check", sql`${table.paymentMethod} NOT IN ('cash', 'card') OR ${table.price} > 0`),
-        // Un report chiuso ha il collaboratore (0064: riscritto su `settlement`).
-        check(
-            "report_closed_collaborator_check",
-            sql`${table.settlement} IS NULL OR ${table.collaboratorId} IS NOT NULL`
-        ),
-        check("report_settlement_check", sql`${table.settlement} IN ('paid', 'to_invoice', 'invoiced', 'not_due')`),
-        // Pagato vuol dire contanti o carta; aperto e non dovuto non hanno un pagamento. Un CASE e
-        // non una catena di OR: con `settlement` NULL un confronto vale NULL e il CHECK passerebbe.
-        check(
-            "report_settlement_payment_check",
-            sql`CASE coalesce(${table.settlement}, 'open')
-                WHEN 'paid' THEN ${table.paymentMethod} IN ('cash', 'card')
-                WHEN 'to_invoice' THEN true
-                WHEN 'invoiced' THEN true
-                ELSE ${table.paymentMethod} = 'non_paid'
-            END`
-        ),
-        // Il prezzo interno resta in ogni stato; solo un report non dovuto non ne ha.
-        check("report_not_due_price_check", sql`${table.settlement} IS DISTINCT FROM 'not_due' OR ${table.price} = 0`),
-        // Numero e data della fattura ci sono esattamente sui report fatturati.
-        check(
-            "report_invoice_fields_check",
-            sql`(${table.settlement} IS NOT DISTINCT FROM 'invoiced') = (${table.invoiceNumber} IS NOT NULL AND ${table.invoiceDate} IS NOT NULL)
-                AND (${table.invoiceNumber} IS NULL) = (${table.invoiceDate} IS NULL)`
-        ),
-    ]
-);
+/**
+ * I metodi di pagamento di un intervento (e di un laboratorio, che dalla 0066 è un intervento): la
+ * lista vive qui una volta sola, con il tipo della colonna. `$type` cambia solo il tipo TS della
+ * colonna (nessun vincolo SQL in più: resta un `varchar`), così chi la legge da una query ottiene
+ * già l'unione, senza cast.
+ */
+export const paymentMethods = ["non_paid", "cash", "card"] as const;
+export type PaymentMethod = (typeof paymentMethods)[number];
 
 export const customerTable = pgTable(
     "customer",
@@ -267,28 +171,6 @@ export const IssueTable = pgTable(
         // convivere, e la protezione di `issueCatalog.ts` sulla voce generica presume che non accada.
         uniqueIndex("issue_description_lower_idx").on(sql`lower(${table.description})`),
         index("issue_description_trgm_idx").using("gin", sql`${table.description} gin_trgm_ops`),
-    ]
-);
-
-export const reportTechnicianTable = pgTable(
-    "report_technician",
-    {
-        // Cascata: il tecnico è un attributo del report, e se ne va con lui (migration 0032).
-        reportId: integer("report_id")
-            .notNull()
-            .references(() => reportTable.id, { onDelete: "cascade" }),
-        technicianId: integer("technician_id")
-            .notNull()
-            .references(() => technicianTable.id),
-        price: integer("price").notNull().default(0),
-        ...timestamps,
-    },
-    (table) => [
-        primaryKey({ columns: [table.reportId] }),
-        // La chiave primaria copre la ricerca per report, non quella per tecnico: la scheda del
-        // tecnico filtra i report su questa colonna, e Postgres ci passa anche a ogni eliminazione
-        // di un tecnico per controllare la chiave esterna. Senza, entrambe leggevano la tabella intera.
-        index("report_technician_technician_id_idx").on(table.technicianId),
     ]
 );
 
@@ -441,7 +323,7 @@ export const notificationTable = pgTable(
 /**
  * Contratti fra un cliente del laboratorio e un fornitore. Due specializzazioni disgiunte e
  * totali: `assistance` (pacchetti di ore) e `rental` (noleggio, senza dati propri per
- * ora). Come per `reportPaymentMethods`, le liste dei valori vivono qui una volta sola, con il
+ * ora). Come per `paymentMethods`, le liste dei valori vivono qui una volta sola, con il
  * tipo della colonna: rotte, query e frontend le leggono da qui.
  */
 export const contractTypes = ["assistance", "rental"] as const;
@@ -580,14 +462,14 @@ export const purchaseItemTable = pgTable(
     ]
 );
 
-// I movimenti di cassa: report e interventi pagati in contanti entrano da soli (una riga per
-// report o intervento, tolta o aggiornata se cambiano), aggiunte e prelievi li scrivono gli utenti.
-export const cashMovementKinds = ["report", "intervention", "deposit", "withdrawal"] as const;
+// I movimenti di cassa: gli interventi pagati in contanti (laboratorio compreso) entrano da soli (una
+// riga per intervento, tolta o aggiornata se cambia), aggiunte e prelievi li scrivono gli utenti.
+export const cashMovementKinds = ["intervention", "deposit", "withdrawal"] as const;
 export type CashMovementKind = (typeof cashMovementKinds)[number];
 
 /**
  * Il registro di cassa (migration 0062). L'importo è sempre positivo, in centesimi: il segno lo dà
- * il tipo (il prelievo toglie, gli altri aggiungono). Eliminare il report o l'intervento porta via
+ * il tipo (il prelievo toglie, gli altri aggiungono). Eliminare l'intervento porta via
  * la sua riga (CASCADE); le FK verso `user` sono SET NULL, come in `purchase_item`.
  */
 export const cashMovementTable = pgTable(
@@ -596,13 +478,10 @@ export const cashMovementTable = pgTable(
         id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
         kind: varchar("kind", { length: 20 }).$type<CashMovementKind>().notNull(),
         amountCents: integer("amount_cents").notNull(),
-        /** Per i movimenti automatici è il momento in cui il report o l'intervento è entrato in cassa. */
+        /** Per i movimenti automatici è il momento in cui l'intervento è entrato in cassa. */
         occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
         /** Obbligatoria (non vuota) per aggiunte e prelievi, NULL per i movimenti automatici. */
         reason: text("reason"),
-        reportId: integer("report_id")
-            .unique()
-            .references(() => reportTable.id, { onDelete: "cascade" }),
         interventionId: integer("intervention_id")
             .unique()
             .references(() => interventionTable.id, { onDelete: "cascade" }),
@@ -610,23 +489,22 @@ export const cashMovementTable = pgTable(
         ...timestamps,
     },
     (table) => [
-        // Un report o un intervento sta in cassa una volta sola: lo garantiscono i due UNIQUE
-        // (`report_id`, `intervention_id`) qui sopra, che sono anche gli indici per il join.
+        // Un intervento sta in cassa una volta sola: lo garantisce lo UNIQUE su `intervention_id`
+        // qui sopra, che è anche l'indice per il join.
         index("cash_movement_occurred_at_idx").on(table.occurredAt, table.id),
-        check("cash_movement_kind_check", sql`${table.kind} IN ('report', 'intervention', 'deposit', 'withdrawal')`),
+        check("cash_movement_kind_check", sql`${table.kind} IN ('intervention', 'deposit', 'withdrawal')`),
         check("cash_movement_amount_check", sql`${table.amountCents} > 0`),
-        // Il tipo dice a cosa rimanda: report e intervento a uno solo dei due, aggiunta e prelievo a nessuno.
+        // Il tipo dice a cosa rimanda: l'intervento a un intervento, aggiunta e prelievo a nessuno.
         check(
             "cash_movement_reference_check",
-            sql`(${table.kind} = 'report' AND ${table.reportId} IS NOT NULL AND ${table.interventionId} IS NULL)
-                OR (${table.kind} = 'intervention' AND ${table.interventionId} IS NOT NULL AND ${table.reportId} IS NULL)
-                OR (${table.kind} IN ('deposit', 'withdrawal') AND ${table.reportId} IS NULL AND ${table.interventionId} IS NULL)`
+            sql`(${table.kind} = 'intervention' AND ${table.interventionId} IS NOT NULL)
+                OR (${table.kind} IN ('deposit', 'withdrawal') AND ${table.interventionId} IS NULL)`
         ),
         // La motivazione c'è (non vuota) solo per i movimenti manuali.
         check(
             "cash_movement_reason_check",
             sql`(${table.kind} IN ('deposit', 'withdrawal') AND ${table.reason} IS NOT NULL AND length(btrim(${table.reason})) > 0)
-                OR (${table.kind} IN ('report', 'intervention') AND ${table.reason} IS NULL)`
+                OR (${table.kind} = 'intervention' AND ${table.reason} IS NULL)`
         ),
     ]
 );
@@ -849,7 +727,7 @@ export const contractInvoiceReminderTable = pgTable(
 );
 
 /**
- * Come `reportPaymentMethods` qui sopra: tipo e stato dell'intervento erano riscritti identici
+ * Come `paymentMethods` qui sopra: tipo e stato dell'intervento erano riscritti identici
  * in `routes/interventions.ts`, `services/interventionLabels.ts`, `db/queries/intervention.ts`
  * e `routes/summaryPrint.ts`, con un cast `as` a ogni punto in cui la colonna (tipizzata
  * `string` senza `$type`) doveva tornare a essere l'unione letterale.
@@ -862,9 +740,6 @@ export type InterventionStatus = (typeof interventionStatuses)[number];
  * Come si chiude un intervento (0054): pagato sul posto, da fatturare, fatturato, non dovuto,
  * oppure coperto dal contratto. Un intervento aperto non ha chiusura (NULL).
  */
-export const reportSettlements = ["paid", "to_invoice", "invoiced", "not_due"] as const;
-export type ReportSettlement = (typeof reportSettlements)[number];
-
 export const interventionSettlements = ["paid", "to_invoice", "invoiced", "not_due", "contract"] as const;
 export type InterventionSettlement = (typeof interventionSettlements)[number];
 
@@ -895,10 +770,7 @@ export const interventionTable = pgTable(
          * possono avere anche su un intervento da fatturare o fatturato (paga con carta ma vuole la
          * fattura): dalla 0054 pagamento e fattura non si escludono più.
          */
-        paymentMethod: varchar("payment_method", { length: 20 })
-            .$type<ReportPaymentMethod>()
-            .notNull()
-            .default("non_paid"),
+        paymentMethod: varchar("payment_method", { length: 20 }).$type<PaymentMethod>().notNull().default("non_paid"),
         /**
          * Com'è stato chiuso l'intervento: NULL esattamente quando è aperto (`status` = `scheduled`,
          * `intervention_settlement_status_check`), che vuol dire non ancora fatto oppure fatto ma
@@ -922,9 +794,11 @@ export const interventionTable = pgTable(
         customerId: integer("customer_id")
             .notNull()
             .references(() => customerTable.id),
-        collaboratorId: integer("collaborator_id")
-            .notNull()
-            .references(() => collaboratorTable.id),
+        /**
+         * Chi esegue l'intervento. Facoltativo solo sul laboratorio ancora aperto (0066): chiuderlo
+         * lo rende obbligatorio (`intervention_collaborator_check`).
+         */
+        collaboratorId: integer("collaborator_id").references(() => collaboratorTable.id),
         /**
          * Il contratto a cui l'intervento è imputato, facoltativo. La chiave composta con
          * `customer_id` (MATCH SIMPLE: con `contract_id` NULL non vincola nulla) garantisce che
@@ -937,6 +811,20 @@ export const interventionTable = pgTable(
          * il contratto (`intervention_device_contract_check`).
          */
         customerDeviceId: integer("customer_device_id").references(() => customerDeviceTable.id),
+        // --- Solo per il laboratorio (`type = 'lab'`), dalla 0066: prima erano i campi del report. ---
+        /** Il dispositivo portato in laboratorio, dal catalogo: c'è esattamente sul laboratorio. */
+        deviceId: integer("device_id").references(() => deviceTable.id),
+        /** Il difetto, dal catalogo (con «Altro» il testo libero sta in `problem`): come `device_id`. */
+        issueId: integer("issue_id").references(() => IssueTable.id),
+        password: varchar("password", { length: 255 }),
+        dataBackup: boolean("data_backup").notNull().default(false),
+        charger: boolean("charger").notNull().default(false),
+        alerted: boolean("alerted").notNull().default(false),
+        pickedUp: boolean("picked_up").notNull().default(false),
+        /** Il tecnico esterno a cui è affidato il lavoro, facoltativo (era `report_technician`). */
+        technicianId: integer("technician_id").references(() => technicianTable.id),
+        /** Il compenso del tecnico esterno: c'è solo con `technician_id`, e si somma al prezzo in cassa. */
+        technicianPrice: integer("technician_price"),
     },
     (table) => [
         // MATCH SIMPLE: con `contract_id` o `customer_device_id` NULL non vincola nulla.
@@ -958,12 +846,19 @@ export const interventionTable = pgTable(
         index("intervention_contract_id_idx").on(table.contractId),
         index("intervention_customer_id_idx").on(table.customerId),
         index("intervention_collaborator_id_idx").on(table.collaboratorId),
+        index("intervention_device_id_idx").on(table.deviceId),
+        index("intervention_issue_id_idx").on(table.issueId),
+        index("intervention_technician_id_idx").on(table.technicianId),
         // Il calendario carica solo l'intervallo di date che sta mostrando: senza questo
         // indice quel filtro sarebbe una scansione dell'intera tabella a ogni cambio di mese.
         index("intervention_intervention_date_idx").on(table.interventionDate),
         index("intervention_type_idx").on(table.type),
         index("intervention_status_idx").on(table.status),
         index("intervention_description_trgm_idx").using("gin", sql`${table.description} gin_trgm_ops`),
+        // La ricerca della lista guarda anche problema, note e password (0066).
+        index("intervention_problem_trgm_idx").using("gin", sql`${table.problem} gin_trgm_ops`),
+        index("intervention_note_trgm_idx").using("gin", sql`${table.note} gin_trgm_ops`),
+        index("intervention_password_trgm_idx").using("gin", sql`${table.password} gin_trgm_ops`),
         index("intervention_created_at_idx").on(table.created_at),
         // La card «Da fatturare» e il filtro `billing=to_invoice`: la stessa condizione di
         // `toInvoiceCondition` (db/queries/intervention.ts), che altrimenti legge tutta la tabella.
@@ -1017,5 +912,47 @@ export const interventionTable = pgTable(
             sql`(${table.settlement} IS NOT DISTINCT FROM 'invoiced') = (${table.invoiceNumber} IS NOT NULL AND ${table.invoiceDate} IS NOT NULL)
                 AND (${table.invoiceNumber} IS NULL) = (${table.invoiceDate} IS NULL)`
         ),
+        // Le regole del laboratorio (0066). Il collaboratore manca solo su un laboratorio aperto.
+        check(
+            "intervention_collaborator_check",
+            sql`${table.collaboratorId} IS NOT NULL OR (${table.type} = 'lab' AND ${table.settlement} IS NULL)`
+        ),
+        // Dispositivo e difetto ci sono esattamente sul laboratorio.
+        check(
+            "intervention_lab_device_issue_check",
+            sql`(${table.type} = 'lab') = (${table.deviceId} IS NOT NULL AND ${table.issueId} IS NOT NULL)
+                AND (${table.deviceId} IS NULL) = (${table.issueId} IS NULL)`
+        ),
+        // Gli altri campi del laboratorio restano vuoti sugli altri tipi.
+        check(
+            "intervention_lab_only_fields_check",
+            sql`${table.type} = 'lab' OR (${table.password} IS NULL AND NOT ${table.dataBackup} AND NOT ${table.charger} AND NOT ${table.alerted} AND NOT ${table.pickedUp} AND ${table.technicianId} IS NULL AND ${table.technicianPrice} IS NULL)`
+        ),
+        // Il laboratorio non ha orari.
+        check(
+            "intervention_lab_times_check",
+            sql`${table.type} <> 'lab' OR (${table.startTime} IS NULL AND ${table.endTime} IS NULL)`
+        ),
+        // Il compenso del tecnico esterno c'è solo con il tecnico.
+        check(
+            "intervention_technician_price_check",
+            sql`${table.technicianPrice} IS NULL OR ${table.technicianId} IS NOT NULL`
+        ),
+        check(
+            "intervention_prices_check",
+            sql`(${table.price} IS NULL OR ${table.price} >= 0) AND (${table.technicianPrice} IS NULL OR ${table.technicianPrice} >= 0)`
+        ),
     ]
 );
+
+/**
+ * La mappa vecchio numero del report -> nuovo numero dell'intervento, scritta dalla migration 0066
+ * (`lab_replaces_report`). Temporanea: serve a stampare l'elenco dei report che erano aperti e a
+ * riscrivere i `#N` della cassa; una release successiva la elimina (docs/BACKLOG.md). Nessun codice
+ * dell'app la legge o la scrive.
+ */
+export const reportMigrationMapTable = pgTable("report_migration_map", {
+    reportId: integer("report_id").primaryKey(),
+    interventionId: integer("intervention_id").notNull().unique(),
+    wasOpen: boolean("was_open").notNull(),
+});

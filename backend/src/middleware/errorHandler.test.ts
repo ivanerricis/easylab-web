@@ -107,34 +107,37 @@ describe("errorHandler", () => {
     it("traduce una FK violata in cancellazione nel messaggio sul genitore", () => {
         const res = run({
             code: "23503",
-            constraint: "report_device_id_device_id_fk",
+            constraint: "intervention_device_id_device_id_fk",
             message: 'update or delete on table "device" violates foreign key constraint',
         });
 
         expect(res.statusCode).toBe(400);
-        expect(res.body.message).toBe("Impossibile eliminare il dispositivo: è ancora associato a uno o più report.");
+        expect(res.body.message).toBe(
+            "Impossibile eliminare il dispositivo: è ancora associato a uno o più laboratori."
+        );
     });
 
     it("traduce una FK violata in inserimento nel messaggio sul riferimento", () => {
         const res = run({
             code: "23503",
-            constraint: "report_device_id_device_id_fk",
-            message: 'insert or update on table "report" violates foreign key constraint',
+            constraint: "intervention_device_id_device_id_fk",
+            message: 'insert or update on table "intervention" violates foreign key constraint',
         });
 
         expect(res.statusCode).toBe(400);
         expect(res.body.message).toBe("Il dispositivo selezionato non esiste.");
     });
 
-    it("mappa un CHECK di riga (23514) sul report su 400 col messaggio per il vincolo", () => {
+    it("mappa un CHECK di riga (23514) sull'intervento su 400 col messaggio per il vincolo", () => {
         const res = run({
             code: "23514",
-            constraint: "report_paid_price_check",
-            message: 'new row for relation "report" violates check constraint "report_paid_price_check"',
+            constraint: "intervention_settlement_payment_check",
+            message:
+                'new row for relation "intervention" violates check constraint "intervention_settlement_payment_check"',
         });
 
         expect(res.statusCode).toBe(400);
-        expect(res.body.message).toBe("Se il pagamento è in contanti o con carta, il prezzo deve essere maggiore di 0");
+        expect(res.body.message).toBe("Il pagamento non è coerente con lo stato dell'intervento");
     });
 
     it("mappa i CHECK del tipo di cliente sui loro messaggi", () => {
@@ -157,29 +160,20 @@ describe("errorHandler", () => {
         );
     });
 
-    it("mappa l'altro CHECK del report (chiuso ⇒ collaboratore) sul suo messaggio", () => {
-        const res = run({
-            code: "23514",
-            constraint: "report_closed_collaborator_check",
-            message: 'new row for relation "report" violates check constraint "report_closed_collaborator_check"',
-        });
-
-        expect(res.statusCode).toBe(400);
-        expect(res.body.message).toBe("Per chiudere un report è necessario indicare un collaboratore");
-    });
-
-    it("mappa i CHECK della chiusura del report (0064) sui loro messaggi", () => {
+    it("mappa i CHECK del laboratorio (0066) sui loro messaggi", () => {
         const messageOf = (constraint: string) =>
             run({ code: "23514", constraint, message: `violates check constraint "${constraint}"` }).body.message;
 
-        expect(messageOf("report_not_due_price_check")).toBe("Un report non dovuto non ha un prezzo");
-        expect(messageOf("report_settlement_check")).toBe("Stato di chiusura del report non valido");
-        expect(messageOf("report_settlement_payment_check")).toBe(
-            "Il pagamento non è coerente con lo stato del report"
+        expect(messageOf("intervention_collaborator_check")).toBe(
+            "Per chiudere un intervento è necessario indicare un collaboratore"
         );
-        expect(messageOf("report_invoice_fields_check")).toBe(
-            "Numero e data della fattura si indicano solo per un report fatturato"
+        expect(messageOf("intervention_lab_times_check")).toBe("Il laboratorio non ha orari");
+        expect(messageOf("intervention_technician_price_check")).toBe(
+            "Il compenso del tecnico va indicato insieme al tecnico"
         );
+        expect(messageOf("intervention_prices_check")).toBe("I prezzi non possono essere negativi");
+        expect(messageOf("intervention_lab_device_issue_check")).toContain("dispositivo e il difetto");
+        expect(messageOf("intervention_lab_only_fields_check")).toContain("solo per un laboratorio");
     });
 
     it("per un CHECK non censito risponde con un messaggio generico, senza il dettaglio Postgres", () => {

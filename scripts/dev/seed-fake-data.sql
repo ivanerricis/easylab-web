@@ -1,7 +1,7 @@
 -- Popolamento del database di sviluppo con dati fittizi, per provare l'app con volumi
 -- realistici e misurare la latenza delle chiamate API (vedi scripts/dev/bench-api.mjs).
 --
--- ATTENZIONE: cancella tutte le righe delle tabelle di dominio (report, intervention,
+-- ATTENZIONE: cancella tutte le righe delle tabelle di dominio (intervention,
 -- customer, ...). Non tocca "user" e "session", quindi le credenziali restano valide.
 -- Da usare SOLO sullo stack di sviluppo, mai in produzione.
 --
@@ -13,6 +13,7 @@
 --   ... psql ... -v n_reports=100000 -v n_customers=20000 < scripts/dev/seed-fake-data.sql
 
 \if :{?n_customers} \else \set n_customers 5000 \endif
+-- I laboratori (ex report, dalla 0066) sono interventi di tipo lab: n_reports ne e' il numero.
 \if :{?n_reports} \else \set n_reports 20000 \endif
 \if :{?n_interventions} \else \set n_interventions 8000 \endif
 \if :{?n_devices} \else \set n_devices 40 \endif
@@ -28,7 +29,7 @@ BEGIN;
 -- confronti di latenza prima/dopo una modifica restano paragonabili.
 SELECT setseed(0.4242);
 
-TRUNCATE report_technician, report, intervention, notification, "issue", device, collaborator, technician, customer
+TRUNCATE intervention, notification, "issue", device, collaborator, technician, customer
     RESTART IDENTITY CASCADE;
 
 -- ---------------------------------------------------------------- anagrafiche di supporto
@@ -128,86 +129,11 @@ SET kind = 'company',
     company_name = (ARRAY['Pizzeria Da Gennaro Snc','Studio Associato Esposito','Caffè Perù Srl','Autofficina Vesuvio Srl'])[id]
 WHERE id BETWEEN 1 AND 4;
 
--- ------------------------------------------------------------------------------- report
-
-INSERT INTO report (
-    id, note, password, issue_description, service_description,
-    data_backup, charger, alerted, picked_up, settlement, payment_method, price,
-    invoice_number, invoice_date,
-    created_at, updated_at, device_id, issue_id, collaborator_id, customer_id
-)
-SELECT
-    g,
-    CASE WHEN g % 3 <> 0 THEN
-        (ARRAY['Cliente chiede preventivo prima di procedere','Consegnato senza borsa',
-               'Ritiro previsto in settimana','Urgente, macchina di lavoro',
-               'Gia'' passato da un altro centro','Garanzia scaduta a marzo',
-               'Lasciato anche il mouse','Da richiamare al numero secondario'])[1 + (g % 8)]
-    END,
-    CASE WHEN g % 4 <> 0 THEN 'pw' || lpad((g % 10000)::text, 4, '0') END,
-    (ARRAY['Non si avvia, resta sul logo','Rumore continuo dalla ventola',
-           'Schermo con righe verticali','Batteria dura pochi minuti',
-           'Si spegne dopo dieci minuti','Non rileva la rete Wi-Fi',
-           'Errore di sistema all''avvio','Tasti che non rispondono',
-           'Cerniera sinistra staccata','Molto lento nell''apertura dei programmi'])[1 + (g % 10)],
-    CASE WHEN closed_flag THEN
-        (ARRAY['Sostituita ventola e pasta termica','Reinstallato sistema operativo',
-               'Sostituito SSD e ripristinati i dati','Sostituita batteria',
-               'Pulizia interna e aggiornamento driver','Sostituito connettore alimentazione',
-               'Sostituito schermo','Rimossi malware e ottimizzazione avvio'])[1 + (g % 8)]
-    END,
-    (g % 3 = 0),
-    (g % 2 = 0),
-    closed_flag AND (g % 5 <> 0),
-    closed_flag AND (g % 4 <> 0),
-    -- La chiusura (0064): NULL = aperto; dei chiusi 6 su 10 pagati, 1 da fatturare, 2 fatturati,
-    -- 1 non dovuto. Il pagamento c'e' solo dove conta, il prezzo con contanti o carta e' > 0.
-    CASE
-        WHEN NOT closed_flag THEN NULL
-        WHEN g % 10 < 6 THEN 'paid'
-        WHEN g % 10 < 7 THEN 'to_invoice'
-        WHEN g % 10 < 9 THEN 'invoiced'
-        ELSE 'not_due'
-    END,
-    CASE
-        WHEN NOT closed_flag THEN 'non_paid'
-        WHEN g % 10 < 4 THEN 'cash'
-        WHEN g % 10 < 6 THEN 'card'
-        WHEN g % 10 = 8 THEN 'card'
-        ELSE 'non_paid'
-    END,
-    CASE WHEN closed_flag AND g % 10 < 9 THEN 20 + (random() * 380)::int ELSE 0 END,
-    CASE WHEN closed_flag AND g % 10 IN (7, 8) THEN 'R-' || g END,
-    CASE WHEN closed_flag AND g % 10 IN (7, 8) THEN (created + interval '3 days')::date END,
-    created,
-    CASE WHEN closed_flag THEN created + (random() * interval '20 days') END,
-    1 + (random() * (:n_devices - 1))::int,
-    1 + (random() * (:n_issues - 1))::int,
-    -- Un report chiuso ha sempre un collaboratore: e' la regola applicata dall'API.
-    CASE WHEN closed_flag OR g % 3 = 0 THEN 1 + (random() * (:n_collaborators - 1))::int END,
-    1 + (random() * (:n_customers - 1))::int
-FROM generate_series(1, :n_reports) AS g
-CROSS JOIN LATERAL (
-    SELECT
-        (g % 20) <> 0 AND random() < 0.72 AS closed_flag,
-        -- random() elevato al quadrato addensa le date verso il presente: la maggior parte
-        -- dei report e' recente, con una coda che arriva a tre anni fa.
-        now() - (power(random(), 2) * interval '1095 days') AS created
-) AS derived;
-
--- La chiave primaria e' il solo report_id: al massimo un tecnico esterno per report.
-INSERT INTO report_technician (report_id, technician_id, price)
-SELECT
-    id,
-    1 + ((id::bigint * 7) % :n_technicians),
-    10 + ((id::bigint * 37) % 140)
-FROM report
-WHERE id % 5 < 2;
-
 -- ------------------------------------------------------------------------- interventi
 
 INSERT INTO intervention (
-    id, type, description, problem, status, paid, to_invoice, invoiced,
+    id, type, description, problem, status, settlement, payment_method, price,
+    invoice_number, invoice_date,
     intervention_date, start_time, end_time,
     created_at, updated_at, customer_id, collaborator_id
 )
@@ -227,9 +153,15 @@ SELECT
                'Il backup notturno segnala errore da tre giorni'])[1 + (g % 5)]
     END,
     stato,
-    pagato,
-    da_fatturare,
-    da_fatturare AND g % 3 = 0,
+    CASE WHEN stato <> 'completed' THEN NULL
+         WHEN NOT pagato THEN 'not_due'
+         WHEN da_fatturare AND g % 3 = 0 THEN 'invoiced'
+         WHEN da_fatturare THEN 'to_invoice'
+         ELSE 'paid' END,
+    CASE WHEN stato = 'completed' AND pagato AND NOT da_fatturare THEN 'cash' ELSE 'non_paid' END,
+    CASE WHEN stato = 'completed' AND pagato THEN 20 + (random() * 380)::int END,
+    CASE WHEN da_fatturare AND g % 3 = 0 THEN 'I-' || g END,
+    CASE WHEN da_fatturare AND g % 3 = 0 THEN data_intervento END,
     data_intervento,
     CASE WHEN tipo <> 'material_delivery' THEN (time '08:00' + ((g % 9) * interval '1 hour')) END,
     CASE WHEN tipo <> 'material_delivery' THEN (time '08:00' + ((g % 9) * interval '1 hour') + interval '90 minutes') END,
@@ -264,6 +196,81 @@ CROSS JOIN LATERAL (
         (stato = 'completed' AND g % 4 <> 0 AND g % 5 = 0) AS da_fatturare
 ) AS fatturazione;
 
+-- ------------------------------------------------- laboratori (interventi di tipo lab)
+-- Gli id partono dopo quelli degli interventi in sede. Il laboratorio non ha orari; aperto puo'
+-- non avere il collaboratore, chiuso si'; il compenso del tecnico esterno c'e' solo col tecnico.
+
+INSERT INTO intervention (
+    id, type, note, password, problem, description,
+    data_backup, charger, alerted, picked_up, settlement, payment_method, price,
+    invoice_number, invoice_date, status, intervention_date,
+    created_at, updated_at, device_id, issue_id, collaborator_id, customer_id,
+    technician_id, technician_price
+)
+SELECT
+    :n_interventions + g,
+    'lab',
+    CASE WHEN g % 3 <> 0 THEN
+        (ARRAY['Cliente chiede preventivo prima di procedere','Consegnato senza borsa',
+               'Ritiro previsto in settimana','Urgente, macchina di lavoro',
+               'Gia'' passato da un altro centro','Garanzia scaduta a marzo',
+               'Lasciato anche il mouse','Da richiamare al numero secondario'])[1 + (g % 8)]
+    END,
+    CASE WHEN g % 4 <> 0 THEN 'pw' || lpad((g % 10000)::text, 4, '0') END,
+    (ARRAY['Non si avvia, resta sul logo','Rumore continuo dalla ventola',
+           'Schermo con righe verticali','Batteria dura pochi minuti',
+           'Si spegne dopo dieci minuti','Non rileva la rete Wi-Fi',
+           'Errore di sistema all''avvio','Tasti che non rispondono',
+           'Cerniera sinistra staccata','Molto lento nell''apertura dei programmi'])[1 + (g % 10)],
+    CASE WHEN closed_flag THEN
+        (ARRAY['Sostituita ventola e pasta termica','Reinstallato sistema operativo',
+               'Sostituito SSD e ripristinati i dati','Sostituita batteria',
+               'Pulizia interna e aggiornamento driver','Sostituito connettore alimentazione',
+               'Sostituito schermo','Rimossi malware e ottimizzazione avvio'])[1 + (g % 8)]
+    END,
+    (g % 3 = 0),
+    (g % 2 = 0),
+    closed_flag AND (g % 5 <> 0),
+    closed_flag AND (g % 4 <> 0),
+    -- La chiusura: NULL = aperto; dei chiusi 6 su 10 pagati, 1 da fatturare, 2 fatturati,
+    -- 1 non dovuto (senza prezzo). Il prezzo con contanti o carta e' > 0.
+    CASE
+        WHEN NOT closed_flag THEN NULL
+        WHEN g % 10 < 6 THEN 'paid'
+        WHEN g % 10 < 7 THEN 'to_invoice'
+        WHEN g % 10 < 9 THEN 'invoiced'
+        ELSE 'not_due'
+    END,
+    CASE
+        WHEN NOT closed_flag THEN 'non_paid'
+        WHEN g % 10 < 4 THEN 'cash'
+        WHEN g % 10 < 6 THEN 'card'
+        WHEN g % 10 = 8 THEN 'card'
+        ELSE 'non_paid'
+    END,
+    CASE WHEN closed_flag AND g % 10 < 9 THEN 20 + (random() * 380)::int END,
+    CASE WHEN closed_flag AND g % 10 IN (7, 8) THEN 'R-' || g END,
+    CASE WHEN closed_flag AND g % 10 IN (7, 8) THEN (created + interval '3 days')::date END,
+    CASE WHEN closed_flag THEN 'completed' ELSE 'scheduled' END,
+    created::date,
+    created,
+    CASE WHEN closed_flag THEN created + (random() * interval '20 days') END,
+    1 + (random() * (:n_devices - 1))::int,
+    1 + (random() * (:n_issues - 1))::int,
+    -- Un laboratorio chiuso ha sempre un collaboratore: e' la regola applicata dall'API.
+    CASE WHEN closed_flag OR g % 3 = 0 THEN 1 + (random() * (:n_collaborators - 1))::int END,
+    1 + (random() * (:n_customers - 1))::int,
+    CASE WHEN g % 5 < 2 THEN 1 + ((g::bigint * 7) % :n_technicians) END,
+    CASE WHEN g % 5 < 2 THEN 10 + ((g::bigint * 37) % 140) END
+FROM generate_series(1, :n_reports) AS g
+CROSS JOIN LATERAL (
+    SELECT
+        (g % 20) <> 0 AND random() < 0.72 AS closed_flag,
+        -- random() elevato al quadrato addensa le date verso il presente: la maggior parte
+        -- dei laboratori e' recente, con una coda che arriva a tre anni fa.
+        now() - (power(random(), 2) * interval '1095 days') AS created
+) AS derived;
+
 -- --------------------------------------------------------------------------- notifiche
 
 INSERT INTO notification (dedupe_key, severity, title, message, link, occurrences, last_occurred_at, created_at)
@@ -288,7 +295,6 @@ SELECT setval(pg_get_serial_sequence('collaborator', 'id'), (SELECT max(id) FROM
 SELECT setval(pg_get_serial_sequence('technician', 'id'), (SELECT max(id) FROM technician));
 SELECT setval(pg_get_serial_sequence('device', 'id'), (SELECT max(id) FROM device));
 SELECT setval(pg_get_serial_sequence('issue', 'id'), (SELECT max(id) FROM "issue"));
-SELECT setval(pg_get_serial_sequence('report', 'id'), (SELECT max(id) FROM report));
 SELECT setval(pg_get_serial_sequence('intervention', 'id'), (SELECT max(id) FROM intervention));
 SELECT setval(pg_get_serial_sequence('notification', 'id'), (SELECT max(id) FROM notification));
 

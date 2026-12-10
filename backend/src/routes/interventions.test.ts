@@ -15,7 +15,7 @@ vi.mock("../db/queries/intervention", () => ({
     getInterventionStats: vi.fn(),
 }));
 
-// Il controllo della fattura condivisa con i report sta in un modulo suo (0064).
+// Il controllo della fattura condivisa fra interventi sta in un modulo suo.
 vi.mock("../db/queries/invoice", () => ({
     findInvoiceConflict: vi.fn(),
 }));
@@ -39,6 +39,14 @@ vi.mock("../services/assistanceHours", async (importOriginal) => ({
 vi.mock("../config/lab", () => ({
     getLabConfig: vi.fn(),
     getAppTimeZone: vi.fn(async () => "Europe/Rome"),
+}));
+
+vi.mock("../db/queries/issue", () => ({
+    getIssueById: vi.fn(),
+}));
+
+vi.mock("../services/labReceiptPdf", () => ({
+    createLabReceiptPdfBuffer: vi.fn(),
 }));
 
 vi.mock("../services/interventionPdf", () => ({
@@ -67,6 +75,8 @@ import {
     updateInterventionById,
 } from "../db/queries/intervention";
 import { findInvoiceConflict } from "../db/queries/invoice";
+import { getIssueById } from "../db/queries/issue";
+import { createLabReceiptPdfBuffer } from "../services/labReceiptPdf";
 import { getContractById } from "../db/queries/contract";
 import { listContractDeviceIds } from "../db/queries/customerDevice";
 import { recheckAssistanceHours } from "../services/assistanceHours";
@@ -155,6 +165,7 @@ describe("interventions router", () => {
         vi.clearAllMocks();
         // clearAllMocks non toglie le risposte impostate: senza, un conflitto finto resterebbe.
         vi.mocked(findInvoiceConflict).mockResolvedValue(null);
+        vi.mocked(getIssueById).mockResolvedValue([{ id: 2, description: "Non si accende" }] as never);
     });
 
     describe("GET /", () => {
@@ -696,7 +707,7 @@ describe("interventions router", () => {
 
             expect(response.status).toBe(201);
             expect(findInvoiceConflict).toHaveBeenCalledWith({
-                exclude: null,
+                excludeId: null,
                 customerId: closedDelivery.customerId,
                 invoiceNumber: "12",
                 invoiceDate: "2026-12-03",
@@ -705,7 +716,6 @@ describe("interventions router", () => {
 
         it("rifiuta un numero di fattura già di un altro cliente (0055)", async () => {
             vi.mocked(findInvoiceConflict).mockResolvedValue({
-                kind: "intervention",
                 id: 9,
                 customerId: 999,
                 customerName: "Mario Rossi",
@@ -726,7 +736,6 @@ describe("interventions router", () => {
 
         it("rifiuta la stessa fattura con un'altra data (0055)", async () => {
             vi.mocked(findInvoiceConflict).mockResolvedValue({
-                kind: "report",
                 id: 9,
                 customerId: closedDelivery.customerId,
                 customerName: "Mario Rossi",
@@ -740,8 +749,7 @@ describe("interventions router", () => {
             expect(response.status).toBe(400);
             expect(response.body.field).toBe("invoiceDate");
             expect(response.body.message).toContain("3 dic 2026");
-            // Il conflitto può essere anche un report: il messaggio lo dice (0064).
-            expect(response.body.message).toContain("report #9");
+            expect(response.body.message).toContain("intervento #9");
         });
 
         it("lo stato non si scrive più dal corpo: si manda la chiusura", async () => {
@@ -1031,7 +1039,7 @@ describe("interventions router", () => {
             );
             expect(findInvoiceConflict).toHaveBeenCalledWith(
                 expect.objectContaining({
-                    exclude: { kind: "intervention", id: 1 },
+                    excludeId: 1,
                     customerId: storedIntervention.customerId,
                 })
             );
@@ -1409,7 +1417,12 @@ describe("interventions router", () => {
                 for (const type of ["remote", "customer_site", "lab"]) {
                     const response = await request(buildApp())
                         .post("/api/interventions")
-                        .send({ ...linkedBody, type });
+                        .send({
+                            ...linkedBody,
+                            type,
+                            // Il laboratorio ha dispositivo e difetto dai cataloghi e nessun orario.
+                            ...(type === "lab" ? { deviceId: 1, issueId: 2, startTime: null, endTime: null } : {}),
+                        });
 
                     expect(response.status).toBe(201);
                 }
@@ -1526,6 +1539,251 @@ describe("interventions router", () => {
 
             expect(response.status).toBe(400);
             expect(response.body.message).toContain("Impossibile eliminare il cliente");
+        });
+    });
+
+    describe("laboratorio (0066)", () => {
+        const labBody = {
+            type: "lab",
+            customerId: 1,
+            interventionDate: "2026-01-10",
+            deviceId: 3,
+            issueId: 2,
+        };
+
+        it("crea un laboratorio aperto senza collaboratore, senza orari e col tecnico esterno", async () => {
+            vi.mocked(createIntervention).mockResolvedValue([{ ...storedIntervention, type: "lab" }] as never);
+
+            const response = await request(buildApp())
+                .post("/api/interventions")
+                .send({
+                    ...labBody,
+                    password: " 1234 ",
+                    charger: true,
+                    technicianId: 5,
+                    technicianPrice: 40,
+                    price: 90,
+                });
+
+            expect(response.status).toBe(201);
+            expect(createIntervention).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    type: "lab",
+                    status: "scheduled",
+                    collaboratorId: null,
+                    deviceId: 3,
+                    issueId: 2,
+                    password: "1234",
+                    charger: true,
+                    technicianId: 5,
+                    technicianPrice: 40,
+                    // Il prezzo del laboratorio resta anche da aperto e non pagato.
+                    price: 90,
+                    startTime: null,
+                    endTime: null,
+                }),
+                7
+            );
+        });
+
+        it("dispositivo e difetto sono obbligatori", async () => {
+            const noDevice = await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...labBody, deviceId: null });
+            const noIssue = await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...labBody, issueId: undefined });
+
+            expect(noDevice.status).toBe(400);
+            expect(noDevice.body.field).toBe("deviceId");
+            expect(noIssue.status).toBe(400);
+            expect(noIssue.body.field).toBe("issueId");
+            expect(createIntervention).not.toHaveBeenCalled();
+        });
+
+        it("col difetto «Altro» il problema scritto a mano è obbligatorio, con gli altri no", async () => {
+            vi.mocked(getIssueById).mockResolvedValue([{ id: 2, description: "Altro" }] as never);
+            vi.mocked(createIntervention).mockResolvedValue([{ ...storedIntervention, type: "lab" }] as never);
+
+            const missing = await request(buildApp()).post("/api/interventions").send(labBody);
+            const given = await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...labBody, problem: "Rumore strano" });
+
+            expect(missing.status).toBe(400);
+            expect(missing.body.field).toBe("problem");
+            expect(given.status).toBe(201);
+        });
+
+        it("rifiuta gli orari", async () => {
+            const response = await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...labBody, startTime: "09:00" });
+
+            expect(response.status).toBe(400);
+            expect(response.body).toEqual({ field: "startTime", message: "Il laboratorio non ha orari" });
+        });
+
+        it("il collaboratore serve solo per chiudere", async () => {
+            vi.mocked(createIntervention).mockResolvedValue([{ ...storedIntervention, type: "lab" }] as never);
+
+            const closed = await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...labBody, settlement: "not_due" });
+            const closedWithCollaborator = await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...labBody, settlement: "not_due", collaboratorId: 1 });
+
+            expect(closed.status).toBe(400);
+            expect(closed.body.field).toBe("collaboratorId");
+            // La descrizione del lavoro non è obbligatoria nemmeno a chiusura.
+            expect(closedWithCollaborator.status).toBe(201);
+        });
+
+        it("il compenso del tecnico c'è solo con il tecnico", async () => {
+            const response = await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...labBody, technicianPrice: 30 });
+
+            expect(response.status).toBe(400);
+            expect(response.body.field).toBe("technicianPrice");
+        });
+
+        it("non dovuto azzera il prezzo, da fatturare lo tiene anche senza pagamento", async () => {
+            vi.mocked(createIntervention).mockResolvedValue([{ ...storedIntervention, type: "lab" }] as never);
+
+            await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...labBody, collaboratorId: 1, settlement: "not_due", price: 50 });
+            await request(buildApp())
+                .post("/api/interventions")
+                .send({ ...labBody, collaboratorId: 1, settlement: "to_invoice", price: 50 });
+
+            expect(vi.mocked(createIntervention).mock.calls[0][0]).toMatchObject({
+                settlement: "not_due",
+                price: null,
+            });
+            expect(vi.mocked(createIntervention).mock.calls[1][0]).toMatchObject({
+                settlement: "to_invoice",
+                price: 50,
+            });
+        });
+
+        it("sugli altri tipi i campi del laboratorio vengono azzerati", async () => {
+            vi.mocked(createIntervention).mockResolvedValue([storedIntervention] as never);
+
+            const response = await request(buildApp()).post("/api/interventions").send({
+                type: "material_delivery",
+                customerId: 1,
+                collaboratorId: 1,
+                interventionDate: "2026-01-10",
+                deviceId: 3,
+                issueId: 2,
+                password: "x",
+                alerted: true,
+                technicianId: 5,
+            });
+
+            expect(response.status).toBe(201);
+            expect(createIntervention).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    deviceId: null,
+                    issueId: null,
+                    password: null,
+                    alerted: false,
+                    technicianId: null,
+                    technicianPrice: null,
+                }),
+                7
+            );
+        });
+
+        it("PUT: passando a laboratorio azzera gli orari, passando via azzera i campi del laboratorio", async () => {
+            vi.mocked(getInterventionById).mockResolvedValue([
+                { ...storedIntervention, type: "customer_site", problem: "x", startTime: "09:00", endTime: "10:00" },
+            ] as never);
+            vi.mocked(updateInterventionById).mockResolvedValue([storedIntervention] as never);
+
+            const toLab = await request(buildApp())
+                .put("/api/interventions/1")
+                .send({ type: "lab", deviceId: 3, issueId: 2 });
+
+            expect(toLab.status).toBe(200);
+            expect(updateInterventionById).toHaveBeenLastCalledWith(
+                1,
+                expect.objectContaining({ type: "lab", startTime: null, endTime: null, deviceId: 3 }),
+                7
+            );
+
+            vi.mocked(getInterventionById).mockResolvedValue([
+                {
+                    ...storedIntervention,
+                    type: "lab",
+                    problem: "x",
+                    deviceId: 3,
+                    issueId: 2,
+                    collaboratorId: 1,
+                    technicianId: 5,
+                    technicianPrice: 10,
+                    charger: true,
+                },
+            ] as never);
+
+            const fromLab = await request(buildApp()).put("/api/interventions/1").send({ type: "remote" });
+
+            // Da remoto servono gli orari solo da completato: qui resta aperto, quindi passa.
+            expect(fromLab.status).toBe(200);
+            expect(updateInterventionById).toHaveBeenLastCalledWith(
+                1,
+                expect.objectContaining({ type: "remote", deviceId: null, technicianId: null, charger: false }),
+                7
+            );
+        });
+
+        it("stampa la ricevuta di accettazione per il laboratorio", async () => {
+            vi.mocked(getInterventionDetailById).mockResolvedValue([
+                {
+                    ...printRow,
+                    type: "lab",
+                    device: "Notebook HP",
+                    issue: "Non si accende",
+                    problem: null,
+                    password: "abc",
+                    dataBackup: true,
+                    charger: false,
+                    alerted: false,
+                    totalPrice: 130,
+                },
+            ] as never);
+            vi.mocked(getLabConfig).mockResolvedValue(labConfig as never);
+            vi.mocked(createLabReceiptPdfBuffer).mockResolvedValue(Buffer.from("pdf") as never);
+
+            const response = await request(buildApp()).get("/api/interventions/1/print");
+
+            expect(response.status).toBe(200);
+            expect(createInterventionPdfBuffer).not.toHaveBeenCalled();
+            expect(createLabReceiptPdfBuffer).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    id: 1,
+                    deviceName: "Notebook HP",
+                    // Senza testo scritto a mano, sulla ricevuta va l'etichetta del difetto.
+                    issueDescription: "Non si accende",
+                    password: "abc",
+                    dataBackup: true,
+                    totalPrice: 130,
+                })
+            );
+        });
+
+        it("GET /stats inoltra il mese richiesto e rifiuta un mese malformato", async () => {
+            vi.mocked(getInterventionStats).mockResolvedValue({} as never);
+
+            const ok = await request(buildApp()).get("/api/interventions/stats?month=2026-11");
+            const bad = await request(buildApp()).get("/api/interventions/stats?month=novembre");
+
+            expect(ok.status).toBe(200);
+            expect(getInterventionStats).toHaveBeenCalledWith("2026-11", "Europe/Rome");
+            expect(bad.status).toBe(400);
         });
     });
 });

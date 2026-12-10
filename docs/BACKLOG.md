@@ -11,6 +11,7 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
 ## Indice
 
 **Interfaccia**
+- [Dopo la fusione dei report negli interventi in laboratorio](#dopo-la-fusione-dei-report-negli-interventi-in-laboratorio): togliere `report_migration_map`, rifare gli screenshot della guida, preferenze di colonne orfane.
 - [Fatture come oggetto a sé](#fatture-come-oggetto-a-se): tabella delle fatture e pagina «Fatture», dopo il numero condiviso del 2026-12-03.
 - Rimandati dal PDF dei contratti (CHANGELOG del 2026-11-03):
   - **Invio per email del preventivo o del contratto da firmare.** Dal 2026-11-12 si invia al cliente
@@ -30,9 +31,9 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
     dei loro mesi si contano lo stesso. Deciso il 2026-11-03: si lascia così, va bene come storico.
     Se un giorno si volesse un blocco, come per il cambio di cliente, la regola sta in
     `PUT /api/contracts/:id`.
-- **"Nome Cognome" nella ricerca di report e interventi.** Dal 2026-10-14 i campi cliente e la lista
-  Clienti trovano "Anna Romano" scritto per intero (vedi il CHANGELOG), ma le liste Report e Interventi
-  no: `matchingReportIds` e il suo equivalente per gli interventi confrontano la frase intera con ogni
+- **"Nome Cognome" nella ricerca degli interventi.** Dal 2026-10-14 i campi cliente e la lista
+  Clienti trovano "Anna Romano" scritto per intero (vedi il CHANGELOG), ma la lista Interventi
+  no (dal 2026-12-10 vale anche per il laboratorio, che era la lista Report): la ricerca degli interventi confronta la frase intera con ogni
   colonna del cliente (e del collaboratore) per conto suo, quindi "Anna Romano" non trova nulla; e usano
   `containsText`, non la versione senza accenti, quindi "Nicolo" non trova "Nicolò". Non toccate di
   proposito: sono i `union` riscritti il 2026-09-17 per le prestazioni. La strada è `matchesAllWords` di
@@ -62,36 +63,34 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
   invece che a `sm`, e per i Log la colorazione della sola cella di stato invece della riga.
 - Proposte dalla revisione dell'interfaccia del 2026-09-16, da decidere se farle (quelle scelte
   subito sono nel CHANGELOG dello stesso giorno):
-  - **Password del dispositivo in chiaro.** La lista report ha una colonna Password, e la
+  - **Password del dispositivo in chiaro.** La lista degli interventi in laboratorio (ex report) ha una colonna Password, e la
     scheda la mostra per intero: chi passa davanti allo schermo al banco la legge. Proposta:
     `••••` con un pulsante per mostrarla o copiarla, in lista e in scheda. Da decidere
-    insieme: l'export CSV dei report (Impostazioni → Esportazione) contiene la stessa colonna
+    insieme: l'export CSV degli interventi (Impostazioni → Esportazione) contiene la stessa colonna
     Password ed è scaricabile da qualunque utente autenticato, non solo dall'admin. I dati
     erano già consultabili pagina per pagina, ma l'export li consegna tutti in un file che poi
     gira fuori dall'app. Le strade: togliere la colonna dall'export, oppure riservare l'export
     all'admin (revisione di sicurezza del 2026-09-16). Deciso il 2026-12-07: si lascia così,
     password in chiaro a schermo e nell'export.
-  - **Azioni rapide nella scheda del report.** Chiudere il report o segnare "Avvisato" oggi
+  - **Azioni rapide nella scheda dell'intervento in laboratorio.** Chiudere il lavoro o segnare "Avvisato" oggi
     passa dal dialogo di modifica. Proposta: due pulsanti diretti, e il telefono come link
     `tel:` (ed eventualmente WhatsApp per avvisare il cliente). Il nome del cliente come link
     è già fatto (CHANGELOG del 2026-09-16).
-  - **Menu "Colonne" e ordinamento nelle altre tabelle.** Fatti per report, interventi e
+  - **Menu "Colonne" e ordinamento nelle altre tabelle.** Fatti per interventi e
     clienti (CHANGELOG del 2026-09-16). Restano fuori le quattro anagrafiche, che hanno poche
     colonne e un server che non le ordina, e le tabelle dentro le schede di cliente,
     collaboratore e tecnico.
-  - **Selezione multipla nelle liste.** Per esempio chiudere o stampare più report insieme.
+  - **Selezione multipla nelle liste.** Per esempio chiudere o stampare più interventi insieme.
     Priorità bassa: ha senso solo se capita spesso.
 
 **Prestazioni**
-- Ordinare i report per "Cliente" costa circa 100 ms a pagina (20.000 report), contro i 15-25 ms
+- Ordinare per "Cliente" costava circa 100 ms a pagina nella vecchia lista report (20.000 report; dal 2026-12-10 i report sono interventi in laboratorio e la query è sparita: da rimisurare sulla lista Interventi), contro i 15-25 ms
   della paginazione semplice o dell'ordine per data. La causa: l'espressione di ordinamento
   (`concat_ws` su nome e cognome del cliente) nasce dal join col cliente e non ha un indice,
   quindi Postgres deve materializzare e ordinare tutte le righe che passano i filtri prima di
-  applicare `LIMIT`/`OFFSET` — il costo cresce con l'archivio, non con la pagina. Misurato il 2026-09-17 (`backend/src/db/queries/report.ts`, `customerSortExpr`).
-  Nessuna soluzione ancora valutata. Stessa natura, più lieve: la lista report predefinita (solo
-  aperti) e il riquadro stati della dashboard contano su `closed` senza indice, quindi scorrono la
-  tabella intera (pochi ms oggi su 20.000 report, crescono con l'archivio); un indice parziale
-  `report(created_at) WHERE NOT closed` li coprirebbe (revisione del 2026-09-18).
+  applicare `LIMIT`/`OFFSET` — il costo cresce con l'archivio, non con la pagina. Misurato il 2026-09-17 (`customerSortExpr`, allora in `db/queries/report.ts`).
+  Nessuna soluzione ancora valutata. Stessa natura, più lieve (revisione del 2026-09-18), che valeva per la lista report
+  predefinita (solo aperti): oggi il filtro «aperti» degli interventi usa `settlement IS NULL`, da verificare con `EXPLAIN` quando l'archivio cresce.
   **L'ordinamento per "Totale" aveva lo stesso costo ed è
   stato tolto lo stesso giorno** (CHANGELOG), non risolto: la colonna resta in tabella, solo non
   più cliccabile per ordinare.
@@ -101,7 +100,7 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
   (`aria-hidden` sul resto della pagina e scorrimento bloccato) e non ha l'opzione per evitarlo.
   Strade possibili: un `DropdownMenu` con `DropdownMenuRadioGroup` al posto delle `Select` usate
   come filtro, oppure aspettare un'opzione di Radix. Da decidere se il ritardo dà fastidio.
-- I dialoghi di creazione (report, intervento) caricano `listDevices()` e `listIssues()` interi
+- I dialoghi di creazione (intervento, anche in laboratorio) caricano `listDevices()` e `listIssues()` interi
   all'apertura. Oggi sono cataloghi piccoli (pochi KB); il tetto delle 5000 righe li
   troncherebbe senza avviso se crescessero. Il cliente invece è già cercato sul server
   (`lib/customerLookup.ts`, 2026-09-11).
@@ -129,7 +128,7 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
   giorno). I tre limitatori a finestra (login, 2FA, invio email) sono stati unificati il
   2026-09-23 — vedi CHANGELOG — restano:
   - `TechnicianPage` non riusa l'infrastruttura delle schede di cliente e collaboratore
-    (`useReportsAndInterventionsOf`, `reports-interventions-tabs`), e ha un filtro predefinito
+    (`useInterventionsOf`, `interventions-tabs`), e ha un filtro predefinito
     diverso dalle pagine gemelle.
   - Cinque dialoghi di creazione quasi identici.
   - Tre barre dei filtri copiate a mano.
@@ -138,15 +137,15 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
     (`collaborator-columns`, `collaborator-detail-columns`, `device-columns`, `issue-columns`,
     `technician-columns`) riscrivono a mano il tipo di `EntityColumn` e perdono `sortKey` e
     `hideable`, cioè proprio quello che serve al menu "Colonne" nelle anagrafiche (vedi
-    Interfaccia). E le stesse colonne dei report sono copiate in quattro array (lista, schede di
-    cliente, collaboratore e tecnico), quelle degli interventi in tre. La strada: definizioni per
-    chiave in `report-columns.tsx` e `intervention-columns.tsx`, da cui ogni tabella sceglie.
+    Interfaccia). E le stesse colonne degli interventi sono copiate in più array (lista, schede di
+    cliente, collaboratore e tecnico). La strada: definizioni per chiave in
+    `intervention-columns.tsx`, da cui ogni tabella sceglie (i `report-columns.tsx` non esistono più dal 2026-12-10).
   - **Le etichette del registro azioni stanno in una tabella di percorsi separata dalle
     rotte** (`userActionLogger.ts`), da tenere allineata a mano: si era già disallineata
     (l'export della chiave, corretto). La strada per unificarla resta un middleware
     `auditAs("...")` dichiarato da ogni rotta, rimandata: sono solo 13 voci su 67 rotte, e non
     si sono disallineate di nuovo dopo la correzione. Il buco che contava — **export CSV e
-    resoconti PDF invisibili nel registro**, compreso l'export dei report con la colonna
+    resoconti PDF invisibili nel registro**, compreso l'export dei report (oggi interventi) con la colonna
     Password (vedi "Password del dispositivo in chiaro" in Interfaccia) — è stato colmato il
     2026-09-23 con sette voci dedicate, senza il rifacimento generale.
   - **Il giorno "AAAA-MM-GG" nel fuso del laboratorio è ricostruito a mano** in
@@ -186,7 +185,7 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
 
 *Individuato il 2026-09-11, durante il giro visivo sulle pagine.*
 
-**Il problema.** Le tabelle di report e interventi colorano l'intera riga in base allo stato
+**Il problema.** Le tabelle di interventi (e in passato di report) colorano l'intera riga in base allo stato
 (rosso aperto/programmato, giallo in lavorazione, verde chiuso/completato) e ci scrivono sopra
 in bianco. Sul rosso va bene; sul giallo il testo bianco si legge a fatica, e sul verde poco
 meglio. Stessa cosa, ancora più marcata, sugli eventi del calendario della dashboard. Riguarda
@@ -319,13 +318,23 @@ scelta.*
   nella pagina di accesso, confronto di "Incassi mese" sugli stessi giorni, e le due pulizie
   lasciate dalla revisione.)
 
+## Dopo la fusione dei report negli interventi in laboratorio
+
+*Dal 2026-12-10 (CHANGELOG, migrazione 0066) i report sono interventi di tipo `lab`. Restano da fare, dopo la release:*
+
+- **Eliminare la tabella `report_migration_map`** in una release successiva (migrazione di drop), **dopo** che l'utente ha stampato l'elenco vecchio numero → nuovo numero dei report che erano aperti alla migrazione (colonna `was_open`) e ha controllato di non averne più bisogno. Finché c'è, la tabella serve solo a quell'elenco: nessun codice dell'app la legge.
+- **Rifare gli screenshot della guida** per le pagine del laboratorio. Le immagini `docs/guida/img/report-*.png`, `reports-*.png`, `mobile-report*.png`, `mobile-reports.png` e `pdf-report.png` non corrispondono più alle schermate e sono state tolte dalle pagine (i file ci sono ancora, da sostituire o eliminare): serve una scheda del lavoro in laboratorio, la finestra di creazione e di modifica, l'elenco con il filtro Tipo = Laboratorio, la ricevuta stampata e l'elenco sul telefono (procedura: vedi il CHANGELOG sugli screenshot della guida). `riparazioni.md`, `elenchi.md`, `muoversi.md` e `stampe-email.md` sono le pagine dove rimetterle.
+- **Preferenze di colonne orfane.** Nel browser di chi usava l'app restano le preferenze della tabella salvate con la chiave `"reports"` (localStorage): nessuno le legge più, sono innocue e al massimo si cancellano con la pulizia dei dati del sito.
+
+---
+
 ## Fatture come oggetto a sé
 
 *Dal 2026-12-03 (CHANGELOG) una fattura copre più interventi scrivendo lo stesso numero e la stessa data su ognuno, solo per lo stesso cliente. Deciso con l'utente: partire così e fare questo passo più avanti.*
 
 - **Tabella `invoice`** (numero, data, cliente, note) con `intervention.invoice_id`. La migrazione crea una fattura per ogni gruppo di interventi con lo stesso numero e lo stesso anno: il controllo del 2026-12-03 garantisce che ogni gruppo ha un cliente e una data soli.
 - **Pagina «Fatture»**: elenco con numero, data, cliente, numero di interventi e totale; dalla fattura si collegano e scollegano gli interventi.
-- Da decidere: se anche i report possono stare su una fattura, e cosa succede a stampa e CSV degli interventi.
+- Da decidere: cosa succede a stampa e CSV degli interventi. (I report non esistono più: i lavori in laboratorio sono interventi e stanno già sulle fatture condivise.)
 
 ## Rimandati dall'audit del codice del 2026-12-02
 
@@ -346,7 +355,7 @@ scelta.*
 ## Test sul database vero, seconda parte
 
 *La prima parte è fatta il 2026-09-17 (CHANGELOG): `npm run test:db`, un database `_test` a parte,
-il servizio Postgres in CI e 61 test su `listReports` e `listInterventions`. Istruzioni nel
+il servizio Postgres in CI e 61 test su `listReports` (poi eliminata il 2026-12-10) e `listInterventions`. Istruzioni nel
 README, "Test e controlli".*
 
 *Il resto della lista qui sotto è fatto il 2026-09-21 (CHANGELOG): le cancellazioni con chiavi

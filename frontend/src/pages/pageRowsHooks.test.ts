@@ -3,20 +3,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const listCustomers = vi.fn();
 const listInterventions = vi.fn();
-const listReports = vi.fn();
 
 vi.mock("@/lib/api", async () => ({
     ...(await vi.importActual<typeof import("@/lib/api/errors")>("@/lib/api/errors")),
     listCustomers: (...args: unknown[]) => listCustomers(...args),
     listInterventions: (...args: unknown[]) => listInterventions(...args),
-    listReports: (...args: unknown[]) => listReports(...args),
 }));
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 
 import { useCustomersRows } from "./customers/hooks/useCustomersRows";
 import { useInterventionsRows } from "./interventions/hooks/useInterventionsRows";
-import { useReportsRows } from "./reports/hooks/useReportsRows";
 
 const page = <T>(items: T[]) => ({ items, totalItems: items.length, page: 1, pageSize: 10, totalPages: 1 });
 
@@ -25,7 +22,7 @@ beforeEach(() => {
 });
 
 /**
- * I tre hook delle liste principali traducono lo stato dei filtri della pagina nei parametri
+ * I due hook delle liste principali traducono lo stato dei filtri della pagina nei parametri
  * dell'API: l'ordinamento arriva come "campo:verso" dal select e va spezzato.
  */
 describe("hook delle righe delle pagine", () => {
@@ -89,36 +86,9 @@ describe("hook delle righe delle pagine", () => {
         });
     });
 
-    it("useReportsRows passa la visibilità e l'ordinamento", async () => {
-        listReports.mockResolvedValue(
-            page([
-                { id: 1, settlement: null },
-                { id: 2, settlement: null },
-            ])
-        );
-
-        const { result } = renderHook(() =>
-            useReportsRows({
-                searchText: "",
-                statusFilter: "open",
-                sortOption: "customer:asc",
-                currentPage: 1,
-                pageSize: 10,
-            })
-        );
-
-        await waitFor(() => {
-            expect(result.current.reportRows).toHaveLength(2);
-        });
-        expect(listReports).toHaveBeenCalledWith(
-            expect.objectContaining({ status: "open", sortBy: "customer", sortOrder: "asc" })
-        );
-    });
-
-    it("i tre hook espongono l'errore di caricamento con il messaggio della loro lista", async () => {
+    it("i due hook espongono l'errore di caricamento con il messaggio della loro lista", async () => {
         listCustomers.mockRejectedValue(new Error("rete"));
         listInterventions.mockRejectedValue(new Error("rete"));
-        listReports.mockRejectedValue(new Error("rete"));
 
         const customers = renderHook(() =>
             useCustomersRows({
@@ -139,36 +109,23 @@ describe("hook delle righe delle pagine", () => {
                 pageSize: 10,
             })
         );
-        const reports = renderHook(() =>
-            useReportsRows({
-                searchText: "",
-                statusFilter: "all",
-                sortOption: "createdAt:desc",
-                currentPage: 1,
-                pageSize: 10,
-            })
-        );
-
         await waitFor(() => {
             expect(customers.result.current.loadError).toBe("Impossibile caricare i clienti");
             expect(interventions.result.current.loadError).toBe("Impossibile caricare gli interventi");
-            expect(reports.result.current.loadError).toBe("Impossibile caricare i report");
         });
     });
 
-    // D11: i tre hook inoltrano `onPageOutOfRange` a `usePaginatedRows`, che lo chiama con
+    // D11: i due hook inoltrano `onPageOutOfRange` a `usePaginatedRows`, che lo chiama con
     // l'ultima pagina valida quando quella richiesta la supera (riga eliminata, filtro che
     // riduce i risultati). Facoltativo, quindi retrocompatibile con chi non lo passa: vedi
-    // i tre test sopra.
-    it("i tre hook avvisano con l'ultima pagina valida quando quella richiesta la supera", async () => {
+    // i test sopra.
+    it("i due hook avvisano con l'ultima pagina valida quando quella richiesta la supera", async () => {
         const outOfRange = { items: [], totalItems: 8, page: 3, pageSize: 10, totalPages: 2 };
         listCustomers.mockResolvedValue(outOfRange);
         listInterventions.mockResolvedValue(outOfRange);
-        listReports.mockResolvedValue(outOfRange);
 
         const onCustomersPageOutOfRange = vi.fn();
         const onInterventionsPageOutOfRange = vi.fn();
-        const onReportsPageOutOfRange = vi.fn();
 
         renderHook(() =>
             useCustomersRows({
@@ -191,73 +148,57 @@ describe("hook delle righe delle pagine", () => {
                 onPageOutOfRange: onInterventionsPageOutOfRange,
             })
         );
-        renderHook(() =>
-            useReportsRows({
-                searchText: "",
-                statusFilter: "all",
-                sortOption: "createdAt:desc",
-                currentPage: 3,
-                pageSize: 10,
-                onPageOutOfRange: onReportsPageOutOfRange,
-            })
-        );
-
         await waitFor(() => {
             expect(onCustomersPageOutOfRange).toHaveBeenCalledWith(2);
             expect(onInterventionsPageOutOfRange).toHaveBeenCalledWith(2);
-            expect(onReportsPageOutOfRange).toHaveBeenCalledWith(2);
         });
     });
 
     /**
      * `queryKey` è costruita dagli stessi parametri della richiesta: cambiare un filtro deve
      * far ripartire il caricamento con il valore nuovo. Qui si cambiano filtri diversi dalla
-     * pagina (tipo di intervento, data finale dei report), quelli che una chiave copiata a mano
+     * pagina (tipo di intervento, data finale), quelli che una chiave copiata a mano
      * rischiava di dimenticare.
      */
     it("ricaricano quando cambia un filtro, con il valore nuovo", async () => {
         listInterventions.mockResolvedValue(page([]));
-        listReports.mockResolvedValue(page([]));
 
         const interventions = renderHook(
-            ({ typeFilter }: { typeFilter: "all" | "customer_site" }) =>
+            ({ typeFilter, dateTo }: { typeFilter: "all" | "customer_site"; dateTo?: string }) =>
                 useInterventionsRows({
                     searchText: "",
                     statusFilter: "all",
                     typeFilter,
                     sortOption: "createdAt:desc",
-                    currentPage: 1,
-                    pageSize: 10,
-                }),
-            { initialProps: { typeFilter: "all" } }
-        );
-        const reports = renderHook(
-            ({ dateTo }: { dateTo?: string }) =>
-                useReportsRows({
-                    searchText: "",
-                    statusFilter: "all",
-                    sortOption: "createdAt:desc",
                     dateTo,
                     currentPage: 1,
                     pageSize: 10,
                 }),
-            { initialProps: { dateTo: undefined } as { dateTo?: string } }
+            {
+                initialProps: { typeFilter: "all", dateTo: undefined } as {
+                    typeFilter: "all" | "customer_site";
+                    dateTo?: string;
+                },
+            }
         );
 
         await waitFor(() => {
             expect(listInterventions).toHaveBeenCalledTimes(1);
-            expect(listReports).toHaveBeenCalledTimes(1);
         });
 
         interventions.rerender({ typeFilter: "customer_site" });
-        reports.rerender({ dateTo: "2026-09-30" });
 
         await waitFor(() => {
             expect(listInterventions).toHaveBeenCalledTimes(2);
-            expect(listReports).toHaveBeenCalledTimes(2);
         });
         expect(listInterventions).toHaveBeenLastCalledWith(expect.objectContaining({ type: "customer_site" }));
-        expect(listReports).toHaveBeenLastCalledWith(expect.objectContaining({ dateTo: "2026-09-30" }));
+
+        interventions.rerender({ typeFilter: "customer_site", dateTo: "2026-09-30" });
+
+        await waitFor(() => {
+            expect(listInterventions).toHaveBeenCalledTimes(3);
+        });
+        expect(listInterventions).toHaveBeenLastCalledWith(expect.objectContaining({ dateTo: "2026-09-30" }));
     });
 
     it("non ricaricano se i parametri restano gli stessi", async () => {
@@ -286,7 +227,6 @@ describe("hook delle righe delle pagine", () => {
     it("con un ordinamento sconosciuto usano quello predefinito della lista", async () => {
         listCustomers.mockResolvedValue(page([]));
         listInterventions.mockResolvedValue(page([]));
-        listReports.mockResolvedValue(page([]));
 
         renderHook(() =>
             useCustomersRows({
@@ -307,22 +247,9 @@ describe("hook delle righe delle pagine", () => {
                 pageSize: 10,
             })
         );
-        renderHook(() =>
-            useReportsRows({
-                searchText: "",
-                statusFilter: "all",
-                sortOption: "" as never,
-                currentPage: 1,
-                pageSize: 10,
-            })
-        );
-
         await waitFor(() => {
             expect(listCustomers).toHaveBeenCalledWith(expect.objectContaining({ sortBy: "name", sortOrder: "asc" }));
             expect(listInterventions).toHaveBeenCalledWith(
-                expect.objectContaining({ sortBy: "createdAt", sortOrder: "desc" })
-            );
-            expect(listReports).toHaveBeenCalledWith(
                 expect.objectContaining({ sortBy: "createdAt", sortOrder: "desc" })
             );
         });

@@ -50,7 +50,7 @@ export const settingsSearchEntries = [
         section: "theme",
         label: "Colori di stato",
         anchor: "search-status-colors",
-        keywords: "interventi report contratti legenda",
+        keywords: "interventi laboratorio contratti legenda",
     },
     { section: "theme", label: "Scorciatoie da tastiera", anchor: "search-shortcuts", keywords: "tasti shortcut" },
     {
@@ -88,7 +88,6 @@ export const settingsSearchEntries = [
     { section: "email", label: "Mittente delle email", anchor: "search-sender", keywords: "nome indirizzo" },
     { section: "email", label: "Email per gli avvisi tecnici", anchor: "search-alerts", keywords: "notifiche avvisi" },
     { section: "export", label: "Esporta clienti", anchor: "search-export-customers", keywords: "csv excel scarica" },
-    { section: "export", label: "Esporta report", anchor: "search-export-reports", keywords: "csv excel scarica" },
     {
         section: "export",
         label: "Esporta interventi",

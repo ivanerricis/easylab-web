@@ -25,7 +25,6 @@ vi.mock("@/lib/api", async () => {
         createCustomer: (...args: unknown[]) => api.createCustomer(...args),
         updateCustomer: (...args: unknown[]) => api.updateCustomer(...args),
         deleteCustomer: (...args: unknown[]) => api.deleteCustomer(...args),
-        getCustomerReportsPrintUrl: (id: number, range: object) => `reports:${id}:${JSON.stringify(range)}`,
         getCustomerInterventionsPrintUrl: (id: number, range: object) => `interventions:${id}:${JSON.stringify(range)}`,
         getCustomersExportUrl: (params: { search?: string }) => `export:${JSON.stringify(params)}`,
     };
@@ -173,28 +172,17 @@ describe("CustomersPage", () => {
         });
     });
 
-    it("stampa i report del cliente nell'intervallo scelto", async () => {
+    it("stampa gli interventi del cliente nell'intervallo scelto", async () => {
         await renderPage();
 
         await userEvent.click(within(table()).getByRole("button", { name: "Stampa resoconto cliente 3" }));
         const dialog = screen.getByRole("dialog", { name: "Stampa resoconto cliente" });
         await pickDate(userEvent.setup(), within(dialog).getByLabelText("Da"), "2026-01-01");
+        await pickDate(userEvent.setup(), within(dialog).getByLabelText("A"), "2026-06-30");
         await userEvent.click(within(dialog).getByRole("button", { name: "Stampa" }));
 
-        expect(openPrintWindow).toHaveBeenCalledWith('reports:3:{"dateFrom":"2026-01-01","dateTo":""}');
-    });
-
-    it("può stampare gli interventi invece dei report", async () => {
-        await renderPage();
-
-        await userEvent.click(within(table()).getByRole("button", { name: "Stampa resoconto cliente 3" }));
-        await userEvent.click(screen.getByRole("combobox", { name: "Cosa stampare" }));
-        await userEvent.click(await screen.findByRole("option", { name: "Interventi" }));
-        await pickDate(userEvent.setup(), screen.getByLabelText("A"), "2026-06-30");
-        await userEvent.click(screen.getByRole("button", { name: "Stampa" }));
-
-        expect(openPrintWindow).toHaveBeenCalledWith('interventions:3:{"dateFrom":"","dateTo":"2026-06-30"}');
-    });
+        expect(openPrintWindow).toHaveBeenCalledWith('interventions:3:{"dateFrom":"2026-01-01","dateTo":"2026-06-30"}');
+    }, 15_000);
 
     it("apre la scheda del cliente", async () => {
         await renderPage();

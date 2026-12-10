@@ -6,21 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import {
-    getCustomersExportUrl,
-    getInterventionsExportUrl,
-    getReportsExportUrl,
-    type InterventionExportParams,
-    type ReportExportParams,
-} from "@/lib/api";
-import { reportStatusOptions } from "@/lib/reports";
+import { getCustomersExportUrl, getInterventionsExportUrl, type InterventionExportParams } from "@/lib/api";
 import { interventionTypeOptions } from "@/lib/interventions";
 import { allInterventionStates, interventionStateLabels, type InterventionState } from "@/lib/interventionStates";
 
 /**
- * Esportazione CSV di clienti, report e interventi.
+ * Esportazione CSV di clienti e interventi (quelli in laboratorio compresi: sono il Tipo "Laboratorio").
  *
- * I primi due pulsanti stavano nell'intestazione delle pagine Clienti e Report ed esportavano
+ * I pulsanti stavano nell'intestazione delle pagine Clienti e Interventi ed esportavano
  * "quello che c'è a schermo", cioè i filtri attivi in quel momento. Sono stati spostati qui
  * perché scaricare l'archivio è un'operazione sui dati, non una delle azioni quotidiane di
  * quelle pagine, che intanto si erano riempite di pulsanti. Il filtro non si è perso nel
@@ -29,21 +22,9 @@ import { allInterventionStates, interventionStateLabels, type InterventionState 
  * file da archiviare.
  */
 
-/** Gli stessi valori accettati dalle rotte di export, non una copia scritta a mano. */
-type ReportStatus = NonNullable<ReportExportParams["status"]>;
 // Gli stessi stati del filtro dell'elenco interventi (0054): l'export li accetta uguali.
 type InterventionStatusFilter = "all" | InterventionState;
 type InterventionTypeFilter = NonNullable<InterventionExportParams["type"]>;
-
-// Gli stessi stati del filtro dell'elenco report (0064): "Solo aperti" e "Solo chiusi" (qualunque
-// chiusura) davanti a ogni singolo stato, con le etichette scritte una volta sola in `lib/reports.ts`.
-const reportStatusFilterOptions: { value: ReportStatus; label: string }[] = [
-    { value: "all", label: "Tutti" },
-    ...reportStatusOptions.map((option) => ({
-        value: option.value,
-        label: option.value === "open" ? "Solo aperti" : option.value === "closed" ? "Solo chiusi" : option.label,
-    })),
-];
 
 // "all" davanti alle opzioni già usate dall'elenco interventi: le etichette dei sei stati e dei
 // tipi restano scritte una volta sola, in `lib/interventionStates.ts` e `lib/interventions.ts`.
@@ -179,10 +160,6 @@ const ExportRow = ({
 );
 
 const ExportSettingsSection = () => {
-    const [reportStatus, setReportStatus] = useState<ReportStatus>("all");
-    const [reportDateFrom, setReportDateFrom] = useState<string | undefined>(undefined);
-    const [reportDateTo, setReportDateTo] = useState<string | undefined>(undefined);
-
     const [interventionStatus, setInterventionStatus] = useState<InterventionStatusFilter>("all");
     const [interventionType, setInterventionType] = useState<InterventionTypeFilter>("all");
     const [interventionDateFrom, setInterventionDateFrom] = useState<string | undefined>(undefined);
@@ -209,47 +186,6 @@ const ExportSettingsSection = () => {
                     columns="Una riga per cliente con id, nome, cognome, email, i due numeri di telefono, città e data di creazione."
                     filters={<p className="text-sm text-muted-foreground @3xl:self-center">Tutti i clienti.</p>}
                     action={<ExportButton label="Esporta clienti" onClick={() => download(getCustomersExportUrl())} />}
-                />
-
-                <ExportRow
-                    anchorId="search-export-reports"
-                    label="Report"
-                    columns="Una riga per report con cliente e telefono, dispositivo, difetto, descrizione del problema e dell'intervento, prezzi, metodo di pagamento, stato e date."
-                    filters={
-                        <ExportFilters>
-                            <ExportFilterSelect
-                                id="export-reports-status"
-                                label="Stato"
-                                value={reportStatus}
-                                options={reportStatusFilterOptions}
-                                onValueChange={setReportStatus}
-                            />
-                            <ExportDateRange
-                                dateFrom={reportDateFrom}
-                                dateTo={reportDateTo}
-                                onDateFromChange={setReportDateFrom}
-                                onDateToChange={setReportDateTo}
-                                onClearDates={() => {
-                                    setReportDateFrom(undefined);
-                                    setReportDateTo(undefined);
-                                }}
-                            />
-                        </ExportFilters>
-                    }
-                    action={
-                        <ExportButton
-                            label="Esporta report"
-                            onClick={() =>
-                                download(
-                                    getReportsExportUrl({
-                                        status: reportStatus,
-                                        dateFrom: reportDateFrom,
-                                        dateTo: reportDateTo,
-                                    })
-                                )
-                            }
-                        />
-                    }
                 />
 
                 <ExportRow

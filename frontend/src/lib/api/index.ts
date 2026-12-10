@@ -6,7 +6,6 @@ export * from "./customerDevices";
 export * from "./issues";
 export * from "./purchases";
 export * from "./cash";
-export * from "./reports";
 export * from "./interventions";
 export * from "./notifications";
 export * from "./technicians";

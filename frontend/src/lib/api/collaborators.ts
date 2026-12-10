@@ -23,13 +23,7 @@ export const createCollaborator = collaboratorsApi.create;
 export const updateCollaborator = collaboratorsApi.update;
 export const deleteCollaborator = collaboratorsApi.remove;
 
-/** Stessa forma del resoconto del cliente: un periodo facoltativo sulla data di creazione. */
-export const getCollaboratorReportsPrintUrl = (id: number, params?: { dateFrom?: string; dateTo?: string }) =>
-    api.getUri({
-        url: `/collaborators/${id}/reports/print`,
-        params: { dateFrom: params?.dateFrom, dateTo: params?.dateTo },
-    });
-
+/** Il resoconto PDF degli interventi del collaboratore, con un periodo facoltativo sulla data di creazione. */
 export const getCollaboratorInterventionsPrintUrl = (id: number, params?: { dateFrom?: string; dateTo?: string }) =>
     api.getUri({
         url: `/collaborators/${id}/interventions/print`,

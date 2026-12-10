@@ -4,7 +4,6 @@ import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import SettlementStatePanel from "@/components/dialogs/settlement-fields";
 import { interventionStatesFor, type InterventionState, type SettlementFormValues } from "@/lib/interventionStates";
-import { reportStates } from "@/lib/reports";
 import { renderWithProviders } from "@/test/render";
 
 const initial: SettlementFormValues = {
@@ -15,7 +14,7 @@ const initial: SettlementFormValues = {
     invoiceDate: "",
 };
 
-/** Il pannello con il suo stato, come lo tengono i dialoghi di report e intervento. */
+/** Il pannello con il suo stato, come lo tengono i dialoghi degli interventi. */
 const Harness = ({
     states,
     priceLabel,
@@ -44,9 +43,11 @@ const Harness = ({
 
 const values = () => JSON.parse(screen.getByTestId("values").textContent ?? "{}") as SettlementFormValues;
 
-describe("SettlementStatePanel con gli stati del report", () => {
+describe("SettlementStatePanel con gli stati di un intervento in laboratorio", () => {
     it("offre i cinque stati e, da aperto, solo il prezzo interno", () => {
-        renderWithProviders(<Harness states={reportStates} priceLabel="Prezzo interno" priceMode="always" />);
+        renderWithProviders(
+            <Harness states={interventionStatesFor(false)} priceLabel="Prezzo interno" priceMode="always" />
+        );
 
         expect(screen.getAllByRole("radio")).toHaveLength(5);
         expect(screen.getByRole("radio", { name: "Aperto" })).toBeChecked();
@@ -55,7 +56,9 @@ describe("SettlementStatePanel con gli stati del report", () => {
     });
 
     it("Pagato chiede contanti o carta; il prezzo interno c'è sempre", async () => {
-        renderWithProviders(<Harness states={reportStates} priceLabel="Prezzo interno" priceMode="always" />);
+        renderWithProviders(
+            <Harness states={interventionStatesFor(false)} priceLabel="Prezzo interno" priceMode="always" />
+        );
 
         await userEvent.click(screen.getByRole("radio", { name: "Pagato" }));
         expect(screen.getByRole("radiogroup", { name: "Pagato con" })).toBeInTheDocument();
@@ -69,7 +72,9 @@ describe("SettlementStatePanel con gli stati del report", () => {
     });
 
     it("Da fatturare ammette il pagamento con la fattura, con il prezzo facoltativo", async () => {
-        renderWithProviders(<Harness states={reportStates} priceLabel="Prezzo interno" priceMode="always" />);
+        renderWithProviders(
+            <Harness states={interventionStatesFor(false)} priceLabel="Prezzo interno" priceMode="always" />
+        );
 
         await userEvent.click(screen.getByRole("radio", { name: "Da fatturare" }));
 
@@ -80,7 +85,9 @@ describe("SettlementStatePanel con gli stati del report", () => {
     });
 
     it("Non dovuto non ha il prezzo interno, che torna uscendone", async () => {
-        renderWithProviders(<Harness states={reportStates} priceLabel="Prezzo interno" priceMode="always" />);
+        renderWithProviders(
+            <Harness states={interventionStatesFor(false)} priceLabel="Prezzo interno" priceMode="always" />
+        );
 
         await userEvent.click(screen.getByRole("radio", { name: "Non dovuto" }));
         expect(screen.queryByLabelText(/^Prezzo interno/)).not.toBeInTheDocument();
@@ -90,7 +97,9 @@ describe("SettlementStatePanel con gli stati del report", () => {
     });
 
     it("Fatturato propone la data di oggi solo la prima volta e non la sovrascrive", async () => {
-        renderWithProviders(<Harness states={reportStates} priceLabel="Prezzo interno" priceMode="always" />);
+        renderWithProviders(
+            <Harness states={interventionStatesFor(false)} priceLabel="Prezzo interno" priceMode="always" />
+        );
 
         await userEvent.click(screen.getByRole("radio", { name: "Fatturato" }));
         const today = values().invoiceDate;

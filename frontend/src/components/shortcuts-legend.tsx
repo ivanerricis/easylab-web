@@ -10,7 +10,7 @@ const groups: { heading: string; rows: { keys: string[]; label: string }[] }[] =
     {
         heading: "Ovunque",
         rows: [
-            { keys: [modifierKey, "K"], label: "Cerca clienti, report e interventi" },
+            { keys: [modifierKey, "K"], label: "Cerca clienti e interventi" },
             { keys: [modifierKey, "B"], label: "Apri o chiudi il menu" },
             { keys: ["?"], label: "Questo elenco" },
         ],
@@ -20,14 +20,14 @@ const groups: { heading: string; rows: { keys: string[]; label: string }[] }[] =
         rows: [
             { keys: ["/"], label: "Vai alla ricerca della pagina" },
             { keys: ["Esc"], label: "Svuota la ricerca, o toglie il focus se è già vuota" },
-            { keys: ["n"], label: "Crea (report, intervento, cliente, dispositivo…)" },
+            { keys: ["n"], label: "Crea (intervento, cliente, dispositivo…)" },
         ],
     },
     {
         heading: "Nella dashboard",
         rows: [
             // Due pulsanti di creazione, quindi due lettere: vedi `DashboardPage`.
-            { keys: ["r"], label: "Nuovo report" },
+            { keys: ["r"], label: "Nuovo intervento in laboratorio" },
             { keys: ["i"], label: "Nuovo intervento" },
         ],
     },

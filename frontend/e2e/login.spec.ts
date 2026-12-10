@@ -15,7 +15,7 @@ test.describe("accesso", () => {
             },
         });
 
-        await page.goto("/reports");
+        await page.goto("/interventions");
         await expect(page).toHaveURL(/\/login$/);
 
         await page.getByLabel("Nome utente").fill("mario");

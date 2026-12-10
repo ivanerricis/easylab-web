@@ -530,10 +530,10 @@ describe("getContractHoursSummary", () => {
             includedHours: 10,
             priceCents: 30000,
             customPriority: 2,
-            customCoveredTypes: ["lab"],
+            customCoveredTypes: ["customer_site"],
         });
 
-        await addIntervention(contract, { interventionDate: "2026-10-05", hours: 3, type: "lab" });
+        await addIntervention(contract, { interventionDate: "2026-10-05", hours: 3, type: "customer_site" });
         await addIntervention(contract, { interventionDate: "2026-10-06", hours: 5 });
 
         const { hours } = await getContractHoursSummary(contract.id, resolvePackage(contract.assistance), "2026-10");
@@ -551,7 +551,7 @@ describe("getContractHoursSummary", () => {
         const contract = await createContract(pack("firewall"));
 
         await addIntervention(contract, { interventionDate: "2026-09-10", hours: 3 });
-        await addIntervention(contract, { interventionDate: "2026-10-10", hours: 4, type: "lab" });
+        await addIntervention(contract, { interventionDate: "2026-10-10", hours: 4, type: "customer_site" });
 
         const { hours } = await getContractHoursSummary(contract.id, getPackageInfo("firewall"), "2026-10");
 

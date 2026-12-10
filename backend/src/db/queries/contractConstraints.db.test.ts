@@ -7,6 +7,7 @@ import {
     insertContract,
     insertCustomer,
     insertIntervention,
+    insertLabIntervention,
     insertProvider,
 } from "../../test/db/fixtures";
 
@@ -340,7 +341,7 @@ describe("contratto di un altro cliente su un intervento", () => {
     });
 
     it("accetta il nuovo tipo di intervento 'lab' e rifiuta uno sconosciuto", async () => {
-        await expect(insertIntervention({ type: "lab" })).resolves.toMatchObject({ type: "lab" });
+        await expect(insertLabIntervention()).resolves.toMatchObject({ type: "lab" });
 
         const constraint = await violation(() => insertIntervention({ type: "altro" as never }));
 

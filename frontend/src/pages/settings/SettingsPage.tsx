@@ -9,6 +9,7 @@ import {
     FileDown,
     HardDrive,
     Keyboard,
+    ListFilter,
     Mail,
     Palette,
     RefreshCw,
@@ -44,6 +45,7 @@ import SettingsSearchBox from "./settingsSearchBox";
 // sezioni non le vedono nemmeno. Prima erano tutte nello stesso pacchetto della pagina.
 const ThemeSettingsSection = lazy(() => import("@/components/settings/themeSettingsSection"));
 const KeyboardSettingsSection = lazy(() => import("@/components/settings/keyboardSettingsSection"));
+const ListsSettingsSection = lazy(() => import("@/components/settings/listsSettingsSection"));
 const StatusSettingsSection = lazy(() => import("@/components/settings/statusSettingsSection"));
 const SecuritySettingsSection = lazy(() => import("@/components/settings/securitySettingsSection"));
 const UsersSettingsSection = lazy(() => import("@/components/settings/usersSettingsSection"));
@@ -58,6 +60,7 @@ const LogsSettingsPanel = lazy(() => import("@/components/settings/logsSettingsP
 type SettingsSectionKey =
     | "theme"
     | "keyboard"
+    | "lists"
     | "security"
     | "users"
     | "statuses"
@@ -72,6 +75,7 @@ type SettingsSectionKey =
 const settingsSectionKeys: SettingsSectionKey[] = [
     "theme",
     "keyboard",
+    "lists",
     "security",
     "users",
     "statuses",
@@ -114,6 +118,13 @@ const settingsSections: Array<{
         label: "Tastiera",
         description: "Scorciatoie a un tasto",
         icon: Keyboard,
+    },
+    {
+        key: "lists",
+        group: "preferences",
+        label: "Elenchi",
+        description: "Filtri con cui si aprono gli elenchi",
+        icon: ListFilter,
     },
     {
         key: "security",
@@ -290,6 +301,7 @@ const SettingsPage = () => {
     const sectionContent: Record<SettingsSectionKey, ReactNode> = {
         theme: <ThemeSettingsSection />,
         keyboard: <KeyboardSettingsSection />,
+        lists: <ListsSettingsSection />,
         statuses: <StatusSettingsSection />,
         security: <SecuritySettingsSection />,
         users: <UsersSettingsSection />,
@@ -572,7 +584,7 @@ const SettingsPage = () => {
                                                     className={cn(
                                                         "relative flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
                                                         isActive &&
-                                                            "bg-foreground/10 font-semibold text-foreground before:absolute before:top-2 before:bottom-2 before:left-0 before:w-1 before:rounded-full before:bg-primary hover:bg-foreground/10 hover:text-foreground"
+                                                            "bg-primary/12 font-semibold text-foreground before:absolute before:top-2 before:bottom-2 before:left-0 before:w-1 before:rounded-full before:bg-primary hover:bg-primary/16 hover:text-foreground"
                                                     )}
                                                 >
                                                     <Icon className="size-4 shrink-0" />

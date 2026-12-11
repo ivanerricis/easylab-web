@@ -93,7 +93,7 @@ describe("MainSidebar", () => {
 
         const footerLinks = screen
             .getAllByRole("link")
-            .map((link) => link.textContent)
+            .map((link) => link.textContent?.replace(" (si apre in una nuova scheda)", ""))
             .slice(-4);
 
         expect(footerLinks).toEqual(["Cassa", "Da acquistare", "Documentazione", "Impostazioni"]);
@@ -205,10 +205,12 @@ describe("MainSidebar", () => {
     it("la documentazione si apre in un'altra scheda, sulla guida all'uso", () => {
         renderSidebar("/dashboard");
 
-        const docs = screen.getByRole("link", { name: "Documentazione" });
+        const docs = screen.getByRole("link", { name: /^Documentazione\s*\(si apre in una nuova scheda\)$/ });
         expect(docs).toHaveAttribute("href", "https://ivanerricis.github.io/easylab-web/guida/");
         expect(docs).toHaveAttribute("target", "_blank");
         expect(docs).toHaveAttribute("rel", "noopener noreferrer");
+        // Lo dice anche a chi non vede l'icona.
+        expect(docs).toHaveTextContent("(si apre in una nuova scheda)");
     });
 });
 

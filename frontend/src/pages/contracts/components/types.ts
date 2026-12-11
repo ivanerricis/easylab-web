@@ -6,6 +6,10 @@ export type ContractTypeFilter = "all" | ContractType;
 
 export type ContractStatusFilter = "all" | ContractEffectiveStatus;
 
+/** I valori ammessi dei due filtri: li leggono la pagina (dall'indirizzo) e i filtri predefiniti (da localStorage). */
+export const contractTypeFilters: ContractTypeFilter[] = ["all", "assistance", "rental"];
+export const contractStatusFilters: ContractStatusFilter[] = ["all", "draft", "active", "cancelled", "expired"];
+
 export type ContractSortOption =
     | "createdAt:desc"
     | "createdAt:asc"

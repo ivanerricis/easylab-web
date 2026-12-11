@@ -2,7 +2,7 @@
 
 Le **Impostazioni** (in fondo al menu a sinistra) sono divise in tre gruppi: **Preferenze**, **Laboratorio** e **Dati e sistema**. A sinistra scegli la sezione, a destra vedi cosa contiene. Sul telefono la scelta è un elenco: tocchi una sezione per aprirla e il tasto indietro ti riporta all'elenco.
 
-- La casella **Cerca…** in cima al menu trova una singola impostazione per nome o per parola chiave (per esempio «smtp», «nas», «password») e ti porta direttamente alla sezione giusta. Se un'impostazione è dentro un riquadro chiuso, come il Ripristino dei backup, il riquadro si apre da solo.
+- La casella **Cerca…** in cima al menu trova una singola impostazione per nome o per parola chiave (per esempio «smtp», «nas», «password») e ti porta direttamente alla sezione giusta. Puoi scorrere i risultati con le frecce ++arrow-up++ e ++arrow-down++ e aprire quello scelto con ++enter++. Se un'impostazione è dentro un riquadro chiuso, come il Ripristino dei backup, il riquadro si apre da solo.
 - Accanto ad alcune sezioni compare una piccola **etichetta di stato**, così non devi aprirle per sapere se c'è qualcosa da fare: **Backup** mostra «Fallito» se l'ultimo backup non è riuscito, **Sistema** mostra «Disco N%» se un disco sta per riempirsi, **Aggiornamenti** mostra la versione nuova disponibile.
 - Nelle sezioni che si salvano con un pulsante (**Azienda**, **Email**, **Backup**) appena cambi qualcosa compare in basso la barra **Modifiche non salvate**, con **Annulla** e **Salva**. Se cambi sezione con modifiche in sospeso l'app te lo chiede.
 
@@ -10,7 +10,7 @@ Non tutti vedono tutto:
 
 | Sezione | Chi la vede |
 |---|---|
-| **Tema**, **Sicurezza**, **Esportazione**, **Aggiornamenti** (sola lettura) | Tutti gli utenti |
+| **Tema**, **Elenchi**, **Sicurezza**, **Esportazione**, **Aggiornamenti** (sola lettura) | Tutti gli utenti |
 | **Utenti**, **Azienda**, **Email**, **Backup**, **Sistema**, **Log** | Solo l'**amministratore** |
 
 L'amministratore è l'account creato per primo, quello con il bollino **admin** nell'elenco utenti.
@@ -38,7 +38,7 @@ La card **Aspetto** ha due gruppi di scelte, una per riga.
 
 **Ripristina predefiniti** riporta le scelte di Aspetto ai valori di serie **senza cambiare** la modalità chiaro/scuro.
 
-Più sotto c'è la card **Scorciatoie da tastiera**, con la casella **Attiva le scorciatoie a un tasto**: spegnila se le [scorciatoie a un tasto](muoversi.md#le-scorciatoie-da-tastiera) scattano per sbaglio.
+Nella sezione **Tastiera**, subito sotto Tema, c'è la card **Scorciatoie da tastiera**, con l'interruttore **Attiva le scorciatoie a un tasto**: spegnilo se le [scorciatoie a un tasto](muoversi.md#le-scorciatoie-da-tastiera) scattano per sbaglio.
 
 Le scelte sono **personali** e ti seguono su ogni computer e telefono da cui entri con il tuo account: tema, colori, larghezza, ordine e colonne nascoste delle tabelle, righe per pagina, vista del calendario e gruppi aperti nella barra laterale. Quando entri da un dispositivo nuovo ritrovi le stesse impostazioni.
 
@@ -49,6 +49,23 @@ Le scelte sono **personali** e ti seguono su ogni computer e telefono da cui ent
 Nella sezione **Tema**, in una card a parte sotto **Aspetto**, c'è **Colori di stato**: per ogni stato di **Interventi** e **Contratti** (per esempio «Da fatturare» o «Aperto») si sceglie uno di otto colori: rosso, arancione, giallo, verde, azzurro, blu, viola, grigio. Sotto ogni gruppo c'è la legenda, che fa da anteprima. **Ripristina predefiniti** riporta i colori di serie per **tutti gli utenti**, quindi prima chiede conferma.
 
 A differenza del resto del Tema, questa scelta vale per **tutti gli utenti** e la fa solo l'**amministratore**; gli altri vedono i colori ma non li cambiano. Si applica a tabelle, schede su telefono, calendario e legende.
+
+## Elenchi
+
+Qui scegli **con quali filtri si aprono gli elenchi**. Ogni elenco ha la sua card; le scelte si salvano subito, sono **personali** e ti seguono su ogni dispositivo, come quelle del Tema.
+
+**Interventi**
+
+- **Stato**: **Come di serie** (gli aperti per il laboratorio, tutti gli stati per il resto), **Tutti gli stati** oppure uno stato.
+- **Tipo**: **Tutti i tipi** oppure un tipo di intervento.
+- **Ordine**: lo stesso menu dell'elenco (di serie **Più recenti**).
+- **Apri con I miei interventi**: l'elenco parte con i soli interventi del collaboratore collegato al tuo account. È spento se l'account non ha un collaboratore collegato (lo fa l'amministratore in [Utenti](#utenti)).
+
+**Contratti**: **Tipo**, **Stato** e **Ordine**, con gli stessi valori dell'elenco.
+
+**Ripristina predefiniti**, in ogni card, toglie le scelte di quell'elenco.
+
+I filtri scelti valgono quando apri la pagina senza filtri nell'indirizzo, e sono quelli a cui tornano **Azzera** e i filtri tolti a mano. Un collegamento che porta già dei filtri (le card della dashboard, un link mandato da un collega) vince sempre.
 
 ## Sicurezza
 
@@ -83,7 +100,7 @@ Più sotto c'è il **Logo**: premi **Scegli file…** e carica un'immagine (JPG,
 
 *(Amministratore)* Serve per [inviare gli interventi ai clienti](stampe-email.md#inviare-un-intervento-per-email) e per ricevere gli avvisi del sistema. Per attivarla:
 
-1. spunta **Abilita invio email**;
+1. accendi l'interruttore **Abilita invio email**;
 2. scrivi i dati del tuo provider di posta in **Server SMTP**: **Host**, **Porta**, **Connessione sicura (TLS/SSL)**, **Utente** e **Password** (te li dà chi gestisce la tua casella di posta);
 3. in **Mittente** scrivi il **Nome** e l'**Email** che i clienti vedranno come mittente;
 4. in **Avvisi** scrivi l'indirizzo che riceve gli **avvisi tecnici** (accessi da nuovi dispositivi, backup falliti, spazio su disco in esaurimento). Se lo lasci vuoto, vanno all'email dell'azienda;

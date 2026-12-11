@@ -102,8 +102,11 @@ export const useDashboardStats = () => {
                     setState((previous) => ({ ...previous, selectedMonth: loadedMonth }));
                 }
             } finally {
+                // «Caricato almeno una volta» solo per la richiesta che conta: in sviluppo React monta
+                // la pagina due volte, la prima richiesta viene annullata e finiva subito, e le schede
+                // passavano dallo scheletro a «—» mentre la seconda era ancora in volo.
                 if (request.isCurrent()) {
-                    setState((previous) => ({ ...previous, isStatsLoading: false }));
+                    setState((previous) => ({ ...previous, isStatsLoading: false, hasLoadedOnce: true }));
                 }
             }
         },
@@ -120,9 +123,7 @@ export const useDashboardStats = () => {
     // Solo al montaggio: il cambio di mese chiede i suoi dati da sé (`selectMonth`).
     useEffect(() => {
         startTransition(() => {
-            void loadStats(selectedMonthRef.current).finally(() =>
-                setState((previous) => ({ ...previous, hasLoadedOnce: true }))
-            );
+            void loadStats(selectedMonthRef.current);
         });
     }, [loadStats]);
 

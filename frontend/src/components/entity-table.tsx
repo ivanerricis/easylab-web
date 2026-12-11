@@ -21,6 +21,7 @@ import {
     useCallback,
     useEffect,
     useId,
+    useLayoutEffect,
     useMemo,
     useRef,
     useState,
@@ -228,6 +229,11 @@ type EntityTableRowProps<TRow> = {
     isSelected?: boolean;
     onToggleSelected?: (rowKey: React.Key) => void;
     selectionLabel?: string;
+    /**
+     * L'unica riga raggiungibile con Tab (tabindex roving): vedi `useRovingRows`. Entra nel confronto
+     * del `memo`: cambia solo per la riga che perde e quella che prende il ruolo.
+     */
+    isTabStop?: boolean;
 };
 
 /**
@@ -251,7 +257,8 @@ const areRowPropsEqual = (prev: EntityTableRowProps<unknown>, next: EntityTableR
     prev.columns === next.columns &&
     prev.isResizable === next.isResizable &&
     prev.compactActions === next.compactActions &&
-    prev.isSelected === next.isSelected;
+    prev.isSelected === next.isSelected &&
+    prev.isTabStop === next.isTabStop;
 
 /**
  * Il pulsante ⋯ della colonna Azioni quando è nascosta: apre le stesse voci del tasto destro
@@ -307,6 +314,7 @@ const EntityTableRowImpl = <TRow,>({
     isSelected,
     onToggleSelected,
     selectionLabel,
+    isTabStop,
 }: EntityTableRowProps<TRow>) => {
     const resolveStatusColor = useResolveStatusColor();
     // Il troncamento vale solo dove il contenuto è testo: nella cella delle azioni
@@ -379,8 +387,10 @@ const EntityTableRowImpl = <TRow,>({
     const statusCellKey = columns.some((column) => column.key === idColumnKey) ? idColumnKey : columns[0]?.key;
 
     // Senza più il pulsante "Apri" la riga è l'unico punto d'ingresso: da tastiera ci si arriva
-    // con Tab e si apre con Invio o Spazio (come un pulsante). Solo se il focus è sulla riga
-    // stessa, non su un suo pulsante. Con lo Spazio `preventDefault`, altrimenti la pagina scorre.
+    // con Tab (è l'unica riga raggiungibile, vedi `useRovingRows`) e si apre con Invio o Spazio
+    // (come un pulsante). Solo se il focus è sulla riga stessa, non su un suo pulsante. Con lo
+    // Spazio `preventDefault`, altrimenti la pagina scorre. Le frecce, Home e Fine si gestiscono
+    // una volta sola sul corpo della tabella.
     const handleRowKeyDown = onRowOpen
         ? (event: React.KeyboardEvent<HTMLTableRowElement>) => {
               if ((event.key === "Enter" || event.key === " ") && event.target === event.currentTarget) {
@@ -397,10 +407,11 @@ const EntityTableRowImpl = <TRow,>({
             data-row-key={getRowActions || onRowOpen ? String(rowKey) : undefined}
             className={
                 onRowOpen
-                    ? "cursor-pointer select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                    ? "cursor-pointer select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring"
                     : undefined
             }
-            tabIndex={onRowOpen ? 0 : undefined}
+            // Tabindex roving: una sola riga è raggiungibile con Tab, le altre solo con le frecce.
+            tabIndex={onRowOpen ? (isTabStop === false ? -1 : 0) : undefined}
             aria-keyshortcuts={onRowOpen ? "Enter Space" : undefined}
             onDoubleClick={handleRowDoubleClick}
             onPointerDown={handleRowPointerDown}
@@ -447,6 +458,142 @@ const EntityTableRowImpl = <TRow,>({
 
 // `memo` da solo non capisce i generici: il cast riporta il tipo che ha `EntityTableRowImpl`.
 const EntityTableRow = memo(EntityTableRowImpl, areRowPropsEqual) as typeof EntityTableRowImpl;
+
+/** Gli elementi che con Tab si raggiungono dentro una riga: link, pulsanti, campi, caselle. */
+const rowFocusableSelector = 'a[href], button, input, select, textarea, [role="checkbox"], [tabindex="0"]';
+
+/** Dove si ricorda il `tabindex` originale di un elemento tolto da Tab: vedi `useRovingRows`. */
+const rovingOriginalAttribute = "data-roving-tabindex";
+
+/**
+ * Tabindex roving per le righe della tabella: con centinaia di righe, ognuna con tre o quattro
+ * pulsanti, arrivare in fondo voleva dire centinaia di Tab. Ora il corpo della tabella è un solo
+ * punto di sosta: la riga "attiva" (l'ultima che ha avuto il focus, di norma la prima) è raggiungibile
+ * con Tab e porta con sé i suoi link e pulsanti; le altre righe, e tutto ciò che contengono, restano
+ * fuori da Tab (`tabindex=-1`) ma si raggiungono con le frecce.
+ *
+ * Gli elementi dentro le righe (link, pulsanti, caselle) li disegnano componenti diversi, e le righe
+ * sono in `memo`: invece di passare un `tabIndex` a ciascuno li si ritocca nel DOM dopo il render, e
+ * si ricorda il valore originale per rimetterlo quando la riga diventa quella attiva.
+ *
+ * Tasti sulla riga: Su/Giù per spostarsi, Home/Fine per la prima e l'ultima, Destra per entrare nei
+ * suoi pulsanti; dentro un pulsante, Sinistra torna alla riga. Tab e Maiusc+Tab fanno comunque
+ * entrare e uscire dai pulsanti, nell'ordine del documento.
+ */
+const useRovingRows = <TRow,>({
+    enabled,
+    rows,
+    getRowKey,
+    tableRef,
+    layoutKey,
+}: {
+    /** Cambia quando cambiano le celle disegnate (colonne, azioni compatte): serve a rifare il passaggio sul DOM. */
+    layoutKey: unknown;
+    enabled: boolean;
+    rows: TRow[];
+    getRowKey: (row: TRow) => React.Key;
+    tableRef: React.RefObject<HTMLTableElement | null>;
+}) => {
+    const [storedKey, setStoredKey] = useState<string | null>(null);
+    const firstKey = rows.length > 0 ? String(getRowKey(rows[0])) : null;
+    // Se la riga ricordata non c'è più (ricarica, filtro) si torna alla prima.
+    const activeKey =
+        storedKey !== null && rows.some((row) => String(getRowKey(row)) === storedKey) ? storedKey : firstKey;
+
+    useLayoutEffect(() => {
+        const body = tableRef.current?.tBodies[0];
+
+        if (!enabled || !body) {
+            return;
+        }
+
+        for (const rowElement of body.querySelectorAll<HTMLElement>("tr[data-row-key]")) {
+            const isActive = rowElement.dataset.rowKey === activeKey;
+
+            for (const element of rowElement.querySelectorAll<HTMLElement>(rowFocusableSelector)) {
+                const original = element.getAttribute(rovingOriginalAttribute);
+
+                if (isActive) {
+                    if (original !== null) {
+                        element.removeAttribute(rovingOriginalAttribute);
+
+                        if (original === "") {
+                            element.removeAttribute("tabindex");
+                        } else {
+                            element.setAttribute("tabindex", original);
+                        }
+                    }
+                } else if (original === null) {
+                    element.setAttribute(rovingOriginalAttribute, element.getAttribute("tabindex") ?? "");
+                    element.setAttribute("tabindex", "-1");
+                }
+            }
+        }
+        // Solo quando cambiano righe, riga attiva o celle: con "Tutte" le righe sono migliaia e il
+        // passaggio non deve ripetersi a ogni render di `EntityTable` (selezione, menu, trascinamento).
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [enabled, activeKey, rows, layoutKey]);
+
+    const rowOf = (target: EventTarget | null) =>
+        target instanceof Element ? target.closest<HTMLElement>("tr[data-row-key]") : null;
+
+    // Il focus (anche col mouse, su un pulsante o su un link) rende attiva la riga che lo contiene.
+    const handleFocus = (event: React.FocusEvent<HTMLElement>) => {
+        const key = rowOf(event.target)?.dataset.rowKey;
+
+        if (key !== undefined && key !== activeKey) {
+            setStoredKey(key);
+        }
+    };
+
+    const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+        const rowElement = rowOf(event.target);
+
+        if (!rowElement || event.altKey || event.ctrlKey || event.metaKey) {
+            return;
+        }
+
+        const onRow = event.target === rowElement;
+        const rowElements = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("tr[data-row-key]"));
+        const index = rowElements.indexOf(rowElement);
+        let nextRow: HTMLElement | undefined;
+
+        if (onRow && event.key === "ArrowDown") {
+            nextRow = rowElements[Math.min(index + 1, rowElements.length - 1)];
+        } else if (onRow && event.key === "ArrowUp") {
+            nextRow = rowElements[Math.max(index - 1, 0)];
+        } else if (onRow && event.key === "Home") {
+            nextRow = rowElements[0];
+        } else if (onRow && event.key === "End") {
+            nextRow = rowElements[rowElements.length - 1];
+        } else if (onRow && event.key === "ArrowRight") {
+            const first = rowElement.querySelector<HTMLElement>(
+                'button:not(:disabled), a[href], [role="checkbox"]:not(:disabled)'
+            );
+
+            if (first) {
+                event.preventDefault();
+                // Prima si rende attiva la riga: i suoi elementi sono ancora fuori da Tab, ma il
+                // focus programmatico funziona comunque con `tabindex=-1`.
+                first.focus();
+            }
+
+            return;
+        } else if (!onRow && event.key === "ArrowLeft" && event.target instanceof HTMLButtonElement) {
+            event.preventDefault();
+            rowElement.focus();
+
+            return;
+        } else {
+            return;
+        }
+
+        event.preventDefault();
+        nextRow?.focus();
+    };
+
+    return { enabled, activeKey, handleFocus, handleKeyDown };
+};
 
 /**
  * Tabella su desktop, elenco di schede su mobile: è la forma che hanno tutte le liste
@@ -556,6 +703,15 @@ const EntityTable = <TRow,>({
         canMeasure: rows.length > 0,
     });
     useListScrollRestoration({ anchorRef: tableRef, tableKey, isReady: !isInitialLoading && rows.length > 0 });
+    // Le righe sono raggiungibili da tastiera solo se si aprono (`onRowOpen`): vedi `useRovingRows`.
+    const roving = useRovingRows({
+        enabled: onRowOpen != null,
+        rows,
+        getRowKey,
+        tableRef,
+        layoutKey: columns,
+    });
+    const rovingHintId = useId();
 
     // Il gestore delle caselle è uno solo e stabile (le righe sono in `memo` e non lo confrontano):
     // legge l'ultima selezione da un ref, aggiornato a ogni render.
@@ -675,11 +831,18 @@ const EntityTable = <TRow,>({
                     )}
                 </style>
             ) : null}
+            {roving.enabled ? (
+                // Letto una volta sola, entrando nella tabella (`aria-describedby` sopra), non a ogni riga.
+                <p id={rovingHintId} className="sr-only hidden sm:block">
+                    Usa le frecce per spostarti tra le righe, Invio per aprire, Tab per i pulsanti della riga.
+                </p>
+            ) : null}
             <Table
                 ref={tableRef}
                 data-column-drag-table={onColumnMove ? dragTableId : undefined}
                 style={tableStyle}
                 aria-busy={isInitialLoading || isRefetching}
+                aria-describedby={roving.enabled ? rovingHintId : undefined}
                 // Si nasconde il contenitore, non la tabella: vedi `containerClassName` in `Table`.
                 containerClassName="hidden sm:block"
                 className={cn(
@@ -876,7 +1039,11 @@ const EntityTable = <TRow,>({
                 </TableHeader>
                 <ContextMenu>
                     <ContextMenuTrigger asChild disabled={!hasContextMenu}>
-                        <TableBody onContextMenuCapture={handleContextMenuCapture}>
+                        <TableBody
+                            onContextMenuCapture={handleContextMenuCapture}
+                            onFocus={roving.enabled ? roving.handleFocus : undefined}
+                            onKeyDown={roving.enabled ? roving.handleKeyDown : undefined}
+                        >
                             {isInitialLoading ? (
                                 Array.from({ length: visibleSkeletonRows }, (_, rowIndex) => (
                                     <TableRow key={`skeleton-${rowIndex}`}>
@@ -932,6 +1099,7 @@ const EntityTable = <TRow,>({
                                             isSelected={hasSelection ? selectedKeys.has(rowKey) : undefined}
                                             onToggleSelected={toggleRowSelected}
                                             selectionLabel={getRowSelectionLabel?.(row)}
+                                            isTabStop={roving.enabled ? String(rowKey) === roving.activeKey : undefined}
                                         />
                                     );
                                 })

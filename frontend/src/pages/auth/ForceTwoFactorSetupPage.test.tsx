@@ -122,6 +122,16 @@ describe("ForceTwoFactorSetupPage", () => {
         expect(await screen.findByRole("dialog")).toBeInTheDocument();
     });
 
+    it("scorre su uno schermo basso e mostra il logo, come la pagina di accesso", () => {
+        renderPage();
+
+        const main = screen.getByRole("main");
+        // Niente altezza fissa: su un telefono in orizzontale la card sarebbe tagliata.
+        expect(main).toHaveClass("min-h-dvh", "overflow-y-auto");
+        expect(main.className).not.toMatch(/(^|\s)h-svh/);
+        expect(main.querySelector("img")).not.toBeNull();
+    });
+
     it("permette di uscire", async () => {
         renderPage();
 

@@ -34,6 +34,8 @@ export const preferenceKeyPrefixes = [
     "easylab-web-table-column-widths:",
     "easylab-web-table-hidden-columns:",
     "easylab-web-table-column-order:",
+    // I filtri con cui si apre un elenco (`...:interventions`), scelti in Impostazioni → Elenchi.
+    "easylab-web-list-default-filters:",
     "sidebar-group-",
 ] as const;
 

@@ -1,4 +1,5 @@
 import EntityTable from "@/components/entity-table";
+import { formatCustomerName } from "@/lib/customers";
 import { resolveEmptyListMessage } from "@/lib/emptyListMessage";
 import type { TableSort } from "@/lib/tableSort";
 import type { RowAction } from "@/components/row-actions";
@@ -33,6 +34,13 @@ type CustomersTableProps = {
     searchText?: string;
 };
 
+/**
+ * Il cliente come lo legge uno screen reader nelle azioni di riga: il nome, non il numero. Con un
+ * nome vuoto (non dovrebbe succedere) si ripiega sull'ID, così l'etichetta non resta mai senza
+ * un riferimento.
+ */
+const customerLabel = (row: CustomerDto) => formatCustomerName(row).trim() || String(row.id);
+
 const CustomersTable = ({
     columns,
     rows,
@@ -55,7 +63,7 @@ const CustomersTable = ({
         {
             key: "print",
             label: "Stampa resoconto",
-            ariaLabel: `Stampa resoconto cliente ${row.id}`,
+            ariaLabel: `Stampa resoconto cliente ${customerLabel(row)}`,
             icon: Printer,
             tone: "print",
             onSelect: () => onPrintCustomer(row.id),
@@ -63,14 +71,14 @@ const CustomersTable = ({
         {
             key: "edit",
             label: "Modifica",
-            ariaLabel: `Modifica cliente ${row.id}`,
+            ariaLabel: `Modifica cliente ${customerLabel(row)}`,
             icon: Pencil,
             onSelect: () => onEditCustomer(row.id),
         },
         {
             key: "delete",
             label: "Elimina",
-            ariaLabel: `Elimina cliente ${row.id}`,
+            ariaLabel: `Elimina cliente ${customerLabel(row)}`,
             icon: Trash2,
             variant: "destructive",
             onSelect: () => onDeleteCustomer(row),

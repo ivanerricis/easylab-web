@@ -384,7 +384,7 @@ const UsersSettingsSection = () => {
                 ) : inCard ? null : (
                     // Tiene il posto del menu, così "Sessioni" resta incolonnato con le altre
                     // righe anche sul proprio account senza 2FA, che non ha altre azioni.
-                    <span aria-hidden="true" className="size-9 shrink-0" />
+                    <span aria-hidden="true" className="size-9 shrink-0 pointer-coarse:size-11" />
                 )}
             </>
         );
@@ -458,7 +458,10 @@ const UsersSettingsSection = () => {
                                           <Skeleton aria-hidden="true" className="h-4 w-full" />
                                       </TableCell>
                                       <TableCell>
-                                          <Skeleton aria-hidden="true" className="ml-auto h-9 w-36" />
+                                          <Skeleton
+                                              aria-hidden="true"
+                                              className="ml-auto h-9 w-36 pointer-coarse:h-11"
+                                          />
                                       </TableCell>
                                   </TableRow>
                               ))

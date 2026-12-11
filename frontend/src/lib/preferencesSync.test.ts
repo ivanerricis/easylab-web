@@ -38,6 +38,8 @@ describe("isSyncedPreferenceKey", () => {
     it("ammette le chiavi delle preferenze e rifiuta il resto", () => {
         expect(isSyncedPreferenceKey("vite-ui-theme")).toBe(true);
         expect(isSyncedPreferenceKey("easylab-web-table-column-widths:interventions")).toBe(true);
+        expect(isSyncedPreferenceKey("easylab-web-list-default-filters:interventions")).toBe(true);
+        expect(isSyncedPreferenceKey("easylab-web-list-default-filters:")).toBe(false);
         expect(isSyncedPreferenceKey("sidebar-group-settings")).toBe(true);
         expect(isSyncedPreferenceKey("notifications-dismissed")).toBe(false);
         expect(isSyncedPreferenceKey(preferencesOwnerKey)).toBe(false);

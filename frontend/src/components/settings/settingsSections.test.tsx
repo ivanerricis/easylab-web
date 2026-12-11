@@ -523,6 +523,21 @@ describe("UsersSettingsSection", () => {
         expect(within(rowOf("luigi")).getByRole("button", { name: "Altre azioni per luigi" })).toBeInTheDocument();
     });
 
+    /** Su touch il pulsante "⋯" e il segnaposto che tiene il suo posto misurano 44px, non 36. */
+    it("i pulsanti d'azione crescono a 44px sugli schermi touch", async () => {
+        const selfWithoutTwoFactor = { ...admin, twoFactorEnabled: false };
+        api.listUsers.mockResolvedValue([selfWithoutTwoFactor, luigi]);
+        renderWithUser(<UsersSettingsSection />, selfWithoutTwoFactor);
+        await within(await screen.findByRole("table")).findByText("luigi");
+
+        const menuButton = within(rowOf("luigi")).getByRole("button", { name: "Altre azioni per luigi" });
+        expect(menuButton).toHaveClass("size-9", "pointer-coarse:size-11");
+        expect(within(rowOf("luigi")).getByRole("button", { name: "Sessioni" })).toHaveClass("pointer-coarse:h-11");
+        // Il segnaposto della riga senza menu deve crescere insieme, o "Sessioni" si disallinea.
+        const placeholder = rowOf("admin").querySelector("span[aria-hidden='true'].size-9");
+        expect(placeholder).toHaveClass("pointer-coarse:size-11");
+    });
+
     it("chiude l'elenco delle sessioni di un utente", async () => {
         api.listUserSessions.mockResolvedValue([]);
         renderWithUser(<UsersSettingsSection />);
@@ -1287,6 +1302,24 @@ describe("EmailSettingsPanel", () => {
             expect(api.updateEmailSettings).toHaveBeenCalledWith(expect.objectContaining({ enabled: false }));
         });
         expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    /** Le opzioni sì/no sono interruttori, come in Backup, e TLS segue lo stato dell'invio. */
+    it("abilitazione e TLS sono interruttori; TLS è disattivato con l'invio spento", async () => {
+        await renderLoaded({ ...saved, enabled: true, secure: false });
+
+        const enabled = screen.getByRole("switch", { name: "Abilita invio email" });
+        const secure = screen.getByRole("switch", { name: "Connessione sicura (TLS/SSL)" });
+        expect(enabled).toBeChecked();
+        expect(secure).toBeEnabled();
+
+        await userEvent.click(secure);
+        expect(secure).toBeChecked();
+
+        await userEvent.click(enabled);
+        expect(enabled).not.toBeChecked();
+        expect(secure).toBeDisabled();
+        expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     });
 
     it("se il server rifiuta il salvataggio mostra il suo messaggio e lascia il form modificato", async () => {

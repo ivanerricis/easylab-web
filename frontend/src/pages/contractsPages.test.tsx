@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setStoredHiddenColumns } from "@/lib/theme";
@@ -64,6 +64,8 @@ import ContractsPage from "./contracts/ContractsPage";
 import ProviderPage from "./providers/ProviderPage";
 import ProvidersPage from "./providers/ProvidersPage";
 import { renderWithProviders } from "@/test/render";
+import { currentLocation } from "@/test/currentLocation";
+import { LocationProbe } from "@/test/locationProbe";
 import { toast } from "sonner";
 import type { ContractAssistanceDto, ContractDto } from "@/types/dtos";
 
@@ -217,6 +219,61 @@ describe("ContractsPage", () => {
         renderWithProviders(<ContractsPage />, { route: "/contracts?status=draft" });
 
         expect((await screen.findAllByText("Nessun contratto corrisponde ai filtri.")).length).toBeGreaterThan(0);
+    });
+
+    describe("con i filtri predefiniti dell'utente", () => {
+        const setDefaults = (value: object) =>
+            localStorage.setItem("easylab-web-list-default-filters:contracts", JSON.stringify(value));
+
+        it("senza parametri applica tipo, stato e ordine scelti; l'indirizzo vince", async () => {
+            setDefaults({ type: "rental", status: "active", sort: "endDate:asc" });
+            renderWithProviders(<ContractsPage />, { route: "/contracts" });
+
+            await waitFor(() => {
+                expect(api.listContracts).toHaveBeenCalledWith(
+                    expect.objectContaining({ type: "rental", status: "active", sortBy: "endDate", sortOrder: "asc" })
+                );
+            });
+            cleanup();
+            api.listContracts.mockClear();
+
+            renderWithProviders(<ContractsPage />, { route: "/contracts?type=all&status=draft&sort=createdAt:asc" });
+
+            await waitFor(() => {
+                expect(api.listContracts).toHaveBeenCalledWith(
+                    expect.objectContaining({ type: "all", status: "draft", sortBy: "createdAt", sortOrder: "asc" })
+                );
+            });
+        });
+
+        it("«Tutti» si scrive nell'indirizzo quando il predefinito è diverso, il predefinito lo toglie", async () => {
+            setDefaults({ status: "active" });
+            renderWithProviders(
+                <>
+                    <ContractsPage />
+                    <LocationProbe />
+                </>,
+                { route: "/contracts" }
+            );
+            await screen.findByRole("table");
+
+            await userEvent.click(screen.getByRole("combobox", { name: "Filtra per stato" }));
+            await userEvent.click(await screen.findByRole("option", { name: "Tutti gli stati" }));
+            await waitFor(() => expect(currentLocation().params.status).toBe("all"));
+            expect(api.listContracts).toHaveBeenLastCalledWith(expect.objectContaining({ status: "all" }));
+
+            await userEvent.click(screen.getByRole("combobox", { name: "Filtra per stato" }));
+            await userEvent.click(await screen.findByRole("option", { name: "Attivo" }));
+            await waitFor(() => expect(currentLocation().params.status).toBeUndefined());
+        });
+
+        it("con i soli predefiniti applicati e nessun risultato non parla di filtri", async () => {
+            setDefaults({ status: "active" });
+            api.listContracts.mockResolvedValue(page([]));
+            renderWithProviders(<ContractsPage />, { route: "/contracts" });
+
+            expect((await screen.findAllByText("Nessun contratto disponibile.")).length).toBeGreaterThan(0);
+        });
     });
 });
 

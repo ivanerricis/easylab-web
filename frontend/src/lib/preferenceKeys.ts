@@ -1,6 +1,6 @@
 /**
  * Le chiavi di localStorage che si sincronizzano sul server (`user.preferences`): tema, colori,
- * tabelle, calendario, barra laterale. È lo specchio di `backend/src/services/preferenceKeys.ts`,
+ * tabelle, filtri predefiniti degli elenchi, calendario, barra laterale. È lo specchio di `backend/src/services/preferenceKeys.ts`,
  * che è la whitelist vera (il server rifiuta il resto): le due liste vanno tenute uguali a mano.
  *
  * Fuori di proposito: `notifications-dismissed` (le notifiche chiuse hanno già la loro tabella sul
@@ -26,6 +26,7 @@ const keyPrefixes: readonly string[] = [
     "easylab-web-table-column-widths:",
     "easylab-web-table-hidden-columns:",
     "easylab-web-table-column-order:",
+    "easylab-web-list-default-filters:",
     "sidebar-group-",
 ];
 

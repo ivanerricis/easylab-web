@@ -21,12 +21,16 @@ type InterventionsFiltersProps = {
     searchText: string;
     onSearchTextChange: (value: string) => void;
     statusFilter: InterventionStatusFilter;
-    /** Lo stato con cui si apre la vista: «Aperto» per il laboratorio, «Tutti» altrimenti (il pallino conta lo scarto). */
+    /** Lo stato con cui si apre la vista (quello scelto dall'utente, o di serie): il pallino conta lo scarto da qui. */
     defaultStatusFilter?: InterventionStatusFilter;
     onStatusFilterChange: (value: InterventionStatusFilter) => void;
     typeFilter: InterventionTypeFilter;
+    /** Il tipo con cui si apre la vista (predefinito dell'utente, o «Tutti»). */
+    defaultTypeFilter?: InterventionTypeFilter;
     onTypeFilterChange: (value: InterventionTypeFilter) => void;
     sortOption: InterventionSortOption;
+    /** L'ordine con cui si apre la vista (predefinito dell'utente, o di serie). */
+    defaultSortOption?: InterventionSortOption;
     onSortOptionChange: (value: InterventionSortOption) => void;
     dateFrom: string | undefined;
     onDateFromChange: (value: string | undefined) => void;
@@ -37,6 +41,8 @@ type InterventionsFiltersProps = {
     myCollaboratorId: number | null;
     /** Il collaboratore per cui la lista è filtrata (dall'indirizzo): è «I miei interventi» se è `myCollaboratorId`. */
     collaboratorId: number | undefined;
+    /** Il collaboratore con cui si apre la vista: il proprio se l'utente ha scelto «I miei» come predefinito. */
+    defaultCollaboratorId?: number;
     onCollaboratorIdChange: (value: number | undefined) => void;
     /** Riporta filtri e ordinamento ai valori di serie (la ricerca resta): è il pulsante «Azzera» del pannello su telefono. */
     onReset?: () => void;
@@ -74,8 +80,10 @@ const InterventionsFilters = ({
     defaultStatusFilter = "all",
     onStatusFilterChange,
     typeFilter,
+    defaultTypeFilter = "all",
     onTypeFilterChange,
     sortOption,
+    defaultSortOption = DEFAULT_INTERVENTION_SORT_OPTION,
     onSortOptionChange,
     dateFrom,
     onDateFromChange,
@@ -84,6 +92,7 @@ const InterventionsFilters = ({
     onClearDates,
     myCollaboratorId,
     collaboratorId,
+    defaultCollaboratorId,
     onCollaboratorIdChange,
     onReset,
     onRefresh,
@@ -93,9 +102,9 @@ const InterventionsFilters = ({
     const isMobile = useIsMobile(FILTERS_COMPACT_BREAKPOINT);
     const activeFilters = [
         statusFilter !== defaultStatusFilter,
-        typeFilter !== "all",
+        typeFilter !== defaultTypeFilter,
         Boolean(dateFrom || dateTo),
-        collaboratorId !== undefined,
+        collaboratorId !== defaultCollaboratorId,
     ].filter(Boolean).length;
     const sortLabel = interventionSortOptions.find((option) => option.value === sortOption)?.label;
 
@@ -162,7 +171,7 @@ const InterventionsFilters = ({
                     <MobileFiltersSheet
                         activeCount={activeFilters}
                         onReset={onReset}
-                        canReset={activeFilters > 0 || sortOption !== DEFAULT_INTERVENTION_SORT_OPTION}
+                        canReset={activeFilters > 0 || sortOption !== defaultSortOption}
                     >
                         <MobileFilterField label="Stato">{statusControl("sheet")}</MobileFilterField>
                         <MobileFilterField label="Tipo">{typeControl("sheet")}</MobileFilterField>

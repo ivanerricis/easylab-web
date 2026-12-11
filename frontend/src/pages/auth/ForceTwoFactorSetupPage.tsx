@@ -5,6 +5,8 @@ import { ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import BrandLogo from "@/components/brand-logo";
+import { brandName, brandSubtitle } from "@/lib/brand";
 import RecoveryCodesDialog from "@/components/dialogs/settings/recoveryCodesDialog";
 import TwoFactorSetupDialog from "@/components/dialogs/settings/twoFactorSetupDialog";
 import { useAuth } from "@/components/use-auth";
@@ -30,7 +32,20 @@ const ForceTwoFactorSetupPage = () => {
     // provider Radix lancia, e "Configura adesso" avrebbe fatto cadere la pagina.
     return (
         <TooltipProvider>
-            <main className="flex h-svh w-full items-center justify-center px-4">
+            {/* `min-h-dvh` e non un'altezza fissa: su un telefono in orizzontale la card è più alta
+                dello schermo, e con `h-svh` e il centraggio il titolo restava tagliato in alto, senza
+                modo di scorrere. Così la pagina cresce e scorre; il padding rispetta le zone sicure. */}
+            <main className="flex min-h-dvh w-full flex-col items-center justify-center gap-6 overflow-y-auto px-4 py-8 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]">
+                {/* Lo stesso marchio della pagina di accesso; `alt` vuoto perché il nome è scritto accanto. */}
+                <div className="flex items-center gap-3">
+                    <div className="size-14 shrink-0 overflow-hidden rounded-lg border bg-background shadow-sm">
+                        <BrandLogo alt="" className="object-cover" />
+                    </div>
+                    <div className="leading-tight">
+                        <p className="text-lg font-semibold">{brandName}</p>
+                        <p className="text-sm text-muted-foreground">{brandSubtitle}</p>
+                    </div>
+                </div>
                 <Card className="w-full max-w-sm">
                     <CardHeader>
                         <div className="mb-1 flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">

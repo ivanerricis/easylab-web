@@ -18,12 +18,15 @@ import { toContractCreatePayload } from "@/lib/contractForm";
 import { resolveEmptyListMessage } from "@/lib/emptyListMessage";
 import { entityPaths } from "@/lib/entityPaths";
 import { formatSortOption, parseSortOption, type TableSort } from "@/lib/tableSort";
+import { useContractListDefaults } from "@/hooks/useContractListDefaults";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { contractColumns } from "./components/contract-columns";
 import ContractsFilters from "./components/contracts-filters";
 import {
     contractSortOptions,
+    contractStatusFilters,
+    contractTypeFilters,
     DEFAULT_CONTRACT_SORT_OPTION,
     type ContractSortOption,
     type ContractStatusFilter,
@@ -31,8 +34,6 @@ import {
 } from "./components/types";
 import { useContractsRows } from "./hooks/useContractsRows";
 
-const typeFilters: ContractTypeFilter[] = ["all", "assistance", "rental"];
-const statusFilters: ContractStatusFilter[] = ["all", "draft", "active", "cancelled", "expired"];
 const sortOptionValues = contractSortOptions.map((option) => option.value);
 
 const ContractsPage = () => {
@@ -41,9 +42,15 @@ const ContractsPage = () => {
     usePageShortcut("n", () => setIsCreateDialogOpen(true));
     // Filtri, ordinamento, ricerca e pagina stanno nell'indirizzo: vedi `useListUrlState`.
     const { searchParams, updateParams, currentPage, setCurrentPage, resetPage } = useListUrlState();
-    const typeFilter = readEnumParam(searchParams, "type", typeFilters, "all");
-    const statusFilter = readEnumParam(searchParams, "status", statusFilters, "all");
-    const sortOption = readEnumParam(searchParams, listUrlParams.sort, sortOptionValues, DEFAULT_CONTRACT_SORT_OPTION);
+    // I filtri con cui si apre l'elenco li sceglie l'utente (Impostazioni → Elenchi): un parametro
+    // dell'indirizzo li batte sempre, l'assenza del parametro vale il predefinito.
+    const { defaults } = useContractListDefaults();
+    const defaultTypeFilter: ContractTypeFilter = defaults.type ?? "all";
+    const defaultStatusFilter: ContractStatusFilter = defaults.status ?? "all";
+    const defaultSortOption: ContractSortOption = defaults.sort ?? DEFAULT_CONTRACT_SORT_OPTION;
+    const typeFilter = readEnumParam(searchParams, "type", contractTypeFilters, defaultTypeFilter);
+    const statusFilter = readEnumParam(searchParams, "status", contractStatusFilters, defaultStatusFilter);
+    const sortOption = readEnumParam(searchParams, listUrlParams.sort, sortOptionValues, defaultSortOption);
     const committedSearchText = searchParams.get(listUrlParams.search) ?? "";
     const [searchText, setSearchText] = useUrlSearchText(committedSearchText, (value) =>
         updateParams({ [listUrlParams.search]: value })
@@ -83,7 +90,7 @@ const ContractsPage = () => {
     const { getRowActions, dialogs: rowActionDialogs } = useContractRowActions({ onChanged: loadContracts });
 
     const handleSortOptionChange = (value: ContractSortOption) =>
-        updateParams({ [listUrlParams.sort]: value === DEFAULT_CONTRACT_SORT_OPTION ? null : value });
+        updateParams({ [listUrlParams.sort]: value === defaultSortOption ? null : value });
 
     // Dalle intestazioni arrivano solo le coppie campo/verso che le colonne dichiarano, e sono
     // tutte fra le opzioni del menu: il cast non allarga niente.
@@ -127,9 +134,11 @@ const ContractsPage = () => {
                 searchText={searchText}
                 onSearchTextChange={setSearchText}
                 typeFilter={typeFilter}
-                onTypeFilterChange={(value) => updateParams({ type: value === "all" ? null : value })}
+                defaultTypeFilter={defaultTypeFilter}
+                onTypeFilterChange={(value) => updateParams({ type: value === defaultTypeFilter ? null : value })}
                 statusFilter={statusFilter}
-                onStatusFilterChange={(value) => updateParams({ status: value === "all" ? null : value })}
+                defaultStatusFilter={defaultStatusFilter}
+                onStatusFilterChange={(value) => updateParams({ status: value === defaultStatusFilter ? null : value })}
                 sortOption={sortOption}
                 onSortOptionChange={handleSortOptionChange}
                 columnsMenu={
@@ -159,7 +168,7 @@ const ContractsPage = () => {
                         emptyMessage={resolveEmptyListMessage({
                             emptyMessage: "Nessun contratto disponibile.",
                             searchText: committedSearchText,
-                            hasActiveFilters: typeFilter !== "all" || statusFilter !== "all",
+                            hasActiveFilters: typeFilter !== defaultTypeFilter || statusFilter !== defaultStatusFilter,
                             filteredMessage: "Nessun contratto corrisponde ai filtri.",
                         })}
                         getRowActions={getRowActions}

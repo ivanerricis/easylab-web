@@ -49,7 +49,6 @@ const { Component: CreateInterventionDialog, prefetch: prefetchCreateInterventio
 import CreateEntityButton from "@/components/create-entity-button";
 import { cn, formatEuro } from "@/lib/utils";
 import { getMonthLabel, getMonthShortLabel } from "@/lib/monthKey";
-import { useNavigate } from "react-router-dom";
 import { useCalendarInterventions, type CalendarRange } from "@/pages/calendar/hooks/useCalendarInterventions";
 import { usePageShortcut } from "@/hooks/usePageShortcut";
 import { useCreateInterventionFlow } from "@/hooks/useCreateEntityFlow";
@@ -77,7 +76,6 @@ const formatCount = (value: number | null | undefined) => (value == null ? "—"
 const formatAmount = (value: number | null | undefined) => (value == null ? "—" : formatEuro(value));
 
 const DashboardPage = () => {
-    const navigate = useNavigate();
     const [dialogCreateLabOpen, setDialogCreateLabOpen] = useState(false);
     const [dialogCreateInterventionOpen, setDialogCreateInterventionOpen] = useState(false);
     const hasOpenedCreateLab = useHasBeenOpen(dialogCreateLabOpen);
@@ -147,19 +145,17 @@ const DashboardPage = () => {
     };
 
     // Il laboratorio è il filtro Tipo = Laboratorio degli interventi: le card portano al filtro già impostato
-    // ("completed" = tutti i chiusi).
-    const goToLabPage = (statusFilter: "open" | "completed") => {
-        navigate(`/interventions?type=lab&status=${statusFilter}`);
-    };
+    // ("completed" = tutti i chiusi). Tipo, stato e collaboratore sono scritti sempre: i filtri predefiniti
+    // dell'utente (Impostazioni → Elenchi) valgono solo dove l'indirizzo tace, e una card deve contare
+    // quello che dice.
+    const labPath = (statusFilter: "open" | "completed") =>
+        `/interventions?type=lab&status=${statusFilter}&collaborator=all`;
 
-    const goToInterventionsPage = (statusFilter: "open" | "completed") => {
-        navigate(`/interventions?status=${statusFilter}`);
-    };
+    const interventionsPath = (statusFilter: "open" | "completed") =>
+        `/interventions?type=all&status=${statusFilter}&collaborator=all`;
 
     // Dalla 0054 "da fatturare" è uno stato come gli altri: la card porta al filtro "Stato" già impostato.
-    const goToInterventionsToInvoice = () => {
-        navigate("/interventions?status=to_invoice");
-    };
+    const toInvoicePath = "/interventions?type=all&status=to_invoice&collaborator=all";
 
     return (
         <div className="relative flex min-h-full w-full flex-col gap-4">
@@ -232,7 +228,7 @@ const DashboardPage = () => {
                         number={formatCount(stats?.lab.openCount)}
                         iconColor="text-destructive"
                         isLoading={isFirstLoad}
-                        onClick={() => goToLabPage("open")}
+                        to={labPath("open")}
                     />
                     <CardDashboard
                         text="Laboratorio chiusi"
@@ -241,7 +237,7 @@ const DashboardPage = () => {
                         number={formatCount(stats?.lab.closedCount)}
                         iconColor="text-status-green-foreground"
                         isLoading={isFirstLoad}
-                        onClick={() => goToLabPage("completed")}
+                        to={labPath("completed")}
                     />
                     {/* Una sola card per le fatture da emettere: il laboratorio è un tipo di intervento,
                         e due card contavano due volte gli stessi interventi in laboratorio. */}
@@ -252,7 +248,7 @@ const DashboardPage = () => {
                         number={formatCount(stats?.toInvoiceCount)}
                         iconColor="text-status-yellow-foreground"
                         isLoading={isFirstLoad}
-                        onClick={goToInterventionsToInvoice}
+                        to={toInvoicePath}
                     />
 
                     <CardDashboard
@@ -262,7 +258,7 @@ const DashboardPage = () => {
                         number={formatCount(stats?.scheduledCount)}
                         iconColor="text-destructive"
                         isLoading={isFirstLoad}
-                        onClick={() => goToInterventionsPage("open")}
+                        to={interventionsPath("open")}
                     />
                     <CardDashboard
                         text="Interventi completati"
@@ -271,7 +267,7 @@ const DashboardPage = () => {
                         number={formatCount(stats?.completedCount)}
                         iconColor="text-status-green-foreground"
                         isLoading={isFirstLoad}
-                        onClick={() => goToInterventionsPage("completed")}
+                        to={interventionsPath("completed")}
                     />
 
                     <Dialog>
@@ -296,9 +292,12 @@ const DashboardPage = () => {
                                     // Spaziatura larga solo da `sm`: a 320px i sei pallini la usavano
                                     // per arrivare sopra l'icona dell'euro.
                                     className={cn(dashboardCardValueClassName, "sm:tracking-widest")}
-                                    aria-label="Importo nascosto, apri la card per visualizzarlo"
                                 >
-                                    ••••••
+                                    {/* I pallini non si leggono bene (o si leggono uno per uno): per lo screen
+                                        reader c'è una frase. Non c'è un interruttore: l'importo si vede
+                                        solo aprendo la finestra, e si nasconde richiudendola. */}
+                                    <span aria-hidden="true">••••••</span>
+                                    <span className="sr-only">Importo nascosto, apri la card per visualizzarlo</span>
                                 </span>
                             </Button>
                         </DialogTrigger>

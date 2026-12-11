@@ -1,7 +1,11 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setStoredHiddenColumns } from "@/lib/theme";
+import { AuthProviderContext, initialAuthProviderState } from "@/components/auth-provider-context";
+import { interventionListDefaultsKey } from "@/hooks/useInterventionListDefaults";
+import { currentLocation } from "@/test/currentLocation";
+import { LocationProbe } from "@/test/locationProbe";
 
 const navigate = vi.fn();
 
@@ -457,4 +461,147 @@ describe("InterventionsPage", () => {
             expect(listInterventions).toHaveBeenLastCalledWith(expect.objectContaining({ search: "rossi", page: 1 }));
         });
     }, 15_000);
+});
+
+/** I filtri con cui si apre l'elenco li sceglie l'utente (Impostazioni → Elenchi): un indirizzo con i suoi filtri vince. */
+describe("InterventionsPage con i filtri predefiniti dell'utente", () => {
+    const account = {
+        id: 1,
+        username: "Ivan",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        mustChangePassword: false,
+        active: true,
+        isAdmin: false,
+        twoFactorEnabled: false,
+        twoFactorSetupRequired: false,
+        collaboratorId: 40 as number | null,
+    };
+
+    const setDefaults = (value: object) => localStorage.setItem(interventionListDefaultsKey, JSON.stringify(value));
+
+    const renderAs = async (route: string, collaboratorId: number | null = 40) => {
+        renderWithProviders(
+            <AuthProviderContext.Provider
+                value={{ ...initialAuthProviderState, isLoading: false, user: { ...account, collaboratorId } }}
+            >
+                <InterventionsPage />
+                <LocationProbe />
+            </AuthProviderContext.Provider>,
+            { route }
+        );
+        await within(table()).findByText("Mario Rossi");
+    };
+
+    const choose = async (label: string, option: string) => {
+        await userEvent.click(screen.getByRole("combobox", { name: label }));
+        await userEvent.click(await screen.findByRole("option", { name: option }));
+    };
+
+    it("senza parametri nell'indirizzo applica stato, tipo e ordine scelti", async () => {
+        setDefaults({ status: "paid", type: "remote", sort: "customer:asc" });
+        await renderAs("/interventions");
+
+        expect(listInterventions).toHaveBeenLastCalledWith(
+            expect.objectContaining({ status: "paid", type: "remote", sortBy: "customer", sortOrder: "asc" })
+        );
+        expect(screen.getByRole("combobox", { name: "Filtra per stato" })).toHaveTextContent("Pagato");
+        expect(currentLocation().params).toEqual({});
+    });
+
+    it("i parametri dell'indirizzo vincono sui predefiniti", async () => {
+        setDefaults({ status: "paid", type: "remote", sort: "customer:asc", mine: true });
+        await renderAs("/interventions?status=open&type=lab&sort=createdAt:asc&collaborator=all");
+
+        expect(listInterventions).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                status: "open",
+                type: "lab",
+                sortBy: "createdAt",
+                sortOrder: "asc",
+                collaboratorId: undefined,
+            })
+        );
+    });
+
+    it("con un predefinito diverso, «Tutti» si scrive nell'indirizzo; il predefinito lo toglie", async () => {
+        setDefaults({ status: "paid", type: "remote" });
+        await renderAs("/interventions");
+
+        await choose("Filtra per tipo", "Tutti i tipi");
+        await waitFor(() => expect(currentLocation().params.type).toBe("all"));
+        expect(listInterventions).toHaveBeenLastCalledWith(expect.objectContaining({ type: "all" }));
+
+        await choose("Filtra per stato", "Tutti gli stati");
+        await waitFor(() => expect(currentLocation().params.status).toBe("all"));
+
+        await choose("Filtra per tipo", "Intervento da remoto");
+        await waitFor(() => expect(currentLocation().params.type).toBeUndefined());
+    }, 15_000);
+
+    it("il predefinito «I miei interventi» filtra per il collaboratore dell'account, e «Tutti» scrive collaborator=all", async () => {
+        setDefaults({ mine: true });
+        await renderAs("/interventions");
+
+        expect(listInterventions).toHaveBeenLastCalledWith(expect.objectContaining({ collaboratorId: 40 }));
+        const toggle = screen.getByRole("button", { name: "I miei interventi" });
+        expect(toggle).toHaveAttribute("aria-pressed", "true");
+
+        await userEvent.click(toggle);
+        await waitFor(() => expect(currentLocation().params.collaborator).toBe("all"));
+        expect(listInterventions).toHaveBeenLastCalledWith(expect.objectContaining({ collaboratorId: undefined }));
+
+        await userEvent.click(screen.getByRole("button", { name: "I miei interventi" }));
+        await waitFor(() => expect(currentLocation().params.collaborator).toBeUndefined());
+    }, 15_000);
+
+    it("senza collaboratore collegato «I miei» predefinito non filtra", async () => {
+        setDefaults({ mine: true });
+        await renderAs("/interventions", null);
+
+        expect(listInterventions).toHaveBeenLastCalledWith(expect.objectContaining({ collaboratorId: undefined }));
+    });
+
+    it("un predefinito senza stato lascia la regola del laboratorio (aperti)", async () => {
+        setDefaults({ sort: "customer:asc" });
+        await renderAs("/interventions?type=lab");
+
+        expect(listInterventions).toHaveBeenLastCalledWith(expect.objectContaining({ status: "open", type: "lab" }));
+    });
+
+    it("Azzera filtri riporta ai predefiniti e non compare con i soli predefiniti applicati", async () => {
+        setDefaults({ status: "paid", mine: true });
+        listInterventions.mockResolvedValue({ items: [], totalItems: 0, page: 1, pageSize: 10, totalPages: 0 });
+        renderWithProviders(
+            <AuthProviderContext.Provider
+                value={{ ...initialAuthProviderState, isLoading: false, user: { ...account } }}
+            >
+                <InterventionsPage />
+                <LocationProbe />
+            </AuthProviderContext.Provider>,
+            { route: "/interventions" }
+        );
+
+        await within(table()).findByText("Nessun intervento disponibile.");
+        expect(screen.queryByRole("button", { name: "Azzera filtri" })).not.toBeInTheDocument();
+
+        cleanup();
+        renderWithProviders(
+            <AuthProviderContext.Provider
+                value={{ ...initialAuthProviderState, isLoading: false, user: { ...account } }}
+            >
+                <InterventionsPage />
+                <LocationProbe />
+            </AuthProviderContext.Provider>,
+            { route: "/interventions?status=open&type=lab&collaborator=all" }
+        );
+
+        await userEvent.click(await screen.findByRole("button", { name: "Azzera filtri" }));
+
+        await waitFor(() =>
+            expect(listInterventions).toHaveBeenLastCalledWith(
+                expect.objectContaining({ status: "paid", type: "all", collaboratorId: 40 })
+            )
+        );
+        expect(currentLocation().params).toEqual({});
+    });
 });

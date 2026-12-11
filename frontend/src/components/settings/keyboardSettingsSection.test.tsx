@@ -10,17 +10,17 @@ beforeEach(() => {
 });
 
 describe("KeyboardSettingsSection", () => {
-    it("le scorciatoie da tastiera si spengono e si riaccendono dalla casella", async () => {
+    it("le scorciatoie da tastiera si spengono e si riaccendono dall'interruttore", async () => {
         renderSection();
-        const checkbox = screen.getByRole("checkbox", { name: "Attiva le scorciatoie a un tasto" });
-        expect(checkbox).toBeChecked();
+        const toggle = screen.getByRole("switch", { name: "Attiva le scorciatoie a un tasto" });
+        expect(toggle).toBeChecked();
 
-        await userEvent.click(checkbox);
-        expect(checkbox).not.toBeChecked();
+        await userEvent.click(toggle);
+        expect(toggle).not.toBeChecked();
         expect(localStorage.getItem("easylab-web-keyboard-shortcuts")).toBe("off");
 
-        await userEvent.click(checkbox);
-        expect(checkbox).toBeChecked();
+        await userEvent.click(toggle);
+        expect(toggle).toBeChecked();
         expect(localStorage.getItem("easylab-web-keyboard-shortcuts")).toBeNull();
     });
 
@@ -28,6 +28,6 @@ describe("KeyboardSettingsSection", () => {
         localStorage.setItem("easylab-web-keyboard-shortcuts", "off");
         renderSection();
 
-        expect(screen.getByRole("checkbox", { name: "Attiva le scorciatoie a un tasto" })).not.toBeChecked();
+        expect(screen.getByRole("switch", { name: "Attiva le scorciatoie a un tasto" })).not.toBeChecked();
     });
 });

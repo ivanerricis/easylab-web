@@ -1,6 +1,6 @@
 import CreateProviderDialog, { type ProviderSubmitValues } from "@/components/dialogs/create/createProviderDialog";
 import SimpleEntityPage from "@/components/simple-entity-page";
-import { createProvider, deleteProvider, listProviders, updateProvider } from "@/lib/api";
+import { createProvider, deleteProvider, listProviders, updateProvider, type ProviderSortBy } from "@/lib/api";
 import { entityPaths } from "@/lib/entityPaths";
 import { toProviderPayload } from "@/lib/providers";
 import type { ProviderDto } from "@/types/dtos";
@@ -8,7 +8,7 @@ import { providerColumns } from "./components/provider-columns";
 
 const ProvidersPage = () => {
     return (
-        <SimpleEntityPage<ProviderDto, ProviderSubmitValues>
+        <SimpleEntityPage<ProviderDto, ProviderSubmitValues, ProviderSortBy>
             title="Fornitori"
             createLabel="Crea fornitore"
             searchPlaceholder="Cerca fornitore..."

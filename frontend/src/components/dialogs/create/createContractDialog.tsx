@@ -2,6 +2,7 @@ import CustomDialog from "@/components/dialogs/customDialog";
 import StepProgress from "@/components/dialogs/step-progress";
 import DatePickerField from "@/components/date-picker-field";
 import FormField from "@/components/form-field";
+import { Label } from "@/components/ui/label";
 import InputWithAdd from "@/components/inputWithAdd";
 import MonthsField from "@/components/months-field";
 import SegmentedControl from "@/components/segmented-control";
@@ -601,10 +602,22 @@ const CreateContractDialog = ({
 
     const devicesLoaded = selectedCustomerId != null && devicesOwnerId === selectedCustomerId;
 
+    // L'elenco dispositivi è un gruppo di caselle, non un campo con un `id` a cui legare l'etichetta
+    // (un `htmlFor` qui non puntava a niente): l'etichetta dà il nome al gruppo dell'elenco con
+    // `aria-labelledby` e, cliccata, porta il focus sulla prima casella, come farebbe con un campo.
     const deviceField = (
-        <FormField id="devices" label="Dispositivi coperti" className="gap-1">
+        <div className="grid gap-1">
+            <Label
+                id="devices-label"
+                className="text-lg"
+                onClick={(event) => {
+                    event.currentTarget.parentElement?.querySelector<HTMLElement>('[role="checkbox"]')?.focus();
+                }}
+            >
+                Dispositivi coperti
+            </Label>
             <DeviceMultiSelect
-                aria-label="Dispositivi coperti dal contratto"
+                aria-labelledby="devices-label"
                 devices={devicesLoaded ? customerDevices : []}
                 selectedIds={formValues.deviceIds}
                 onChange={(deviceIds) => handleChange({ deviceIds })}
@@ -612,7 +625,7 @@ const CreateContractDialog = ({
                 isLoading={selectedCustomerId != null && !devicesLoaded}
                 onCreate={() => setIsCreateDeviceDialogOpen(true)}
             />
-        </FormField>
+        </div>
     );
 
     const assistanceFields = isAssistance ? (

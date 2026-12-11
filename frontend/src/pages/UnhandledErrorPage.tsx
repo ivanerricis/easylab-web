@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertTriangle, Home, RotateCcw } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
+import { useInRouterContext, useNavigate } from "react-router-dom";
 
 type UnhandledErrorPageProps = {
     title?: string;
@@ -9,6 +10,36 @@ type UnhandledErrorPageProps = {
     onRetry?: () => void;
     /** Il testo del pulsante principale (di serie "Riprova"). */
     retryLabel?: string;
+    /**
+     * Chiamata quando si va alla dashboard con la navigazione dell'app. Serve al confine
+     * d'errore che mostra la pagina: cambiando solo la rotta resterebbe in stato d'errore e
+     * continuerebbe a mostrarla anche sulla dashboard, quindi deve azzerarsi.
+     */
+    onLeave?: () => void;
+};
+
+const DashboardButton = ({ onClick }: { onClick: () => void }) => (
+    <Button className="w-full sm:w-auto" variant="outline" onClick={onClick}>
+        <Home className="size-4" />
+        Vai alla dashboard
+    </Button>
+);
+
+// Componente a parte perché `useNavigate` si può chiamare solo dentro un router, mentre la
+// pagina la monta anche il confine d'errore più esterno, e prima o poi può stare fuori.
+const RouterDashboardButton = ({ onLeave }: { onLeave?: () => void }) => {
+    const navigate = useNavigate();
+
+    // Cambio di rotta senza ricaricare: prima `window.location.href` riscaricava tutta
+    // l'app (bundle, sessione, stato) per tornare a una pagina che l'app sa già mostrare.
+    return (
+        <DashboardButton
+            onClick={() => {
+                navigate("/dashboard");
+                onLeave?.();
+            }}
+        />
+    );
 };
 
 const UnhandledErrorPage = ({
@@ -16,7 +47,11 @@ const UnhandledErrorPage = ({
     message = "Abbiamo riscontrato un problema non gestito. Prova a ricaricare la pagina oppure torna alla dashboard.",
     onRetry,
     retryLabel = "Riprova",
+    onLeave,
 }: UnhandledErrorPageProps) => {
+    // Senza router (confine d'errore fuori da `BrowserRouter`) si ricade sulla navigazione
+    // completa, l'unica che funzioni lì.
+    const inRouter = useInRouterContext();
     const containerRef = useRef<HTMLDivElement>(null);
     const [isInsideMain, setIsInsideMain] = useState(false);
 
@@ -58,16 +93,15 @@ const UnhandledErrorPage = ({
                 {/* `flex-col-reverse` sotto `sm`: "Riprova", l'azione principale, sta per ultima nel markup
                     (a destra su desktop) e su telefono finisce in cima, come nel resto dell'app. */}
                 <CardContent className="flex flex-col-reverse gap-2 sm:flex-row">
-                    <Button
-                        className="w-full sm:w-auto"
-                        variant="outline"
-                        onClick={() => {
-                            window.location.href = "/dashboard";
-                        }}
-                    >
-                        <Home className="size-4" />
-                        Vai alla dashboard
-                    </Button>
+                    {inRouter ? (
+                        <RouterDashboardButton onLeave={onLeave} />
+                    ) : (
+                        <DashboardButton
+                            onClick={() => {
+                                window.location.href = "/dashboard";
+                            }}
+                        />
+                    )}
 
                     <Button
                         className="w-full sm:w-auto"

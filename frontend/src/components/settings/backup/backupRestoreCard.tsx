@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ChevronDown, RotateCcw } from "lucide-react";
+import { LoadErrorState } from "@/components/entity-card-list";
 import { Button } from "@/components/ui/button";
 import RefreshButton from "@/components/refresh-button";
 import SettingsFileInput from "@/components/settings/settingsFileInput";
@@ -84,6 +85,13 @@ const BackupRestoreCard = ({ panel }: { panel: BackupPanel }) => {
                         <RestoreGroupTitle>Da un file esterno</RestoreGroupTitle>
                         {panel.isLoading ? (
                             <SettingsLoadingBox destructive />
+                        ) : panel.loadFailed ? (
+                            // Senza, "Ultimo ripristino" mostrava "-" e "Mai eseguito" (valori di
+                            // partenza) come se non ci fosse mai stato un ripristino.
+                            <LoadErrorState
+                                message="Impossibile caricare lo stato del ripristino"
+                                onRetry={() => void panel.reloadSettings()}
+                            />
                         ) : (
                             <>
                                 <SettingsGroup destructive>

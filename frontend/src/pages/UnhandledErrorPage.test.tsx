@@ -1,6 +1,50 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import UnhandledErrorPage from "./UnhandledErrorPage";
+
+const Where = () => <p data-testid="where">{useLocation().pathname}</p>;
+
+describe("UnhandledErrorPage: vai alla dashboard", () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    /** Dentro il router cambia solo la rotta: prima `window.location.href` ricaricava tutta l'app. */
+    it("dentro il router naviga senza ricaricare e avvisa il confine d'errore", async () => {
+        const assign = vi.fn();
+        vi.spyOn(window, "location", "get").mockReturnValue({ ...window.location, assign } as Location);
+        const onLeave = vi.fn();
+
+        render(
+            <MemoryRouter initialEntries={["/error"]}>
+                <Routes>
+                    <Route path="*" element={<UnhandledErrorPage onLeave={onLeave} />} />
+                </Routes>
+                <Where />
+            </MemoryRouter>
+        );
+
+        await userEvent.click(screen.getByRole("button", { name: "Vai alla dashboard" }));
+
+        expect(screen.getByTestId("where")).toHaveTextContent("/dashboard");
+        expect(onLeave).toHaveBeenCalledTimes(1);
+        expect(assign).not.toHaveBeenCalled();
+    });
+
+    /** Fuori dal router non c'è `useNavigate`: resta la navigazione completa. */
+    it("fuori dal router ricade sulla navigazione completa", async () => {
+        const location = { href: "/error" } as Location;
+        vi.spyOn(window, "location", "get").mockReturnValue(location);
+
+        render(<UnhandledErrorPage />);
+
+        await userEvent.click(screen.getByRole("button", { name: "Vai alla dashboard" }));
+
+        expect(location.href).toBe("/dashboard");
+    });
+});
 
 describe("UnhandledErrorPage: struttura", () => {
     /** Da `div` il titolo non si trovava navigando per titoli, e senza un titolo non si capiva cosa fosse successo. */

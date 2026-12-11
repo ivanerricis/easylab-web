@@ -11,7 +11,15 @@ import InterventionsFilters from "./interventions-filters";
 
 const onCollaboratorIdChange = vi.fn();
 
-const renderFilters = (overrides: { myCollaboratorId?: number | null; collaboratorId?: number } = {}) =>
+const onReset = vi.fn();
+
+const renderFilters = (
+    overrides: {
+        myCollaboratorId?: number | null;
+        collaboratorId?: number;
+        sortOption?: "createdAt:desc" | "customer:asc";
+    } = {}
+) =>
     renderWithProviders(
         <InterventionsFilters
             searchText=""
@@ -30,6 +38,7 @@ const renderFilters = (overrides: { myCollaboratorId?: number | null; collaborat
             myCollaboratorId={5}
             collaboratorId={undefined}
             onCollaboratorIdChange={onCollaboratorIdChange}
+            onReset={onReset}
             onRefresh={vi.fn()}
             {...overrides}
         />
@@ -97,5 +106,58 @@ describe("InterventionsFilters: I miei interventi", () => {
             "aria-pressed",
             "true"
         );
+    });
+});
+
+describe("InterventionsFilters: ricerca", () => {
+    it("il campo dice per cosa si cerca, non solo che si cerca", () => {
+        renderFilters();
+
+        const search = screen.getByRole("searchbox", { name: /cliente, telefono, ID/ });
+        expect(search).toHaveAttribute("placeholder", expect.stringContaining("telefono"));
+    });
+});
+
+describe("InterventionsFilters: su telefono", () => {
+    beforeEach(() => {
+        isMobile.value = true;
+    });
+
+    it("sotto la ricerca dice in che ordine è l'elenco, senza aprire il pannello", () => {
+        renderFilters({ sortOption: "customer:asc" });
+
+        expect(screen.getByTestId("mobile-sort-summary")).toHaveTextContent("Ordine: Cliente (A-Z)");
+    });
+
+    it("su desktop la riga non c'è: l'ordinamento ha il suo menu in barra", () => {
+        isMobile.value = false;
+        renderFilters();
+
+        expect(screen.queryByTestId("mobile-sort-summary")).not.toBeInTheDocument();
+    });
+
+    it("«Azzera» è spento con filtri e ordinamento di serie", async () => {
+        renderFilters();
+
+        await userEvent.click(screen.getByRole("button", { name: "Filtri" }));
+
+        expect(await screen.findByRole("button", { name: "Azzera" })).toBeDisabled();
+    });
+
+    it("«Azzera» è acceso con un filtro attivo e richiama il reset", async () => {
+        renderFilters({ collaboratorId: 5 });
+
+        await userEvent.click(screen.getByRole("button", { name: "Filtri, 1 attivo" }));
+        await userEvent.click(await screen.findByRole("button", { name: "Azzera" }));
+
+        expect(onReset).toHaveBeenCalledTimes(1);
+    });
+
+    it("«Azzera» è acceso anche se è cambiato solo l'ordinamento", async () => {
+        renderFilters({ sortOption: "customer:asc" });
+
+        await userEvent.click(screen.getByRole("button", { name: "Filtri" }));
+
+        expect(await screen.findByRole("button", { name: "Azzera" })).toBeEnabled();
     });
 });

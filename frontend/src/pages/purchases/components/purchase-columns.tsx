@@ -9,7 +9,7 @@ import type { PurchaseView } from "@/lib/api";
 const empty = "-";
 
 const formatRemoved = (row: PurchaseItemDto) =>
-    `Tolto${row.removedBy ? ` da ${row.removedBy}` : ""}${row.removedAt ? ` il ${formatDateTime(row.removedAt)}` : ""}`;
+    `Tolta${row.removedBy ? ` da ${row.removedBy}` : ""}${row.removedAt ? ` il ${formatDateTime(row.removedAt)}` : ""}`;
 
 /**
  * Le colonne della lista. Nello storico il materiale è barrato e si aggiunge «Tolta» (chi e quando);

@@ -15,6 +15,16 @@ import {
 type MobileFiltersSheetProps = {
     /** Quanti filtri sono attivi (l'ordinamento non conta: non toglie righe): il numero sul pulsante. */
     activeCount: number;
+    /**
+     * Riporta filtri e ordinamento ai valori di serie. Senza, nel pannello non c'è «Azzera»: chi aveva
+     * impostato tre filtri doveva disfarli uno a uno, ognuno dentro il suo menu.
+     */
+    onReset?: () => void;
+    /**
+     * Se c'è qualcosa da azzerare. Di serie lo dicono i filtri attivi; la lista che ha anche un
+     * ordinamento da riportare al predefinito lo passa a mano, perché l'ordinamento non è nel conteggio.
+     */
+    canReset?: boolean;
     children: ReactNode;
 };
 
@@ -26,7 +36,12 @@ type MobileFiltersSheetProps = {
  *
  * I controlli sono i figli, gli stessi della barra desktop: il pannello non ne duplica la logica.
  */
-const MobileFiltersSheet = ({ activeCount, children }: MobileFiltersSheetProps) => {
+const MobileFiltersSheet = ({
+    activeCount,
+    onReset,
+    canReset = activeCount > 0,
+    children,
+}: MobileFiltersSheetProps) => {
     // Il numero sta nel nome del pulsante: prima il nome era "Filtri" e basta, e siccome
     // `aria-label` sostituisce il contenuto, il pallino (con il suo "1 attivi", anche sgrammaticato)
     // non arrivava mai allo screen reader.
@@ -56,6 +71,13 @@ const MobileFiltersSheet = ({ activeCount, children }: MobileFiltersSheetProps) 
                 </SheetHeader>
                 <div className="flex flex-col gap-4 overflow-y-auto px-4">{children}</div>
                 <SheetFooter>
+                    {onReset ? (
+                        // Non chiude il pannello: dopo l'azzeramento si vede subito com'è tornata la lista
+                        // e si può ripartire con altri filtri.
+                        <Button variant="outline" size="lg" className="h-10" disabled={!canReset} onClick={onReset}>
+                            Azzera
+                        </Button>
+                    ) : null}
                     <SheetClose asChild>
                         <Button size="lg" className="h-10">
                             Mostra risultati

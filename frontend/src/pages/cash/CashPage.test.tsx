@@ -139,6 +139,44 @@ describe("CashPage", () => {
         );
     });
 
+    it("le frecce sfogliano i mesi interi, anche a cavallo dell'anno", async () => {
+        renderPage("/cash?from=2026-01-01&to=2026-01-31");
+        await within(table()).findByText("Fondo cassa per il resto");
+        expect(screen.getByText("gennaio 2026")).toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole("button", { name: "Mese precedente" }));
+
+        await waitFor(() =>
+            expect(listCashMovements).toHaveBeenLastCalledWith(
+                expect.objectContaining({ dateFrom: "2025-12-01", dateTo: "2025-12-31" })
+            )
+        );
+        expect(screen.getByText("dicembre 2025")).toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole("button", { name: "Mese successivo" }));
+        await userEvent.click(screen.getByRole("button", { name: "Mese successivo" }));
+
+        await waitFor(() =>
+            expect(listCashMovements).toHaveBeenLastCalledWith(
+                expect.objectContaining({ dateFrom: "2026-02-01", dateTo: "2026-02-28" })
+            )
+        );
+    });
+
+    it("con un periodo libero le frecce partono dal mese della data «Dal»", async () => {
+        renderPage("/cash?from=2026-03-10&to=2026-05-20");
+        await within(table()).findByText("Fondo cassa per il resto");
+        expect(screen.queryByText(/marzo 2026/)).not.toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole("button", { name: "Mese successivo" }));
+
+        await waitFor(() =>
+            expect(listCashMovements).toHaveBeenLastCalledWith(
+                expect.objectContaining({ dateFrom: "2026-04-01", dateTo: "2026-04-30" })
+            )
+        );
+    });
+
     it("le righe automatiche rimandano all'intervento, con cliente e descrizione", async () => {
         renderPage();
         await within(table()).findByText("Fondo cassa per il resto");

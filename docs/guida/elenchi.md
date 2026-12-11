@@ -19,7 +19,9 @@ Accanto alla ricerca trovi i filtri di quella pagina:
 
 Se i filtri non lasciano nessun intervento, sotto la tabella compare **Azzera filtri**: toglie ricerca, stato, tipo, date e **I miei interventi** in un colpo solo (l'ordinamento resta).
 
-Puoi anche **ordinare cliccando l'intestazione** di una colonna che ha le frecce ⇅ (per esempio **Cliente** o **Creato il**): un clic ordina in un verso, il successivo nel verso opposto.
+Puoi anche **ordinare cliccando l'intestazione** di una colonna che ha le frecce ⇅ (per esempio **Cliente** o **Creato il**, e nelle anagrafiche **Nome**, **Cognome**, **Fornitore** o **ID**): un clic ordina in un verso, il successivo nel verso opposto.
+
+Sul telefono i filtri stanno dietro il pulsante **Filtri** (con il numero di quelli attivi). Nel pannello, **Azzera** riporta filtri e ordinamento a quelli di serie; negli interventi, sotto la ricerca, una riga dice in che **Ordine** è la lista.
 
 !!! tip "Condividere una ricerca"
     Filtri, ordinamento e pagina sono scritti nell'**indirizzo** della pagina. Se copi l'indirizzo e lo mandi a un collega, vedrà esattamente la stessa lista.

@@ -8,6 +8,7 @@ import PageHeader from "@/components/page-header";
 import RefreshButton from "@/components/refresh-button";
 import SearchInput from "@/components/search-input";
 import TablePagination from "@/components/table-pagination";
+import { formatSortOption, parseSortOption, type SortDirection } from "@/lib/tableSort";
 import { useSearchableRows } from "@/hooks/useSearchableRows";
 import { listUrlParams, useListUrlState, useUrlSearchText } from "@/hooks/useListUrlState";
 import { useTableRowsPerPage } from "@/hooks/useTableRowsPerPage";
@@ -30,7 +31,7 @@ export type EntityDialogProps<TRow, TValues> = {
     initialValues?: TRow | null;
 };
 
-type SimpleEntityPageProps<TRow extends { id: number }, TValues> = {
+type SimpleEntityPageProps<TRow extends { id: number }, TValues, TSortBy extends string> = {
     title: string;
     /** Etichetta del pulsante di creazione, es. "Crea tecnico". */
     createLabel: string;
@@ -45,6 +46,8 @@ type SimpleEntityPageProps<TRow extends { id: number }, TValues> = {
         page: number;
         pageSize: number;
         search: string;
+        sortBy?: TSortBy;
+        sortOrder?: SortDirection;
         signal: AbortSignal;
     }) => Promise<PaginatedResponse<TRow>>;
     loadErrorMessage: string;
@@ -80,7 +83,7 @@ type SimpleEntityPageProps<TRow extends { id: number }, TValues> = {
  * azioni di riga propri, e ridurli a configurazione costerebbe più di quanto farebbe
  * risparmiare.
  */
-const SimpleEntityPage = <TRow extends { id: number }, TValues>({
+const SimpleEntityPage = <TRow extends { id: number }, TValues, TSortBy extends string = string>({
     title,
     createLabel,
     searchPlaceholder,
@@ -102,7 +105,7 @@ const SimpleEntityPage = <TRow extends { id: number }, TValues>({
     deleteErrorMessage,
     getOpenPath,
     isRowLocked,
-}: SimpleEntityPageProps<TRow, TValues>) => {
+}: SimpleEntityPageProps<TRow, TValues, TSortBy>) => {
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
     usePageShortcut("n", () => setIsCreateDialogOpen(true));
     // Ricerca e pagina stanno nell'indirizzo, come nelle altre liste: vedi `useListUrlState`.
@@ -111,6 +114,15 @@ const SimpleEntityPage = <TRow extends { id: number }, TValues>({
     const [searchText, setSearchText] = useUrlSearchText(committedSearchText, (value) =>
         updateParams({ [listUrlParams.search]: value })
     );
+    // L'ordinamento dalle intestazioni sta nell'indirizzo come nelle altre liste (`?sort=campo:verso`).
+    // I campi ammessi sono quelli delle colonne con `sortKey`: un valore scritto a mano o rimasto in
+    // un link vecchio non parte verso il server, e la lista torna all'ordine di serie.
+    const sortValue = searchParams.get(listUrlParams.sort);
+    const parsedSort = sortValue ? parseSortOption(sortValue) : null;
+    const sort =
+        parsedSort && sortValue?.split(":").length === 2 && columns.some((column) => column.sortKey === parsedSort.key)
+            ? parsedSort
+            : null;
     // Il dialogo è aperto se e solo se c'è una riga bersaglio: un booleano a parte poteva
     // disallinearsi da essa (aperto ma senza riga, o viceversa), come succedeva prima.
     const [rowToEdit, setRowToEdit] = useState<TRow | null>(null);
@@ -120,9 +132,10 @@ const SimpleEntityPage = <TRow extends { id: number }, TValues>({
         onPhone: true,
     });
     const { rows, totalItems, totalPages, isLoading, isInitialLoading, isRefetching, error, reload, loadMore } =
-        useSearchableRows<TRow>({
+        useSearchableRows<TRow, TSortBy>({
             fetchRows: listRows,
             searchText: committedSearchText,
+            sort: sort ? { sortBy: sort.key as TSortBy, sortOrder: sort.direction } : undefined,
             currentPage: fetchPage,
             pageSize: fetchPageSize,
             errorMessage: loadErrorMessage,
@@ -223,6 +236,8 @@ const SimpleEntityPage = <TRow extends { id: number }, TValues>({
                         loadError={error}
                         onRetry={() => void reload()}
                         skeletonRowCount={pageSize}
+                        sort={sort ?? undefined}
+                        onSortChange={(next) => updateParams({ [listUrlParams.sort]: formatSortOption(next) })}
                     />
                 </div>
                 <TablePagination

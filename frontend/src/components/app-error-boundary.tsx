@@ -73,11 +73,12 @@ class AppErrorBoundary extends React.Component<AppErrorBoundaryProps, AppErrorBo
                         title="È uscita una nuova versione"
                         message="L'app è stata aggiornata mentre la pagina era aperta: ricaricala per continuare."
                         retryLabel="Ricarica la pagina"
+                        onLeave={this.resetError}
                     />
                 );
             }
 
-            return <UnhandledErrorPage onRetry={this.resetError} />;
+            return <UnhandledErrorPage onRetry={this.resetError} onLeave={this.resetError} />;
         }
 
         return this.props.children;

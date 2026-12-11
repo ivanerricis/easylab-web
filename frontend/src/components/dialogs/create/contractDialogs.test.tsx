@@ -345,6 +345,19 @@ describe("CreateContractDialog", () => {
             expect(screen.getByRole("button", { name: "Nuovo dispositivo" })).toBeEnabled();
         });
 
+        it("l'etichetta «Dispositivi coperti» dà il nome al gruppo e, cliccata, porta il focus sulla prima casella", async () => {
+            renderWithProviders(<CreateContractDialog open onOpenChange={() => {}} onSubmit={vi.fn()} />);
+
+            await fillParties();
+            const first = await screen.findByRole("checkbox", { name: /Server NAS/ });
+
+            expect(screen.getByRole("group", { name: "Dispositivi coperti" })).toBeInTheDocument();
+
+            await userEvent.click(screen.getByText("Dispositivi coperti"));
+
+            expect(first).toHaveFocus();
+        });
+
         it("è facoltativa: si salva anche senza dispositivi, e consegna quelli spuntati", async () => {
             const onSubmit = vi.fn();
             renderWithProviders(<CreateContractDialog open onOpenChange={() => {}} onSubmit={onSubmit} />);

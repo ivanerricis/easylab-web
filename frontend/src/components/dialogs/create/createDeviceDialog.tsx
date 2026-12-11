@@ -13,6 +13,9 @@ export type DeviceSubmitValues = {
     name: string;
 };
 
+/** Lo stesso limite della colonna `device.name` e della rotta: oltre, il server rifiuterebbe solo dopo «Salva». */
+const nameMaxLength = 255;
+
 type DeviceDialogMode = "create" | "edit";
 
 type Props = {
@@ -41,6 +44,12 @@ const CreateDeviceDialog = ({ open, onOpenChange, onSubmit, mode = "create", ini
     const handleConfirm = async () => {
         if (name.trim() === "") {
             setNameError("Il nome del dispositivo non può essere vuoto");
+            document.getElementById("name")?.focus();
+            return;
+        }
+
+        if (name.trim().length > nameMaxLength) {
+            setNameError(`Il nome del dispositivo non può superare ${nameMaxLength} caratteri`);
             document.getElementById("name")?.focus();
             return;
         }
@@ -81,6 +90,7 @@ const CreateDeviceDialog = ({ open, onOpenChange, onSubmit, mode = "create", ini
                     <Input
                         {...fieldProps("name", { error: nameError, required: true })}
                         placeholder="Es. iPhone 13"
+                        maxLength={nameMaxLength}
                         value={name}
                         onChange={(event) => {
                             setName(event.target.value);

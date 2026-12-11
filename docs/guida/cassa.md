@@ -25,7 +25,10 @@ All'apertura vedi **il mese in corso**. Sopra la tabella trovi:
 
 - **Cerca movimento…**: trova nel motivo, nel nome del cliente e nel numero dell'intervento o del movimento;
 - le date **Dal** e **Al** per cambiare periodo (**Pulisci date** torna al mese in corso);
+- le frecce **‹** e **›** per passare al mese precedente o successivo, con il nome del mese in mezzo quando il periodo è un mese intero;
 - il filtro del tipo: **Tutti i movimenti**, **Solo interventi**, **Solo aggiunte**, **Solo prelievi**.
+
+Sul telefono i quattro riquadri diventano uno solo (il saldo in grande, gli altri totali sotto), **Stampa resoconto**, **Prelievo** e **Aggiunta** sono tre icone accanto al titolo, e date e tipo stanno nel pannello **Filtri**; le frecce del mese restano a vista.
 
 Le colonne sono **Data**, **Tipo**, **Descrizione / motivazione**, **Registrato da**, **Entrata**, **Uscita**, **Saldo** e **Azioni**. Un clic sull'intestazione **Data** inverte l'ordine (di serie prima i più recenti). Per ordine, colonne, righe per pagina e il resto vedi [Elenchi e filtri](elenchi.md).
 

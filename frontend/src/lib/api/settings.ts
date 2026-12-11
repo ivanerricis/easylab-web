@@ -291,7 +291,8 @@ type EmailConnectionTestInput = {
     port: number;
     secure: boolean;
     username: string;
-    password: string;
+    // Assente: il server usa la password salvata, che il browser non riceve mai.
+    password?: string;
     fromName: string;
     fromEmail: string;
 };

@@ -107,7 +107,43 @@ describe("eliminare un'anagrafica ancora referenziata da un intervento", () => {
         const res = await deleteAndTranslate(() => deleteCustomerById(intervention.customerId));
 
         expect(res.statusCode).toBe(400);
-        expect(res.body.message).toBe("Impossibile eliminare il cliente: è ancora associato a uno o più interventi.");
+        expect(res.body.message).toBe(
+            "Impossibile eliminare il cliente: prima vanno eliminati i dati collegati (1 intervento)."
+        );
+    });
+
+    // Il caso del 2026-12-11: nel database di sviluppo mancava il vincolo, e due clienti sono stati
+    // eliminati lasciando i loro interventi senza cliente. Il rifiuto non deve dipendere dal vincolo.
+    it("il cliente resta anche se al database manca la chiave esterna dell'intervento", async () => {
+        const intervention = await insertIntervention();
+        await pool.query('ALTER TABLE "intervention" DROP CONSTRAINT "intervention_customer_id_customer_id_fk"');
+
+        try {
+            const res = await deleteAndTranslate(() => deleteCustomerById(intervention.customerId));
+
+            expect(res.statusCode).toBe(400);
+            const { rows } = await pool.query("select count(*)::int as n from customer where id = $1", [
+                intervention.customerId,
+            ]);
+            expect(rows[0].n).toBe(1);
+        } finally {
+            await pool.query(
+                'ALTER TABLE "intervention" ADD CONSTRAINT "intervention_customer_id_customer_id_fk" FOREIGN KEY ("customer_id") REFERENCES "public"."customer"("id") ON DELETE no action ON UPDATE no action'
+            );
+        }
+    });
+
+    it("il messaggio elenca tutto quello che è collegato, non solo il primo vincolo", async () => {
+        const contract = await insertContract();
+        await insertIntervention({ customerId: contract.customerId });
+        await insertIntervention({ customerId: contract.customerId });
+
+        const res = await deleteAndTranslate(() => deleteCustomerById(contract.customerId));
+
+        expect(res.statusCode).toBe(400);
+        expect(res.body.message).toBe(
+            "Impossibile eliminare il cliente: prima vanno eliminati i dati collegati (2 interventi e 1 contratto)."
+        );
     });
 
     it("il collaboratore: 400 con il messaggio sull'intervento", async () => {
@@ -129,7 +165,9 @@ describe("eliminare cliente, fornitore o contratto ancora referenziati da un con
         const res = await deleteAndTranslate(() => deleteCustomerById(contract.customerId));
 
         expect(res.statusCode).toBe(400);
-        expect(res.body.message).toBe("Impossibile eliminare il cliente: è ancora associato a uno o più contratti.");
+        expect(res.body.message).toBe(
+            "Impossibile eliminare il cliente: prima vanno eliminati i dati collegati (1 contratto)."
+        );
     });
 
     it("il fornitore con un contratto: 400 con il messaggio sul contratto", async () => {

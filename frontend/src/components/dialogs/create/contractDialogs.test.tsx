@@ -450,6 +450,44 @@ describe("CreateContractDialog", () => {
             });
         });
 
+        it("se il listino non si è caricato, il Riepilogo dice perché «Salva» è spento e permette di riprovare", async () => {
+            listContractPackages.mockRejectedValueOnce(new Error("Server non raggiungibile"));
+            renderWithProviders(<CreateContractDialog open onOpenChange={() => {}} onSubmit={vi.fn()} />);
+
+            await fillParties();
+            await userEvent.click(screen.getByRole("button", { name: "Avanti" }));
+            await screen.findByText("Passo 2 di 4:");
+            await userEvent.click(screen.getByRole("button", { name: "Avanti" }));
+            await screen.findByText("Passo 3 di 4:");
+            await userEvent.click(screen.getByRole("button", { name: "Avanti" }));
+            await screen.findByText("Passo 4 di 4:");
+
+            expect(screen.getByRole("button", { name: "Salva" })).toBeDisabled();
+            expect(screen.getByText(/il listino dei pacchetti non si è caricato/)).toBeInTheDocument();
+
+            await userEvent.click(screen.getByRole("button", { name: "Riprova" }));
+
+            await waitFor(() => {
+                expect(screen.getByRole("button", { name: "Salva" })).toBeEnabled();
+            });
+            expect(screen.queryByText(/il listino dei pacchetti non si è caricato/)).not.toBeInTheDocument();
+            expect(listContractPackages).toHaveBeenCalledTimes(2);
+        });
+
+        it("«Vai al pacchetto» riporta al passo del listino", async () => {
+            listContractPackages.mockRejectedValueOnce(new Error("Server non raggiungibile"));
+            renderWithProviders(<CreateContractDialog open onOpenChange={() => {}} onSubmit={vi.fn()} />);
+
+            await fillParties();
+            for (const title of ["Passo 2 di 4:", "Passo 3 di 4:", "Passo 4 di 4:"]) {
+                await userEvent.click(screen.getByRole("button", { name: "Avanti" }));
+                await screen.findByText(title);
+            }
+            await userEvent.click(screen.getByRole("button", { name: "Vai al pacchetto" }));
+
+            expect(await screen.findByText("Passo 3 di 4:")).toBeInTheDocument();
+        });
+
         it("«Indietro» torna al passo prima senza perdere quello che c'è", async () => {
             renderWithProviders(<CreateContractDialog open onOpenChange={() => {}} onSubmit={vi.fn()} />);
 

@@ -92,7 +92,17 @@ const CardDashboard = ({
                     <Skeleton aria-hidden="true" className="h-[1lh] w-10" />
                 </span>
             ) : (
-                <span className={cn(dashboardCardValueClassName, numberColor)}>{number}</span>
+                <span className={cn(dashboardCardValueClassName, numberColor)}>
+                    {number === "—" ? (
+                        // Il trattino da solo, letto da uno screen reader, non dice che il dato manca.
+                        <>
+                            <span aria-hidden="true">—</span>
+                            <span className="sr-only">dato non disponibile</span>
+                        </>
+                    ) : (
+                        number
+                    )}
+                </span>
             )}
         </div>
     );

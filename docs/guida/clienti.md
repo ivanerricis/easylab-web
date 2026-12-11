@@ -38,18 +38,18 @@ Cliccando il nome di un cliente (in qualunque elenco) si apre la sua scheda.
 
 ![La scheda di un cliente](img/customer-detail.png)
 
-In alto trovi telefono, email, località e **Cliente dal** (la data di creazione). Sotto, tre schede da scegliere:
+In alto trovi telefono, email, località e **Cliente dal** (la data di creazione). Sotto, tre schede da scegliere, ognuna con accanto il numero di voci che contiene (per interventi e contratti, solo con il filtro su «tutti»):
 
 - **Interventi**: tutti i suoi lavori, compresi i dispositivi lasciati in laboratorio (tipo **Laboratorio**), con il filtro per stato;
 - **Contratti**: i suoi contratti di assistenza e di noleggio, con un filtro per stato;
-- **Dispositivi**: i dispositivi del cliente, con **Nome**, **Tipo**, **Marca e modello**, **Numero di serie** e **Note**. Sono quelli che poi scegli come «coperti» in un [contratto](contratti.md).
+- **Dispositivi**: i dispositivi del cliente, con **Nome**, **Tipo**, **Marca e modello**, **Numero di serie** e **Note**. Sono quelli che poi scegli come «coperti» in un [contratto](contratti.md). Se il cliente non ne ha, sotto il messaggio c'è **Aggiungi dispositivo** (e, nella scheda Contratti vuota, **Aggiungi contratto**).
 
 I pulsanti in alto:
 
 - **Nuovo** apre un menu per creare un **intervento**, un **contratto** o un **dispositivo** con **quel cliente già selezionato**. Nuovo dispositivo chiede **Nome** e **Tipo** (obbligatori), più **Numero di serie**, **Marca e modello** e **Note**;
 - **Modifica** cambia i suoi dati;
-- **Stampa** crea il **resoconto** del cliente (vedi sotto). Nella scheda **Dispositivi** non c'è;
-- **Elimina** cancella il cliente. Non si può se ha ancora interventi: prima vanno eliminati.
+- **Stampa** crea il **resoconto** del cliente (vedi sotto). Nella scheda **Dispositivi** resta al suo posto ma spento, perché i dispositivi non hanno un resoconto;
+- **Elimina** cancella il cliente. Non si può se ha ancora interventi, contratti, dispositivi o voci in «Da acquistare»: la finestra di conferma dice quanti ne ha, e l'app rifiuta l'eliminazione finché non sono stati eliminati.
 
 ## Stampare il resoconto
 

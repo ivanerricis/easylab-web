@@ -35,7 +35,9 @@ import {
     consumingInterventionTypes,
     getContractHoursSummary,
     resetAssistanceAlerts,
+    type ContractHours,
 } from "../services/assistanceHours";
+import { sumContractSeconds } from "../db/queries/contractHours";
 import {
     assistancePackageKeys,
     assistancePackages,
@@ -296,6 +298,51 @@ export const toContractDto = (contract: ContractRow, devices: ContractDevice[]) 
     };
 };
 
+/**
+ * Le ore di una pagina di contratti, con una sola query aggregata. Stessa regola del dettaglio
+ * (`getContractHoursSummary`): i pacchetti mensili contano il mese corrente, i Supporto tutto il
+ * contratto; contano solo i tipi di intervento che il pacchetto consuma. Il noleggio non ha ore.
+ */
+const listContractHours = async (rows: ContractRow[], currentMonth: string) => {
+    const packs = new Map<number, AssistancePackageInfo>();
+
+    for (const row of rows) {
+        const pack = assistanceOf(row);
+
+        if (pack) {
+            packs.set(row.id, pack);
+        }
+    }
+
+    const hours = new Map<number, ContractHours>();
+
+    if (packs.size === 0) {
+        return hours;
+    }
+
+    const sums = await sumContractSeconds([...packs.keys()], currentMonth);
+
+    for (const [id, pack] of packs) {
+        const types = consumingInterventionTypes(pack);
+        const perContract = pack.period === "contract";
+        const seconds = sums
+            .filter((sum) => sum.contractId === id && types.includes(sum.type))
+            .reduce((total, sum) => total + (perContract ? sum.totalSeconds : sum.monthSeconds), 0);
+        const usedHours = Math.round((seconds / 3600) * 100) / 100;
+
+        hours.set(id, {
+            period: pack.period,
+            month: perContract ? null : currentMonth,
+            usedHours,
+            includedHours: pack.includedHours,
+            remainingHours:
+                pack.includedHours === null ? null : Math.round((pack.includedHours - usedHours) * 100) / 100,
+        });
+    }
+
+    return hours;
+};
+
 /** Se tutti i dispositivi indicati esistono e sono di quel cliente (l'elenco è già senza doppioni). */
 const areDevicesOfCustomer = async (customerId: number, deviceIds: number[]) =>
     deviceIds.length === 0 ||
@@ -304,16 +351,22 @@ const areDevicesOfCustomer = async (customerId: number, deviceIds: number[]) =>
 contractsRouter.get("/", validate({ query: contractListQuerySchema }), async (req, res) => {
     const query = req.query as unknown as z.infer<typeof contractListQuerySchema>;
 
+    const timeZone = await getAppTimeZone();
     const contracts = await listContracts({
         ...query,
         status: query.status ?? "all",
         type: query.type ?? "all",
-        timeZone: await getAppTimeZone(),
+        timeZone,
     });
     // I dispositivi di tutta la pagina in una query sola (una per riga sarebbe un N+1).
     const rows = Array.isArray(contracts) ? contracts : contracts.items;
     const devicesByContract = await listDevicesOfContracts(rows.map((row) => row.id));
-    const toDto = (row: ContractRow) => toContractDto(row, devicesByContract.get(row.id) ?? []);
+    const hoursByContract = await listContractHours(rows, currentMonthKey(timeZone));
+    const toDto = (row: ContractRow) => ({
+        ...toContractDto(row, devicesByContract.get(row.id) ?? []),
+        // Le stesse ore del dettaglio (`hours`), così la colonna "Ore usate" non apre ogni contratto.
+        hours: hoursByContract.get(row.id) ?? null,
+    });
 
     sendListResponse(
         res,

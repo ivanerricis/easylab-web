@@ -44,9 +44,9 @@ Per **allargare o stringere** una colonna passa il mouse sull'intestazione: a de
 
 A destra di ogni riga c'è la colonna **Azioni**. Di serie mostra un solo pulsante **⋯** (**Azioni riga**): premilo e si apre un menu con **Apri** e le azioni della riga (modificare, stampare, inviare l'email, e in fondo, separato, eliminare). Sono le stesse voci che compaiono con il **tasto destro** sulla riga.
 
-Se preferisci avere tutti i pulsanti a portata di clic (matita per **modificare**, stampante per **stampare**, cestino per **eliminare**, e negli interventi la **busta** per l'email), spunta **Azioni** nel menu **Colonne**. La colonna non sparisce mai: togliendo la spunta torna il solo **⋯**. Cliccando la riga (o l'ID) si apre la **scheda** con tutti i dettagli.
+Se preferisci avere tutti i pulsanti a portata di clic (matita per **modificare**, stampante per **stampare**, cestino per **eliminare**, e negli interventi la **busta** per l'email), spunta **Azioni** nel menu **Colonne**. La colonna non sparisce mai: togliendo la spunta torna il solo **⋯**. Con il mouse la **scheda** con tutti i dettagli si apre con un **doppio clic** sulla riga (o con ++enter++); su tablet e telefono basta **un tocco**.
 
-Prima di eliminare qualcosa l'app chiede conferma: nella finestra devi scrivere la parola **ELIMINA** e premere **Elimina**.
+Prima di eliminare qualcosa l'app chiede conferma: nella finestra devi scrivere la parola **ELIMINA**, in maiuscolo, e premere **Elimina**.
 
 !!! warning "Un elemento in uso non si elimina"
     Non puoi eliminare un cliente, un collaboratore, un dispositivo o un difetto che è ancora collegato a degli interventi: l'app te lo dice e non cancella nulla. Per togliere un elemento prima devi eliminare o spostare ciò che lo usa.

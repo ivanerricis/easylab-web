@@ -182,7 +182,7 @@ describe("CustomerPage", () => {
 
         expect(document.title).toBe("Interventi di Mario Rossi · EasyLab");
         expect(screen.getByText("mario@example.com")).toBeInTheDocument();
-        expect(screen.getByRole("tab", { name: "Interventi" })).toHaveAttribute("aria-selected", "true");
+        expect(screen.getByRole("tab", { name: /^Interventi/ })).toHaveAttribute("aria-selected", "true");
         expect(screen.queryByRole("tab", { name: "Report" })).not.toBeInTheDocument();
         expect(api.listInterventions).toHaveBeenCalledWith(expect.objectContaining({ customerId: 3, status: "all" }));
         expect(
@@ -196,7 +196,7 @@ describe("CustomerPage", () => {
     it("apre il tab degli interventi anche dall'indirizzo esplicito", async () => {
         await renderPage("/clients/3/interventions", "/clients/:id/interventions");
 
-        expect(screen.getByRole("tab", { name: "Interventi" })).toHaveAttribute("aria-selected", "true");
+        expect(screen.getByRole("tab", { name: /^Interventi/ })).toHaveAttribute("aria-selected", "true");
         expect(document.title).toBe("Interventi di Mario Rossi · EasyLab");
         expect(screen.getByRole("button", { name: "Stampa resoconto interventi" })).toBeInTheDocument();
     });
@@ -251,7 +251,7 @@ describe("CustomerPage", () => {
     it("cambiando tab cambia l'indirizzo, senza aggiungere voci alla cronologia", async () => {
         await renderPage("/clients/3", "/clients/:id");
 
-        await userEvent.click(screen.getByRole("tab", { name: "Contratti" }));
+        await userEvent.click(screen.getByRole("tab", { name: /^Contratti/ }));
 
         expect(navigate).toHaveBeenCalledWith("/clients/3/contracts", { replace: true });
     });
@@ -307,7 +307,7 @@ describe("CustomerPage", () => {
     /** Il cliente della scheda è già scritto e già risolto: il modulo non risulta modificato. */
     it.each([
         ["Nuovo intervento in laboratorio", "Nuovo intervento"],
-        ["Nuovo intervento", "Nuovo intervento"],
+        ["Nuovo intervento (sede, remoto, consegna)", "Nuovo intervento"],
     ])('"%s" apre il dialogo con il cliente già compilato', async (item, dialogTitle) => {
         await renderPage("/clients/3", "/clients/:id");
 
@@ -326,10 +326,10 @@ describe("CustomerPage", () => {
         });
     });
 
-    it("elenca i dispositivi del cliente nella quarta tab, senza il pulsante di stampa", async () => {
+    it("elenca i dispositivi del cliente nella quarta tab, con la stampa spenta al suo posto", async () => {
         await renderPage("/clients/3/devices", "/clients/:id/devices");
 
-        expect(screen.getByRole("tab", { name: "Dispositivi" })).toHaveAttribute("aria-selected", "true");
+        expect(screen.getByRole("tab", { name: /^Dispositivi/ })).toHaveAttribute("aria-selected", "true");
         expect(document.title).toBe("Dispositivi di Mario Rossi · EasyLab");
         expect(api.listCustomerDevices).toHaveBeenCalledWith(expect.objectContaining({ customerId: 3 }));
         const table = within(screen.getByRole("tabpanel")).getByRole("table");
@@ -338,13 +338,82 @@ describe("CustomerPage", () => {
         expect(within(table).getByText("Synology DS220")).toBeInTheDocument();
         expect(within(table).getByText("SN-1")).toBeInTheDocument();
         expect(within(table).getByText("Sala server")).toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: /^Stampa/ })).not.toBeInTheDocument();
+        // Il pulsante non sparisce (Modifica ed Elimina non devono spostarsi): resta, spento.
+        expect(screen.getByRole("button", { name: /^Stampa/ })).toBeDisabled();
+    });
+
+    it("mostra i numeri accanto alle tab quando sono noti", async () => {
+        await renderPage("/clients/3", "/clients/:id");
+
+        expect(await screen.findByRole("tab", { name: "Interventi: 2" })).toBeInTheDocument();
+        expect(await screen.findByRole("tab", { name: "Contratti: 1" })).toBeInTheDocument();
+        expect(await screen.findByRole("tab", { name: "Dispositivi: 1" })).toBeInTheDocument();
+    });
+
+    it("con un filtro attivo non scrive il numero di interventi, che sarebbe quello filtrato", async () => {
+        await renderPage("/clients/3", "/clients/:id");
+        await screen.findByRole("tab", { name: "Interventi: 2" });
+
+        await userEvent.click(screen.getByRole("combobox", { name: "Filtra gli interventi per stato" }));
+        await userEvent.click(await screen.findByRole("option", { name: "Pagato" }));
+
+        await waitFor(() => expect(screen.getByRole("tab", { name: "Interventi" })).toBeInTheDocument());
+    });
+
+    it('a dispositivi vuoti propone "Aggiungi dispositivo", che apre il dialogo di creazione', async () => {
+        api.listCustomerDevices.mockResolvedValue(page([]));
+        await renderPage("/clients/3/devices", "/clients/:id/devices");
+
+        await userEvent.click(await screen.findByRole("button", { name: "Aggiungi dispositivo" }));
+
+        expect(await screen.findByRole("dialog", { name: "Nuovo dispositivo" })).toBeInTheDocument();
+    });
+
+    it('a contratti vuoti propone "Aggiungi contratto"', async () => {
+        api.listContracts.mockResolvedValue(page([]));
+        await renderPage("/clients/3/contracts", "/clients/:id/contracts");
+
+        await userEvent.click(await screen.findByRole("button", { name: "Aggiungi contratto" }));
+
+        expect(await screen.findByRole("dialog", { name: "Nuovo contratto" })).toBeInTheDocument();
+    });
+
+    it("la conferma di eliminazione dice cosa ha collegato il cliente", async () => {
+        await renderPage("/clients/3", "/clients/:id");
+        await screen.findByRole("tab", { name: "Dispositivi: 1" });
+
+        await userEvent.click(screen.getByRole("button", { name: "Elimina cliente" }));
+
+        expect(await screen.findByRole("dialog")).toHaveTextContent(
+            "Ha collegati 2 interventi, 1 contratto e 1 dispositivo"
+        );
+    });
+
+    it("un rifiuto del server all'eliminazione del cliente mostra il suo messaggio", async () => {
+        api.deleteCustomer.mockRejectedValue({
+            isAxiosError: true,
+            response: {
+                data: { message: "Impossibile eliminare il cliente: è ancora associato a uno o più interventi." },
+            },
+        });
+        await renderPage("/clients/3", "/clients/:id");
+
+        await userEvent.click(screen.getByRole("button", { name: "Elimina cliente" }));
+        const dialog = await screen.findByRole("dialog");
+        await userEvent.type(within(dialog).getByRole("textbox"), "ELIMINA");
+        await userEvent.click(within(dialog).getByRole("button", { name: "Elimina" }));
+
+        await waitFor(() =>
+            expect(toastError).toHaveBeenCalledWith(
+                "Impossibile eliminare il cliente: è ancora associato a uno o più interventi."
+            )
+        );
     });
 
     it("la tab Dispositivi cambia l'indirizzo senza aggiungere voci alla cronologia", async () => {
         await renderPage("/clients/3", "/clients/:id");
 
-        await userEvent.click(screen.getByRole("tab", { name: "Dispositivi" }));
+        await userEvent.click(screen.getByRole("tab", { name: /^Dispositivi/ }));
 
         expect(navigate).toHaveBeenCalledWith("/clients/3/devices", { replace: true });
     });
@@ -463,7 +532,7 @@ describe("CustomerPage", () => {
     it("elenca i contratti del cliente nella terza tab, con filtro per stato", async () => {
         await renderPage("/clients/3/contracts", "/clients/:id/contracts");
 
-        expect(screen.getByRole("tab", { name: "Contratti" })).toHaveAttribute("aria-selected", "true");
+        expect(screen.getByRole("tab", { name: /^Contratti/ })).toHaveAttribute("aria-selected", "true");
         expect(api.listContracts).toHaveBeenCalledWith(expect.objectContaining({ customerId: 3, status: "all" }));
         // Tabella e schede mobili mostrano la stessa riga: basta che ci sia.
         expect((await screen.findAllByText("Server NAS – Server – S/N SN-1")).length).toBeGreaterThan(0);

@@ -1306,16 +1306,50 @@ describe("EmailSettingsPanel", () => {
     describe("prova di invio", () => {
         const testButton = () => screen.getByRole("button", { name: "Testa connessione" });
 
-        /** La password salvata resta sul server: per provare l'invio va riscritta. */
-        it("chiede di scrivere la password anche se ce n'è una salvata", async () => {
+        /** La password salvata resta sul server: con il campo vuoto la prova la manda senza e la risolve lui. */
+        it("con una password salvata e il campo vuoto prova senza mandare la password", async () => {
+            api.testEmailConnection.mockResolvedValue({ message: "Email di prova inviata a info@example.com" });
             await renderLoaded();
+
+            expect(testButton()).toBeEnabled();
+            await userEvent.click(testButton());
+
+            await waitFor(() => {
+                expect(toast.success).toHaveBeenCalledWith("Email di prova inviata a info@example.com");
+            });
+            expect(api.testEmailConnection).toHaveBeenCalledTimes(1);
+            expect(api.testEmailConnection.mock.calls[0][0].password).toBeUndefined();
+        });
+
+        it("senza password salvata chiede di scriverla", async () => {
+            await renderLoaded({ ...saved, passwordSet: false });
 
             await userEvent.click(testButton());
 
-            expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(
+            expect(screen.getByLabelText(/^Password/)).toHaveAccessibleDescription(
                 "Per testare la connessione scrivi la password"
             );
             expect(api.testEmailConnection).not.toHaveBeenCalled();
+        });
+
+        /** Il server non consegna la password salvata a un altro server: lo si dice prima di partire. */
+        it("con host o utente cambiati chiede di riscrivere la password salvata", async () => {
+            const host = await renderLoaded();
+
+            await userEvent.clear(host);
+            await userEvent.type(host, "smtp.altro.it");
+            await userEvent.click(testButton());
+
+            expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(
+                "Con un host o un utente diversi da quelli salvati, per testare la connessione scrivi la password"
+            );
+            expect(api.testEmailConnection).not.toHaveBeenCalled();
+        });
+
+        it("spiega vicino al pulsante che parte una vera email di prova", async () => {
+            await renderLoaded();
+
+            expect(screen.getByText(/Invia una vera email di prova/)).toHaveTextContent("info@example.com");
         });
 
         it("chiede host e utente", async () => {

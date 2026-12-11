@@ -378,6 +378,52 @@ describe("testEmailConnection", () => {
             message: "Invio email di test non riuscito",
         });
     });
+
+    describe("senza password scritta", () => {
+        const { password: _password, ...withoutPassword } = config;
+
+        it("usa la password salvata se host e utente sono quelli salvati", async () => {
+            readFile.mockResolvedValue(JSON.stringify(storedState({ passwordEncrypted: "cifrato:salvata" })));
+
+            await testEmailConnection({ ...withoutPassword, host: " SMTP.easylab.it " });
+            await testEmailConnection({ ...withoutPassword, password: "" });
+
+            expect(createTransport).toHaveBeenLastCalledWith(
+                expect.objectContaining({ auth: { user: config.username, pass: "salvata" } })
+            );
+            expect(sendMail).toHaveBeenCalledTimes(2);
+        });
+
+        it("la password scritta ha la precedenza su quella salvata", async () => {
+            readFile.mockResolvedValue(JSON.stringify(storedState({ passwordEncrypted: "cifrato:salvata" })));
+
+            await testEmailConnection(config);
+
+            expect(createTransport).toHaveBeenLastCalledWith(
+                expect.objectContaining({ auth: { user: config.username, pass: "segreta" } })
+            );
+        });
+
+        it("risponde 400 se non c'è nessuna password salvata", async () => {
+            await expect(testEmailConnection(withoutPassword)).rejects.toMatchObject({
+                statusCode: 400,
+                message: "Per testare la connessione scrivi la password",
+            });
+            expect(sendMail).not.toHaveBeenCalled();
+        });
+
+        it("non consegna la password salvata a un host o un utente diversi", async () => {
+            readFile.mockResolvedValue(JSON.stringify(storedState({ passwordEncrypted: "cifrato:salvata" })));
+
+            await expect(testEmailConnection({ ...withoutPassword, host: "smtp.altro.it" })).rejects.toMatchObject({
+                statusCode: 400,
+            });
+            await expect(
+                testEmailConnection({ ...withoutPassword, username: "altro@easylab.it" })
+            ).rejects.toMatchObject({ statusCode: 400 });
+            expect(createTransport).not.toHaveBeenCalled();
+        });
+    });
 });
 
 describe("sendEmail", () => {

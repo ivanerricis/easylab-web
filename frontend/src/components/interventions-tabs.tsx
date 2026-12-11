@@ -36,7 +36,22 @@ type InterventionsTabsProps = {
     contractsTab?: { filter: ReactNode; content: ReactNode };
     /** La terza tab, solo nella scheda del cliente: i suoi dispositivi, senza filtro. */
     devicesTab?: { content: ReactNode };
+    /**
+     * Quanti elementi ha ogni tab, scritti accanto all'etichetta. Una chiave assente o `undefined`
+     * (lista non ancora caricata, o filtrata: il totale non sarebbe quello vero) non mostra niente.
+     * Senza questa prop le tab restano com'erano (scheda del collaboratore).
+     */
+    counts?: Partial<Record<InterventionsTab, number | undefined>>;
 };
+
+/** Il numero accanto all'etichetta, in un badge col colore del testo: grigio attenuato era illeggibile sulla tab attiva (blu). */
+const TabCount = ({ value }: { value: number | undefined }) =>
+    value == null ? null : (
+        <span className="ml-1.5 rounded-full bg-current/15 px-1.5 py-px text-xs font-medium tabular-nums">
+            <span className="sr-only">:</span>
+            {` ${value}`}
+        </span>
+    );
 
 /** Lo stesso filtro "Stato" dell'elenco interventi (0054), nelle schede di cliente e collaboratore. */
 const interventionStateOptions = allInterventionStates.map((state) => ({
@@ -60,6 +75,7 @@ const InterventionsTabs = ({
     getInterventionActions,
     contractsTab,
     devicesTab,
+    counts,
 }: InterventionsTabsProps) => {
     const { interventions } = lists;
     // Memorizzate: un array nuovo a ogni render farebbe ridisegnare tutte le righe (`memo`).
@@ -82,15 +98,18 @@ const InterventionsTabs = ({
                 <TabsList>
                     <TabsTrigger value="interventions" className="px-2 sm:px-3">
                         Interventi
+                        <TabCount value={counts?.interventions} />
                     </TabsTrigger>
                     {contractsTab ? (
                         <TabsTrigger value="contracts" className="px-2 sm:px-3">
                             Contratti
+                            <TabCount value={counts?.contracts} />
                         </TabsTrigger>
                     ) : null}
                     {devicesTab ? (
                         <TabsTrigger value="devices" className="px-2 sm:px-3">
                             Dispositivi
+                            <TabCount value={counts?.devices} />
                         </TabsTrigger>
                     ) : null}
                 </TabsList>

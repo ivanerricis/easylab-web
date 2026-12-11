@@ -8,7 +8,6 @@ import { Label } from "@/components/ui/label";
 import { LoadErrorState } from "@/components/entity-card-list";
 import { FieldError, RequiredMark } from "@/components/form-field";
 import {
-    SettingsActions,
     SettingsUnsavedBar,
     SettingsCard,
     SettingsField,
@@ -73,6 +72,8 @@ const toFormValues = (settings: EmailSettingsDto): EmailSettingsInput => ({
     alertEmail: settings.alertEmail,
     password: "",
 });
+
+const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** Obbligatori solo con l'invio attivo: da spento i campi sono disattivati e non si validano. */
 const validateEmailForm = (values: EmailSettingsInput, settings: EmailSettingsDto | null): EmailFieldErrors => {
@@ -195,17 +196,26 @@ const EmailSettingsPanel = ({ onDirtyChange }: Props) => {
             nextErrors.emailUsername = "Per testare la connessione specifica l'utente";
         }
 
-        // Anche con una password già salvata: quella resta sul server, la prova usa la scritta.
+        // Con una password già salvata il campo può restare vuoto: la prova usa quella, che sta
+        // sul server. Ma il server la usa solo per host e utente salvati (non la consegna a un
+        // altro server), quindi se li hai cambiati va riscritta: lo si dice subito, senza richiesta.
         if (!password) {
-            nextErrors.emailPassword = "Per testare la connessione scrivi la password";
+            if (!passwordSet) {
+                nextErrors.emailPassword = "Per testare la connessione scrivi la password";
+            } else if (
+                !sameText(formValues.host, settings?.host ?? "") ||
+                !sameText(formValues.username, settings?.username ?? "")
+            ) {
+                nextErrors.emailPassword =
+                    "Con un host o un utente diversi da quelli salvati, per testare la connessione scrivi la password";
+            }
         }
 
         if (!fromEmail || !isValidEmail(fromEmail)) {
             nextErrors.emailFromAddress = "Inserisci un'email mittente valida per testare l'invio";
         }
 
-        // `!password` è già fra gli errori: qui serve a TypeScript, che non lo sa.
-        if (reportErrors(nextErrors) || !password) {
+        if (reportErrors(nextErrors)) {
             return;
         }
 
@@ -216,7 +226,8 @@ const EmailSettingsPanel = ({ onDirtyChange }: Props) => {
                 port: formValues.port,
                 secure: formValues.secure,
                 username: formValues.username.trim(),
-                password,
+                // Vuota: la manda il server dal file delle impostazioni, mai il browser.
+                password: password || undefined,
                 fromName: formValues.fromName.trim(),
                 fromEmail,
             });
@@ -477,12 +488,9 @@ const EmailSettingsPanel = ({ onDirtyChange }: Props) => {
                             </p>
                         </SettingsGroup>
 
-                        <p className="text-xs text-muted-foreground">
-                            "Testa connessione" invia una vera email di prova all'indirizzo mittente configurato, per
-                            verificare che l'invio funzioni davvero prima di salvare.
-                        </p>
-
-                        <SettingsActions>
+                        {/* La spiegazione sta accanto al pulsante: in fondo alla scheda nessuno
+                            la collegava a "Testa connessione". */}
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                             <Button
                                 type="button"
                                 variant="outline"
@@ -492,7 +500,12 @@ const EmailSettingsPanel = ({ onDirtyChange }: Props) => {
                                 <Send className="size-4" />
                                 {isTesting ? "Invio email di test..." : "Testa connessione"}
                             </Button>
-                        </SettingsActions>
+                            <p className="min-w-0 flex-1 basis-64 text-xs text-muted-foreground">
+                                Invia una vera email di prova all'indirizzo mittente (
+                                {formValues.fromEmail.trim() || "da specificare"}), per verificare che l'invio funzioni
+                                davvero prima di salvare. Se la password è già salvata puoi lasciare il campo vuoto.
+                            </p>
+                        </div>
                     </>
                 )}
             </SettingsCard>

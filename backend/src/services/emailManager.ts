@@ -24,7 +24,9 @@ type EmailConnectionConfig = {
     password: string;
 };
 
-type EmailConnectionTestConfig = EmailConnectionConfig & {
+type EmailConnectionTestConfig = Omit<EmailConnectionConfig, "password"> & {
+    /** Vuota o assente: la prova usa la password salvata (vedi `testEmailConnection`). */
+    password?: string;
     fromName: string;
     fromEmail: string;
 };
@@ -193,8 +195,37 @@ const buildTransporter = (config: EmailConnectionConfig) =>
         },
     });
 
+const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * La password salvata non torna mai al browser, quindi chi prova la connessione senza riscriverla
+ * lascia il campo vuoto. La si usa solo se host e utente sono quelli salvati: altrimenti chi può
+ * aprire questa rotta potrebbe puntare l'host verso un server suo e farsi consegnare la password.
+ */
+const resolveTestPassword = async (config: EmailConnectionTestConfig) => {
+    if (config.password) {
+        return config.password;
+    }
+
+    const state = await loadState();
+
+    if (!state.passwordEncrypted) {
+        throw new EmailManagerError("Per testare la connessione scrivi la password", 400);
+    }
+
+    if (!sameText(config.host, state.host) || !sameText(config.username, state.username)) {
+        throw new EmailManagerError(
+            "Con un host o un utente diversi da quelli salvati, per testare la connessione scrivi la password",
+            400
+        );
+    }
+
+    return decryptSecret(state.passwordEncrypted);
+};
+
 export const testEmailConnection = async (config: EmailConnectionTestConfig) => {
-    const transporter = buildTransporter(config);
+    const password = await resolveTestPassword(config);
+    const transporter = buildTransporter({ ...config, password });
 
     try {
         await transporter.sendMail({

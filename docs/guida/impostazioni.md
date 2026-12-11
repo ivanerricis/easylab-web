@@ -87,7 +87,7 @@ Più sotto c'è il **Logo**: premi **Scegli file…** e carica un'immagine (JPG,
 2. scrivi i dati del tuo provider di posta in **Server SMTP**: **Host**, **Porta**, **Connessione sicura (TLS/SSL)**, **Utente** e **Password** (te li dà chi gestisce la tua casella di posta);
 3. in **Mittente** scrivi il **Nome** e l'**Email** che i clienti vedranno come mittente;
 4. in **Avvisi** scrivi l'indirizzo che riceve gli **avvisi tecnici** (accessi da nuovi dispositivi, backup falliti, spazio su disco in esaurimento). Se lo lasci vuoto, vanno all'email dell'azienda;
-5. premi **Testa connessione**: invia **una vera email di prova** all'indirizzo del mittente, così verifichi che l'invio funzioni prima di salvare;
+5. premi **Testa connessione**: invia **una vera email di prova** all'indirizzo del mittente, così verifichi che l'invio funzioni prima di salvare. Se la password è già salvata puoi lasciare il campo vuoto: la prova usa quella salvata, ma solo con lo stesso host e lo stesso utente;
 6. premi **Salva**.
 
 La password viene salvata **cifrata**. Se la lasci vuota nei salvataggi successivi, resta quella già impostata.

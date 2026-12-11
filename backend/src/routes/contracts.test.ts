@@ -42,6 +42,9 @@ vi.mock("../services/assistanceHours", async (importOriginal) => ({
     resetAssistanceAlerts: vi.fn(),
 }));
 
+// Le ore della lista: la query vera la prova `db/queries/contractHours.db.test.ts`.
+vi.mock("../db/queries/contractHours", () => ({ sumContractSeconds: vi.fn() }));
+
 vi.mock("../services/contractPdf", () => ({ createContractPdfBuffer: vi.fn() }));
 vi.mock("../db/queries/customer", () => ({ getCustomerById: vi.fn() }));
 vi.mock("../db/queries/provider", () => ({ getProviderById: vi.fn() }));
@@ -62,6 +65,7 @@ import {
     saveSignedContract,
     updateContractById,
 } from "../db/queries/contract";
+import { sumContractSeconds } from "../db/queries/contractHours";
 import { findCustomerDeviceIdsOfCustomer, listDevicesOfContracts } from "../db/queries/customerDevice";
 import { sendEmail } from "../services/emailManager";
 import { consumeEmailSendSlot, emailSendMaxPerWindow, resetEmailSendRateLimit } from "../services/emailSendRateLimit";
@@ -179,6 +183,7 @@ describe("contracts router", () => {
         vi.clearAllMocks();
         vi.mocked(getContractHoursSummary).mockResolvedValue(hoursSummary as never);
         vi.mocked(listDevicesOfContracts).mockResolvedValue(new Map());
+        vi.mocked(sumContractSeconds).mockResolvedValue([]);
         vi.mocked(findCustomerDeviceIdsOfCustomer).mockResolvedValue([]);
     });
 
@@ -208,13 +213,40 @@ describe("contracts router", () => {
             expect(getContractHoursSummary).not.toHaveBeenCalled();
         });
 
-        it("la lista non calcola le ore", async () => {
-            vi.mocked(listContracts).mockResolvedValue([flatRow] as never);
+        it("la lista porta le ore con una sola query aggregata, senza il riepilogo per contratto", async () => {
+            const firewallRow = { ...flatRow, id: 9, package: "firewall", includedHours: null, priceCents: 90000 };
+            const remoteRow = { ...flatRow, id: 10, package: "remote_20" };
+            vi.mocked(listContracts).mockResolvedValue([flatRow, rentalRow, firewallRow, remoteRow] as never);
+            vi.mocked(sumContractSeconds).mockResolvedValue([
+                // 7: 1,5 h di remoto + 0,5 h in laboratorio (entrambi coperti dal pacchetto pieno)
+                { contractId: 7, type: "remote", monthSeconds: 0, totalSeconds: 5400 },
+                { contractId: 7, type: "lab", monthSeconds: 0, totalSeconds: 1800 },
+                { contractId: 9, type: "lab", monthSeconds: 0, totalSeconds: 7200 },
+                // 10: il pacchetto remoto non consuma gli interventi in laboratorio
+                { contractId: 10, type: "remote", monthSeconds: 0, totalSeconds: 3600 },
+                { contractId: 10, type: "lab", monthSeconds: 0, totalSeconds: 7200 },
+            ] as never);
+
+            const response = await request(buildApp()).get("/api/contracts");
+            const hoursOf = (id: number) => response.body.find((row: { id: number }) => row.id === id).hours;
+
+            expect(hoursOf(7)).toMatchObject({ period: "contract", month: null, usedHours: 2, includedHours: 20 });
+            expect(hoursOf(7).remainingHours).toBe(18);
+            expect(hoursOf(8)).toBeNull();
+            expect(hoursOf(9)).toMatchObject({ usedHours: 2, includedHours: null, remainingHours: null });
+            expect(hoursOf(10)).toMatchObject({ usedHours: 1, includedHours: 20 });
+            expect(sumContractSeconds).toHaveBeenCalledTimes(1);
+            expect(sumContractSeconds).toHaveBeenCalledWith([7, 9, 10], expect.stringMatching(/^\d{4}-\d{2}$/));
+            expect(getContractHoursSummary).not.toHaveBeenCalled();
+        });
+
+        it("la lista di soli noleggi non interroga gli interventi", async () => {
+            vi.mocked(listContracts).mockResolvedValue([rentalRow] as never);
 
             const response = await request(buildApp()).get("/api/contracts");
 
-            expect(response.body[0]).not.toHaveProperty("hours");
-            expect(getContractHoursSummary).not.toHaveBeenCalled();
+            expect(response.body[0].hours).toBeNull();
+            expect(sumContractSeconds).not.toHaveBeenCalled();
         });
 
         it("per il noleggio `assistance` è null", async () => {
@@ -340,7 +372,18 @@ describe("contracts router", () => {
             );
 
             expect(response.status).toBe(200);
-            expect(response.body).toEqual({ items: [dto], totalItems: 1, page: 1, pageSize: 10, totalPages: 1 });
+            expect(response.body).toEqual({
+                items: [
+                    {
+                        ...dto,
+                        hours: { period: "contract", month: null, usedHours: 0, includedHours: 20, remainingHours: 20 },
+                    },
+                ],
+                totalItems: 1,
+                page: 1,
+                pageSize: 10,
+                totalPages: 1,
+            });
             expect(listContracts).toHaveBeenCalledWith({
                 page: 1,
                 pageSize: 10,

@@ -54,7 +54,10 @@ describe("purchase_item: vincoli", () => {
         const customer = await insertCustomer();
         await insertPurchase({ customerId: customer.id });
 
-        expect(await violation(() => deleteCustomerById(customer.id))).toBe("purchase_item_customer_id_customer_id_fk");
+        // Il rifiuto arriva dal controllo di `deleteCustomerById`, prima ancora della chiave esterna.
+        await expect(deleteCustomerById(customer.id)).rejects.toThrow(
+            "Impossibile eliminare il cliente: prima vanno eliminati i dati collegati (1 voce in «Da acquistare»)."
+        );
     });
 
     it("eliminare l'utente non è bloccato: le voci restano e perdono solo il nome (SET NULL)", async () => {

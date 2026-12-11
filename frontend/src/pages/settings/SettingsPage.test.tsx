@@ -109,6 +109,7 @@ describe("SettingsPage", () => {
         expect(sectionButtons()).toEqual([
             "Tema",
             "Tastiera",
+            "Elenchi",
             "Sicurezza",
             "Stati e colori",
             "Esportazione",
@@ -143,6 +144,7 @@ describe("SettingsPage", () => {
         expect(sectionButtons()).toEqual([
             "Tema",
             "Tastiera",
+            "Elenchi",
             "Sicurezza",
             "Utenti",
             "Stati e colori",
@@ -264,7 +266,7 @@ describe("SettingsPage: modifiche non salvate", () => {
         renderPage("/settings", admin);
 
         expect(sectionList().getByRole("link", { name: /Backup.*Dump, archivio e ripristino/ })).toBeInTheDocument();
-        expect(sectionList().getAllByRole("link")).toHaveLength(12);
+        expect(sectionList().getAllByRole("link")).toHaveLength(13);
         expect(screen.queryByRole("button", { name: "Impostazioni" })).not.toBeInTheDocument();
     });
 
@@ -280,7 +282,7 @@ describe("SettingsPage: modifiche non salvate", () => {
         await userEvent.click(screen.getByRole("button", { name: "Impostazioni" }));
 
         expect(currentLocation().params.section).toBeUndefined();
-        expect(sectionList().getAllByRole("link")).toHaveLength(12);
+        expect(sectionList().getAllByRole("link")).toHaveLength(13);
     });
 
     it("con modifiche in sospeso la freccia chiede prima di tornare all'elenco", async () => {

@@ -14,12 +14,13 @@ import InterventionsTable from "./components/interventions-table";
 import {
     DEFAULT_INTERVENTION_SORT_OPTION,
     interventionSortOptions,
+    interventionStatusFilters,
+    interventionTypeFilters,
     type InterventionSortOption,
     type InterventionStatusFilter,
     type InterventionTypeFilter,
 } from "./components/types";
 import { fromLegacyInterventionValue } from "@/lib/interventions";
-import { allInterventionStates } from "@/lib/interventionStates";
 import { interventionLegend } from "@/lib/statusLegends";
 import { useInterventionsRows } from "./hooks/useInterventionsRows";
 import {
@@ -36,15 +37,25 @@ import { lazyWithPrefetch, useHasBeenOpen, usePrefetchWhenIdle } from "@/lib/laz
 import { entityPaths } from "@/lib/entityPaths";
 import { useCreateInterventionFlow } from "@/hooks/useCreateEntityFlow";
 import { useAuth } from "@/components/use-auth";
+import { useInterventionListDefaults } from "@/hooks/useInterventionListDefaults";
 
-/** Il collaboratore per cui filtrare, dall'indirizzo: solo un id intero positivo, il resto vale «nessuno». */
-const readCollaboratorParam = (searchParams: URLSearchParams) => {
-    const value = Number(searchParams.get("collaborator"));
+/**
+ * Il collaboratore per cui filtrare, dall'indirizzo: un id intero positivo. `all` vuol dire «nessun
+ * collaboratore» scritto di proposito (serve quando il predefinito dell'utente è «I miei interventi»
+ * e si vuole vedere tutto); senza parametro, o con un valore non valido, vale il predefinito.
+ */
+const readCollaboratorParam = (searchParams: URLSearchParams, fallback: number | undefined) => {
+    const raw = searchParams.get("collaborator");
 
-    return Number.isInteger(value) && value > 0 ? value : undefined;
+    if (raw === "all") {
+        return undefined;
+    }
+
+    const value = Number(raw);
+
+    return Number.isInteger(value) && value > 0 ? value : fallback;
 };
 
-const statusFilters: InterventionStatusFilter[] = ["all", ...allInterventionStates, "completed"];
 /**
  * I dialoghi di creazione e modifica si scaricano solo quando servono, non con la pagina (vedi
  * `lazyWithPrefetch`): quello di creazione già al passaggio del mouse o al focus su "Crea
@@ -58,45 +69,55 @@ const prefetchInterventionDialogs = () => {
     prefetchEditInterventionDialog();
 };
 
-const typeFilters: InterventionTypeFilter[] = ["all", "material_delivery", "customer_site", "remote", "lab"];
 const sortOptionValues = interventionSortOptions.map((option) => option.value);
 
 const InterventionsPage = () => {
     const navigate = useNavigate();
     const { user } = useAuth();
+    // I filtri con cui si apre l'elenco li sceglie l'utente (Impostazioni → Elenchi): un parametro
+    // dell'indirizzo li batte sempre, e l'assenza del parametro vale il predefinito.
+    const { defaults } = useInterventionListDefaults();
     const { searchParams, updateParams, currentPage, setCurrentPage, resetPage } = useListUrlState();
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
     usePageShortcut("n", () => setIsCreateDialogOpen(true));
     const hasOpenedCreateDialog = useHasBeenOpen(isCreateDialogOpen);
     // Filtri, ordinamento, ricerca e pagina stanno nell'indirizzo: vedi `useListUrlState`.
     // "status" è il nome che usa già la dashboard nei suoi collegamenti.
-    const typeFilter = readEnumParam(searchParams, "type", typeFilters, "all", fromLegacyInterventionValue);
-    // Con il filtro Tipo = Laboratorio (che ha preso il posto della vecchia pagina Report) si parte dagli
-    // aperti, come facevano i report: "Tutti gli stati" va quindi scritto nell'indirizzo, l'aperto no.
+    const defaultTypeFilter: InterventionTypeFilter = defaults.type ?? "all";
+    const typeFilter = readEnumParam(
+        searchParams,
+        "type",
+        interventionTypeFilters,
+        defaultTypeFilter,
+        fromLegacyInterventionValue
+    );
+    // Senza uno stato scelto dall'utente, con il filtro Tipo = Laboratorio (che ha preso il posto della
+    // vecchia pagina Report) si parte dagli aperti, come facevano i report. Il valore predefinito non si
+    // scrive nell'indirizzo, l'altro sì (anche "Tutti gli stati", che da solo non c'è nell'indirizzo).
     const isLabView = typeFilter === "lab";
-    const defaultStatusFilter: InterventionStatusFilter = isLabView ? "open" : "all";
+    const defaultStatusFilter: InterventionStatusFilter = defaults.status ?? (isLabView ? "open" : "all");
     const statusParam = readEnumParam(
         searchParams,
         "status",
-        statusFilters,
+        interventionStatusFilters,
         defaultStatusFilter,
         fromLegacyInterventionValue
     );
     // `?billing=to_invoice` era il collegamento della card "Da fatturare" della dashboard prima della
     // 0054: i link salvati valgono ancora come `?status=to_invoice` (lo stato nell'indirizzo vince).
     const legacyBilling = searchParams.get("billing") === "to_invoice";
-    const statusFilter: InterventionStatusFilter = statusParam === "all" && legacyBilling ? "to_invoice" : statusParam;
-    const sortOption = readEnumParam(
-        searchParams,
-        listUrlParams.sort,
-        sortOptionValues,
-        DEFAULT_INTERVENTION_SORT_OPTION
-    );
+    const statusFilter: InterventionStatusFilter =
+        legacyBilling && (statusParam === "all" || searchParams.get("status") === null) ? "to_invoice" : statusParam;
+    const defaultSortOption = defaults.sort ?? DEFAULT_INTERVENTION_SORT_OPTION;
+    const sortOption = readEnumParam(searchParams, listUrlParams.sort, sortOptionValues, defaultSortOption);
     const dateFrom = readDateParam(searchParams, listUrlParams.dateFrom);
     const dateTo = readDateParam(searchParams, listUrlParams.dateTo);
     // «I miei interventi» scrive qui l'id del collaboratore dell'account: nell'indirizzo come gli altri
     // filtri, quindi sopravvive a «Indietro» e si può mandare come link.
-    const collaboratorId = readCollaboratorParam(searchParams);
+    // Con «Apri con I miei interventi» il predefinito è il collaboratore dell'account (se ne ha uno).
+    const myCollaboratorId = user?.collaboratorId ?? null;
+    const defaultCollaboratorId = defaults.mine && myCollaboratorId !== null ? myCollaboratorId : undefined;
+    const collaboratorId = readCollaboratorParam(searchParams, defaultCollaboratorId);
     const committedSearchText = searchParams.get(listUrlParams.search) ?? "";
     const [searchText, setSearchText] = useUrlSearchText(committedSearchText, (value) =>
         updateParams({ [listUrlParams.search]: value })
@@ -148,7 +169,7 @@ const InterventionsPage = () => {
     usePrefetchWhenIdle(prefetchInterventionDialogs);
 
     const handleSortOptionChange = (value: InterventionSortOption) =>
-        updateParams({ [listUrlParams.sort]: value === DEFAULT_INTERVENTION_SORT_OPTION ? null : value });
+        updateParams({ [listUrlParams.sort]: value === defaultSortOption ? null : value });
 
     // Dalle intestazioni arrivano solo le coppie campo/verso che le colonne dichiarano, e sono
     // tutte fra le opzioni del menu: il cast non allarga niente.
@@ -168,7 +189,8 @@ const InterventionsPage = () => {
         navigate(entityPaths.intervention(id));
     };
 
-    // Torna alla lista com'è all'apertura: via ricerca, stato, tipo, date e «I miei»; l'ordinamento resta
+    // Torna alla lista com'è all'apertura, cioè con i filtri predefiniti dell'utente (Impostazioni → Elenchi):
+    // via ricerca, stato, tipo, date e «I miei» tolti dall'indirizzo; l'ordinamento resta
     // (è una scelta di lettura, non un filtro) e la pagina riparte dalla prima. Tutto in una sola chiamata:
     // più `updateParams` di fila nello stesso gestore si sovrascrivono (vedi `DateRangeFilter`).
     const handleResetFilters = () =>
@@ -194,6 +216,18 @@ const InterventionsPage = () => {
             [listUrlParams.dateTo]: null,
             [listUrlParams.sort]: null,
         });
+
+    const handleTypeFilterChange = (value: InterventionTypeFilter) =>
+        updateParams({ type: value === defaultTypeFilter ? null : value });
+
+    // Se il predefinito è «I miei», «Tutti» non si può esprimere con l'assenza del parametro: si scrive `all`.
+    const handleCollaboratorIdChange = (value: number | undefined) => {
+        if (value === defaultCollaboratorId) {
+            updateParams({ collaborator: null });
+        } else {
+            updateParams({ collaborator: value === undefined ? "all" : String(value) });
+        }
+    };
 
     const handleStatusFilterChange = (value: InterventionStatusFilter) => {
         // Il vecchio `billing` va tolto insieme: altrimenti "Tutti gli stati" lo rileggerebbe come da fatturare.
@@ -237,21 +271,20 @@ const InterventionsPage = () => {
                     defaultStatusFilter={defaultStatusFilter}
                     onStatusFilterChange={handleStatusFilterChange}
                     typeFilter={typeFilter}
-                    onTypeFilterChange={(value: InterventionTypeFilter) =>
-                        updateParams({ type: value === "all" ? null : value })
-                    }
+                    defaultTypeFilter={defaultTypeFilter}
+                    onTypeFilterChange={handleTypeFilterChange}
                     sortOption={sortOption}
+                    defaultSortOption={defaultSortOption}
                     onSortOptionChange={handleSortOptionChange}
                     dateFrom={dateFrom}
                     onDateFromChange={(value) => updateParams({ [listUrlParams.dateFrom]: value })}
                     dateTo={dateTo}
                     onDateToChange={(value) => updateParams({ [listUrlParams.dateTo]: value })}
                     onClearDates={() => updateParams({ [listUrlParams.dateFrom]: null, [listUrlParams.dateTo]: null })}
-                    myCollaboratorId={user?.collaboratorId ?? null}
+                    myCollaboratorId={myCollaboratorId}
                     collaboratorId={collaboratorId}
-                    onCollaboratorIdChange={(value) =>
-                        updateParams({ collaborator: value === undefined ? null : String(value) })
-                    }
+                    defaultCollaboratorId={defaultCollaboratorId}
+                    onCollaboratorIdChange={handleCollaboratorIdChange}
                     onReset={handleResetFiltersAndSort}
                     columnsMenu={
                         <ColumnVisibilityMenu
@@ -285,11 +318,11 @@ const InterventionsPage = () => {
                             searchText={committedSearchText}
                             tableKey={isLabView ? "interventions-lab" : "interventions"}
                             hasActiveFilters={
-                                statusFilter !== "all" ||
-                                typeFilter !== "all" ||
+                                statusFilter !== defaultStatusFilter ||
+                                typeFilter !== defaultTypeFilter ||
                                 dateFrom != null ||
                                 dateTo != null ||
-                                collaboratorId !== undefined
+                                collaboratorId !== defaultCollaboratorId
                             }
                             onResetFilters={handleResetFilters}
                             onOpenIntervention={handleOpenIntervention}

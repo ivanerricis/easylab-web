@@ -17,8 +17,12 @@ type ContractsFiltersProps = {
     searchText: string;
     onSearchTextChange: (value: string) => void;
     typeFilter: ContractTypeFilter;
+    /** Il tipo con cui si apre la vista (predefinito dell'utente, o «Tutti»): il pallino conta lo scarto da qui. */
+    defaultTypeFilter?: ContractTypeFilter;
     onTypeFilterChange: (value: ContractTypeFilter) => void;
     statusFilter: ContractStatusFilter;
+    /** Lo stato con cui si apre la vista (predefinito dell'utente, o «Tutti»). */
+    defaultStatusFilter?: ContractStatusFilter;
     onStatusFilterChange: (value: ContractStatusFilter) => void;
     sortOption: ContractSortOption;
     onSortOptionChange: (value: ContractSortOption) => void;
@@ -32,8 +36,10 @@ const ContractsFilters = ({
     searchText,
     onSearchTextChange,
     typeFilter,
+    defaultTypeFilter = "all",
     onTypeFilterChange,
     statusFilter,
+    defaultStatusFilter = "all",
     onStatusFilterChange,
     sortOption,
     onSortOptionChange,
@@ -42,7 +48,9 @@ const ContractsFilters = ({
     columnsMenu,
 }: ContractsFiltersProps) => {
     const isMobile = useIsMobile(FILTERS_COMPACT_BREAKPOINT);
-    const activeFilters = [typeFilter !== "all", statusFilter !== "all"].filter(Boolean).length;
+    const activeFilters = [typeFilter !== defaultTypeFilter, statusFilter !== defaultStatusFilter].filter(
+        Boolean
+    ).length;
 
     const typeControl = (variant?: "sheet") => (
         <FilterSelect

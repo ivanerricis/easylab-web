@@ -10,7 +10,7 @@ Non tutti vedono tutto:
 
 | Sezione | Chi la vede |
 |---|---|
-| **Tema**, **Sicurezza**, **Esportazione**, **Aggiornamenti** (sola lettura) | Tutti gli utenti |
+| **Tema**, **Elenchi**, **Sicurezza**, **Esportazione**, **Aggiornamenti** (sola lettura) | Tutti gli utenti |
 | **Utenti**, **Azienda**, **Email**, **Backup**, **Sistema**, **Log** | Solo l'**amministratore** |
 
 L'amministratore è l'account creato per primo, quello con il bollino **admin** nell'elenco utenti.
@@ -49,6 +49,23 @@ Le scelte sono **personali** e ti seguono su ogni computer e telefono da cui ent
 Nella sezione **Tema**, in una card a parte sotto **Aspetto**, c'è **Colori di stato**: per ogni stato di **Interventi** e **Contratti** (per esempio «Da fatturare» o «Aperto») si sceglie uno di otto colori: rosso, arancione, giallo, verde, azzurro, blu, viola, grigio. Sotto ogni gruppo c'è la legenda, che fa da anteprima. **Ripristina predefiniti** riporta i colori di serie per **tutti gli utenti**, quindi prima chiede conferma.
 
 A differenza del resto del Tema, questa scelta vale per **tutti gli utenti** e la fa solo l'**amministratore**; gli altri vedono i colori ma non li cambiano. Si applica a tabelle, schede su telefono, calendario e legende.
+
+## Elenchi
+
+Qui scegli **con quali filtri si aprono gli elenchi**. Ogni elenco ha la sua card; le scelte si salvano subito, sono **personali** e ti seguono su ogni dispositivo, come quelle del Tema.
+
+**Interventi**
+
+- **Stato**: **Come di serie** (gli aperti per il laboratorio, tutti gli stati per il resto), **Tutti gli stati** oppure uno stato.
+- **Tipo**: **Tutti i tipi** oppure un tipo di intervento.
+- **Ordine**: lo stesso menu dell'elenco (di serie **Più recenti**).
+- **Apri con I miei interventi**: l'elenco parte con i soli interventi del collaboratore collegato al tuo account. È spento se l'account non ha un collaboratore collegato (lo fa l'amministratore in [Utenti](#utenti)).
+
+**Contratti**: **Tipo**, **Stato** e **Ordine**, con gli stessi valori dell'elenco.
+
+**Ripristina predefiniti**, in ogni card, toglie le scelte di quell'elenco.
+
+I filtri scelti valgono quando apri la pagina senza filtri nell'indirizzo, e sono quelli a cui tornano **Azzera** e i filtri tolti a mano. Un collegamento che porta già dei filtri (le card della dashboard, un link mandato da un collega) vince sempre.
 
 ## Sicurezza
 

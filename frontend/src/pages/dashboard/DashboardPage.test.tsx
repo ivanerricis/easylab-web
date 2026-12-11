@@ -216,8 +216,8 @@ describe("DashboardPage", () => {
         await userEvent.click(screen.getByRole("button", { name: /Laboratorio chiusi/ }));
         await userEvent.click(screen.getByRole("button", { name: /^Da fatturare.*2/ }));
 
-        expect(navigate).toHaveBeenCalledWith("/interventions?type=lab&status=completed");
-        expect(navigate).toHaveBeenCalledWith("/interventions?status=to_invoice");
+        expect(navigate).toHaveBeenCalledWith("/interventions?type=lab&status=completed&collaborator=all");
+        expect(navigate).toHaveBeenCalledWith("/interventions?type=all&status=to_invoice&collaborator=all");
     });
 
     it("i contatori si attivano anche da tastiera", async () => {
@@ -226,7 +226,7 @@ describe("DashboardPage", () => {
         screen.getByRole("button", { name: /Laboratorio aperti/ }).focus();
         await userEvent.keyboard("{Enter}");
 
-        expect(navigate).toHaveBeenCalledWith("/interventions?type=lab&status=open");
+        expect(navigate).toHaveBeenCalledWith("/interventions?type=lab&status=open&collaborator=all");
     });
 
     /** L'incasso è nascosto finché non si apre la card: la dashboard sta spesso in vista al banco. */

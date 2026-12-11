@@ -78,7 +78,7 @@ describe("rotte con un utente entrato", () => {
 
         expect(await screen.findByText("Pagina: elenco interventi")).toBeInTheDocument();
         expect(window.location.pathname).toBe("/interventions");
-        expect(window.location.search).toBe("?type=lab");
+        expect(window.location.search).toBe("?type=lab&status=open&collaborator=all");
     });
 
     it.each([

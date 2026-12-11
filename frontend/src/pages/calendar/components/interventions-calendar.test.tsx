@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -18,6 +18,9 @@ import InterventionsCalendar from "./interventions-calendar";
 import type { InterventionCalendarEvent } from "../hooks/useCalendarInterventions";
 import type { InterventionSettlement } from "@/types/dtos";
 import { renderWithProviders } from "@/test/render";
+import { AuthProviderContext, initialAuthProviderState } from "@/components/auth-provider-context";
+import { preferencesHydratedEvent } from "@/lib/preferencesSync";
+import type { ReactElement } from "react";
 
 const event: InterventionCalendarEvent = {
     id: 9,
@@ -365,5 +368,152 @@ describe('InterventionsCalendar: popup "+N altri"', () => {
 
         document.removeEventListener("mousedown", onMouseDown);
         expect(onMouseDown).not.toHaveBeenCalled();
+    });
+});
+
+/**
+ * I filtri del calendario: la legenda spegne gli stati, poi Tipo e «Solo i miei». Il filtro lavora
+ * sugli eventi già caricati e si ricorda nelle preferenze dell'account.
+ */
+describe("InterventionsCalendar: filtri", () => {
+    const filtersKey = "easylab-web-calendar-filters";
+    const invoiced = {
+        ...event,
+        id: 10,
+        resource: {
+            ...event.resource,
+            id: 10,
+            type: "remote" as const,
+            customer: "Anna Bianchi",
+            collaboratorId: 41,
+            settlement: "invoiced" as InterventionSettlement,
+        },
+    };
+    const invoicedLabel = /^Anna Bianchi, /;
+    const openLabel = /^Mario Rossi, /;
+
+    const renderWithCollaborator = (collaboratorId: number | null) => {
+        const user = {
+            id: 1,
+            username: "mario",
+            createdAt: "2026-01-01T00:00:00.000Z",
+            mustChangePassword: false,
+            active: true,
+            isAdmin: false,
+            twoFactorEnabled: false,
+            twoFactorSetupRequired: false,
+            collaboratorId,
+        };
+        const wrap = (ui: ReactElement) => (
+            <AuthProviderContext.Provider value={{ ...initialAuthProviderState, user, isLoading: false }}>
+                {ui}
+            </AuthProviderContext.Provider>
+        );
+
+        renderWithProviders(
+            wrap(
+                <InterventionsCalendar
+                    events={[event, invoiced]}
+                    isLoading={false}
+                    isInitialLoading={false}
+                    onCreateIntervention={vi.fn()}
+                    onRangeChange={vi.fn()}
+                />
+            )
+        );
+    };
+
+    it("cliccando una voce della legenda nasconde gli eventi di quel colore e lo ricorda", async () => {
+        renderCalendar(vi.fn(), { events: [event, invoiced] });
+        const legendButton = screen.getByRole("button", { name: "Aperto", pressed: true });
+
+        expect(screen.getByRole("button", { name: openLabel })).toBeInTheDocument();
+
+        await userEvent.click(legendButton);
+
+        expect(screen.getByRole("button", { name: "Aperto", pressed: false })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: openLabel })).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: invoicedLabel })).toBeInTheDocument();
+        expect(JSON.parse(localStorage.getItem(filtersKey) ?? "{}")).toEqual({ hidden: ["intervention.unpaid"] });
+
+        await userEvent.click(screen.getByRole("button", { name: "Aperto", pressed: false }));
+
+        expect(screen.getByRole("button", { name: openLabel })).toBeInTheDocument();
+        expect(localStorage.getItem(filtersKey)).toBeNull();
+    });
+
+    it("sul telefono la legenda è di soli pallini e i filtri stanno nel pannello «Filtri»", async () => {
+        const originalWidth = window.innerWidth;
+        window.innerWidth = 375;
+
+        try {
+            renderCalendar(vi.fn(), { events: [event, invoiced] });
+
+            // Niente pulsanti nella legenda: gli stati si accendono e spengono dal pannello.
+            expect(screen.queryByRole("button", { name: "Aperto" })).not.toBeInTheDocument();
+            await userEvent.click(screen.getByRole("button", { name: "Filtri" }));
+            await userEvent.click(screen.getByRole("switch", { name: "Aperto" }));
+
+            expect(screen.getByRole("switch", { name: "Aperto" })).not.toBeChecked();
+            expect(JSON.parse(localStorage.getItem(filtersKey) ?? "{}")).toEqual({ hidden: ["intervention.unpaid"] });
+            expect(screen.getByRole("button", { name: "Azzera" })).toBeEnabled();
+        } finally {
+            window.innerWidth = originalWidth;
+        }
+    });
+
+    it("riparte dai filtri salvati e «Mostra tutti» li toglie", async () => {
+        localStorage.setItem(filtersKey, JSON.stringify({ hidden: ["intervention.invoiced"] }));
+        renderCalendar(vi.fn(), { events: [event, invoiced] });
+
+        expect(screen.getByRole("button", { name: "Fatturato", pressed: false })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: invoicedLabel })).not.toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole("button", { name: "Mostra tutti" }));
+
+        expect(screen.getByRole("button", { name: invoicedLabel })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Mostra tutti" })).not.toBeInTheDocument();
+    });
+
+    it("rilegge i filtri quando arrivano le preferenze del server", () => {
+        renderCalendar(vi.fn(), { events: [event, invoiced] });
+
+        localStorage.setItem(filtersKey, JSON.stringify({ hidden: ["intervention.unpaid"] }));
+        act(() => {
+            window.dispatchEvent(new Event(preferencesHydratedEvent));
+        });
+
+        expect(screen.queryByRole("button", { name: openLabel })).not.toBeInTheDocument();
+    });
+
+    it("il menu Tipo mostra solo gli interventi di quel tipo", async () => {
+        renderCalendar(vi.fn(), { events: [event, invoiced] });
+
+        await userEvent.click(screen.getByRole("combobox", { name: "Filtra per tipo" }));
+        expect(screen.getByRole("option", { name: "Tutti i tipi" })).toBeInTheDocument();
+        await userEvent.click(screen.getByRole("option", { name: "Intervento da remoto" }));
+
+        expect(screen.queryByRole("button", { name: openLabel })).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: invoicedLabel })).toBeInTheDocument();
+        expect(JSON.parse(localStorage.getItem(filtersKey) ?? "{}")).toEqual({ type: "remote" });
+    });
+
+    it("«Solo i miei» tiene gli interventi del collaboratore dell'account", async () => {
+        renderWithCollaborator(41);
+
+        await userEvent.click(screen.getByRole("checkbox", { name: "Solo i miei" }));
+
+        expect(screen.queryByRole("button", { name: openLabel })).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: invoicedLabel })).toBeInTheDocument();
+        expect(JSON.parse(localStorage.getItem(filtersKey) ?? "{}")).toEqual({ mine: true });
+    });
+
+    it("«Solo i miei» è spento e non filtra se l'account non ha un collaboratore", () => {
+        localStorage.setItem(filtersKey, JSON.stringify({ mine: true }));
+        renderWithCollaborator(null);
+
+        expect(screen.getByRole("checkbox", { name: "Solo i miei" })).toBeDisabled();
+        expect(screen.getByRole("button", { name: openLabel })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: invoicedLabel })).toBeInTheDocument();
     });
 });

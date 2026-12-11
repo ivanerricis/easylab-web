@@ -35,7 +35,7 @@ import { renderWithProviders } from "@/test/render";
 
 const openMenu = async () => {
     await userEvent.click(screen.getByRole("button", { name: /^Notifiche/ }));
-    return screen.getByRole("menu");
+    return screen.getByRole("dialog");
 };
 
 beforeEach(() => {
@@ -104,7 +104,7 @@ describe("NotificationsMenu", () => {
         await screen.findByText("1");
 
         await openMenu();
-        await userEvent.click(screen.getByRole("menuitem", { name: /Backup fallito/ }));
+        await userEvent.click(screen.getByRole("button", { name: /^Backup fallito/ }));
 
         expect(navigate).toHaveBeenCalledWith("/settings");
     });
@@ -115,7 +115,7 @@ describe("NotificationsMenu", () => {
         await screen.findByText("1");
 
         await openMenu();
-        await userEvent.click(screen.getByRole("button", { name: "Rimuovi notifica" }));
+        await userEvent.click(screen.getByRole("button", { name: "Rimuovi notifica: Backup fallito" }));
 
         expect(serverDismiss).toHaveBeenCalledWith("7");
         expect(navigate).not.toHaveBeenCalled();
@@ -132,7 +132,7 @@ describe("NotificationsMenu", () => {
         await screen.findByText("3");
 
         await openMenu();
-        await userEvent.click(screen.getByRole("menuitem", { name: "Rimuovi tutte" }));
+        await userEvent.click(screen.getByRole("button", { name: "Rimuovi tutte" }));
 
         expect(serverDismiss).toHaveBeenCalledWith("7");
         expect(serverDismiss).toHaveBeenCalledWith("8");
@@ -140,6 +140,26 @@ describe("NotificationsMenu", () => {
         expect(screen.queryByText("Mario Rossi")).not.toBeInTheDocument();
         // Il pannello resta aperto e dice che non c'è più niente; il pulsante sparisce.
         expect(screen.getByText("Nessun intervento in programma per oggi.")).toBeInTheDocument();
-        expect(screen.queryByRole("menuitem", { name: "Rimuovi tutte" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Rimuovi tutte" })).not.toBeInTheDocument();
+    });
+
+    /** Dentro un menu Radix il Tab è bloccato: la X doveva essere un pulsante vero, in ordine di Tab. */
+    it("raggiunge la X di ogni voce con il Tab, col titolo nel nome, e la rimuove da tastiera", async () => {
+        serverLoad.mockResolvedValue([{ id: "7", title: "Backup fallito", href: "/settings" }]);
+        renderWithProviders(<NotificationsMenu />);
+        await screen.findByText("1");
+
+        await openMenu();
+        const remove = screen.getByRole("button", { name: "Rimuovi notifica: Backup fallito" });
+        // Dalla voce (apre la rotta) il Tab arriva alla sua X: un pulsante vero, non una freccia del menu.
+        screen.getByRole("button", { name: /^Backup fallito/ }).focus();
+        await userEvent.tab();
+        expect(remove).toHaveFocus();
+        expect(remove).toHaveClass("size-9", "pointer-coarse:size-11");
+
+        await userEvent.keyboard("{Enter}");
+
+        expect(serverDismiss).toHaveBeenCalledWith("7");
+        expect(navigate).not.toHaveBeenCalled();
     });
 });

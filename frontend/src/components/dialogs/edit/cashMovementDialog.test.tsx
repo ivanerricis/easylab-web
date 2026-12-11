@@ -211,4 +211,55 @@ describe("CashMovementDialog", () => {
         expect(await within(dialog).findByText("Non ci sono abbastanza contanti in cassa")).toBeInTheDocument();
         expect(onOpenChange).not.toHaveBeenCalledWith(false);
     });
+
+    it("il tipo è un gruppo di radio con un solo Tab stop e le frecce per cambiare voce", async () => {
+        renderDialog();
+        const deposit = screen.getByRole("radio", { name: /Aggiunta/ });
+        const withdrawalRadio = screen.getByRole("radio", { name: /Prelievo/ });
+
+        expect(screen.getByRole("radiogroup", { name: "Tipo di movimento" })).toBeInTheDocument();
+        // Solo la voce scelta è raggiungibile con Tab (tabindex roving).
+        expect(deposit).toHaveAttribute("tabindex", "0");
+        expect(withdrawalRadio).toHaveAttribute("tabindex", "-1");
+
+        deposit.focus();
+        // Radix sposta il focus in un timeout e sceglie la voce solo se il tasto è ancora premuto:
+        // lo si tiene premuto finché il focus non è arrivato, come fa chi usa la tastiera davvero.
+        await userEvent.keyboard("{ArrowRight>}");
+        await waitFor(() => expect(withdrawalRadio).toBeChecked());
+        await userEvent.keyboard("{/ArrowRight}");
+        expect(withdrawalRadio).toHaveFocus();
+        expect(screen.getByText("Nuovo prelievo")).toBeInTheDocument();
+
+        await userEvent.keyboard("{ArrowLeft>}");
+        await waitFor(() => expect(deposit).toBeChecked());
+        await userEvent.keyboard("{/ArrowLeft}");
+    });
+
+    it("l'errore su data e ora è collegato ai due campi", async () => {
+        renderDialog();
+
+        await userEvent.type(amountField(), "10");
+        await userEvent.type(reasonField(), "Fondo cassa");
+        await userEvent.clear(screen.getByRole("combobox", { name: /Ora/ }));
+        await userEvent.click(saveButton());
+
+        const error = await screen.findByText("Scegli data e ora");
+
+        for (const field of [
+            screen.getByRole("combobox", { name: /Ora/ }),
+            screen.getByRole("button", { name: /Data/ }),
+        ]) {
+            expect(field).toHaveAttribute("aria-invalid", "true");
+            expect(field).toHaveAttribute("aria-describedby", error.id);
+        }
+
+        // Correggendo l'ora l'errore sparisce da entrambi i campi.
+        await userEvent.type(screen.getByRole("combobox", { name: /Ora/ }), "10:30");
+        // Il campo conferma il valore quando perde il focus.
+        await userEvent.tab();
+
+        expect(screen.queryByText("Scegli data e ora")).not.toBeInTheDocument();
+        expect(screen.getByRole("combobox", { name: /Ora/ })).not.toHaveAttribute("aria-invalid");
+    });
 });

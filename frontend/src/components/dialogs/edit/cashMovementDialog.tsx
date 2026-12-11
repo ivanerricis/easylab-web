@@ -14,10 +14,11 @@ import {
 } from "@/lib/api";
 import { CashReasonText, extractInterventionRefs, hasInterventionRefs } from "@/lib/cashReason";
 import { invalidEuroAmountMessage, parseEuroAmount } from "@/lib/euroAmount";
-import { fieldProps, hasFormChanged, reportFieldErrors } from "@/lib/formField";
+import { fieldErrorAria, fieldProps, hasFormChanged, reportFieldErrors } from "@/lib/formField";
 import { cn, formatDateISO, formatEuro } from "@/lib/utils";
 import type { CashMovementDto } from "@/types/dtos";
 import { Minus, Plus, Save } from "lucide-react";
+import { RadioGroup } from "radix-ui";
 import { startTransition, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -130,6 +131,11 @@ const CashMovementDialog = ({
 
         if (field === "amount" || field === "date" || field === "reason") {
             setErrors((previous) => ({ ...previous, [field]: undefined }));
+        }
+
+        // "Scegli data e ora" vale per entrambi i campi: correggere l'ora toglie anche il rosso.
+        if (field === "time") {
+            setErrors((previous) => ({ ...previous, date: undefined }));
         }
     };
 
@@ -273,19 +279,24 @@ const CashMovementDialog = ({
             confirmDisabled={isSubmitting || blockingMessage != null || isCheckingRefs}
             content={
                 <div className="grid gap-4">
-                    <div role="radiogroup" aria-label="Tipo di movimento" className="grid grid-cols-2 gap-2">
+                    {/* Radix `RadioGroup`: un solo Tab stop per il gruppo (la voce scelta) e frecce per
+                        passare dall'una all'altra, come i radio nativi. Prima erano due bottoni
+                        `role="radio"` a mano: ognuno era un Tab stop e le frecce non facevano niente. */}
+                    <RadioGroup.Root
+                        aria-label="Tipo di movimento"
+                        value={values.kind}
+                        onValueChange={(kind) => setField("kind", kind as ManualCashKind)}
+                        className="grid grid-cols-2 gap-2"
+                    >
                         {kindOptions.map((option) => {
                             const selected = values.kind === option.kind;
 
                             return (
-                                <button
+                                <RadioGroup.Item
                                     key={option.kind}
-                                    type="button"
-                                    role="radio"
-                                    aria-checked={selected}
-                                    onClick={() => setField("kind", option.kind)}
+                                    value={option.kind}
                                     className={cn(
-                                        "cursor-pointer rounded-lg border bg-card p-3 text-left focus-outline hover:bg-muted/50",
+                                        "flex cursor-pointer flex-col rounded-lg border bg-card p-3 text-left focus-outline hover:bg-muted/50",
                                         selected && option.selectedClassName
                                     )}
                                 >
@@ -294,10 +305,10 @@ const CashMovementDialog = ({
                                         {option.title}
                                     </span>
                                     <span className="text-sm text-muted-foreground">{option.hint}</span>
-                                </button>
+                                </RadioGroup.Item>
                             );
                         })}
-                    </div>
+                    </RadioGroup.Root>
 
                     {/* Data e ora in due campi separati, come negli interventi: nello stesso campo
                         l'ora (larga quanto il suo contenitore) schiacciava la data a due cifre. */}
@@ -313,14 +324,17 @@ const CashMovementDialog = ({
                         <FormField id="cash-date" label="Data" required error={errors.date}>
                             <DatePickerField
                                 id="cash-date"
-                                aria-invalid={errors.date ? true : undefined}
+                                {...fieldErrorAria("cash-date", errors.date)}
                                 value={values.date}
                                 onValueChange={(value) => setField("date", value)}
                             />
                         </FormField>
+                        {/* L'errore "Scegli data e ora" riguarda entrambi i campi: sta nel paragrafo della data
+                            (`cash-date-error`) e l'ora lo richiama con lo stesso `aria-describedby`. */}
                         <FormField id="cash-time" label="Ora" required>
                             <TimeField
                                 id="cash-time"
+                                {...fieldErrorAria("cash-date", errors.date)}
                                 value={values.time}
                                 onValueChange={(value) => setField("time", value)}
                             />

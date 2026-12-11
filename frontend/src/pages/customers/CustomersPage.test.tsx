@@ -155,7 +155,7 @@ describe("CustomersPage", () => {
     it("modifica il cliente della riga", async () => {
         await renderPage();
 
-        await userEvent.click(within(table()).getByRole("button", { name: "Modifica cliente 3" }));
+        await userEvent.click(within(table()).getByRole("button", { name: "Modifica cliente Mario Rossi" }));
         const dialog = screen.getByRole("dialog", { name: "Modifica cliente" });
         const city = within(dialog).getByLabelText("Località");
         await waitFor(() => {
@@ -175,7 +175,7 @@ describe("CustomersPage", () => {
     it("stampa gli interventi del cliente nell'intervallo scelto", async () => {
         await renderPage();
 
-        await userEvent.click(within(table()).getByRole("button", { name: "Stampa resoconto cliente 3" }));
+        await userEvent.click(within(table()).getByRole("button", { name: "Stampa resoconto cliente Mario Rossi" }));
         const dialog = screen.getByRole("dialog", { name: "Stampa resoconto cliente" });
         await pickDate(userEvent.setup(), within(dialog).getByLabelText("Da"), "2026-01-01");
         await pickDate(userEvent.setup(), within(dialog).getByLabelText("A"), "2026-06-30");
@@ -204,7 +204,7 @@ describe("CustomersPage", () => {
         api.deleteCustomer.mockResolvedValue({});
         await renderPage();
 
-        await userEvent.click(within(table()).getByRole("button", { name: "Elimina cliente 3" }));
+        await userEvent.click(within(table()).getByRole("button", { name: "Elimina cliente Mario Rossi" }));
         const dialog = screen.getByRole("dialog", { name: "Elimina cliente" });
         expect(dialog).toHaveAccessibleDescription(/Mario Rossi/);
         await userEvent.type(within(dialog).getByLabelText("Digita ELIMINA per confermare"), "ELIMINA");

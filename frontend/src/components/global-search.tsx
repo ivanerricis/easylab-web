@@ -244,7 +244,7 @@ const GlobalSearch = () => {
                 size="icon-lg"
                 className="sm:w-auto sm:justify-start sm:gap-2 sm:px-3 sm:text-muted-foreground"
                 onClick={() => setOpen(true)}
-                aria-label="Cerca clienti e interventi"
+                aria-label="Cerca in clienti, interventi, contratti e pagine"
                 aria-keyshortcuts={isMacLike ? "Meta+K" : "Control+K"}
             >
                 <Search className="size-5" />

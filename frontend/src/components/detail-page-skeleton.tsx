@@ -41,7 +41,8 @@ const detailSkeletonVariantForPath = (pathname: string): DetailSkeletonVariant =
  */
 const headerActions: Record<DetailSkeletonVariant, boolean[]> = {
     intervention: [false, true, true, true, false],
-    customer: [false, true, true, false],
+    // Aggiorna, Nuovo, Modifica, Stampa, Elimina: «Nuovo» (il menu delle creazioni) mancava.
+    customer: [false, true, true, true, false],
     person: [false, true, true, false],
     provider: [false, true, true],
     contract: [false, true, true, true],
@@ -260,9 +261,15 @@ const DetailPageSkeleton = ({
             <span className="sr-only">{label}</span>
             <HeaderSkeleton variant={variant} />
             {variant === "provider" ? (
-                <PersonBodySkeleton cards={3} gridClassName="xl:grid-cols-3" tableTitle />
+                // Referente, email, telefono e logo: il logo è arrivato dopo e lo scheletro ne aveva tre.
+                <PersonBodySkeleton cards={4} gridClassName="xl:grid-cols-4" tableTitle />
             ) : variant === "person" || variant === "customer" ? (
-                <PersonBodySkeleton cards={variant === "customer" ? 4 : 2} />
+                <PersonBodySkeleton
+                    // Il cliente privato ha cinque card (tipo, telefono, email, località, cliente dal):
+                    // con quattro, all'arrivo dei dati la riga cambiava forma.
+                    cards={variant === "customer" ? 5 : 2}
+                    gridClassName={variant === "customer" ? "xl:grid-cols-5" : undefined}
+                />
             ) : (
                 <div className="flex flex-col gap-4">
                     <StatsSkeleton mobileTitle={variant !== "contract"} />

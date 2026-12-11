@@ -298,8 +298,13 @@ describe("LoginPage", () => {
         const password = screen.getByLabelText("Password");
         expect(password).toHaveAttribute("type", "password");
 
-        await userEvent.click(screen.getByRole("button", { name: "Mostra password" }));
+        const toggle = screen.getByRole("button", { name: "Mostra password" });
+        expect(toggle).toHaveAttribute("aria-pressed", "false");
+        // 36px col mouse, 44px sul touch.
+        expect(toggle).toHaveClass("size-9", "pointer-coarse:size-11");
+        await userEvent.click(toggle);
         expect(password).toHaveAttribute("type", "text");
+        expect(screen.getByRole("button", { name: "Nascondi password" })).toHaveAttribute("aria-pressed", "true");
 
         await userEvent.click(screen.getByRole("button", { name: "Nascondi password" }));
         expect(password).toHaveAttribute("type", "password");

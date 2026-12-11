@@ -2,7 +2,6 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Eye, EyeOff, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LoadErrorState } from "@/components/entity-card-list";
@@ -15,6 +14,7 @@ import {
     SettingsGroup,
     SettingsLoadingBox,
     SettingsSection,
+    SettingsSwitchRow,
 } from "@/components/settings/settingsUi";
 import {
     getApiErrorMessage,
@@ -253,23 +253,18 @@ const EmailSettingsPanel = ({ onDirtyChange }: Props) => {
                 ) : (
                     <>
                         <SettingsGroup>
-                            {/* `items-start` e `leading-snug`, come nel dialogo di ripristino del
-                                backup: su un telefono l'etichetta va a capo, e con `leading-none`
-                                le righe si toccavano e la casella finiva a metà testo. */}
-                            <div className="flex items-start gap-3">
-                                <Checkbox
-                                    id="emailEnabled"
-                                    checked={formValues.enabled}
-                                    onCheckedChange={(checked) => {
-                                        setFormValues((prev) => ({ ...prev, enabled: Boolean(checked) }));
-                                        // Da spento non si valida niente, e da riacceso si riparte puliti.
-                                        setErrors({});
-                                    }}
-                                />
-                                <Label htmlFor="emailEnabled" className="cursor-pointer leading-snug">
-                                    Abilita invio email
-                                </Label>
-                            </div>
+                            {/* Interruttore come in Backup: le opzioni sì/no hanno lo stesso
+                                aspetto in tutte le impostazioni. */}
+                            <SettingsSwitchRow
+                                id="emailEnabled"
+                                label="Abilita invio email"
+                                checked={formValues.enabled}
+                                onCheckedChange={(checked) => {
+                                    setFormValues((prev) => ({ ...prev, enabled: checked }));
+                                    // Da spento non si valida niente, e da riacceso si riparte puliti.
+                                    setErrors({});
+                                }}
+                            />
                         </SettingsGroup>
 
                         {/* I due gruppi affiancati solo con la card larga almeno 1024px: il
@@ -327,19 +322,15 @@ const EmailSettingsPanel = ({ onDirtyChange }: Props) => {
                                     </SettingsField>
                                 </SettingsFieldRow>
 
-                                <div className="flex items-start gap-3">
-                                    <Checkbox
-                                        id="emailSecure"
-                                        checked={formValues.secure}
-                                        disabled={!formValues.enabled}
-                                        onCheckedChange={(checked) =>
-                                            setFormValues((prev) => ({ ...prev, secure: Boolean(checked) }))
-                                        }
-                                    />
-                                    <Label htmlFor="emailSecure" className="cursor-pointer leading-snug">
-                                        Connessione sicura (TLS/SSL)
-                                    </Label>
-                                </div>
+                                <SettingsSwitchRow
+                                    id="emailSecure"
+                                    label="Connessione sicura (TLS/SSL)"
+                                    checked={formValues.secure}
+                                    disabled={!formValues.enabled}
+                                    onCheckedChange={(checked) =>
+                                        setFormValues((prev) => ({ ...prev, secure: checked }))
+                                    }
+                                />
 
                                 <SettingsFieldRow>
                                     <SettingsField>

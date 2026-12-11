@@ -1,4 +1,4 @@
-import { createEvent, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, createEvent, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState, type ReactNode } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -1010,5 +1010,114 @@ describe("EntityTable: selezione multipla", () => {
 
         expect(within(table).getByRole("checkbox", { name: "Seleziona tutte le righe" })).toBeDisabled();
         expect(within(table).getByText("Nessun elemento.").closest("td")).toHaveAttribute("colspan", "7");
+    });
+});
+
+describe("EntityTable: tastiera con tabindex roving", () => {
+    const manyRows: Row[] = Array.from({ length: 5 }, (_, index) => ({
+        id: index + 1,
+        firstName: `Nome${index + 1}`,
+        lastName: null,
+        status: "Aperto",
+        email: `n${index + 1}@example.com`,
+    }));
+    const bodyRows = () => within(screen.getByRole("table")).getAllByRole("row").slice(1);
+
+    it("una sola riga è raggiungibile con Tab, con i soli pulsanti di quella riga", () => {
+        renderTable({ rows: manyRows, onRowOpen: vi.fn() });
+        const tabbable = bodyRows().filter((row) => row.getAttribute("tabindex") === "0");
+
+        expect(tabbable).toEqual([bodyRows()[0]]);
+        expect(within(bodyRows()[0]).getByRole("button", { name: "Modifica 1" })).not.toHaveAttribute("tabindex", "-1");
+
+        for (const row of bodyRows().slice(1)) {
+            expect(row).toHaveAttribute("tabindex", "-1");
+            expect(within(row).getByRole("button")).toHaveAttribute("tabindex", "-1");
+        }
+    });
+
+    it("descrive la tastiera una sola volta, sulla tabella", () => {
+        renderTable({ rows: manyRows, onRowOpen: vi.fn() });
+        const table = screen.getByRole("table");
+
+        expect(table).toHaveAccessibleDescription(/frecce per spostarti tra le righe, Invio per aprire/);
+    });
+
+    it("Giù, Su, Fine e Home spostano il focus tra le righe", async () => {
+        renderTable({ rows: manyRows, onRowOpen: vi.fn() });
+        bodyRows()[0].focus();
+
+        await userEvent.keyboard("{ArrowDown}");
+        expect(bodyRows()[1]).toHaveFocus();
+        // La riga a fuoco diventa l'unica raggiungibile con Tab.
+        expect(bodyRows()[1]).toHaveAttribute("tabindex", "0");
+        expect(bodyRows()[0]).toHaveAttribute("tabindex", "-1");
+        // I suoi pulsanti tornano nell'ordine di Tab di serie (nessun tabindex).
+        expect(within(bodyRows()[1]).getByRole("button")).not.toHaveAttribute("tabindex");
+
+        await userEvent.keyboard("{ArrowUp}{ArrowUp}");
+        expect(bodyRows()[0]).toHaveFocus();
+
+        await userEvent.keyboard("{End}");
+        expect(bodyRows()[4]).toHaveFocus();
+
+        await userEvent.keyboard("{ArrowDown}");
+        expect(bodyRows()[4]).toHaveFocus();
+
+        await userEvent.keyboard("{Home}");
+        expect(bodyRows()[0]).toHaveFocus();
+    });
+
+    it("Invio apre la riga a fuoco", async () => {
+        const onRowOpen = vi.fn();
+        renderTable({ rows: manyRows, onRowOpen });
+        bodyRows()[0].focus();
+
+        await userEvent.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+
+        expect(onRowOpen).toHaveBeenCalledWith(manyRows[2]);
+    });
+
+    it("Tab entra nei pulsanti della riga attiva e Maiusc+Tab torna alla riga; Destra e Sinistra fanno lo stesso", async () => {
+        renderTable({ rows: manyRows, onRowOpen: vi.fn() });
+        bodyRows()[0].focus();
+
+        await userEvent.tab();
+        expect(within(bodyRows()[0]).getByRole("button", { name: "Modifica 1" })).toHaveFocus();
+
+        await userEvent.tab({ shift: true });
+        expect(bodyRows()[0]).toHaveFocus();
+
+        await userEvent.keyboard("{ArrowRight}");
+        expect(within(bodyRows()[0]).getByRole("button", { name: "Modifica 1" })).toHaveFocus();
+
+        await userEvent.keyboard("{ArrowLeft}");
+        expect(bodyRows()[0]).toHaveFocus();
+    });
+
+    it("dopo la riga attiva Tab esce dalla tabella senza passare dalle altre righe", async () => {
+        renderTable({ rows: manyRows, onRowOpen: vi.fn() });
+        bodyRows()[0].focus();
+
+        await userEvent.tab();
+        await userEvent.tab();
+
+        expect(bodyRows().some((row) => row.contains(document.activeElement))).toBe(false);
+    });
+
+    it("il focus su un pulsante di un'altra riga la rende quella attiva", () => {
+        renderTable({ rows: manyRows, onRowOpen: vi.fn() });
+
+        act(() => within(bodyRows()[3]).getByRole("button", { name: "Modifica 4" }).focus());
+
+        expect(bodyRows()[3]).toHaveAttribute("tabindex", "0");
+        expect(bodyRows()[0]).toHaveAttribute("tabindex", "-1");
+    });
+
+    it("senza onRowOpen le righe non diventano punti di sosta", () => {
+        renderTable({ rows: manyRows });
+
+        expect(bodyRows()[0]).not.toHaveAttribute("tabindex");
+        expect(within(bodyRows()[1]).getByRole("button")).not.toHaveAttribute("tabindex");
     });
 });

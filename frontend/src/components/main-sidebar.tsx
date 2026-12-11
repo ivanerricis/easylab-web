@@ -29,6 +29,7 @@ import {
     Building2,
     ChevronRight,
     Database,
+    ExternalLink,
     FileSignature,
     HardHat,
     Laptop,
@@ -341,10 +342,20 @@ const MainSidebar = () => {
                     </SidebarMenuItem>
 
                     <SidebarMenuItem>
-                        <SidebarMenuButton asChild tooltip="Documentazione" className={menuButtonClassName}>
+                        <SidebarMenuButton
+                            asChild
+                            tooltip="Documentazione (si apre in una nuova scheda)"
+                            className={menuButtonClassName}
+                        >
                             <a href={DOCS_URL} target="_blank" rel="noopener noreferrer">
                                 <BookOpen />
                                 <span className="group-data-[collapsible=icon]:hidden">Documentazione</span>
+                                {/* Si apre in un'altra scheda: l'icona lo dice a chi vede, il testo a chi ascolta. */}
+                                <ExternalLink
+                                    aria-hidden="true"
+                                    className="ml-auto size-3 text-muted-foreground group-data-[collapsible=icon]:hidden"
+                                />
+                                <span className="sr-only">{" (si apre in una nuova scheda)"}</span>
                             </a>
                         </SidebarMenuButton>
                     </SidebarMenuItem>

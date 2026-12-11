@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -324,7 +324,7 @@ describe("SettingsPage: modifiche non salvate", () => {
 
     /** La ricerca sta in cima al menu laterale e all'elenco su telefono: qui quella del menu. */
     const sideSearch = () =>
-        within(screen.getByRole("navigation", { name: "Sezioni delle impostazioni" })).getByRole("searchbox", {
+        within(screen.getByRole("navigation", { name: "Sezioni delle impostazioni" })).getByRole("combobox", {
             name: "Cerca nelle impostazioni",
         });
 
@@ -336,7 +336,7 @@ describe("SettingsPage: modifiche non salvate", () => {
         const menu = within(screen.getByRole("navigation", { name: "Sezioni delle impostazioni" }));
         // Con una ricerca in corso le voci del menu lasciano il posto ai risultati.
         expect(menu.queryByRole("button", { name: /^Log/ })).not.toBeInTheDocument();
-        await userEvent.click(menu.getByRole("button", { name: /Server SMTP/ }));
+        await userEvent.click(menu.getByRole("option", { name: /Server SMTP/ }));
 
         expect(await screen.findByRole("heading", { name: "Sezione email" })).toBeInTheDocument();
         expect(currentLocation().params.section).toBe("email");
@@ -350,6 +350,47 @@ describe("SettingsPage: modifiche non salvate", () => {
         await userEvent.type(sideSearch(), "densita{Enter}");
 
         expect(await screen.findByRole("heading", { name: "Sezione tema" })).toBeInTheDocument();
+    });
+
+    it("la ricerca annuncia quanti risultati ha trovato", async () => {
+        renderPage("/settings?section=theme", admin);
+        await screen.findByRole("heading", { name: "Sezione tema" });
+        const menu = within(screen.getByRole("navigation", { name: "Sezioni delle impostazioni" }));
+
+        await userEvent.type(sideSearch(), "smtp");
+        const options = menu.getAllByRole("option").length;
+        await waitFor(() => {
+            expect(menu.getByRole("status")).toHaveTextContent(options === 1 ? "1 risultato" : `${options} risultati`);
+        });
+
+        await userEvent.clear(sideSearch());
+        await userEvent.type(sideSearch(), "zzzzzz");
+        await waitFor(() => {
+            expect(menu.getByRole("status")).toHaveTextContent("Nessun risultato");
+        });
+    });
+
+    it("le frecce scorrono i risultati e Invio apre quello attivo", async () => {
+        renderPage("/settings?section=theme", admin);
+        await screen.findByRole("heading", { name: "Sezione tema" });
+        const menu = within(screen.getByRole("navigation", { name: "Sezioni delle impostazioni" }));
+
+        await userEvent.type(sideSearch(), "smtp");
+        const options = menu.getAllByRole("option");
+        expect(sideSearch()).toHaveAttribute("aria-expanded", "true");
+        expect(sideSearch()).not.toHaveAttribute("aria-activedescendant");
+
+        await userEvent.keyboard("{ArrowDown}");
+        expect(sideSearch()).toHaveAttribute("aria-activedescendant", options[0].id);
+        expect(options[0]).toHaveAttribute("aria-selected", "true");
+
+        // Freccia su dalla prima voce riparte dall'ultima.
+        await userEvent.keyboard("{ArrowUp}");
+        expect(sideSearch()).toHaveAttribute("aria-activedescendant", options[options.length - 1].id);
+
+        await userEvent.keyboard("{ArrowDown}{Enter}");
+        expect(await screen.findByRole("heading", { name: "Sezione email" })).toBeInTheDocument();
+        expect(sideSearch()).toHaveValue("");
     });
 
     it("a chi non è amministratore la ricerca non mostra le sezioni che non può aprire", async () => {

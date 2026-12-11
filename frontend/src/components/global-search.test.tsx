@@ -97,13 +97,13 @@ describe("GlobalSearch", () => {
             expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
         });
 
-        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti e interventi" }));
+        await userEvent.click(screen.getByRole("button", { name: "Cerca in clienti, interventi, contratti e pagine" }));
         expect(dialog()).toBeInTheDocument();
     });
 
     it("cerca in clienti e interventi insieme, e apre il risultato scelto", async () => {
         renderSearch();
-        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti e interventi" }));
+        await userEvent.click(screen.getByRole("button", { name: "Cerca in clienti, interventi, contratti e pagine" }));
 
         await userEvent.type(input(), "rossi");
 
@@ -124,7 +124,7 @@ describe("GlobalSearch", () => {
 
     it("un numero senza cancelletto cerca ovunque, clienti compresi, e porta alla lista", async () => {
         renderSearch();
-        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti e interventi" }));
+        await userEvent.click(screen.getByRole("button", { name: "Cerca in clienti, interventi, contratti e pagine" }));
 
         await userEvent.type(input(), "12");
 
@@ -140,7 +140,7 @@ describe("GlobalSearch", () => {
 
     it("mostra i contratti con cliente, dispositivo, tipo e stato, e apre quello scelto", async () => {
         renderSearch();
-        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti e interventi" }));
+        await userEvent.click(screen.getByRole("button", { name: "Cerca in clienti, interventi, contratti e pagine" }));
 
         await userEvent.type(input(), "portatile");
 
@@ -159,7 +159,7 @@ describe("GlobalSearch", () => {
 
     it("con un numero di una cifra cerca anche nei contratti, e porta alla loro lista", async () => {
         renderSearch();
-        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti e interventi" }));
+        await userEvent.click(screen.getByRole("button", { name: "Cerca in clienti, interventi, contratti e pagine" }));
 
         await userEvent.type(input(), "2");
 
@@ -174,7 +174,9 @@ describe("GlobalSearch", () => {
     describe("con il cancelletto", () => {
         const openAndType = async (text: string) => {
             renderSearch();
-            await userEvent.click(screen.getByRole("button", { name: "Cerca clienti e interventi" }));
+            await userEvent.click(
+                screen.getByRole("button", { name: "Cerca in clienti, interventi, contratti e pagine" })
+            );
             await userEvent.type(input(), text);
         };
 
@@ -260,14 +262,14 @@ describe("GlobalSearch", () => {
 
     it("suggerisce il # prima di scrivere", async () => {
         renderSearch();
-        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti e interventi" }));
+        await userEvent.click(screen.getByRole("button", { name: "Cerca in clienti, interventi, contratti e pagine" }));
 
         expect(within(dialog()).getByText(/Digita # e un numero/)).toBeInTheDocument();
     });
 
     it("con una lettera sola non cerca, e filtra solo le pagine", async () => {
         renderSearch();
-        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti e interventi" }));
+        await userEvent.click(screen.getByRole("button", { name: "Cerca in clienti, interventi, contratti e pagine" }));
 
         await userEvent.type(input(), "d");
 
@@ -281,7 +283,7 @@ describe("GlobalSearch", () => {
     it("non mostra il gruppo dei contratti se la ricerca non ne trova", async () => {
         api.listContracts.mockResolvedValue(page([]));
         renderSearch();
-        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti e interventi" }));
+        await userEvent.click(screen.getByRole("button", { name: "Cerca in clienti, interventi, contratti e pagine" }));
 
         await userEvent.type(input(), "rossi");
 
@@ -295,7 +297,7 @@ describe("GlobalSearch", () => {
         api.listInterventions.mockResolvedValue(page([]));
         api.listContracts.mockResolvedValue(page([]));
         renderSearch();
-        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti e interventi" }));
+        await userEvent.click(screen.getByRole("button", { name: "Cerca in clienti, interventi, contratti e pagine" }));
 
         await userEvent.type(input(), "zzzz");
 
@@ -307,7 +309,7 @@ describe("GlobalSearch", () => {
         api.listCustomers.mockRejectedValue(new Error("Timeout"));
         api.listContracts.mockRejectedValue(new Error("Timeout"));
         renderSearch();
-        await userEvent.click(screen.getByRole("button", { name: "Cerca clienti e interventi" }));
+        await userEvent.click(screen.getByRole("button", { name: "Cerca in clienti, interventi, contratti e pagine" }));
 
         await userEvent.type(input(), "rossi");
 

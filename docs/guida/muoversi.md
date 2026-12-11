@@ -17,7 +17,7 @@ Il menu laterale ti porta a tutte le pagine:
 | **Difetti** | L'elenco dei difetti più comuni. |
 | **Cassa** | Il conto dei contanti: incassi, aggiunte e prelievi ([Cassa](cassa.md)). |
 | **Da acquistare** | La lista condivisa dei materiali da comprare. |
-| **Documentazione** | Apre questa guida. |
+| **Documentazione** | Apre questa guida in una nuova scheda (lo dice la piccola freccia ↗ accanto al nome). |
 | **Impostazioni** | Tema, sicurezza, e per l'amministratore la gestione del laboratorio. |
 
 **Contratti** e **Fornitori** stanno nel gruppo **Contratti**; **Collaboratori**, **Tecnici esterni**, **Dispositivi** e **Difetti** nel gruppo **Anagrafiche**. I gruppi si aprono e si chiudono con un clic sul nome. Un gruppo si apre da solo quando sei in una delle sue pagine, e il menu ricorda come l'hai lasciato (su ogni dispositivo, perché la scelta segue il tuo account). Con il menu chiuso a icone, un clic sul gruppo apre un piccolo elenco a lato. **Cassa**, **Da acquistare**, **Documentazione** e **Impostazioni** stanno in fondo al menu.
@@ -57,7 +57,7 @@ Premi ++question++ da qualunque pagina per vedere l'elenco. Le principali:
 
 | Tasto | Cosa fa |
 |---|---|
-| ++ctrl+k++ | Cerca clienti, interventi e contratti (su Mac ++cmd+k++) |
+| ++ctrl+k++ | Cerca clienti, interventi, contratti e pagine (su Mac ++cmd+k++) |
 | ++ctrl+b++ | Apre o chiude il menu a sinistra (su Mac ++cmd+b++) |
 | ++question++ | Mostra l'elenco delle scorciatoie |
 | ++slash++ | Va alla casella di ricerca della pagina |
@@ -69,7 +69,7 @@ Premi ++question++ da qualunque pagina per vedere l'elenco. Le principali:
 ![L'elenco delle scorciatoie](img/shortcuts.png)
 
 !!! note "Se le lettere ti danno fastidio"
-    Le scorciatoie a un solo tasto non funzionano mentre scrivi in un campo. Se ti scattano per sbaglio, puoi spegnerle in **Impostazioni → Tema**.
+    Le scorciatoie a un solo tasto non funzionano mentre scrivi in un campo. Se ti scattano per sbaglio, puoi spegnerle in **Impostazioni → Tastiera**.
 
 ## Sul telefono e sul tablet
 

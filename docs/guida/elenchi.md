@@ -48,6 +48,8 @@ A destra di ogni riga c'è la colonna **Azioni**. Di serie mostra un solo pulsan
 
 Se preferisci avere tutti i pulsanti a portata di clic (matita per **modificare**, stampante per **stampare**, cestino per **eliminare**, e negli interventi la **busta** per l'email), spunta **Azioni** nel menu **Colonne**. La colonna non sparisce mai: togliendo la spunta torna il solo **⋯**. Con il mouse la **scheda** con tutti i dettagli si apre con un **doppio clic** sulla riga (o con ++enter++); su tablet e telefono basta **un tocco**.
 
+Da tastiera la tabella è **una fermata sola** del tasto ++tab++: dentro, le frecce ++arrow-up++ e ++arrow-down++ passano da una riga all'altra (++home++ e ++end++ vanno alla prima e all'ultima), ++enter++ apre la riga, e ++tab++ o ++arrow-right++ entrano nei suoi pulsanti. Il ++tab++ successivo esce dalla tabella, senza passare da tutte le righe.
+
 Prima di eliminare qualcosa l'app chiede conferma: nella finestra devi scrivere la parola **ELIMINA**, in maiuscolo, e premere **Elimina**.
 
 !!! warning "Un elemento in uso non si elimina"

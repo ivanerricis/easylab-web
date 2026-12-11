@@ -321,9 +321,12 @@ const LoginPage = () => {
                                     <Button
                                         type="button"
                                         variant="ghost"
-                                        size="icon-xs"
+                                        // `icon-xs` è 24px: troppo piccolo da toccare. 36px col mouse, 44px sul touch
+                                        // (il campo è alto 40/44px, il pulsante ci sta dentro).
+                                        className="size-9 pointer-coarse:size-11"
                                         onClick={() => setIsPasswordVisible((prev) => !prev)}
                                         aria-label={isPasswordVisible ? "Nascondi password" : "Mostra password"}
+                                        aria-pressed={isPasswordVisible}
                                     >
                                         {isPasswordVisible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                                     </Button>

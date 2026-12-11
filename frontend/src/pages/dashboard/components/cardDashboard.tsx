@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { LucideIcon } from "lucide-react";
@@ -12,6 +13,11 @@ type Props = Readonly<{
     numberColor?: string;
     /** Il numero non è ancora arrivato: al suo posto un segnaposto, della stessa altezza. */
     isLoading?: boolean;
+    /**
+     * Dove porta la scheda: è un vero collegamento, così Ctrl+clic, clic centrale e "Apri in una
+     * nuova scheda" funzionano. Con `onClick` invece la scheda resta un pulsante (la Cassa).
+     */
+    to?: string;
     onClick?: () => void;
 }>;
 
@@ -48,33 +54,16 @@ const CardDashboard = ({
     iconColor,
     numberColor,
     isLoading = false,
+    to,
     onClick,
 }: Props) => {
     const isInteractive = onClick != null;
+    // `focus-outline`: lo stesso focus dei pulsanti (index.css). Senza, la card raggiungibile
+    // col Tab mostrava l'outline del browser.
+    const interactiveClassName = "cursor-pointer focus-outline *:*:cursor-pointer *:cursor-pointer hover:bg-accent/35";
 
-    return (
-        <div
-            className={cn(
-                dashboardCardLayoutClassName,
-                "border bg-card",
-                // `focus-outline`: lo stesso focus dei pulsanti (index.css). Senza, la card, che
-                // è un `role="button"` raggiungibile col Tab, mostrava l'outline del browser.
-                isInteractive && "cursor-pointer focus-outline *:*:cursor-pointer *:cursor-pointer hover:bg-accent/35"
-            )}
-            onClick={onClick}
-            role={isInteractive ? "button" : undefined}
-            tabIndex={isInteractive ? 0 : undefined}
-            onKeyDown={
-                isInteractive
-                    ? (event) => {
-                          if (event.key === "Enter" || event.key === " ") {
-                              event.preventDefault();
-                              onClick();
-                          }
-                      }
-                    : undefined
-            }
-        >
+    const content = (
+        <>
             <span className={dashboardCardLabelClassName}>
                 {mobileText ? (
                     <>
@@ -104,6 +93,35 @@ const CardDashboard = ({
                     )}
                 </span>
             )}
+        </>
+    );
+
+    if (to != null) {
+        return (
+            <Link to={to} className={cn(dashboardCardLayoutClassName, "border bg-card", interactiveClassName)}>
+                {content}
+            </Link>
+        );
+    }
+
+    return (
+        <div
+            className={cn(dashboardCardLayoutClassName, "border bg-card", isInteractive && interactiveClassName)}
+            onClick={onClick}
+            role={isInteractive ? "button" : undefined}
+            tabIndex={isInteractive ? 0 : undefined}
+            onKeyDown={
+                isInteractive
+                    ? (event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              onClick();
+                          }
+                      }
+                    : undefined
+            }
+        >
+            {content}
         </div>
     );
 };

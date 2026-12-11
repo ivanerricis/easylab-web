@@ -72,11 +72,11 @@ export const CustomerDevicesTypeFilter = ({ devices }: { devices: CustomerDevice
 const CustomerDevicesSearch = ({ devices }: { devices: CustomerDevicesList }) => (
     <div className="shrink-0">
         <SearchInput
-        value={devices.searchText}
-        onValueChange={devices.setSearchText}
-        placeholder="Cerca dispositivo..."
-        label="Cerca tra i dispositivi del cliente"
-        className="sm:w-64"
+            value={devices.searchText}
+            onValueChange={devices.setSearchText}
+            placeholder="Cerca dispositivo..."
+            label="Cerca tra i dispositivi del cliente"
+            className="sm:w-64"
         />
     </div>
 );

@@ -54,6 +54,8 @@ A differenza del resto del Tema, questa scelta vale per **tutti gli utenti** e l
 
 Qui scegli **con quali filtri si aprono gli elenchi**. Ogni elenco ha la sua card; le scelte si salvano subito, sono **personali** e ti seguono su ogni dispositivo, come quelle del Tema.
 
+![La sezione Elenchi delle Impostazioni](img/settings-lists.png)
+
 **Interventi**
 
 - **Stato**: **Come di serie** (gli aperti per il laboratorio, tutti gli stati per il resto), **Tutti gli stati** oppure uno stato.

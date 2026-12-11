@@ -36,12 +36,19 @@ const dayCellPoint = async (page: Page, day: string) => {
         has: page.getByRole("button", { name: day, exact: true }),
     });
     const box = await dateCell.boundingBox();
+    // La riga della settimana di quel giorno: il punto va fra il numero e il fondo della riga. Con
+    // uno scarto fisso (+25px) bastava che le righe si accorciassero (la riga dei filtri sotto il
+    // calendario) e il clic cadeva nella settimana dopo.
+    const dayInRow = page
+        .locator(".rbc-date-cell:not(.rbc-off-range)")
+        .filter({ has: page.getByRole("button", { name: day, exact: true }) });
+    const rowBox = await page.locator(".rbc-month-view .rbc-month-row").filter({ has: dayInRow }).boundingBox();
 
-    if (!box) {
+    if (!box || !rowBox) {
         throw new Error(`Cella del giorno ${day} non trovata`);
     }
 
-    return { x: box.x + box.width / 2, y: box.y + box.height + 25 };
+    return { x: box.x + box.width / 2, y: (box.y + box.height + rowBox.y + rowBox.height) / 2 };
 };
 
 test("il doppio click su un giorno apre il nuovo intervento con quella data", async ({ page }) => {

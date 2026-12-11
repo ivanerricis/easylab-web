@@ -405,7 +405,9 @@ export const customerDeviceTable = pgTable(
         id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
         type: varchar("type", { length: 20 }).$type<CustomerDeviceType>().notNull(),
         name: varchar("name", { length: 255 }).notNull(),
-        serialNumber: varchar("serial_number", { length: 255 }).notNull(),
+        // Facoltativo (0068): l'indice unico qui sotto non conta i NULL, quindi più dispositivi
+        // dello stesso cliente possono restare senza seriale.
+        serialNumber: varchar("serial_number", { length: 255 }),
         /** Marca e modello, facoltativi. */
         model: varchar("model", { length: 255 }),
         note: text("note"),

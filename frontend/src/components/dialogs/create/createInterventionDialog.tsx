@@ -232,7 +232,13 @@ const CreateInterventionDialog = ({
     });
     const deviceFieldProps = {
         deviceChoices: deviceChoice.choices,
-        showDeviceField: deviceChoice.isReady,
+        showDeviceField: true,
+        deviceBlockedHint:
+            selectedCustomerId == null
+                ? "Scegli prima il cliente"
+                : deviceChoice.isReady
+                  ? undefined
+                  : "Caricamento dispositivi…",
         onCreateDevice: () => setIsCreateDeviceDialogOpen(true),
     };
     const isSelectedContractValid =
@@ -671,6 +677,7 @@ const CreateInterventionDialog = ({
             <CreateCustomerDeviceDialog
                 open={isCreateDeviceDialogOpen}
                 onOpenChange={setIsCreateDeviceDialogOpen}
+                labelSize="sm"
                 customerName={formValues.customer}
                 onSubmit={async (values) => {
                     if (selectedCustomerId == null) {

@@ -33,8 +33,8 @@ import {
     interventionTypeOptions,
     isAssistanceInterventionType,
 } from "@/lib/interventions";
-import { formatContractOption } from "@/lib/contracts";
-import { formatDeviceLine } from "@/lib/customerDevices";
+import { contractOptionParts } from "@/lib/contracts";
+import { formatDeviceDetail } from "@/lib/customerDevices";
 import { formatPersonName } from "@/lib/people";
 import { cn } from "@/lib/utils";
 import type { CollaboratorDto, ContractDto, InterventionType } from "@/types/dtos";
@@ -330,6 +330,39 @@ export const InterventionTextsSection = (props: FieldsProps) => (
 );
 
 /**
+ * Il nome in evidenza e il dettaglio (tipo, seriale) in grigio, nel menu e nel campo chiuso. Il
+ * dettaglio è in `em`: il campo dei dialoghi scrive a 18px e il menu a 14px, e un `text-xs` fisso
+ * accanto ai 18px era quasi illeggibile.
+ */
+const DeviceOptionLabel = ({ device }: { device: InterventionDeviceChoice }) => {
+    const detail = formatDeviceDetail(device);
+
+    return (
+        <>
+            <span className="truncate">{device.name}</span>
+            {detail ? <span className="shrink-0 text-[0.8em] text-muted-foreground">{detail}</span> : null}
+        </>
+    );
+};
+
+/**
+ * Il contratto con la scadenza più piccola accanto. Nel campo chiuso su telefono la scadenza non c'è
+ * (resta nel menu): accanto a lei il nome si riduceva a "#1 Pront…".
+ */
+const ContractOptionLabel = ({ contract }: { contract: ContractDto }) => {
+    const { name, until } = contractOptionParts(contract);
+
+    return (
+        <>
+            <span className="truncate">{name}</span>
+            <span className="shrink-0 text-[0.8em] text-muted-foreground max-sm:in-data-[slot=select-value]:hidden">
+                {until}
+            </span>
+        </>
+    );
+};
+
+/**
  * La sezione "Intervento". Con `withoutProgress` toglie lo stato con i suoi campi (pagamento, prezzo, fattura),
  * che da `lg` stanno nel riquadro `InterventionProgressSection` accanto. Senza è la sezione
  * intera, come nella modifica e nel secondo passo della creazione su telefono.
@@ -345,6 +378,7 @@ export const InterventionDetailsSection = ({
     contractHint,
     deviceChoices = [],
     showDeviceField = false,
+    deviceBlockedHint,
     onCreateDevice,
 }: FieldsProps & {
     withoutProgress?: boolean;
@@ -361,8 +395,13 @@ export const InterventionDetailsSection = ({
     contractHint?: string | null;
     /** I dispositivi del cliente, prima quelli del contratto scelto (vedi `useInterventionDeviceChoice`). */
     deviceChoices?: InterventionDeviceChoice[];
-    /** I dispositivi del cliente sono arrivati: il campo c'è, anche vuoto. Senza cliente non c'è. */
+    /** Il campo Dispositivo c'è (fuori dal laboratorio), anche vuoto o in attesa del cliente. */
     showDeviceField?: boolean;
+    /**
+     * Perché il campo è spento ("Scegli prima il cliente", "Caricamento…"): prima compariva solo a
+     * cliente scelto e il modulo saltava in giù. Assente = si sceglie.
+     */
+    deviceBlockedHint?: string;
     /** Apre il dialogo Nuovo dispositivo del cliente; senza, il «+» non c'è. */
     onCreateDevice?: () => void;
 }) => {
@@ -431,7 +470,7 @@ export const InterventionDetailsSection = ({
                                 <SelectItem value={noContractValue}>Nessun contratto</SelectItem>
                                 {contractOptions.map((contract) => (
                                     <SelectItem key={contract.id} value={String(contract.id)}>
-                                        {formatContractOption(contract)}
+                                        <ContractOptionLabel contract={contract} />
                                     </SelectItem>
                                 ))}
                             </SelectContent>
@@ -466,10 +505,21 @@ export const InterventionDetailsSection = ({
                 {/* Uno qualunque dei dispositivi del cliente, con o senza contratto; il laboratorio
                     ha quello del catalogo. C'è anche senza dispositivi, per il «+». */}
                 {showDeviceField && !isLabIntervention(values.type) ? (
-                    <FormField labelSize="sm" id="customerDeviceId" label="Dispositivo" className="gap-1 lg:col-span-2">
+                    <FormField
+                        labelSize="sm"
+                        id="customerDeviceId"
+                        label="Dispositivo"
+                        className="gap-1 lg:col-span-2"
+                        description={
+                            !deviceBlockedHint && deviceChoices.length === 0
+                                ? "Il cliente non ha ancora dispositivi: crealo con «+»."
+                                : undefined
+                        }
+                    >
                         <div className="flex">
                             <Select
-                                value={values.customerDeviceId || noContractValue}
+                                disabled={deviceBlockedHint != null}
+                                value={deviceBlockedHint != null ? "" : values.customerDeviceId || noContractValue}
                                 onValueChange={(customerDeviceId) => {
                                     if (customerDeviceId !== "") {
                                         onChange({
@@ -483,7 +533,7 @@ export const InterventionDetailsSection = ({
                                     id="customerDeviceId"
                                     className={cn("w-full", onCreateDevice ? "rounded-r-none" : undefined)}
                                 >
-                                    <SelectValue placeholder="Nessun dispositivo" />
+                                    <SelectValue placeholder={deviceBlockedHint ?? "Nessun dispositivo"} />
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value={noContractValue}>Nessun dispositivo</SelectItem>
@@ -492,7 +542,7 @@ export const InterventionDetailsSection = ({
                                             <SelectLabel>Del contratto</SelectLabel>
                                             {contractDeviceChoices.map((device) => (
                                                 <SelectItem key={device.id} value={String(device.id)}>
-                                                    {formatDeviceLine(device)}
+                                                    <DeviceOptionLabel device={device} />
                                                 </SelectItem>
                                             ))}
                                         </SelectGroup>
@@ -504,7 +554,7 @@ export const InterventionDetailsSection = ({
                                             ) : null}
                                             {otherDeviceChoices.map((device) => (
                                                 <SelectItem key={device.id} value={String(device.id)}>
-                                                    {formatDeviceLine(device)}
+                                                    <DeviceOptionLabel device={device} />
                                                 </SelectItem>
                                             ))}
                                         </SelectGroup>
@@ -519,6 +569,7 @@ export const InterventionDetailsSection = ({
                                             variant="outline"
                                             size="icon-lg"
                                             className="rounded-l-none border-l-0!"
+                                            disabled={deviceBlockedHint != null}
                                             onClick={onCreateDevice}
                                             aria-label="Crea nuovo dispositivo del cliente"
                                         >

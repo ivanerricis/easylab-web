@@ -278,7 +278,7 @@ cls("custdev", "CustomerDevice", CL, 490, [
     "+ id: int PK",
     "+ type: CustomerDeviceType [1]",
     "+ name: text [1]",
-    "+ serial_number: text [1]  {UQ per cliente}",
+    "+ serial_number: text [0..1]  {UQ per cliente}",
     "+ model: text  {marca e modello}",
     "+ note: text",
     "+ created_at: datetime [1]",

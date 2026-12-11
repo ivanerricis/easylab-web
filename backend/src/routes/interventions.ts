@@ -749,7 +749,7 @@ const toInterventionDetailDto = ({
 }: Awaited<ReturnType<typeof getInterventionDetailById>>[number]) => ({
     ...intervention,
     customerDevice:
-        intervention.customerDeviceId != null && deviceType && deviceName && deviceSerialNumber
+        intervention.customerDeviceId != null && deviceType && deviceName
             ? {
                   id: intervention.customerDeviceId,
                   type: deviceType,

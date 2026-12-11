@@ -46,7 +46,7 @@ In alto trovi telefono, email, località e **Cliente dal** (la data di creazione
 
 I pulsanti in alto:
 
-- **Nuovo** apre un menu per creare un **intervento**, un **contratto** o un **dispositivo** con **quel cliente già selezionato**. Nuovo dispositivo chiede **Nome**, **Tipo** e **Numero di serie** (obbligatori), più **Marca e modello** e **Note**;
+- **Nuovo** apre un menu per creare un **intervento**, un **contratto** o un **dispositivo** con **quel cliente già selezionato**. Nuovo dispositivo chiede **Nome** e **Tipo** (obbligatori), più **Numero di serie**, **Marca e modello** e **Note**;
 - **Modifica** cambia i suoi dati;
 - **Stampa** crea il **resoconto** del cliente (vedi sotto). Nella scheda **Dispositivi** non c'è;
 - **Elimina** cancella il cliente. Non si può se ha ancora interventi: prima vanno eliminati.

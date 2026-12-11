@@ -9,8 +9,8 @@ export const customerDeviceTypeLabels: Record<CustomerDeviceType, string> = {
     cash_register: "Registratore di cassa",
 };
 
-type DeviceLabelInput = { name: string; type: CustomerDeviceType; serialNumber: string };
+type DeviceLabelInput = { name: string; type: CustomerDeviceType; serialNumber: string | null };
 
-/** "Nome – Tipo – S/N xxx": la riga con cui un dispositivo compare nei PDF. */
+/** "Nome – Tipo – S/N xxx" (senza seriale "Nome – Tipo"): la riga con cui un dispositivo compare nei PDF. */
 export const formatDeviceLine = ({ name, type, serialNumber }: DeviceLabelInput) =>
-    `${name} – ${customerDeviceTypeLabels[type]} – S/N ${serialNumber}`;
+    `${name} – ${customerDeviceTypeLabels[type]}${serialNumber ? ` – S/N ${serialNumber}` : ""}`;

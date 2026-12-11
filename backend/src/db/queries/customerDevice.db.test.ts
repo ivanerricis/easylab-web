@@ -64,6 +64,13 @@ describe("customer_device", () => {
         await expect(insertCustomerDevice({ customerId: other.id, serialNumber: "ABC-1" })).resolves.toBeDefined();
     });
 
+    it("il numero di serie è facoltativo, anche per più dispositivi dello stesso cliente", async () => {
+        const customer = await insertCustomer();
+
+        await expect(insertCustomerDevice({ customerId: customer.id, serialNumber: null })).resolves.toBeDefined();
+        await expect(insertCustomerDevice({ customerId: customer.id, serialNumber: null })).resolves.toBeDefined();
+    });
+
     it("un cliente con dispositivi non si elimina", async () => {
         const device = await insertCustomerDevice();
 

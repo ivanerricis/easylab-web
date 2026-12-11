@@ -285,8 +285,13 @@ const EditInterventionDialog = ({
                                                 label="Cliente"
                                                 className="gap-1"
                                             >
+                                                {/* Il perché del campo spento, al passaggio del mouse. */}
                                                 <Select disabled value={customerName}>
-                                                    <SelectTrigger id="customerName" className="w-full">
+                                                    <SelectTrigger
+                                                        id="customerName"
+                                                        className="w-full"
+                                                        title="Il cliente non si cambia dopo la creazione"
+                                                    >
                                                         <SelectValue placeholder={customerName} />
                                                     </SelectTrigger>
                                                     <SelectContent>
@@ -312,7 +317,10 @@ const EditInterventionDialog = ({
                                         contractOptions={contractOptions}
                                         contractHint={contractHint}
                                         deviceChoices={deviceChoice.choices}
-                                        showDeviceField={deviceChoice.isReady}
+                                        showDeviceField
+                                        deviceBlockedHint={
+                                            deviceChoice.isReady ? undefined : "Caricamento dispositivi…"
+                                        }
                                         onCreateDevice={() => setIsCreateDeviceDialogOpen(true)}
                                     />
 
@@ -355,6 +363,7 @@ const EditInterventionDialog = ({
             <CreateCustomerDeviceDialog
                 open={isCreateDeviceDialogOpen}
                 onOpenChange={setIsCreateDeviceDialogOpen}
+                labelSize="sm"
                 customerName={customerName}
                 onSubmit={async (values) => {
                     if (customerId == null) {

@@ -87,10 +87,11 @@ export const useInterventionDeviceChoice = <T extends InterventionFormState>({
     const contractDevices = choices.filter((device) => device.inContract);
     const onlyContractDeviceId = contractDevices.length === 1 ? String(contractDevices[0].id) : null;
 
-    // Alla riapertura del dialogo il modulo riparte da capo: la proposta torna possibile.
+    // Alla riapertura del dialogo, o cambiando cliente, la proposta torna possibile: tornando a un
+    // cliente già scelto il suo contratto risultava già proposto, e il dispositivo restava vuoto.
     useEffect(() => {
         startTransition(() => setPreselectedFor(null));
-    }, [resetKey]);
+    }, [resetKey, customerId]);
 
     useEffect(() => {
         if (isStale) {

@@ -1075,11 +1075,11 @@ describe("contratto di assistenza negli interventi", () => {
             await chooseOption("Tipo intervento", "Intervento da remoto");
             await userEvent.type(screen.getByLabelText(/^Problema/), "Rete");
 
-            expect(await screen.findByRole("combobox", { name: "Dispositivo" })).toHaveTextContent(
-                "Nessun dispositivo"
-            );
+            await waitFor(() => {
+                expect(deviceSelect()).toHaveTextContent("Nessun dispositivo");
+            });
             expect(listCustomerDevices).toHaveBeenCalledWith(expect.objectContaining({ customerId: 30 }));
-            await chooseOption("Dispositivo", /Firewall – Firewall/);
+            await chooseOption("Dispositivo", /^Firewall/);
             await save();
 
             await waitFor(() => {
@@ -1096,7 +1096,8 @@ describe("contratto di assistenza negli interventi", () => {
             await chooseOption("Tipo intervento", "Intervento da remoto");
 
             await waitFor(() => {
-                expect(deviceSelect()).toHaveTextContent("Firewall – Firewall – S/N FW-1");
+                // Il tipo uguale al nome non si ripete: resta il seriale, in grigio.
+                expect(deviceSelect()).toHaveTextContent(/^FirewallS\/N FW-1$/);
             });
             await userEvent.click(deviceSelect());
             const options = (await screen.findAllByRole("option")).map((option) => option.textContent);
@@ -1116,7 +1117,7 @@ describe("contratto di assistenza negli interventi", () => {
             await chooseOption("Tipo intervento", "Intervento da remoto");
             await userEvent.type(screen.getByLabelText(/^Problema/), "Rete");
             await waitFor(() => {
-                expect(deviceSelect()).toHaveTextContent("NAS – Server");
+                expect(deviceSelect()).toHaveTextContent("NASServer · S/N SN-1");
             });
 
             await chooseOption("Contratto di assistenza", "Nessun contratto");
@@ -1127,6 +1128,28 @@ describe("contratto di assistenza negli interventi", () => {
                     expect.objectContaining({ contractId: null, customerDeviceId: 11 })
                 );
             });
+        });
+
+        it("prima del cliente il campo c'è ma spento, e un cliente senza dispositivi rimanda al +", async () => {
+            listContracts.mockResolvedValue(pageOf([]));
+            renderWithProviders(
+                <CreateInterventionDialog open onOpenChange={() => {}} onSubmit={vi.fn()} initialDate="2026-10-05" />
+            );
+            await chooseOption("Tipo intervento", "Intervento da remoto");
+
+            expect(deviceSelect()).toBeDisabled();
+            expect(deviceSelect()).toHaveTextContent("Scegli prima il cliente");
+            expect(screen.getByRole("button", { name: "Crea nuovo dispositivo del cliente" })).toBeDisabled();
+
+            await userEvent.type(screen.getByLabelText(/^Cliente/), "mario");
+            await userEvent.click(
+                await screen.findByRole("option", { name: "Mario Rossi - 333" }, { timeout: 10_000 })
+            );
+
+            expect(
+                await screen.findByText("Il cliente non ha ancora dispositivi: crealo con «+».")
+            ).toBeInTheDocument();
+            expect(deviceSelect()).toBeEnabled();
         });
 
         it("il laboratorio non ha il dispositivo del cliente", async () => {

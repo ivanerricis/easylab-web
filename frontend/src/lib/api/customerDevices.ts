@@ -5,7 +5,7 @@ import type { EntityListParams } from "./client";
 type CustomerDeviceCreateInput = {
     type: CustomerDeviceType;
     name: string;
-    serialNumber: string;
+    serialNumber?: string | null;
     model?: string | null;
     note?: string | null;
     customerId: number;

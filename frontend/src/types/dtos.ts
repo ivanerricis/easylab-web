@@ -233,6 +233,11 @@ export type ContractDto = {
     /** Solo da `GET /contracts/:id` e solo per l'assistenza: altrove assenti. */
     hours?: ContractHoursDto | null;
     monthlyHours?: ContractMonthlyHoursDto[];
+    /**
+     * Solo da `GET /contracts/:id` (YYYY-MM-DD): la prossima fatturazione di un noleggio attivo,
+     * la stessa data dell'avviso al fornitore; null se non è attivo o non ha altre scadenze.
+     */
+    nextBillingDate?: string | null;
     /** Il contratto firmato caricato a mano (PDF), senza il file: null finché non c'è. */
     signedContract: SignedContractDto | null;
     createdAt: string;

@@ -132,6 +132,23 @@ describe("PurchasesPage: riga veloce", () => {
         expect(input).toHaveValue("Toner");
     });
 
+    it("il pulsante «Aggiungi» crea la voce e tiene il campo a fuoco; è spento a campo vuoto", async () => {
+        renderPage();
+        await within(table()).findByText("Toner nero");
+        const input = screen.getByRole("textbox", { name: "Aggiungi materiale" });
+        const addButton = screen.getByRole("button", { name: "Aggiungi" });
+        expect(addButton).toBeDisabled();
+
+        await userEvent.type(input, "Carta A4");
+        expect(addButton).toBeEnabled();
+        await userEvent.click(addButton);
+
+        await waitFor(() => expect(createPurchase).toHaveBeenCalledWith({ material: "Carta A4", quantity: 1 }));
+        expect(input).toHaveValue("");
+        expect(input).toHaveFocus();
+        expect(addButton).toBeDisabled();
+    });
+
     it("il tasto n porta il cursore sulla riga veloce", async () => {
         renderPage();
         await within(table()).findByText("Toner nero");

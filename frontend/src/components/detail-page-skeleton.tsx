@@ -118,7 +118,7 @@ const StatsSkeleton = ({
 }: {
     count?: number;
     gridClassName?: string;
-    /** Valori di solo testo (senza badge): la card � pi� bassa, come per il fornitore. */
+    /** Valori di solo testo (senza badge): la card è più bassa, come per il fornitore. */
     plainValues?: boolean;
     /** Il titolo nella prima card su telefono: la scheda contratto non lo ha (resta nell'intestazione). */
     mobileTitle?: boolean;
@@ -158,7 +158,7 @@ const InterventionBodySkeleton = () => (
 );
 
 /**
- * Le sezioni della scheda contratto (forma assistenza, il tipo non � noto): anagrafica e dettagli
+ * Le sezioni della scheda contratto (forma assistenza, il tipo non è noto): anagrafica e dettagli
  * affiancate da `xl`, poi "Ore del mese" (testo, barra, riga) e "Storico mensile" (tabella).
  */
 const ContractBodySkeleton = () => (

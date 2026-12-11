@@ -30,7 +30,7 @@ import { resolveEmptyListMessage } from "@/lib/emptyListMessage";
 import { allTableRowsPageSize } from "@/lib/theme";
 import { formatSortOption, parseSortParams, type TableSort } from "@/lib/tableSort";
 import type { PurchaseItemDto } from "@/types/dtos";
-import { History, ListMinus, Pencil, Trash2, Undo2 } from "lucide-react";
+import { History, ListMinus, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { toast } from "sonner";
 import { getPurchaseColumns } from "./components/purchase-columns";
@@ -305,19 +305,38 @@ const PurchasesPage = () => {
             />
 
             {isHistory ? null : (
-                <Input
-                    ref={quickAddRef}
-                    aria-label="Aggiungi materiale"
-                    aria-keyshortcuts="n"
-                    placeholder="Aggiungi materiale…  (Invio per aggiungere)"
-                    value={quickMaterial}
-                    maxLength={255}
-                    autoComplete="off"
-                    enterKeyHint="done"
-                    className="h-10 w-full sm:max-w-xl pointer-coarse:h-11"
-                    onChange={(event) => setQuickMaterial(event.target.value)}
-                    onKeyDown={handleQuickAddKeyDown}
-                />
+                // Il pulsante accanto al campo: sulla tastiera di un telefono il tasto Invio dice «Fine»
+                // e non è ovvio che aggiunga la voce. Su desktop Invio resta la via rapida.
+                <div className="flex w-full items-center gap-2 sm:max-w-xl">
+                    <Input
+                        ref={quickAddRef}
+                        aria-label="Aggiungi materiale"
+                        aria-keyshortcuts="n"
+                        placeholder="Aggiungi materiale…"
+                        value={quickMaterial}
+                        maxLength={255}
+                        autoComplete="off"
+                        enterKeyHint="done"
+                        className="h-10 min-w-0 flex-1 pointer-coarse:h-11"
+                        onChange={(event) => setQuickMaterial(event.target.value)}
+                        onKeyDown={handleQuickAddKeyDown}
+                    />
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="lg"
+                        disabled={quickMaterial.trim() === ""}
+                        // Non toglie il focus al campo: sul telefono la tastiera resta aperta per la voce dopo.
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => {
+                            void handleQuickAdd();
+                            quickAddRef.current?.focus();
+                        }}
+                    >
+                        <Plus className="size-5" />
+                        Aggiungi
+                    </Button>
+                </div>
             )}
 
             <div className="flex flex-wrap items-center gap-2 sm:gap-3">

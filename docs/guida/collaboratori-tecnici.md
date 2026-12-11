@@ -34,7 +34,7 @@ Per affidare un lavoro a un tecnico:
 3. scrivi il **Prezzo lavoro tecnico**, cioè quanto gli devi;
 4. salva.
 
-Il prezzo del tecnico compare nella scheda dell'intervento (**Prezzo tecnici**) e in [Cassa](cassa.md) se incassi in contanti e viene sommato nel **totale**. Nella finestra degli **incassi** della [dashboard](dashboard.md#gli-incassi-del-mese) lo stesso importo viene tolto nella riga «Al netto tecnici esterni».
+Il prezzo del tecnico compare nella scheda dell'intervento (**Prezzo lavoro tecnico**) e in [Cassa](cassa.md) se incassi in contanti e viene sommato nel **totale**. Nella finestra degli **incassi** della [dashboard](dashboard.md#gli-incassi-del-mese) lo stesso importo viene tolto nella riga «Al netto tecnici esterni».
 
 !!! warning "Un tecnico assegnato a degli interventi non si elimina"
     Finché è collegato ad almeno un intervento, l'app non lo elimina.

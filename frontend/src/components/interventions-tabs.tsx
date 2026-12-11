@@ -35,7 +35,7 @@ type InterventionsTabsProps = {
      */
     contractsTab?: { filter: ReactNode; content: ReactNode };
     /** La terza tab, solo nella scheda del cliente: i suoi dispositivi, senza filtro. */
-    devicesTab?: { content: ReactNode };
+    devicesTab?: { filter?: ReactNode; content: ReactNode };
     /**
      * Quanti elementi ha ogni tab, scritti accanto all'etichetta. Una chiave assente o `undefined`
      * (lista non ancora caricata, o filtrata: il totale non sarebbe quello vero) non mostra niente.
@@ -93,8 +93,10 @@ const InterventionsTabs = ({
         >
             {/* Tab e filtro sulla stessa riga, anche su mobile: su due righe il filtro sembrava un
                 controllo a sé, staccato dalla lista che filtra, e toglieva una riga alla tabella.
-                Il filtro è uno solo e mostra le voci del tab aperto. */}
-            <div className="flex items-center justify-between gap-2">
+                Il filtro è uno solo e mostra le voci del tab aperto. `flex-wrap`: sul telefono, con i
+                numeri accanto alle tab, il filtro non ci stava più e veniva schiacciato a 20px; ora
+                va a capo sotto le tab, allineato a destra. */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
                 <TabsList>
                     <TabsTrigger value="interventions" className="px-2 sm:px-3">
                         Interventi
@@ -113,19 +115,23 @@ const InterventionsTabs = ({
                         </TabsTrigger>
                     ) : null}
                 </TabsList>
-                {activeTab === "devices" ? null : activeTab === "contracts" && contractsTab ? (
-                    contractsTab.filter
-                ) : (
-                    <FilterSelect
-                        variant="inline"
-                        value={interventions.filter}
-                        onValueChange={interventions.setFilter}
-                        options={interventionStateOptions}
-                        allOption={{ value: "all", label: "Tutti gli interventi" }}
-                        label="Filtra gli interventi per stato"
-                        icon={ListFilter}
-                    />
-                )}
+                <div className="ml-auto">
+                    {activeTab === "devices" ? (
+                        (devicesTab?.filter ?? null)
+                    ) : activeTab === "contracts" && contractsTab ? (
+                        contractsTab.filter
+                    ) : (
+                        <FilterSelect
+                            variant="inline"
+                            value={interventions.filter}
+                            onValueChange={interventions.setFilter}
+                            options={interventionStateOptions}
+                            allOption={{ value: "all", label: "Tutti gli interventi" }}
+                            label="Filtra gli interventi per stato"
+                            icon={ListFilter}
+                        />
+                    )}
+                </div>
             </div>
 
             <TabsContent value="interventions" aria-label={`Interventi del ${ownerNoun}`} className="min-h-0 flex-1">

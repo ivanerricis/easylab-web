@@ -96,6 +96,51 @@ describe("customer_device", () => {
         expect(bySerial.map((row) => row.name)).toEqual(["Zeta"]);
     });
 
+    it("la ricerca nella scheda del cliente cerca anche in marca e modello e ignora gli accenti", async () => {
+        const customer = await insertCustomer();
+        await insertCustomerDevice({
+            customerId: customer.id,
+            name: "Stampante Città",
+            type: "copier",
+            model: "HP LaserJet",
+        });
+        await insertCustomerDevice({ customerId: customer.id, name: "Server", type: "server", model: "Synology" });
+
+        const byModel = (await listCustomerDevices({ customerId: customer.id, search: "laserjet" })) as {
+            name: string;
+        }[];
+        const byAccent = (await listCustomerDevices({ customerId: customer.id, search: "citta" })) as {
+            name: string;
+        }[];
+        const withType = (await listCustomerDevices({
+            customerId: customer.id,
+            search: "s",
+            type: "server",
+        })) as { name: string }[];
+
+        expect(byModel.map((row) => row.name)).toEqual(["Stampante Città"]);
+        expect(byAccent.map((row) => row.name)).toEqual(["Stampante Città"]);
+        // La ricerca e il tipo si combinano (AND), non si sommano.
+        expect(withType.map((row) => row.name)).toEqual(["Server"]);
+    });
+
+    it("la ricerca paginata conta solo i risultati filtrati", async () => {
+        const customer = await insertCustomer();
+        await insertCustomerDevice({ customerId: customer.id, name: "Switch uno", type: "server" });
+        await insertCustomerDevice({ customerId: customer.id, name: "Switch due", type: "server" });
+        await insertCustomerDevice({ customerId: customer.id, name: "Router", type: "firewall" });
+
+        const result = (await listCustomerDevices({
+            customerId: customer.id,
+            search: "switch",
+            page: 1,
+            pageSize: 1,
+        })) as { items: { name: string }[]; totalItems: number };
+
+        expect(result.items.map((row) => row.name)).toEqual(["Switch due"]);
+        expect(result.totalItems).toBe(2);
+    });
+
     it("crea e modifica un dispositivo, valorizzando updated_at", async () => {
         const customer = await insertCustomer();
         const [created] = await createCustomerDevice({

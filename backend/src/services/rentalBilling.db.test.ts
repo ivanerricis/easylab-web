@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "../db";
+import { getNextRentalBillingDate } from "../db/queries/rentalBilling";
 import { rentalBillingAlertTable } from "../db/schema";
 import {
     insertAssistanceContract,
@@ -160,5 +161,36 @@ describe("checkRentalBillings", () => {
 
         expect(await checkRentalBillings(at("2027-03-31"))).toBe(0);
         expect(sendEmail).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("getNextRentalBillingDate", () => {
+    it("è la prima scadenza da oggi in poi, la stessa che avvisa il fornitore", async () => {
+        const contract = await createRental();
+
+        expect(await getNextRentalBillingDate(contract.id, "2027-01-01")).toBe("2027-04-01");
+        // Oggi stesso conta ancora: l'ultimo giorno del periodo è il giorno della fattura.
+        expect(await getNextRentalBillingDate(contract.id, "2027-04-01")).toBe("2027-04-01");
+        expect(await getNextRentalBillingDate(contract.id, "2027-04-02")).toBe("2027-07-01");
+    });
+
+    it("conta dall'inizio, senza deriva di fine mese, e chiude con la fine del contratto", async () => {
+        const contract = await createRental({ startDate: "2027-01-31", termMonths: 5, billingMonths: 2 });
+
+        expect(await getNextRentalBillingDate(contract.id, "2027-03-01")).toBe("2027-03-31");
+        // Ultimo periodo più corto: l'ultima fattura è alla fine del contratto.
+        expect(await getNextRentalBillingDate(contract.id, "2027-06-01")).toBe("2027-06-30");
+    });
+
+    it("è nulla dopo l'ultima scadenza e per bozze, annullati e assistenza", async () => {
+        const active = await createRental();
+        const draft = await createRental({ status: "draft" });
+        const cancelled = await createRental({ status: "cancelled" });
+        const assistance = await insertAssistanceContract({ startDate: "2027-01-01", status: "active" });
+
+        expect(await getNextRentalBillingDate(active.id, "2028-01-02")).toBeNull();
+        expect(await getNextRentalBillingDate(draft.id, "2027-01-01")).toBeNull();
+        expect(await getNextRentalBillingDate(cancelled.id, "2027-01-01")).toBeNull();
+        expect(await getNextRentalBillingDate(assistance.id, "2027-01-01")).toBeNull();
     });
 });

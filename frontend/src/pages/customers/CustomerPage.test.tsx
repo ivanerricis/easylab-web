@@ -329,11 +329,11 @@ describe("CustomerPage", () => {
         await userEvent.click(await screen.findByRole("menuitem", { name: "Nuovo dispositivo" }));
         const dialog = await screen.findByRole("dialog", { name: "Nuovo dispositivo" });
 
-        // Nome, tipo e numero di serie sono obbligatori.
+        // Nome e tipo sono obbligatori; il numero di serie no.
         await userEvent.click(within(dialog).getByRole("button", { name: "Salva" }));
         expect(await within(dialog).findByText("Il nome del dispositivo non può essere vuoto")).toBeInTheDocument();
         expect(within(dialog).getByText("Seleziona il tipo di dispositivo")).toBeInTheDocument();
-        expect(within(dialog).getByText("Il numero di serie è obbligatorio")).toBeInTheDocument();
+        expect(within(dialog).queryByText("Il numero di serie è obbligatorio")).not.toBeInTheDocument();
         expect(api.createCustomerDevice).not.toHaveBeenCalled();
 
         await userEvent.type(within(dialog).getByLabelText(/^Nome/), "Firewall sede");

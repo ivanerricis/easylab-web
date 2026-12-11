@@ -52,7 +52,8 @@ export type CustomerDeviceDto = {
     id: number;
     type: CustomerDeviceType;
     name: string;
-    serialNumber: string;
+    /** Facoltativo: dal «+» dell'intervento spesso non lo si ha sotto mano. */
+    serialNumber: string | null;
     /** Marca e modello, facoltativi. */
     model: string | null;
     note: string | null;

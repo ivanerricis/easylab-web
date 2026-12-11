@@ -189,7 +189,7 @@ describe("InterventionsPage", () => {
         submitValues = { ...formValues, customer: "Mario Rossi - 333", customerId: null };
         await renderPage();
 
-        await userEvent.click(screen.getByRole("button", { name: "Crea nuovo intervento" }));
+        await userEvent.click(screen.getByRole("button", { name: "Crea intervento" }));
         await userEvent.click(await screen.findByRole("button", { name: "Invia creazione" }));
 
         await waitFor(() => {
@@ -217,7 +217,7 @@ describe("InterventionsPage", () => {
         submitValues = { ...formValues, customer: "Nessuno", customerId: null };
         await renderPage();
 
-        await userEvent.click(screen.getByRole("button", { name: "Crea nuovo intervento" }));
+        await userEvent.click(screen.getByRole("button", { name: "Crea intervento" }));
         await userEvent.click(await screen.findByRole("button", { name: "Invia creazione" }));
 
         await waitFor(() => {

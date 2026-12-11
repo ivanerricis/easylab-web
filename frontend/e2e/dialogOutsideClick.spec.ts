@@ -17,7 +17,7 @@ const clickOutside = (page: Page) => page.mouse.click(5, 5);
 const openLabDialog = async (page: Page) => {
     await mockApi(page);
     await page.goto("/interventions?type=lab");
-    await page.getByRole("button", { name: "Crea nuovo intervento" }).click();
+    await page.getByRole("button", { name: "Crea intervento" }).click();
 
     const dialog = page.getByRole("dialog", { name: "Nuovo intervento" });
     await expect(dialog).toBeVisible();

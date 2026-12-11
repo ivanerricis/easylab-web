@@ -28,7 +28,7 @@ const customerDeviceColumns: EntityColumn<CustomerDeviceDto>[] = [
     {
         key: "serialNumber",
         header: "Numero di serie",
-        render: (row) => row.serialNumber,
+        render: (row) => row.serialNumber ?? "-",
     },
     {
         key: "note",

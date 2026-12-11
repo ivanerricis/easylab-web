@@ -10,7 +10,7 @@ L'elenco ha le colonne **ID**, **Tipo**, **Azienda**, **Nome**, **Cognome**, **T
 
 ## Aggiungere un cliente
 
-Il modo più comodo è dentro un [intervento](interventi.md) (anche [in laboratorio](riparazioni.md)): premi il **+** accanto al campo **Cliente**. Si apre la finestra qui sotto e, quando salvi, il nuovo cliente è già selezionato. Dalla pagina Clienti usi **Crea nuovo cliente** (o ++n++). Per prima cosa scegli il **Tipo**: con **Azienda** compare il campo del nome dell'azienda e gli altri diventano quelli del referente.
+Il modo più comodo è dentro un [intervento](interventi.md) (anche [in laboratorio](riparazioni.md)): premi il **+** accanto al campo **Cliente**. Si apre la finestra qui sotto e, quando salvi, il nuovo cliente è già selezionato. Dalla pagina Clienti usi **Crea cliente** (o ++n++). Per prima cosa scegli il **Tipo**: con **Azienda** compare il campo del nome dell'azienda e gli altri diventano quelli del referente.
 
 ![La finestra Nuovo cliente](img/customer-new.png)
 
@@ -46,7 +46,7 @@ In alto trovi telefono, email, località e **Cliente dal** (la data di creazione
 
 I pulsanti in alto:
 
-- **Nuovo** apre un menu per creare un **intervento**, un **contratto** o un **dispositivo** con **quel cliente già selezionato**. Nuovo dispositivo chiede **Nome**, **Tipo** e **Numero di serie** (obbligatori), più **Marca e modello** e **Note**;
+- **Nuovo** apre un menu per creare un **intervento**, un **contratto** o un **dispositivo** con **quel cliente già selezionato**. Nuovo dispositivo chiede **Nome** e **Tipo** (obbligatori), più **Numero di serie**, **Marca e modello** e **Note**;
 - **Modifica** cambia i suoi dati;
 - **Stampa** crea il **resoconto** del cliente (vedi sotto). Nella scheda **Dispositivi** non c'è;
 - **Elimina** cancella il cliente. Non si può se ha ancora interventi: prima vanno eliminati.

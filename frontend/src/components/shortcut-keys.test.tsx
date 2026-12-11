@@ -37,15 +37,15 @@ describe("CreateEntityButton", () => {
     it("mette la scorciatoia nel suggerimento, senza cambiare il nome del pulsante", async () => {
         render(
             <TooltipProvider delayDuration={0}>
-                <CreateEntityButton label="Crea nuovo cliente" shortcut="n" onClick={vi.fn()} />
+                <CreateEntityButton label="Crea cliente" shortcut="n" onClick={vi.fn()} />
             </TooltipProvider>
         );
-        const button = screen.getByRole("button", { name: "Crea nuovo cliente" });
+        const button = screen.getByRole("button", { name: "Crea cliente" });
 
         await userEvent.hover(button);
 
         const tooltip = await screen.findByRole("tooltip");
-        expect(tooltip).toHaveTextContent("Crea nuovo cliente");
+        expect(tooltip).toHaveTextContent("Crea cliente");
         expect(
             tooltip.querySelector("kbd")?.textContent ??
                 document.querySelector("[data-slot=tooltip-content] kbd")?.textContent

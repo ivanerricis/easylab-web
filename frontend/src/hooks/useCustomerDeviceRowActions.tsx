@@ -82,7 +82,7 @@ export const useCustomerDeviceRowActions = ({ customerName, onChanged }: Custome
                 title="Elimina dispositivo"
                 description={
                     deleteAction.pending
-                        ? `Sei sicuro di voler eliminare il dispositivo ${deleteAction.pending.name} (S/N ${deleteAction.pending.serialNumber})?`
+                        ? `Sei sicuro di voler eliminare il dispositivo ${deleteAction.pending.name}${deleteAction.pending.serialNumber ? ` (S/N ${deleteAction.pending.serialNumber})` : ""}?`
                         : "Sei sicuro di voler eliminare questo dispositivo?"
                 }
                 isDeleting={deleteAction.isRunning}

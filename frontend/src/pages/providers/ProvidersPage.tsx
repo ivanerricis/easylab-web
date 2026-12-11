@@ -10,7 +10,7 @@ const ProvidersPage = () => {
     return (
         <SimpleEntityPage<ProviderDto, ProviderSubmitValues>
             title="Fornitori"
-            createLabel="Crea nuovo fornitore"
+            createLabel="Crea fornitore"
             searchPlaceholder="Cerca fornitore..."
             entityLabel="fornitore"
             tableKey="providers"

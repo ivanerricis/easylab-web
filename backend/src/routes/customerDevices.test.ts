@@ -98,8 +98,24 @@ describe("customer devices router", () => {
     });
 
     it.each([
+        ["vuoto", ""],
+        ["assente", undefined],
+    ])("crea un dispositivo con il numero di serie %s, salvato come null", async (_label, serialNumber) => {
+        vi.mocked(createCustomerDevice).mockResolvedValue([device] as never);
+
+        const response = await request(buildApp())
+            .post("/api/customer-devices")
+            .send({ ...body, serialNumber });
+
+        expect(response.status).toBe(201);
+        expect(createCustomerDevice).toHaveBeenCalledWith(
+            expect.objectContaining({ serialNumber: null }),
+            expect.anything()
+        );
+    });
+
+    it.each([
         ["senza nome", { name: " " }],
-        ["senza numero di serie", { serialNumber: "" }],
         ["con un tipo sconosciuto", { type: "stampante" }],
         ["senza cliente", { customerId: undefined }],
         ["con un campo sconosciuto", { colore: "rosso" }],

@@ -4,7 +4,18 @@ import FormSection, { tintedSectionClassName } from "@/components/dialogs/form-s
 import SettlementStatePanel from "@/components/dialogs/settlement-fields";
 import TimeField from "@/components/time-field";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+    Select,
+    SelectContent,
+    SelectGroup,
+    SelectItem,
+    SelectLabel,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import type { InterventionDeviceChoice } from "@/hooks/useInterventionDeviceChoice";
+import { Plus } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { fieldErrorAria, fieldProps } from "@/lib/formField";
 import {
@@ -22,12 +33,12 @@ import {
     interventionTypeOptions,
     isAssistanceInterventionType,
 } from "@/lib/interventions";
-import { formatContractOption } from "@/lib/contracts";
-import { formatDeviceLine } from "@/lib/customerDevices";
+import { contractOptionParts } from "@/lib/contracts";
+import { formatDeviceDetail } from "@/lib/customerDevices";
 import { formatPersonName } from "@/lib/people";
 import { cn } from "@/lib/utils";
-import type { CollaboratorDto, ContractDto, InterventionType, LinkedDeviceDto } from "@/types/dtos";
-import { useState } from "react";
+import type { CollaboratorDto, ContractDto, InterventionType } from "@/types/dtos";
+import { useState, type ReactNode } from "react";
 
 /**
  * I campi dell'intervento, uguali nei dialoghi di creazione e di modifica: prima ciascuno aveva
@@ -202,7 +213,18 @@ const InterventionProblemField = ({ values, errors, onChange }: FieldsProps) => 
     </FormField>
 );
 
-const InterventionDescriptionField = ({ values, errors, onChange }: FieldsProps) => (
+/**
+ * `compact`: alta una riga finché è vuota (cresce scrivendo, `field-sizing-content`), per le note in
+ * fondo al laboratorio, dove le quattro righe di serie facevano scorrere il dialogo a 1280×800.
+ */
+const compactTextareaClassName = "min-h-10";
+
+const InterventionDescriptionField = ({
+    values,
+    errors,
+    onChange,
+    compact = false,
+}: FieldsProps & { compact?: boolean }) => (
     <FormField
         labelSize="sm"
         id="description"
@@ -213,7 +235,7 @@ const InterventionDescriptionField = ({ values, errors, onChange }: FieldsProps)
     >
         <Textarea
             {...fieldProps("description", { error: errors.description })}
-            className="resize-none"
+            className={cn("resize-none", compact && compactTextareaClassName)}
             rows={4}
             placeholder={
                 values.type === "material_delivery"
@@ -230,13 +252,18 @@ const InterventionNoteField = ({
     values,
     onChange,
     className,
-}: Pick<FieldsProps, "values" | "onChange"> & { className?: string }) => (
+    compact = false,
+}: Pick<FieldsProps, "values" | "onChange"> & { className?: string; compact?: boolean }) => (
     <FormField labelSize="sm" id="note" label="Note" className={cn(stretchedTextFieldClassName, className)}>
         <Textarea
             id="note"
-            className="resize-none"
+            className={cn("resize-none", compact && compactTextareaClassName)}
             rows={4}
-            placeholder="Annotazioni libere: accordi col cliente, promemoria, materiale da riportare"
+            placeholder={
+                compact
+                    ? "Accordi col cliente, promemoria"
+                    : "Annotazioni libere: accordi col cliente, promemoria, materiale da riportare"
+            }
             value={values.note}
             onChange={(event) => onChange({ note: event.target.value })}
         />
@@ -248,8 +275,15 @@ const InterventionNoteField = ({
  * offrire, che con un contratto sono Aperto e «Completato (contratto)». Il laboratorio tiene il prezzo
  * in ogni stato tranne «Non dovuto» (`priceMode="always"`), come i vecchi report: spesso si scrive prima di chiudere.
  */
-const InterventionStatePanel = ({ values, errors, onChange, className }: FieldsProps & { className?: string }) => (
+const InterventionStatePanel = ({
+    values,
+    errors,
+    onChange,
+    className,
+    compact,
+}: FieldsProps & { className?: string; compact?: boolean }) => (
     <SettlementStatePanel
+        compact={compact}
         values={values}
         errors={errors}
         onChange={onChange}
@@ -266,11 +300,67 @@ const InterventionStatePanel = ({ values, errors, onChange, className }: FieldsP
  * restavano sotto la piega. Lo stato decide gli obblighi di orari e assistenza effettuata, che
  * stanno nell'altra colonna.
  */
-export const InterventionProgressSection = (props: FieldsProps) => (
+export const InterventionProgressSection = ({
+    compact,
+    children,
+    ...props
+}: FieldsProps & {
+    /** Stato a pillole: la colonna stretta del laboratorio (vedi `SettlementStateSelector`). */
+    compact?: boolean;
+    /** Sotto lo stato, nello stesso riquadro: l'avanzamento del laboratorio. */
+    children?: ReactNode;
+}) => (
     <FormSection title="Stato e pagamento" className={tintedSectionClassName}>
-        <InterventionStatePanel {...props} />
+        <InterventionStatePanel {...props} compact={compact} />
+        {children}
     </FormSection>
 );
+
+/**
+ * Note e assistenza effettuata affiancate, in un riquadro a sé: nel laboratorio stanno in fondo alla
+ * colonna sinistra, dopo l'accettazione, perché alla consegna del dispositivo di solito sono vuote.
+ */
+export const InterventionTextsSection = (props: FieldsProps) => (
+    <FormSection title="Note">
+        <div className="grid items-start gap-x-4 gap-y-3 lg:grid-cols-2">
+            <InterventionNoteField {...props} compact />
+            <InterventionDescriptionField {...props} compact />
+        </div>
+    </FormSection>
+);
+
+/**
+ * Il nome in evidenza e il dettaglio (tipo, seriale) in grigio, nel menu e nel campo chiuso. Il
+ * dettaglio è in `em`: il campo dei dialoghi scrive a 18px e il menu a 14px, e un `text-xs` fisso
+ * accanto ai 18px era quasi illeggibile.
+ */
+const DeviceOptionLabel = ({ device }: { device: InterventionDeviceChoice }) => {
+    const detail = formatDeviceDetail(device);
+
+    return (
+        <>
+            <span className="truncate">{device.name}</span>
+            {detail ? <span className="shrink-0 text-[0.8em] text-muted-foreground">{detail}</span> : null}
+        </>
+    );
+};
+
+/**
+ * Il contratto con la scadenza più piccola accanto. Nel campo chiuso su telefono la scadenza non c'è
+ * (resta nel menu): accanto a lei il nome si riduceva a "#1 Pront…".
+ */
+const ContractOptionLabel = ({ contract }: { contract: ContractDto }) => {
+    const { name, until } = contractOptionParts(contract);
+
+    return (
+        <>
+            <span className="truncate">{name}</span>
+            <span className="shrink-0 text-[0.8em] text-muted-foreground max-sm:in-data-[slot=select-value]:hidden">
+                {until}
+            </span>
+        </>
+    );
+};
 
 /**
  * La sezione "Intervento". Con `withoutProgress` toglie lo stato con i suoi campi (pagamento, prezzo, fattura),
@@ -282,11 +372,20 @@ export const InterventionDetailsSection = ({
     errors,
     onChange,
     withoutProgress = false,
+    withoutTexts = false,
+    withoutSection = false,
     contractOptions,
     contractHint,
     deviceChoices = [],
+    showDeviceField = false,
+    deviceBlockedHint,
+    onCreateDevice,
 }: FieldsProps & {
     withoutProgress?: boolean;
+    /** Senza assistenza effettuata e note, che stanno in `InterventionTextsSection`. */
+    withoutTexts?: boolean;
+    /** Solo i campi, senza il riquadro «Intervento»: il laboratorio li mette nel riquadro dell'anagrafica. */
+    withoutSection?: boolean;
     /**
      * I contratti di assistenza collegabili (vedi `useLinkableContracts`). Senza, o se è vuoto, il
      * campo non c'è; c'è solo per i tipi che consumano ore, cioè non per la consegna di materiale.
@@ -294,13 +393,20 @@ export const InterventionDetailsSection = ({
     contractOptions?: ContractDto[];
     /** Perché il menu dei contratti manca pur avendo il cliente dei contratti (vedi `explainNoLinkableContract`). */
     contractHint?: string | null;
+    /** I dispositivi del cliente, prima quelli del contratto scelto (vedi `useInterventionDeviceChoice`). */
+    deviceChoices?: InterventionDeviceChoice[];
+    /** Il campo Dispositivo c'è (fuori dal laboratorio), anche vuoto o in attesa del cliente. */
+    showDeviceField?: boolean;
     /**
-     * I dispositivi del contratto scelto (vedi `useInterventionDeviceChoice`). Il campo "Dispositivo"
-     * c'è solo se il contratto ne ha almeno uno: senza contratto, o con un contratto senza dispositivi,
-     * non compare.
+     * Perché il campo è spento ("Scegli prima il cliente", "Caricamento…"): prima compariva solo a
+     * cliente scelto e il modulo saltava in giù. Assente = si sceglie.
      */
-    deviceChoices?: LinkedDeviceDto[];
+    deviceBlockedHint?: string;
+    /** Apre il dialogo Nuovo dispositivo del cliente; senza, il «+» non c'è. */
+    onCreateDevice?: () => void;
 }) => {
+    const contractDeviceChoices = deviceChoices.filter((device) => device.inContract);
+    const otherDeviceChoices = deviceChoices.filter((device) => !device.inContract);
     const common = { values, errors, onChange };
     const isAssistance = isAssistanceInterventionType(values.type);
     // Il laboratorio non ha orari e il problema lo scrive solo con «Altro» (nella sezione «Accettazione»).
@@ -313,8 +419,8 @@ export const InterventionDetailsSection = ({
     );
     const warning = pendingContract?.state === values.state ? contractLinkWarning(values.state) : null;
 
-    return (
-        <FormSection title="Intervento">
+    const fields = (
+        <>
             {/*
                 `items-start` in tutte le griglie di campi: quando un campo mostra l'errore sotto di
                 sé la riga si allunga, e senza le celle vicine si stiravano con lei spingendo in giù
@@ -364,7 +470,7 @@ export const InterventionDetailsSection = ({
                                 <SelectItem value={noContractValue}>Nessun contratto</SelectItem>
                                 {contractOptions.map((contract) => (
                                     <SelectItem key={contract.id} value={String(contract.id)}>
-                                        {formatContractOption(contract)}
+                                        <ContractOptionLabel contract={contract} />
                                     </SelectItem>
                                 ))}
                             </SelectContent>
@@ -396,30 +502,74 @@ export const InterventionDetailsSection = ({
                     </div>
                 ) : null}
 
-                {deviceChoices.length > 0 && isAssistance && values.contractId !== "" ? (
+                {/* Uno qualunque dei dispositivi del cliente, con o senza contratto; il laboratorio
+                    ha quello del catalogo. C'è anche senza dispositivi, per il «+». */}
+                {showDeviceField && !isLabIntervention(values.type) ? (
                     <FormField labelSize="sm" id="customerDeviceId" label="Dispositivo" className="gap-1 lg:col-span-2">
-                        <Select
-                            value={values.customerDeviceId || noContractValue}
-                            onValueChange={(customerDeviceId) => {
-                                if (customerDeviceId !== "") {
-                                    onChange({
-                                        customerDeviceId: customerDeviceId === noContractValue ? "" : customerDeviceId,
-                                    });
-                                }
-                            }}
-                        >
-                            <SelectTrigger id="customerDeviceId" className="w-full">
-                                <SelectValue placeholder="Nessun dispositivo" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value={noContractValue}>Nessun dispositivo</SelectItem>
-                                {deviceChoices.map((device) => (
-                                    <SelectItem key={device.id} value={String(device.id)}>
-                                        {formatDeviceLine(device)}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                        <div className="flex">
+                            <Select
+                                disabled={deviceBlockedHint != null}
+                                value={deviceBlockedHint != null ? "" : values.customerDeviceId || noContractValue}
+                                onValueChange={(customerDeviceId) => {
+                                    if (customerDeviceId !== "") {
+                                        onChange({
+                                            customerDeviceId:
+                                                customerDeviceId === noContractValue ? "" : customerDeviceId,
+                                        });
+                                    }
+                                }}
+                            >
+                                <SelectTrigger
+                                    id="customerDeviceId"
+                                    className={cn("w-full", onCreateDevice ? "rounded-r-none" : undefined)}
+                                >
+                                    <SelectValue placeholder={deviceBlockedHint ?? "Nessun dispositivo"} />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value={noContractValue}>Nessun dispositivo</SelectItem>
+                                    {contractDeviceChoices.length > 0 ? (
+                                        <SelectGroup>
+                                            <SelectLabel>Del contratto</SelectLabel>
+                                            {contractDeviceChoices.map((device) => (
+                                                <SelectItem key={device.id} value={String(device.id)}>
+                                                    <DeviceOptionLabel device={device} />
+                                                </SelectItem>
+                                            ))}
+                                        </SelectGroup>
+                                    ) : null}
+                                    {otherDeviceChoices.length > 0 ? (
+                                        <SelectGroup>
+                                            {contractDeviceChoices.length > 0 ? (
+                                                <SelectLabel>Altri del cliente</SelectLabel>
+                                            ) : null}
+                                            {otherDeviceChoices.map((device) => (
+                                                <SelectItem key={device.id} value={String(device.id)}>
+                                                    <DeviceOptionLabel device={device} />
+                                                </SelectItem>
+                                            ))}
+                                        </SelectGroup>
+                                    ) : null}
+                                </SelectContent>
+                            </Select>
+                            {onCreateDevice ? (
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="icon-lg"
+                                            className="rounded-l-none border-l-0!"
+                                            disabled={deviceBlockedHint != null}
+                                            onClick={onCreateDevice}
+                                            aria-label="Crea nuovo dispositivo del cliente"
+                                        >
+                                            <Plus className="size-5" />
+                                        </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>Crea nuovo dispositivo del cliente</TooltipContent>
+                                </Tooltip>
+                            ) : null}
+                        </div>
                     </FormField>
                 ) : null}
 
@@ -433,12 +583,18 @@ export const InterventionDetailsSection = ({
                 */}
                 {hasTimesAndProblem ? <InterventionProblemField {...common} /> : null}
 
-                <InterventionDescriptionField {...common} />
-                <InterventionNoteField
-                    {...common}
-                    className={hasTimesAndProblem ? "self-auto lg:col-span-2" : undefined}
-                />
+                {!withoutTexts ? (
+                    <>
+                        <InterventionDescriptionField {...common} />
+                        <InterventionNoteField
+                            {...common}
+                            className={hasTimesAndProblem ? "self-auto lg:col-span-2" : undefined}
+                        />
+                    </>
+                ) : null}
             </div>
-        </FormSection>
+        </>
     );
+
+    return withoutSection ? fields : <FormSection title="Intervento">{fields}</FormSection>;
 };

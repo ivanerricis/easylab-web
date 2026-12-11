@@ -116,10 +116,11 @@ const FK_MESSAGES: Record<string, { onDeleteParent: string; onInvalidReference: 
         onDeleteParent: "Impossibile eliminare il dispositivo: è ancora indicato in uno o più interventi.",
         onInvalidReference: "Il dispositivo selezionato non esiste.",
     },
-    // Chiave composta (contract_id, customer_device_id) verso i dispositivi del contratto.
-    intervention_contract_device_fk: {
-        onDeleteParent: "Impossibile togliere il dispositivo dal contratto: è ancora indicato in uno o più interventi.",
-        onInvalidReference: "Il dispositivo selezionato non è fra quelli del contratto dell'intervento.",
+    // Chiave composta (customer_id, customer_device_id): oltre a un dispositivo inesistente, scatta
+    // quando il dispositivo è di un altro cliente rispetto a quello dell'intervento.
+    intervention_customer_device_fk: {
+        onDeleteParent: "Impossibile eliminare il dispositivo: è ancora indicato in uno o più interventi.",
+        onInvalidReference: "Il dispositivo selezionato non esiste o non appartiene al cliente dell'intervento.",
     },
     assistance_hours_alert_contract_id_assistance_contract_id_fk: {
         onDeleteParent: "Impossibile eliminare il contratto: ha ancora avvisi di ore collegati.",
@@ -178,7 +179,6 @@ const CHECK_MESSAGES: Record<string, string> = {
     intervention_lab_times_check: "Il laboratorio non ha orari",
     intervention_technician_price_check: "Il compenso del tecnico va indicato insieme al tecnico",
     intervention_prices_check: "I prezzi non possono essere negativi",
-    intervention_device_contract_check: "Il dispositivo si può indicare solo per un intervento con contratto",
     cash_movement_kind_check: "Tipo di movimento di cassa non valido",
     cash_movement_amount_check: "L'importo deve essere maggiore di zero",
     cash_movement_reference_check: "Il movimento di cassa non è coerente con l'intervento collegato",

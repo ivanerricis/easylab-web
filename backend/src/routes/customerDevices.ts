@@ -23,7 +23,8 @@ const optionalText = (max: number) =>
 const customerDeviceBodyShape = {
     type: z.enum(customerDeviceTypes),
     name: z.string().trim().min(1).max(255),
-    serialNumber: z.string().trim().min(1).max(255),
+    // Facoltativo: dal «+» dell'intervento spesso non lo si ha sotto mano.
+    serialNumber: optionalText(255),
     model: optionalText(255),
     note: optionalText(4000),
 };
@@ -38,7 +39,13 @@ const customerDeviceUpdateBodySchema = z
     .object({
         type: customerDeviceBodyShape.type.optional(),
         name: customerDeviceBodyShape.name.optional(),
-        serialNumber: customerDeviceBodyShape.serialNumber.optional(),
+        serialNumber: z
+            .string()
+            .trim()
+            .max(255)
+            .nullable()
+            .optional()
+            .transform((value) => (value === "" ? null : value)),
         model: z.string().trim().max(255).nullable().optional(),
         note: z.string().trim().max(4000).nullable().optional(),
     })

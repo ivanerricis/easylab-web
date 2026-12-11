@@ -405,7 +405,9 @@ export const customerDeviceTable = pgTable(
         id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
         type: varchar("type", { length: 20 }).$type<CustomerDeviceType>().notNull(),
         name: varchar("name", { length: 255 }).notNull(),
-        serialNumber: varchar("serial_number", { length: 255 }).notNull(),
+        // Facoltativo (0068): l'indice unico qui sotto non conta i NULL, quindi più dispositivi
+        // dello stesso cliente possono restare senza seriale.
+        serialNumber: varchar("serial_number", { length: 255 }),
         /** Marca e modello, facoltativi. */
         model: varchar("model", { length: 255 }),
         note: text("note"),
@@ -806,9 +808,9 @@ export const interventionTable = pgTable(
          */
         contractId: integer("contract_id"),
         /**
-         * Il dispositivo su cui si è intervenuti, facoltativo. Deve essere uno di quelli del
-         * contratto dell'intervento (vedi `intervention_contract_device_fk`) e c'è solo se c'è
-         * il contratto (`intervention_device_contract_check`).
+         * Il dispositivo del cliente su cui si è intervenuti, facoltativo, con o senza contratto
+         * (dalla 0067). Deve essere dello stesso cliente dell'intervento (`intervention_customer_device_fk`);
+         * il laboratorio non ne ha, e lo controlla la rotta.
          */
         customerDeviceId: integer("customer_device_id").references(() => customerDeviceTable.id),
         // --- Solo per il laboratorio (`type = 'lab'`), dalla 0066: prima erano i campi del report. ---
@@ -827,16 +829,12 @@ export const interventionTable = pgTable(
         technicianPrice: integer("technician_price"),
     },
     (table) => [
-        // MATCH SIMPLE: con `contract_id` o `customer_device_id` NULL non vincola nulla.
+        // MATCH SIMPLE: con `customer_device_id` NULL non vincola nulla.
         foreignKey({
-            name: "intervention_contract_device_fk",
-            columns: [table.contractId, table.customerDeviceId],
-            foreignColumns: [contractDeviceTable.contractId, contractDeviceTable.customerDeviceId],
+            name: "intervention_customer_device_fk",
+            columns: [table.customerId, table.customerDeviceId],
+            foreignColumns: [customerDeviceTable.customerId, customerDeviceTable.id],
         }),
-        check(
-            "intervention_device_contract_check",
-            sql`${table.customerDeviceId} IS NULL OR ${table.contractId} IS NOT NULL`
-        ),
         index("intervention_customer_device_id_idx").on(table.customerDeviceId),
         foreignKey({
             name: "intervention_customer_contract_fk",

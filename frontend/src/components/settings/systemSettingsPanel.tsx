@@ -1,7 +1,7 @@
 import { startTransition, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import RefreshButton from "@/components/refresh-button";
-import PurchaseRetentionCard from "@/components/settings/purchaseRetentionCard";
+import DataRetentionCard from "@/components/settings/dataRetentionCard";
 import {
     SettingsCard,
     SettingsLoadingBox,
@@ -147,7 +147,7 @@ const SystemSettingsPanel = () => {
                 ) : null}
             </SettingsCard>
 
-            <PurchaseRetentionCard />
+            <DataRetentionCard />
         </SettingsSection>
     );
 };

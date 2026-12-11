@@ -236,14 +236,20 @@ describe("applyInterventionPatch", () => {
         ).toMatchObject({ contractId: "5", state: "contract" });
     });
 
-    it("un tipo senza contratto toglie contratto e dispositivo, e con loro lo stato «contratto»", () => {
+    it("un tipo senza contratto toglie il contratto e lo stato «contratto», ma non il dispositivo", () => {
         const linked: InterventionFormState = { ...base, state: "contract", contractId: "5", customerDeviceId: "2" };
 
         expect(applyInterventionPatch(linked, { type: "material_delivery" })).toMatchObject({
             contractId: "",
-            customerDeviceId: "",
+            customerDeviceId: "2",
             state: "open",
         });
+    });
+
+    it("il laboratorio toglie il dispositivo del cliente", () => {
+        const linked: InterventionFormState = { ...base, customerDeviceId: "2" };
+
+        expect(applyInterventionPatch(linked, { type: "lab" }).customerDeviceId).toBe("");
     });
 });
 

@@ -12,7 +12,7 @@ const TechniciansPage = () => {
     return (
         <SimpleEntityPage<TechnicianDto, TechnicianSubmitValues>
             title="Tecnici esterni"
-            createLabel="Crea nuovo tecnico"
+            createLabel="Crea tecnico"
             searchPlaceholder="Cerca tecnico..."
             entityLabel="tecnico"
             tableKey="technicians"

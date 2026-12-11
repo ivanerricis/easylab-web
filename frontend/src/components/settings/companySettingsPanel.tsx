@@ -206,7 +206,7 @@ const CompanySettingsPanel = ({ onDirtyChange }: Props) => {
             <SettingsCard
                 id="search-company-data"
                 title="Dati aziendali"
-                description="Dati usati nell'intestazione dei PDF di report e interventi."
+                description="Dati usati nell'intestazione dei PDF degli interventi."
             >
                 {isLoading ? (
                     <SettingsLoadingBox />
@@ -334,7 +334,7 @@ const CompanySettingsPanel = ({ onDirtyChange }: Props) => {
             <SettingsCard
                 id="search-logo"
                 title="Logo"
-                description="Carica un'immagine per sostituire il logo mostrato nell'app e nei report PDF."
+                description="Carica un'immagine per sostituire il logo mostrato nell'app e nei PDF."
                 contentClassName="@container"
             >
                 {isLoadingLogo ? (

@@ -248,9 +248,21 @@ export const explainNoLinkableContract = (
     return "La data dell'intervento è fuori dal periodo dei contratti di assistenza del cliente.";
 };
 
-/** Come un contratto compare nel menu dell'intervento: "#4 Pronti Via 20 - Notebook (fino al 01/12/2026)". */
-export const formatContractOption = (contract: ContractDto) =>
-    `#${contract.id} ${contract.assistance?.name ?? formatContractType(contract.type)}${formatDeviceNames(contract.devices, " - ")} (fino al ${formatDate(contract.endDate)})`;
+/**
+ * Le due parti con cui un contratto compare nel menu dell'intervento: il nome ("#4 Pronti Via 20 -
+ * Notebook") in evidenza e la scadenza ("fino al 01/12/2026") più piccola, che su mobile non va tagliata.
+ */
+export const contractOptionParts = (contract: ContractDto) => ({
+    name: `#${contract.id} ${contract.assistance?.name ?? formatContractType(contract.type)}${formatDeviceNames(contract.devices, " - ")}`,
+    until: `fino al ${formatDate(contract.endDate)}`,
+});
+
+/** Come un contratto compare in una riga di testo: "#4 Pronti Via 20 - Notebook (fino al 01/12/2026)". */
+export const formatContractOption = (contract: ContractDto) => {
+    const { name, until } = contractOptionParts(contract);
+
+    return `${name} (${until})`;
+};
 
 /** I nomi dei dispositivi coperti, separati da virgola, con un prefisso solo se ce n'è qualcuno. */
 export const formatDeviceNames = (devices: ContractDto["devices"], prefix = "") =>

@@ -32,7 +32,7 @@ export type EntityDialogProps<TRow, TValues> = {
 
 type SimpleEntityPageProps<TRow extends { id: number }, TValues> = {
     title: string;
-    /** Etichetta del pulsante di creazione, es. "Crea nuovo tecnico". */
+    /** Etichetta del pulsante di creazione, es. "Crea tecnico". */
     createLabel: string;
     searchPlaceholder: string;
     /** Al singolare e minuscolo ("tecnico"): finisce nelle etichette di accessibilità. */

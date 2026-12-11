@@ -470,6 +470,20 @@
             "when": 1777666027000,
             "tag": "0066_lab_replaces_report",
             "breakpoints": true
+        },
+        {
+            "idx": 67,
+            "version": "7",
+            "when": 1777752427000,
+            "tag": "0067_intervention_any_customer_device",
+            "breakpoints": true
+        },
+        {
+            "idx": 68,
+            "version": "7",
+            "when": 1777838827000,
+            "tag": "0068_customer_device_optional_serial",
+            "breakpoints": true
         }
     ]
 }

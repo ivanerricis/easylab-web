@@ -9,9 +9,11 @@ import {
     InterventionCollaboratorField,
     InterventionDetailsSection,
     InterventionProgressSection,
+    InterventionTextsSection,
 } from "@/components/dialogs/intervention-form-fields";
 import {
     InterventionLabAcceptanceSection,
+    InterventionLabProgressInlineFields,
     InterventionLabProgressTintedSection,
     InterventionLabTechnicianSection,
 } from "@/components/dialogs/intervention-lab-fields";
@@ -21,7 +23,8 @@ import { useAuth } from "@/components/use-auth";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import InputWithAdd from "@/components/inputWithAdd";
-import { createCustomer, getApiErrorMessage, listCollaborators, listCustomers } from "@/lib/api";
+import { createCustomer, createCustomerDevice, getApiErrorMessage, listCollaborators, listCustomers } from "@/lib/api";
+import CreateCustomerDeviceDialog from "@/components/dialogs/create/createCustomerDeviceDialog";
 import {
     applyInterventionPatch,
     emptyInterventionFormState,
@@ -35,6 +38,7 @@ import {
 } from "@/lib/interventionForm";
 import { stateHasPayment } from "@/lib/interventionStates";
 import { getTodayDateString } from "@/lib/interventions";
+import { cn } from "@/lib/utils";
 import { useInterventionDeviceChoice } from "@/hooks/useInterventionDeviceChoice";
 import { useLinkableContracts } from "@/hooks/useLinkableContracts";
 import type {
@@ -189,6 +193,7 @@ const CreateInterventionDialog = ({
     const [collaborators, setCollaborators] = useState<CollaboratorDto[]>([]);
     const [customerIdByOption, setCustomerIdByOption] = useState<Record<string, number>>({});
     const [isCreateCustomerDialogOpen, setIsCreateCustomerDialogOpen] = useState(false);
+    const [isCreateDeviceDialogOpen, setIsCreateDeviceDialogOpen] = useState(false);
     const [errors, setErrors] = useState<FieldErrors>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     // La verifica del cliente su "Avanti" (vedi `checkCustomerExists`): finché è in corso il
@@ -215,15 +220,27 @@ const CreateInterventionDialog = ({
     });
     const { contractId: selectedContractId } = formValues;
     const { isReady: areContractsReady, options: contractOptions, hint: contractHint } = linkableContracts;
-    // Con un solo dispositivo nel contratto scelto lo si propone già (l'utente può toglierlo).
-    const deviceChoices = useInterventionDeviceChoice({
+    // I dispositivi del cliente scelto; con un solo dispositivo nel contratto scelto lo si propone già
+    // (l'utente può toglierlo). Un cliente scritto ma non ancora scelto non ha dispositivi.
+    const deviceChoice = useInterventionDeviceChoice({
         values: formValues,
         setValues: setFormValues,
+        customerId: selectedCustomerId,
         contractOptions,
-        areContractsReady,
         preselectSingle: true,
         resetKey: open,
     });
+    const deviceFieldProps = {
+        deviceChoices: deviceChoice.choices,
+        showDeviceField: true,
+        deviceBlockedHint:
+            selectedCustomerId == null
+                ? "Scegli prima il cliente"
+                : deviceChoice.isReady
+                  ? undefined
+                  : "Caricamento dispositivi…",
+        onCreateDevice: () => setIsCreateDeviceDialogOpen(true),
+    };
     const isSelectedContractValid =
         selectedContractId === "" ||
         (selectedCustomerId != null &&
@@ -435,9 +452,16 @@ const CreateInterventionDialog = ({
         }
     };
 
+    // Il laboratorio su desktop ha un suo layout (vedi sotto): tutto in vista senza scorrere.
+    const isLabDesktop = !isStepped && isLabIntervention(formValues.type);
+
     const anagraficaSection = (
-        <FormSection title="Anagrafica">
-            <div className="grid items-start gap-3">
+        // Nel laboratorio anche tipo e data stanno qui: un riquadro in meno (titolo e margini) e il
+        // modulo entra a 1280×800 senza scorrere.
+        <FormSection title={isLabDesktop ? "Anagrafica e intervento" : "Anagrafica"}>
+            {/* Nel laboratorio cliente e collaboratore su una riga, il cliente largo il doppio:
+                il suo testo (nome e telefono) è il più lungo. */}
+            <div className={cn("grid items-start gap-3", isLabDesktop && "lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]")}>
                 {/* `gap-1` fra etichetta e campo, come il collaboratore accanto e
                         tutti i campi dei dialoghi: senza, il campo del cliente stava
                         4px più in alto di quello del collaboratore sulla stessa riga. */}
@@ -486,6 +510,19 @@ const CreateInterventionDialog = ({
                     collaborators={collaborators}
                 />
             </div>
+            {isLabDesktop ? (
+                <InterventionDetailsSection
+                    values={formValues}
+                    errors={errors}
+                    onChange={handleChange}
+                    withoutProgress
+                    withoutTexts
+                    withoutSection
+                    contractOptions={contractOptions}
+                    contractHint={contractHint}
+                    {...deviceFieldProps}
+                />
+            ) : null}
         </FormSection>
     );
 
@@ -542,11 +579,50 @@ const CreateInterventionDialog = ({
                                         onChange={handleChange}
                                         contractOptions={contractOptions}
                                         contractHint={contractHint}
-                                        deviceChoices={deviceChoices}
+                                        {...deviceFieldProps}
                                     />
                                 ) : null}
                                 {currentStep === 2 ? labSections : null}
                             </>
+                        ) : isLabDesktop ? (
+                            // Il laboratorio: a sinistra, dall'alto in basso, ciò che si compila al banco
+                            // (cliente, tipo e data nello stesso riquadro, accettazione) e in fondo note e assistenza effettuata,
+                            // che alla consegna di solito restano vuote; a destra, più stretta, stato con
+                            // pagamento e avanzamento, poi il tecnico esterno. Lo stato a pillole e le
+                            // note in fondo fanno stare il modulo a 1280×800 senza scorrere.
+                            <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
+                                <div className="grid gap-3">
+                                    {anagraficaSection}
+                                    <InterventionLabAcceptanceSection
+                                        values={formValues}
+                                        errors={errors}
+                                        onChange={handleChange}
+                                    />
+                                    <InterventionTextsSection
+                                        values={formValues}
+                                        errors={errors}
+                                        onChange={handleChange}
+                                    />
+                                </div>
+                                <div className="grid gap-3">
+                                    <InterventionProgressSection
+                                        values={formValues}
+                                        errors={errors}
+                                        onChange={handleChange}
+                                        compact
+                                    >
+                                        <InterventionLabProgressInlineFields
+                                            values={formValues}
+                                            onChange={handleChange}
+                                        />
+                                    </InterventionProgressSection>
+                                    <InterventionLabTechnicianSection
+                                        values={formValues}
+                                        errors={errors}
+                                        onChange={handleChange}
+                                    />
+                                </div>
+                            </div>
                         ) : (
                             // Da lg in su due colonne, come la modifica del report: a sinistra i dati del
                             // lavoro, a destra stato e pagamento (vedi `InterventionProgressSection`).
@@ -562,7 +638,7 @@ const CreateInterventionDialog = ({
                                         withoutProgress
                                         contractOptions={contractOptions}
                                         contractHint={contractHint}
-                                        deviceChoices={deviceChoices}
+                                        {...deviceFieldProps}
                                     />
                                     {labSections}
                                 </div>
@@ -594,6 +670,21 @@ const CreateInterventionDialog = ({
                     const customerOption = formatCustomerOption(createdCustomer);
                     setCustomerIdByOption((prev) => ({ ...prev, [customerOption]: createdCustomer.id }));
                     handleChange({ customer: customerOption });
+                }}
+            />
+
+            {/* Il dispositivo appena creato è del cliente scelto, ed è già selezionato. */}
+            <CreateCustomerDeviceDialog
+                open={isCreateDeviceDialogOpen}
+                onOpenChange={setIsCreateDeviceDialogOpen}
+                labelSize="sm"
+                customerName={formValues.customer}
+                onSubmit={async (values) => {
+                    if (selectedCustomerId == null) {
+                        return;
+                    }
+
+                    deviceChoice.addDevice(await createCustomerDevice({ ...values, customerId: selectedCustomerId }));
                 }}
             />
         </>

@@ -13,7 +13,7 @@ test("salvando un intervento in laboratorio vuoto mostra gli errori sotto i camp
     const api = await mockApi(page);
 
     await page.goto("/interventions?type=lab");
-    await page.getByRole("button", { name: "Crea nuovo intervento" }).click();
+    await page.getByRole("button", { name: "Crea intervento" }).click();
 
     const dialog = page.getByRole("dialog", { name: "Nuovo intervento" });
     await expect(dialog).toBeVisible();

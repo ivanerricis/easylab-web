@@ -98,8 +98,10 @@ const DatePickerField = ({
                     // `border-input`: il bordo dei campi, non quello (più chiaro) dei pulsanti
                     // outline; il fondo in scuro (`bg-input/30`) è già quello dei campi, che ora
                     // usano lo stesso. Senza data il testo è grigio come un segnaposto.
+                    // Al passaggio del mouse resta bianco come gli altri campi: il fondo grigio dei
+                    // pulsanti outline lo faceva sembrare un campo spento, accanto a uno spento davvero.
                     className={cn(
-                        "h-10 w-full justify-start gap-2 border-input text-lg font-normal",
+                        "h-10 w-full justify-start gap-2 border-input text-lg font-normal hover:bg-card dark:hover:bg-input/50",
                         !selectedDate && "text-muted-foreground",
                         className
                     )}

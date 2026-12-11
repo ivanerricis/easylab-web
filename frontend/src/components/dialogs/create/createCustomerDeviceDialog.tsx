@@ -15,7 +15,7 @@ import { toast } from "sonner";
 export type CustomerDeviceSubmitValues = {
     type: CustomerDeviceType;
     name: string;
-    serialNumber: string;
+    serialNumber: string | null;
     model: string | null;
     note: string | null;
 };
@@ -28,7 +28,7 @@ type FormState = {
     note: string;
 };
 
-type FieldErrors = Partial<Record<"type" | "name" | "serialNumber", string>>;
+type FieldErrors = Partial<Record<"type" | "name", string>>;
 
 const emptyForm: FormState = { type: "", name: "", serialNumber: "", model: "", note: "" };
 
@@ -37,7 +37,7 @@ const toFormState = (device: CustomerDeviceDto | null): FormState =>
         ? {
               type: device.type,
               name: device.name,
-              serialNumber: device.serialNumber,
+              serialNumber: device.serialNumber ?? "",
               model: device.model ?? "",
               note: device.note ?? "",
           }
@@ -52,6 +52,11 @@ type Props = {
     initialValues?: CustomerDeviceDto | null;
     /** Il nome del cliente a cui appartiene il dispositivo, mostrato in descrizione: non si sceglie qui. */
     customerName?: string;
+    /**
+     * Le etichette piccole del dialogo da cui si apre: dall'intervento (che le ha piccole per stare in
+     * una schermata) quelle grandi stonavano, con i due dialoghi uno sopra l'altro.
+     */
+    labelSize?: "lg" | "sm";
 };
 
 /**
@@ -65,11 +70,13 @@ const CreateCustomerDeviceDialog = ({
     mode = "create",
     initialValues = null,
     customerName,
+    labelSize = "lg",
 }: Props) => {
     const [form, setForm] = useState<FormState>(toFormState(initialValues));
     const [errors, setErrors] = useState<FieldErrors>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     const initialForm = toFormState(initialValues);
+    const fieldLayout = labelSize === "sm" ? { labelSize, className: "gap-1" } : {};
     const isDirty = (Object.keys(form) as (keyof FormState)[]).some((key) => form[key] !== initialForm[key]);
 
     useEffect(() => {
@@ -103,13 +110,9 @@ const CreateCustomerDeviceDialog = ({
             nextErrors.type = "Seleziona il tipo di dispositivo";
         }
 
-        if (form.serialNumber.trim() === "") {
-            nextErrors.serialNumber = "Il numero di serie è obbligatorio";
-        }
-
         setErrors(nextErrors);
 
-        const firstInvalid = (["name", "type", "serialNumber"] as const).find((key) => nextErrors[key]);
+        const firstInvalid = (["name", "type"] as const).find((key) => nextErrors[key]);
 
         if (firstInvalid || form.type === "") {
             if (firstInvalid) {
@@ -127,7 +130,7 @@ const CreateCustomerDeviceDialog = ({
             await onSubmit({
                 type: form.type,
                 name: form.name.trim(),
-                serialNumber: form.serialNumber.trim(),
+                serialNumber: form.serialNumber.trim() || null,
                 model: form.model.trim() || null,
                 note: form.note.trim() || null,
             });
@@ -156,8 +159,8 @@ const CreateCustomerDeviceDialog = ({
             cancelDisabled={isSubmitting}
             confirmDisabled={isSubmitting}
             content={
-                <div className="grid gap-4">
-                    <FormField id="device-name" label="Nome" required error={errors.name}>
+                <div className={labelSize === "sm" ? "grid gap-3" : "grid gap-4"}>
+                    <FormField id="device-name" label="Nome" required error={errors.name} {...fieldLayout}>
                         <Input
                             {...fieldProps("device-name", { error: errors.name, required: true })}
                             placeholder="Es. Server ufficio"
@@ -167,7 +170,7 @@ const CreateCustomerDeviceDialog = ({
                         />
                     </FormField>
 
-                    <FormField id="device-type" label="Tipo" required error={errors.type}>
+                    <FormField id="device-type" label="Tipo" required error={errors.type} {...fieldLayout}>
                         <Select
                             value={form.type}
                             onValueChange={(value) => update({ type: value as CustomerDeviceType })}
@@ -189,16 +192,16 @@ const CreateCustomerDeviceDialog = ({
                         </Select>
                     </FormField>
 
-                    <FormField id="device-serialNumber" label="Numero di serie" required error={errors.serialNumber}>
+                    <FormField id="device-serialNumber" label="Numero di serie" {...fieldLayout}>
                         <Input
-                            {...fieldProps("device-serialNumber", { error: errors.serialNumber, required: true })}
+                            {...fieldProps("device-serialNumber")}
                             maxLength={255}
                             value={form.serialNumber}
                             onChange={(event) => update({ serialNumber: event.target.value })}
                         />
                     </FormField>
 
-                    <FormField id="device-model" label="Marca e modello">
+                    <FormField id="device-model" label="Marca e modello" {...fieldLayout}>
                         <Input
                             {...fieldProps("device-model")}
                             maxLength={255}
@@ -207,7 +210,7 @@ const CreateCustomerDeviceDialog = ({
                         />
                     </FormField>
 
-                    <FormField id="device-note" label="Note">
+                    <FormField id="device-note" label="Note" {...fieldLayout}>
                         <Textarea
                             {...fieldProps("device-note")}
                             maxLength={4000}

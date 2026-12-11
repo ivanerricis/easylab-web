@@ -8,11 +8,13 @@ import {
     Database,
     FileDown,
     HardDrive,
+    Keyboard,
     Mail,
     Palette,
     RefreshCw,
     ScrollText,
     ShieldCheck,
+    Tags,
     Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -41,6 +43,8 @@ import SettingsSearchBox from "./settingsSearchBox";
 // il tema non deve scaricare backup, log, utenti e SMTP, e i non amministratori quelle
 // sezioni non le vedono nemmeno. Prima erano tutte nello stesso pacchetto della pagina.
 const ThemeSettingsSection = lazy(() => import("@/components/settings/themeSettingsSection"));
+const KeyboardSettingsSection = lazy(() => import("@/components/settings/keyboardSettingsSection"));
+const StatusSettingsSection = lazy(() => import("@/components/settings/statusSettingsSection"));
 const SecuritySettingsSection = lazy(() => import("@/components/settings/securitySettingsSection"));
 const UsersSettingsSection = lazy(() => import("@/components/settings/usersSettingsSection"));
 const CompanySettingsPanel = lazy(() => import("@/components/settings/companySettingsPanel"));
@@ -52,12 +56,25 @@ const UpdateSettingsPanel = lazy(() => import("@/components/settings/updateSetti
 const LogsSettingsPanel = lazy(() => import("@/components/settings/logsSettingsPanel"));
 
 type SettingsSectionKey =
-    "theme" | "security" | "users" | "company" | "email" | "export" | "backup" | "system" | "update" | "logs";
+    | "theme"
+    | "keyboard"
+    | "security"
+    | "users"
+    | "statuses"
+    | "company"
+    | "email"
+    | "export"
+    | "backup"
+    | "system"
+    | "update"
+    | "logs";
 
 const settingsSectionKeys: SettingsSectionKey[] = [
     "theme",
+    "keyboard",
     "security",
     "users",
+    "statuses",
     "company",
     "email",
     "export",
@@ -88,8 +105,15 @@ const settingsSections: Array<{
         key: "theme",
         group: "preferences",
         label: "Tema",
-        description: "Colori, modalità e tabelle",
+        description: "Modalità, colori e tabelle",
         icon: Palette,
+    },
+    {
+        key: "keyboard",
+        group: "preferences",
+        label: "Tastiera",
+        description: "Scorciatoie a un tasto",
+        icon: Keyboard,
     },
     {
         key: "security",
@@ -104,6 +128,13 @@ const settingsSections: Array<{
         label: "Utenti",
         description: "Account che possono accedere all'app",
         icon: Users,
+    },
+    {
+        key: "statuses",
+        group: "lab",
+        label: "Stati e colori",
+        description: "Colori di stato di interventi e contratti",
+        icon: Tags,
     },
     {
         key: "company",
@@ -258,6 +289,8 @@ const SettingsPage = () => {
 
     const sectionContent: Record<SettingsSectionKey, ReactNode> = {
         theme: <ThemeSettingsSection />,
+        keyboard: <KeyboardSettingsSection />,
+        statuses: <StatusSettingsSection />,
         security: <SecuritySettingsSection />,
         users: <UsersSettingsSection />,
         company: <CompanySettingsPanel onDirtyChange={setIsSectionDirty} />,
@@ -565,7 +598,12 @@ const SettingsPage = () => {
             <section
                 className={cn("@container min-w-0 flex-1 xl:overflow-y-auto", !hasSectionInUrl && "max-xl:hidden")}
             >
-                <Suspense fallback={<SettingsSectionSkeleton />}>{sectionContent[activeSection]}</Suspense>
+                {/* `key`: un confine nuovo per ogni sezione mostra subito lo scheletro. Con lo stesso
+                    confine il cambio d'indirizzo (una transizione) teneva a schermo la sezione di prima
+                    finché la nuova non era scaricata, con il menu che indicava già l'altra. */}
+                <Suspense key={activeSection} fallback={<SettingsSectionSkeleton />}>
+                    {sectionContent[activeSection]}
+                </Suspense>
             </section>
 
             {/* Stesse parole e stessa disposizione della domanda dei dialoghi (vedi

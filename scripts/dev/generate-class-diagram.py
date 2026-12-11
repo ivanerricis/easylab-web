@@ -171,7 +171,8 @@ cls("repmap", "ReportMigrationMap", C0, 40, [
     "+ was_open: boolean [1]",
     "{temporanea: si elimina in una versione successiva}",
 ], color=AUTH)
-cls("technician", "Technician", C3, 40, [
+# Accanto a Intervention, nel posto di InterventionType: in alto a destra non lo raggiungeva nessuna linea.
+cls("technician", "Technician", C3, 530, [
     "+ id: int PK",
     "+ first_name: text [1]",
     "+ last_name: text",
@@ -234,9 +235,9 @@ cls("intervention", "Intervention", C2, 490, [
     "+ issue_id: int FK  {solo lab, con device_id}",
     "+ technician_id: int FK  {solo lab; → Technician}",
 ], new_rows=(6, 7, 8, 9, 14, 15, 16, 17, 18, 19, 23, 24, 25, 26, 27, 28))
-enum("inttype", "InterventionType", C3, 530, ["material_delivery", "customer_site", "remote", "lab"])
-enum("intstatus", "InterventionStatus", C3, 700, ["scheduled", "completed"])
-enum("intsettle", "InterventionSettlement", C3, 820, ["{NULL = aperto, sse status = scheduled}", "paid  {payment_method <> non_paid}", "to_invoice", "invoiced  {sse invoice_number e invoice_date}", "not_due  {payment_method = non_paid}", "contract  {sse contract_id; non_paid}"])
+enum("inttype", "InterventionType", C3, 740, ["material_delivery", "customer_site", "remote", "lab"])
+enum("intstatus", "InterventionStatus", C4, 900, ["scheduled", "completed"])
+enum("intsettle", "InterventionSettlement", C3, 900, ["{NULL = aperto, sse status = scheduled}", "paid  {payment_method <> non_paid}", "to_invoice", "invoiced  {sse invoice_number e invoice_date}", "not_due  {payment_method = non_paid}", "contract  {sse contract_id; non_paid}"])
 
 # --- Contratti (nuovo) ---
 cls("provider", "Provider", C0, 800, [
@@ -278,7 +279,7 @@ cls("custdev", "CustomerDevice", CL, 490, [
     "+ id: int PK",
     "+ type: CustomerDeviceType [1]",
     "+ name: text [1]",
-    "+ serial_number: text [1]  {UQ per cliente}",
+    "+ serial_number: text [0..1]  {UQ per cliente}",
     "+ model: text  {marca e modello}",
     "+ note: text",
     "+ created_at: datetime [1]",
@@ -384,8 +385,8 @@ note = (
     "/end_date = start_date + term_months&lt;br&gt;"
     "{expired derivato: active e oggi ≥ end_date, non salvato}&lt;br&gt;"
     "{intervention.customer_id = contract.customer_id}&lt;br&gt;"
-    "{intervention.customer_device_id: solo se c'è il contratto,&lt;br&gt;"
-    " e uno dei suoi dispositivi (contract_device)}&lt;br&gt;"
+    "{intervention.customer_device_id: un dispositivo del cliente&lt;br&gt;"
+    " dell'intervento, con o senza contratto; non nel laboratorio}&lt;br&gt;"
     "{intervention.type compatibile con package}&lt;br&gt;"
     "{contratto active e start_date ≤ intervention_date &lt; end_date}&lt;br&gt;"
     "{package di listino: term_months = 12}"
@@ -503,6 +504,12 @@ edge("user", "bottom", "recovery", "top", mid("user"), "1", "0..*", style=COMPOS
 edge("collaborator", "right", "user", "left", 260, "0..1", "0..*")
 # Dal lato destro di Intervention al lato sinistro di CashMovement, con un piccolo scarto nel corridoio.
 edge("intervention", "right", "cash", "left", 520, "0..1", "0..1", tgt_at=440)
+# Il tecnico esterno del laboratorio: dritto da Technician, che sta accanto a Intervention.
+edge("technician", "left", "intervention", "right", 600, "0..1", "0..*")
+# Il dispositivo del cliente dell'intervento (0067): sotto Customer, nel corridoio fra Customer e
+# Contract. Incrocia soltanto la linea Customer-Contract, con un ponticello.
+edge("custdev", "right", "intervention", "left", 690, "0..1", "0..*", tgt_at=774,
+     style="jumpStyle=arc;jumpSize=10;", pts=[(395, 690), (395, 774)])
 
 # ================= Legenda =================
 legend = [("Tabella esistente", EXISTING), ("Nuovo (contratti)", NEW), ("Enumerazione", ENUM), ("Autenticazione / sistema", AUTH)]

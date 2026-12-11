@@ -106,7 +106,7 @@ const ContractsPage = () => {
                 title="Contratti"
                 action={
                     <CreateEntityButton
-                        label="Crea nuovo contratto"
+                        label="Crea contratto"
                         shortcut="n"
                         onClick={() => setIsCreateDialogOpen(true)}
                     />

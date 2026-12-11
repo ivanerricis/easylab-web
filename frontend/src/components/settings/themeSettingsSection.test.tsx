@@ -139,24 +139,13 @@ describe("ThemeSettingsSection", () => {
         expect(localStorage.getItem("easylab-web-corner-radius")).toBeNull();
     });
 
-    it("l'intensità delle righe marca la radice e l'anteprima mostra i sei colori", async () => {
+    it("l'intensità delle righe marca la radice", async () => {
         renderSection();
 
         await userEvent.click(option("Colore delle righe", "Intensa"));
 
         expect(root.getAttribute("data-table-row-intensity")).toBe("strong");
         expect(localStorage.getItem("easylab-web-table-row-intensity")).toBe("strong");
-        const previewRows = within(screen.getByRole("table", { name: "Anteprima delle righe" })).getAllByRole("row");
-        expect(previewRows.map((row) => row.getAttribute("data-status-color"))).toEqual([
-            "red",
-            "blue",
-            "yellow",
-            "green",
-            "grey",
-            "violet",
-        ]);
-        // La prima cella porta `data-status-cell`: con "Celle ID" (di serie) è lei a colorarsi.
-        expect(previewRows.every((row) => row.firstElementChild?.hasAttribute("data-status-cell"))).toBe(true);
     });
 
     it("densità e dimensione del testo passano da attributi sulla radice", async () => {
@@ -203,27 +192,6 @@ describe("ThemeSettingsSection", () => {
         // La modalità è una scelta a sé: il reset dell'aspetto non la tocca.
         expect(isHighlighted(option("Modalità", "Scuro"))).toBe(true);
         expect(localStorage.getItem("vite-ui-theme")).toBe("dark");
-    });
-
-    it("le scorciatoie da tastiera si spengono e si riaccendono dalla casella", async () => {
-        renderSection();
-        const checkbox = screen.getByRole("checkbox", { name: "Attiva le scorciatoie a un tasto" });
-        expect(checkbox).toBeChecked();
-
-        await userEvent.click(checkbox);
-        expect(checkbox).not.toBeChecked();
-        expect(localStorage.getItem("easylab-web-keyboard-shortcuts")).toBe("off");
-
-        await userEvent.click(checkbox);
-        expect(checkbox).toBeChecked();
-        expect(localStorage.getItem("easylab-web-keyboard-shortcuts")).toBeNull();
-    });
-
-    it("riapre con le scorciatoie spente se erano state spente", () => {
-        localStorage.setItem("easylab-web-keyboard-shortcuts", "off");
-        renderSection();
-
-        expect(screen.getByRole("checkbox", { name: "Attiva le scorciatoie a un tasto" })).not.toBeChecked();
     });
 });
 

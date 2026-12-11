@@ -50,7 +50,7 @@ const SwatchPicker = ({
                 disabled={disabled}
                 onClick={() => onChange(color)}
                 className={cn(
-                    "flex size-7 items-center justify-center rounded-full ring-offset-2 ring-offset-card transition-shadow outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
+                    "flex size-7 cursor-pointer items-center justify-center rounded-full ring-offset-2 ring-offset-card transition-shadow outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
                     statusStyles[color].dot,
                     value === color ? "ring-2 ring-foreground" : !disabled && "hover:ring-2 hover:ring-foreground/40"
                 )}

@@ -446,7 +446,7 @@ describe("DashboardPage", () => {
         });
         await userEvent.keyboard("{Escape}");
 
-        await userEvent.click(screen.getByRole("button", { name: "Nuovo intervento in laboratorio" }));
+        await userEvent.click(screen.getByRole("button", { name: "Laboratorio" }));
         await userEvent.click(await screen.findByRole("button", { name: "Invia intervento" }));
 
         await waitFor(() => {

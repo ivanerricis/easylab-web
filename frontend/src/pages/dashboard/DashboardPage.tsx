@@ -176,7 +176,7 @@ const DashboardPage = () => {
                         />
                         <div className="flex flex-wrap items-center gap-2">
                             <CreateEntityButton
-                                label="Nuovo intervento in laboratorio"
+                                label="Laboratorio"
                                 mobileLabel="Laboratorio"
                                 shortcut="r"
                                 onClick={() => setDialogCreateLabOpen(true)}
@@ -184,7 +184,7 @@ const DashboardPage = () => {
                                 onFocus={prefetchCreateInterventionDialog}
                             />
                             <CreateEntityButton
-                                label="Nuovo intervento"
+                                label="Intervento"
                                 mobileLabel="Intervento"
                                 shortcut="i"
                                 onClick={() => setDialogCreateInterventionOpen(true)}

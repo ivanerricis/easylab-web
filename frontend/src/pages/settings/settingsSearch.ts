@@ -47,12 +47,12 @@ export const settingsSearchEntries = [
         keywords: "righe compatta comoda spazio",
     },
     {
-        section: "theme",
+        section: "statuses",
         label: "Colori di stato",
         anchor: "search-status-colors",
         keywords: "interventi laboratorio contratti legenda",
     },
-    { section: "theme", label: "Scorciatoie da tastiera", anchor: "search-shortcuts", keywords: "tasti shortcut" },
+    { section: "keyboard", label: "Scorciatoie da tastiera", anchor: "search-shortcuts", keywords: "tasti shortcut" },
     {
         section: "security",
         label: "Verifica in due passaggi",
@@ -112,9 +112,9 @@ export const settingsSearchEntries = [
     { section: "system", label: "Spazio su disco", anchor: "search-disk", keywords: "database dimensione" },
     {
         section: "system",
-        label: "Storico «Da acquistare»",
-        anchor: "search-purchase-history",
-        keywords: "acquisti conservazione giorni",
+        label: "Conservazione dati",
+        anchor: "search-data-retention",
+        keywords: "storico da acquistare acquisti log registro giorni cancellazione",
     },
     { section: "update", label: "Aggiornamenti", anchor: "search-updates", keywords: "versione aggiorna release" },
     { section: "logs", label: "Log delle azioni", anchor: "search-logs", keywords: "registro audit" },

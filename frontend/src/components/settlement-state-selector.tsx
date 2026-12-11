@@ -14,6 +14,11 @@ type Props = {
     className?: string;
     /** L'`id` del gruppo, a cui si lega l'etichetta del campo. */
     id?: string;
+    /**
+     * Pillole affiancate che vanno a capo, invece della colonna di righe alte: per il dialogo del
+     * laboratorio, dove la colonna dello stato è stretta e la lista intera lo faceva scorrere.
+     */
+    compact?: boolean;
 };
 
 /**
@@ -23,11 +28,16 @@ type Props = {
  * «Chiusura» e «Fattura emessa», che dicevano a pezzi quello che qui si sceglie in un colpo. Gli
  * interventi e i report hanno gli stessi colori, quindi lo stesso selettore.
  */
-const SettlementStateSelector = ({ value, onValueChange, states, className, id }: Props) => {
+const SettlementStateSelector = ({ value, onValueChange, states, className, id, compact = false }: Props) => {
     const { colors } = useStatusColors();
 
     return (
-        <div id={id} role="radiogroup" aria-label="Stato" className={cn("grid gap-2", className)}>
+        <div
+            id={id}
+            role="radiogroup"
+            aria-label="Stato"
+            className={cn(compact ? "flex flex-wrap gap-1.5" : "grid gap-2", className)}
+        >
             {states.map((state) => {
                 const isSelected = value === state;
                 const color = resolveStatusColor(colors, interventionStateColorKeys[state]) ?? "grey";
@@ -41,7 +51,8 @@ const SettlementStateSelector = ({ value, onValueChange, states, className, id }
                         data-state={isSelected ? "checked" : "unchecked"}
                         onClick={() => onValueChange(state)}
                         className={cn(
-                            "flex cursor-pointer items-center gap-2.5 rounded-xl border-2 px-3 py-2 text-left focus-outline transition outline-none",
+                            "flex cursor-pointer items-center text-left focus-outline transition outline-none",
+                            compact ? "gap-2 rounded-lg border-2 px-2.5 py-1" : "gap-2.5 rounded-xl border-2 px-3 py-2",
                             isSelected
                                 ? "border-primary bg-primary/10 shadow-sm"
                                 : "border-border bg-card hover:border-primary/40 hover:bg-muted/60"
@@ -49,9 +60,19 @@ const SettlementStateSelector = ({ value, onValueChange, states, className, id }
                     >
                         <span
                             aria-hidden="true"
-                            className={cn("size-3 shrink-0 rounded-full", statusStyles[color].dot)}
+                            className={cn(
+                                "shrink-0 rounded-full",
+                                compact ? "size-2.5" : "size-3",
+                                statusStyles[color].dot
+                            )}
                         />
-                        <span className={cn("text-base font-medium text-foreground", isSelected && "font-semibold")}>
+                        <span
+                            className={cn(
+                                "font-medium text-foreground",
+                                compact ? "text-sm" : "text-base",
+                                isSelected && "font-semibold"
+                            )}
+                        >
                             {interventionStateLabels[state]}
                         </span>
                     </button>

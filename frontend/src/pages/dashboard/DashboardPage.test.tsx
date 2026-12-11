@@ -191,6 +191,15 @@ describe("DashboardPage", () => {
         }
     });
 
+    it("le etichette corte del telefono sono tutte diverse", async () => {
+        await renderPage();
+
+        // Sotto `sm` la card mostra solo `mobileText`: due «Aperti» non si distinguerebbero.
+        const mobileLabels = Array.from(document.querySelectorAll('span[class~="sm:hidden"]'), (el) => el.textContent);
+        expect(mobileLabels).toEqual(["Lab aperti", "Lab chiusi", "Da fatturare", "Interventi aperti", "Completati"]);
+        expect(new Set(mobileLabels).size).toBe(mobileLabels.length);
+    });
+
     it("carica gli interventi del periodo mostrato dal calendario", async () => {
         await renderPage();
 

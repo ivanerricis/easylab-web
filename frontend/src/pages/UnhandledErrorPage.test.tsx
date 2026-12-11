@@ -10,6 +10,13 @@ describe("UnhandledErrorPage: struttura", () => {
         expect(screen.getByRole("heading", { level: 1, name: "Pagina rotta" })).toBeInTheDocument();
     });
 
+    it("il testo del pulsante principale si può cambiare", () => {
+        render(<UnhandledErrorPage retryLabel="Ricarica la pagina" />);
+
+        expect(screen.getByRole("button", { name: "Ricarica la pagina" })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Riprova" })).not.toBeInTheDocument();
+    });
+
     /** Fuori dal layout (crash del layout stesso) la pagina è tutto quello che c'è. */
     it("da sola è il contenuto principale", () => {
         render(<UnhandledErrorPage />);

@@ -63,7 +63,21 @@ class AppErrorBoundary extends React.Component<AppErrorBoundaryProps, AppErrorBo
             // stesso errore anche quando il file era tornato raggiungibile. Lì "Riprova" ricarica
             // davvero la pagina (il default di `UnhandledErrorPage`); per gli altri errori resta il
             // reset, che non fa perdere lo stato del resto dell'app.
-            return <UnhandledErrorPage onRetry={this.state.isChunkLoadError ? undefined : this.resetError} />;
+            //
+            // Il file mancante quasi sempre vuol dire che l'app è stata aggiornata a scheda aperta:
+            // il testo generico ("problema non gestito") faceva pensare a un guasto, mentre basta
+            // ricaricare. Il pulsante principale, che ricarica, lo dice a chiare lettere.
+            if (this.state.isChunkLoadError) {
+                return (
+                    <UnhandledErrorPage
+                        title="È uscita una nuova versione"
+                        message="L'app è stata aggiornata mentre la pagina era aperta: ricaricala per continuare."
+                        retryLabel="Ricarica la pagina"
+                    />
+                );
+            }
+
+            return <UnhandledErrorPage onRetry={this.resetError} />;
         }
 
         return this.props.children;

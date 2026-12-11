@@ -1,5 +1,6 @@
 import { PhoneLink } from "@/components/table-cells";
 import type { EntityColumn } from "@/components/entity-table";
+import EmailLink from "./email-link";
 import { formatProviderContact } from "@/lib/providers";
 import { formatDate } from "@/lib/utils";
 import type { ProviderDto } from "@/types/dtos";
@@ -25,7 +26,7 @@ export const providerColumns: EntityColumn<ProviderDto>[] = [
     {
         key: "email",
         header: "Email",
-        render: (row) => row.email,
+        render: (row) => <EmailLink value={row.email} />,
     },
     {
         key: "phoneNumber",

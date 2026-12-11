@@ -101,6 +101,30 @@ describe("useSettingsForm", () => {
         expect(result.current.formValues).toEqual(defaultValues);
     });
 
+    it("dopo un caricamento fallito segnala `loadFailed` e non salva i valori di partenza", async () => {
+        const save = vi.fn();
+        const { result } = renderSettingsForm({ load: () => Promise.reject(serverError()), save });
+
+        await waitFor(() => expect(result.current.loadFailed).toBe(true));
+
+        await act(() => result.current.handleSave());
+
+        expect(save).not.toHaveBeenCalled();
+    });
+
+    it("`reload` riprova il caricamento e, se riesce, toglie `loadFailed`", async () => {
+        const load = vi.fn().mockRejectedValueOnce(serverError()).mockResolvedValue(serverDto);
+        const { result } = renderSettingsForm({ load });
+        await waitFor(() => expect(result.current.loadFailed).toBe(true));
+
+        await act(() => result.current.reload());
+
+        expect(load).toHaveBeenCalledTimes(2);
+        expect(result.current.loadFailed).toBe(false);
+        expect(result.current.data).toEqual(serverDto);
+        expect(result.current.formValues).toEqual(toForm(serverDto));
+    });
+
     it("carica una volta sola anche se `load` cambia a ogni render", async () => {
         const load = vi.fn(() => Promise.resolve(serverDto));
         const { rerender } = await renderLoaded({ load });

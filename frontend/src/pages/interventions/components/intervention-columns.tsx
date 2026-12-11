@@ -35,6 +35,8 @@ export const interventionColumns: InterventionColumn[] = [
     {
         key: "collaborator",
         header: "Collaboratore",
+        // Nascosta di serie: si guarda di rado e ruba larghezza a Cliente e Tipo; si riaccende da "Colonne".
+        hiddenByDefault: true,
         // Nullo solo su un intervento in laboratorio ancora aperto.
         render: (row) => row.collaborator ?? "-",
     },

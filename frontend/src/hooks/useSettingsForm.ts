@@ -69,6 +69,7 @@ export const useSettingsForm = <TDto, TForm extends object, TField extends strin
 }: Options<TDto, TForm, TField>) => {
     const [isLoading, setIsLoading] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
+    const [loadFailed, setLoadFailed] = useState(false);
     const [data, setData] = useState<TDto | null>(null);
     const [formValues, setFormValues] = useState<TForm>(defaultValues);
     const [errors, setErrors] = useState<FieldErrors<TField>>({});
@@ -85,21 +86,27 @@ export const useSettingsForm = <TDto, TForm extends object, TField extends strin
 
     useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
-    // Un evento e non una dipendenza dell'effetto: `load` è una funzione nuova a ogni render,
-    // e il caricamento deve partire una volta sola al montaggio.
-    const loadSettings = useEffectEvent(async () => {
+    const reload = async () => {
         setIsLoading(true);
+        setLoadFailed(false);
 
         try {
             const result = await load();
             setData(result);
             setFormValues(toForm(result));
         } catch (error) {
+            // Il modulo ha solo i valori di partenza: senza questo segnale restava modificabile e
+            // "Salva" ci scriveva sopra i dati veri del server.
+            setLoadFailed(true);
             toast.error(getApiErrorMessage(error, messages.loadError));
         } finally {
             setIsLoading(false);
         }
-    });
+    };
+
+    // Un evento e non una dipendenza dell'effetto: `load` è una funzione nuova a ogni render,
+    // e il primo caricamento deve partire una volta sola al montaggio. "Riprova" chiama `reload`.
+    const loadSettings = useEffectEvent(reload);
 
     useEffect(() => {
         startTransition(() => {
@@ -111,7 +118,9 @@ export const useSettingsForm = <TDto, TForm extends object, TField extends strin
     const reportErrors = (nextErrors: FieldErrors<TField>) => reportFieldErrors(nextErrors, fieldOrder, setErrors);
 
     const handleSave = async () => {
-        if (isSaving || isLoading) {
+        // Dopo un caricamento fallito il modulo ha solo i valori di partenza: salvarli
+        // sovrascriverebbe i dati veri.
+        if (isSaving || isLoading || loadFailed) {
             return;
         }
 
@@ -151,6 +160,10 @@ export const useSettingsForm = <TDto, TForm extends object, TField extends strin
         isDirty,
         discardChanges,
         isLoading,
+        /** Vero se l'ultimo caricamento è fallito: il pannello mostra "Riprova" al posto del modulo. */
+        loadFailed,
+        /** Rilegge le impostazioni dal server: il pulsante "Riprova". */
+        reload,
         isSaving,
         errors,
         setErrors,

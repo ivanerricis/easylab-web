@@ -127,6 +127,23 @@ describe("BackupSettingsPanel", () => {
         expect(onDirtyChange).toHaveBeenLastCalledWith(true);
     });
 
+    it("se il caricamento fallisce la configurazione mostra «Riprova» al posto dei campi", async () => {
+        api.getBackupSettings.mockRejectedValueOnce(new Error("Server irraggiungibile"));
+        renderWithProviders(
+            <AuthProviderContext.Provider value={{ ...initialAuthProviderState, isLoading: false, logout }}>
+                <BackupSettingsPanel />
+            </AuthProviderContext.Provider>
+        );
+
+        expect(await screen.findByText(/Impossibile caricare le impostazioni backup/)).toBeInTheDocument();
+        expect(screen.queryByLabelText("Backup automatico")).not.toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole("button", { name: "Riprova" }));
+
+        expect(await screen.findByLabelText("Backup automatico")).toBeInTheDocument();
+        expect(api.updateBackupSettings).not.toHaveBeenCalled();
+    });
+
     it("tiene chiuso il Ripristino finché non lo si apre", async () => {
         renderWithProviders(
             <AuthProviderContext.Provider value={{ ...initialAuthProviderState, isLoading: false, logout }}>

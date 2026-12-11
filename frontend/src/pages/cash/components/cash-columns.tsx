@@ -77,7 +77,14 @@ export const getCashColumns = (): EntityColumn<CashMovementDto>[] => [
     {
         key: "createdBy",
         header: "Registrato da",
-        render: (row) => row.createdBy ?? empty,
+        // L'incasso di un intervento nasce da solo quando lo si salva come pagato: "Automatico" dice che
+        // non è una voce a mano, tra parentesi chi ha fatto quel salvataggio (cioè chi ha preso i soldi).
+        render: (row) =>
+            row.kind === "intervention"
+                ? row.createdBy
+                    ? `Automatico (${row.createdBy})`
+                    : "Automatico"
+                : (row.createdBy ?? empty),
     },
     {
         key: "income",

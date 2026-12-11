@@ -167,7 +167,9 @@ const CreateCustomerDialog = ({ open, onOpenChange, onSubmit, mode = "create", i
                             options={kindOptions}
                             onChange={(kind) => {
                                 setFormValues((prev) => ({ ...prev, kind }));
-                                setErrors((prev) => ({ ...prev, companyName: undefined }));
+                                // Gli errori dei campi che col nuovo tipo non valgono più: il nome è facoltativo
+                                // per il referente di un'azienda, il nome azienda non esiste per il privato.
+                                setErrors((prev) => ({ ...prev, companyName: undefined, firstName: undefined }));
                             }}
                             className="w-full"
                         />

@@ -4,8 +4,43 @@ import { Select as SelectPrimitive } from "radix-ui";
 import { cn } from "@/lib/utils";
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react";
 
-function Select({ ...props }: React.ComponentProps<typeof SelectPrimitive.Root>) {
-    return <SelectPrimitive.Root data-slot="select" {...props} />;
+/**
+ * Le Select aperte in questo momento, ciascuna con la sua funzione di chiusura. Da quando #root tiene
+ * `pointer-events: auto` (vedi index.css) un clic sul trigger di un'altra Select la apre, ma Radix non
+ * chiude la prima: la nuova sta "sopra" e la vecchia non riceve più il clic fuori. Restavano aperti
+ * tre menu uno accanto all'altro; così aprirne uno chiude gli altri.
+ */
+const openSelects = new Set<() => void>();
+
+function Select({ open, defaultOpen, onOpenChange, ...props }: React.ComponentProps<typeof SelectPrimitive.Root>) {
+    const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen ?? false);
+    const isOpen = open ?? uncontrolledOpen;
+
+    const handleOpenChange = React.useCallback(
+        (next: boolean) => {
+            if (open === undefined) {
+                setUncontrolledOpen(next);
+            }
+            onOpenChange?.(next);
+        },
+        [open, onOpenChange]
+    );
+
+    React.useEffect(() => {
+        if (!isOpen) {
+            return;
+        }
+
+        const close = () => handleOpenChange(false);
+        openSelects.forEach((closeOther) => closeOther());
+        openSelects.add(close);
+
+        return () => {
+            openSelects.delete(close);
+        };
+    }, [isOpen, handleOpenChange]);
+
+    return <SelectPrimitive.Root data-slot="select" open={isOpen} onOpenChange={handleOpenChange} {...props} />;
 }
 
 function SelectGroup({ className, ...props }: React.ComponentProps<typeof SelectPrimitive.Group>) {

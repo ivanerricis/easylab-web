@@ -31,7 +31,8 @@ import {
 import TimeZoneField from "@/components/settings/timeZoneField";
 import SettingsFileInput from "@/components/settings/settingsFileInput";
 import { useSettingsForm } from "@/hooks/useSettingsForm";
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime, isValidEmail } from "@/lib/utils";
+import { LoadErrorState } from "@/components/entity-card-list";
 import { brandLogoUrl } from "@/lib/brand";
 import BrandLogo from "@/components/brand-logo";
 
@@ -41,8 +42,8 @@ const maxLogoSizeBytes = 5 * 1024 * 1024;
  * I campi validati al salvataggio, per id del controllo e nell'ordine della pagina: l'errore va
  * sotto il proprio campo (vedi `FormField`) e il primo sbagliato riceve il focus.
  */
-type CompanyField = "companyName" | "companyPhone" | "companyTimeZone";
-const companyFieldOrder: CompanyField[] = ["companyName", "companyPhone", "companyTimeZone"];
+type CompanyField = "companyName" | "companyEmail" | "companyPhone" | "companyTimeZone";
+const companyFieldOrder: CompanyField[] = ["companyName", "companyEmail", "companyPhone", "companyTimeZone"];
 
 const defaultForm: CompanySettingsInput = {
     name: "",
@@ -72,6 +73,14 @@ const validateCompanyForm = (values: CompanySettingsInput): Partial<Record<Compa
         nextErrors.companyName = "Il nome dell'azienda è obbligatorio";
     }
 
+    // Facoltativa, ma finisce nell'intestazione dei PDF e tra i destinatari degli avvisi: se è
+    // compilata deve essere un indirizzo valido.
+    const email = values.email.trim();
+
+    if (email && !isValidEmail(email)) {
+        nextErrors.companyEmail = "L'email dell'azienda non è valida";
+    }
+
     // Facoltativo: vuoto va bene, ma se è compilato deve essere un numero valido.
     const phoneError = phoneNumberError(values.phone);
 
@@ -97,29 +106,40 @@ type Props = {
 
 const CompanySettingsPanel = ({ onDirtyChange }: Props) => {
     // Il DTO dell'azienda ha gli stessi campi del modulo: nessuna conversione.
-    const { formValues, setFormValues, isDirty, discardChanges, isLoading, isSaving, errors, setErrors, handleSave } =
-        useSettingsForm({
-            load: getCompanySettings,
-            save: (values) =>
-                updateCompanySettings({
-                    name: values.name.trim(),
-                    email: values.email.trim(),
-                    address: values.address.trim(),
-                    phone: values.phone.trim(),
-                    // Mai null qui: la validazione ha già respinto un fuso vuoto o sconosciuto.
-                    timeZone: selectedTimeZoneOf(values) ?? values.timeZone,
-                }),
-            toForm: (settings) => settings,
-            defaultValues: defaultForm,
-            validate: validateCompanyForm,
-            fieldOrder: companyFieldOrder,
-            onDirtyChange,
-            messages: {
-                loadError: "Impossibile caricare i dati dell'azienda",
-                saveError: "Impossibile salvare i dati dell'azienda",
-                saved: "Dati azienda salvati",
-            },
-        });
+    const {
+        formValues,
+        setFormValues,
+        isDirty,
+        discardChanges,
+        isLoading,
+        loadFailed,
+        reload,
+        isSaving,
+        errors,
+        setErrors,
+        handleSave,
+    } = useSettingsForm({
+        load: getCompanySettings,
+        save: (values) =>
+            updateCompanySettings({
+                name: values.name.trim(),
+                email: values.email.trim(),
+                address: values.address.trim(),
+                phone: values.phone.trim(),
+                // Mai null qui: la validazione ha già respinto un fuso vuoto o sconosciuto.
+                timeZone: selectedTimeZoneOf(values) ?? values.timeZone,
+            }),
+        toForm: (settings) => settings,
+        defaultValues: defaultForm,
+        validate: validateCompanyForm,
+        fieldOrder: companyFieldOrder,
+        onDirtyChange,
+        messages: {
+            loadError: "Impossibile caricare i dati dell'azienda",
+            saveError: "Impossibile salvare i dati dell'azienda",
+            saved: "Dati azienda salvati",
+        },
+    });
     // L'errore del logo sta a parte: non c'entra con "Salva", che non deve cancellarlo.
     const [logoError, setLogoError] = useState<string>();
 
@@ -210,6 +230,8 @@ const CompanySettingsPanel = ({ onDirtyChange }: Props) => {
             >
                 {isLoading ? (
                     <SettingsLoadingBox />
+                ) : loadFailed ? (
+                    <LoadErrorState message="Impossibile caricare i dati dell'azienda" onRetry={() => void reload()} />
                 ) : (
                     <>
                         <SettingsGroup>
@@ -241,15 +263,19 @@ const CompanySettingsPanel = ({ onDirtyChange }: Props) => {
 
                                 <SettingsField>
                                     <Label htmlFor="companyEmail">Email</Label>
-                                    <Input
-                                        id="companyEmail"
-                                        type="email"
-                                        placeholder="es: info@easylab.local"
-                                        value={formValues.email}
-                                        onChange={(event) =>
-                                            setFormValues((prev) => ({ ...prev, email: event.target.value }))
-                                        }
-                                    />
+                                    <div className="relative">
+                                        <Input
+                                            {...fieldProps("companyEmail", { error: errors.companyEmail })}
+                                            type="email"
+                                            placeholder="es: info@easylab.local"
+                                            value={formValues.email}
+                                            onChange={(event) => {
+                                                setFormValues((prev) => ({ ...prev, email: event.target.value }));
+                                                setErrors((prev) => ({ ...prev, companyEmail: undefined }));
+                                            }}
+                                        />
+                                        <FieldError id="companyEmail" error={errors.companyEmail} />
+                                    </div>
                                 </SettingsField>
                             </SettingsFieldRow>
 

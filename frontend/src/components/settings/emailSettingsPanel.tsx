@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LoadErrorState } from "@/components/entity-card-list";
 import { FieldError, RequiredMark } from "@/components/form-field";
 import {
     SettingsActions,
@@ -128,6 +129,8 @@ const EmailSettingsPanel = ({ onDirtyChange }: Props) => {
         isDirty,
         discardChanges,
         isLoading,
+        loadFailed,
+        reload,
         isSaving,
         errors,
         setErrors,
@@ -160,6 +163,11 @@ const EmailSettingsPanel = ({ onDirtyChange }: Props) => {
     const [isTesting, setIsTesting] = useState(false);
     const [isPasswordVisible, setIsPasswordVisible] = useState(false);
     const passwordSet = settings?.passwordSet ?? false;
+    // Quello che si è scritto nel campo Porta: con `Number(...)` svuotarlo mostrava "0" e non si
+    // poteva riscrivere da zero. Vale solo finché corrisponde al numero del modulo; se questo
+    // cambia da fuori (Annulla, salvataggio, ricaricamento) il campo torna a mostrare il modulo.
+    const [portDraft, setPortDraft] = useState<string | null>(null);
+    const portText = portDraft !== null && Number(portDraft) === formValues.port ? portDraft : String(formValues.port);
 
     /** Aggiorna un campo e ne toglie l'errore: chi lo sta correggendo non deve rivederlo. */
     const changeField = (field: EmailField, values: Partial<EmailSettingsInput>) => {
@@ -226,6 +234,11 @@ const EmailSettingsPanel = ({ onDirtyChange }: Props) => {
             <SettingsCard title="Email" contentClassName="@container">
                 {isLoading ? (
                     <SettingsLoadingBox />
+                ) : loadFailed ? (
+                    <LoadErrorState
+                        message="Impossibile caricare le impostazioni email"
+                        onRetry={() => void reload()}
+                    />
                 ) : (
                     <>
                         <SettingsGroup>
@@ -290,10 +303,13 @@ const EmailSettingsPanel = ({ onDirtyChange }: Props) => {
                                                 min={1}
                                                 max={65535}
                                                 disabled={!formValues.enabled}
-                                                value={formValues.port}
-                                                onChange={(event) =>
-                                                    changeField("emailPort", { port: Number(event.target.value) })
-                                                }
+                                                value={portText}
+                                                onChange={(event) => {
+                                                    setPortDraft(event.target.value);
+                                                    // Vuoto vale 0, che la validazione respinge: il modulo
+                                                    // tiene un numero, il campo la stringa scritta.
+                                                    changeField("emailPort", { port: Number(event.target.value) });
+                                                }}
                                             />
                                             <FieldError id="emailPort" error={errors.emailPort} />
                                         </div>

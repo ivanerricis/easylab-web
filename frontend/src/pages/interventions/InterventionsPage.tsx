@@ -168,6 +168,20 @@ const InterventionsPage = () => {
         navigate(entityPaths.intervention(id));
     };
 
+    // Torna alla lista com'è all'apertura: via ricerca, stato, tipo, date e «I miei»; l'ordinamento resta
+    // (è una scelta di lettura, non un filtro) e la pagina riparte dalla prima. Tutto in una sola chiamata:
+    // più `updateParams` di fila nello stesso gestore si sovrascrivono (vedi `DateRangeFilter`).
+    const handleResetFilters = () =>
+        updateParams({
+            [listUrlParams.search]: null,
+            status: null,
+            billing: null,
+            type: null,
+            collaborator: null,
+            [listUrlParams.dateFrom]: null,
+            [listUrlParams.dateTo]: null,
+        });
+
     const handleStatusFilterChange = (value: InterventionStatusFilter) => {
         // Il vecchio `billing` va tolto insieme: altrimenti "Tutti gli stati" lo rileggerebbe come da fatturare.
         updateParams({ status: value === defaultStatusFilter ? null : value, billing: null });
@@ -263,6 +277,7 @@ const InterventionsPage = () => {
                                 dateTo != null ||
                                 collaboratorId !== undefined
                             }
+                            onResetFilters={handleResetFilters}
                             onOpenIntervention={handleOpenIntervention}
                             getRowActions={getRowActions}
                         />

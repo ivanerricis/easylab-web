@@ -26,6 +26,7 @@ import { Pencil, Printer } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { contractColumnsWithout } from "../contracts/components/contract-columns";
+import EmailLink from "./components/email-link";
 
 /**
  * La scheda del fornitore: i suoi dati e i contratti stipulati con lui.
@@ -178,7 +179,7 @@ const ProviderPage = () => {
                     items={[
                         { label: "Referente", value: formatProviderContact(provider) },
                         // `break-all`: un indirizzo lungo non ha punti dove andare a capo e usciva dalla card.
-                        { label: "Email", value: <span className="break-all">{provider.email}</span> },
+                        { label: "Email", value: <EmailLink value={provider.email} /> },
                         { label: "Telefono", value: provider.phoneNumber },
                         // Il logo che va in testa ai PDF dei suoi contratti: qui si vede quale, senza
                         // stampare. I fornitori nati prima che fosse obbligatorio possono non averlo.

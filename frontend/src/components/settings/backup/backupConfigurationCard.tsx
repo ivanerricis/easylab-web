@@ -1,3 +1,4 @@
+import { LoadErrorState } from "@/components/entity-card-list";
 import { SettingsCard, SettingsLoadingBox } from "@/components/settings/settingsUi";
 import BackupKeyRow from "./backupKeyRow";
 import BackupScheduleFields from "./backupScheduleFields";
@@ -12,6 +13,13 @@ const BackupConfigurationCard = ({ panel }: { panel: BackupPanel }) => (
     >
         {panel.isLoading ? (
             <SettingsLoadingBox />
+        ) : panel.loadFailed ? (
+            // Senza, il modulo restava modificabile con i valori di partenza, e "Salva" li
+            // scriveva sopra la configurazione vera.
+            <LoadErrorState
+                message="Impossibile caricare le impostazioni backup"
+                onRetry={() => void panel.reloadSettings()}
+            />
         ) : (
             <>
                 {/* Affiancati in base alla larghezza della card, non dello schermo, e solo da

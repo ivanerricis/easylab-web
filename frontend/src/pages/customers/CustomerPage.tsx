@@ -29,6 +29,7 @@ import {
     updateCustomer,
 } from "@/lib/api";
 import { formatDateTime, openPrintWindow } from "@/lib/utils";
+import { PhoneLink } from "@/components/table-cells";
 import { useCallback, useState } from "react";
 import { FileSignature, FlaskConical, HardHat, Monitor, Pencil, Plus, Printer } from "lucide-react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
@@ -327,18 +328,34 @@ const CustomerPage = () => {
                         {
                             // I due numeri uno sotto l'altro: recuperano la larghezza di una card,
                             // che va all'email (l'indirizzo lungo non va più a capo).
-                            label: "Telefono",
+                            // Per un'azienda il telefono è quello del referente, come nel dialogo di modifica.
+                            // Numeri ed email sono collegamenti (tel: e mailto:): dal telefono si chiama con un tocco.
+                            label: customer.kind === "company" ? "Telefono referente" : "Telefono",
                             value: (
                                 <>
-                                    <span className="block">{customer.phoneNumber ?? "-"}</span>
+                                    <span className="block">
+                                        <PhoneLink value={customer.phoneNumber} />
+                                    </span>
                                     {customer.phoneNumberSecondary ? (
-                                        <span className="block">{customer.phoneNumberSecondary}</span>
+                                        <span className="block">
+                                            <PhoneLink value={customer.phoneNumberSecondary} />
+                                        </span>
                                     ) : null}
                                 </>
                             ),
                         },
-                        // `break-all`: un indirizzo lungo non ha punti dove andare a capo e usciva dalla card.
-                        { label: "Email", value: <span className="break-all">{customer.email ?? "-"}</span> },
+                        {
+                            label: "Email",
+                            // `break-all`: un indirizzo lungo non ha punti dove andare a capo e usciva dalla card.
+                            // Stessa sottolineatura di `PhoneLink`, perché si riconosca come collegamento.
+                            value: customer.email ? (
+                                <a href={`mailto:${customer.email}`} className="break-all underline underline-offset-4">
+                                    {customer.email}
+                                </a>
+                            ) : (
+                                "-"
+                            ),
+                        },
                         { label: "Località", value: customer.city ?? "-" },
                         { label: "Cliente dal", value: formatDateTime(customer.createdAt) },
                     ]}

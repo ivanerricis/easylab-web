@@ -92,6 +92,19 @@ describe("CreateCustomerDialog", () => {
         });
     });
 
+    it("passando da Privato ad Azienda l'errore sul nome, ora facoltativo, sparisce", async () => {
+        renderWithProviders(<CreateCustomerDialog open onOpenChange={() => {}} onSubmit={vi.fn()} />);
+
+        await save();
+        expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toContain(
+            "Il nome non può essere vuoto"
+        );
+
+        await userEvent.click(screen.getByRole("radio", { name: "Azienda" }));
+
+        expect(screen.queryByText("Il nome non può essere vuoto")).not.toBeInTheDocument();
+    });
+
     it("un'azienda si salva senza il nome del referente, un privato no", async () => {
         const onSubmit = vi.fn();
         renderWithProviders(<CreateCustomerDialog open onOpenChange={() => {}} onSubmit={onSubmit} />);

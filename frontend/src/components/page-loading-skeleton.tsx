@@ -8,16 +8,26 @@ import SettingsPageSkeleton from "@/pages/settings/settings-skeleton";
 /**
  * `full`: due righe di filtri (cerca, selezioni, intervallo di date, colonne), come report e
  * interventi. `filtered`: una riga con ricerca e una selezione, come clienti, collaboratori e
- * tecnici. `simple`: solo aggiorna e ricerca, come dispositivi e difetti.
+ * tecnici. `simple`: solo aggiorna e ricerca, come dispositivi e difetti. `purchases` e `cash` hanno
+ * righe tutte loro (l'aggiunta rapida; i riquadri del saldo e le frecce del mese): con lo scheletro
+ * generico la pagina, arrivando, spostava tutto in basso.
  */
-type ListSkeletonKind = "full" | "filtered" | "simple";
+type ListSkeletonKind = "full" | "filtered" | "simple" | "purchases" | "cash";
 
 const listSkeletonKindForPath = (pathname: string): ListSkeletonKind => {
     if (/^\/interventions$/.test(pathname)) {
         return "full";
     }
 
-    if (/^\/(devices|issues|purchases)$/.test(pathname)) {
+    if (pathname === "/purchases") {
+        return "purchases";
+    }
+
+    if (pathname === "/cash") {
+        return "cash";
+    }
+
+    if (/^\/(devices|issues)$/.test(pathname)) {
         return "simple";
     }
 
@@ -29,8 +39,37 @@ const ListPageSkeleton = ({ kind = "filtered" }: { kind?: ListSkeletonKind }) =>
         <span className="sr-only">Caricamento della pagina</span>
         <div aria-hidden="true" className="flex items-center justify-between gap-4">
             <Skeleton className="h-8 w-40" />
-            <Skeleton className="h-9 w-40 max-sm:w-10" />
+            {kind === "cash" ? (
+                // Stampa resoconto, Prelievo e Aggiunta: sul telefono tre icone quadrate.
+                <div className="flex items-center gap-2">
+                    <Skeleton className="h-10 w-40 max-md:w-10" />
+                    <Skeleton className="h-10 w-28 max-md:w-10" />
+                    <Skeleton className="h-10 w-28 max-md:w-10" />
+                </div>
+            ) : (
+                <Skeleton className="h-9 w-40 max-sm:w-10" />
+            )}
         </div>
+        {kind === "purchases" ? (
+            // L'aggiunta rapida: il campo e il pulsante «Aggiungi».
+            <div aria-hidden="true" className="flex items-center gap-2">
+                <Skeleton className="h-10 flex-1 sm:max-w-md" />
+                <Skeleton className="h-10 w-28" />
+            </div>
+        ) : null}
+        {kind === "cash" ? (
+            <>
+                {/* Sul telefono un riquadro solo (saldo e tre totali), più largo quattro riquadri. */}
+                <Skeleton aria-hidden="true" className="h-[5.25rem] w-full rounded-lg md:hidden" />
+                <div aria-hidden="true" className="@container max-md:hidden">
+                    <div className="grid grid-cols-2 gap-3 @min-[56rem]:grid-cols-4">
+                        {Array.from({ length: 4 }, (_, card) => (
+                            <Skeleton key={card} className="h-[4.5rem] rounded-xl" />
+                        ))}
+                    </div>
+                </div>
+            </>
+        ) : null}
         <div aria-hidden="true" className="flex flex-wrap gap-2">
             <Skeleton className="size-9" />
             <Skeleton className="h-9 w-60 max-sm:flex-1" />
@@ -41,6 +80,17 @@ const ListPageSkeleton = ({ kind = "filtered" }: { kind?: ListSkeletonKind }) =>
                 </>
             ) : null}
             {kind === "filtered" ? <Skeleton className="h-9 w-40 max-sm:hidden" /> : null}
+            {kind === "purchases" ? <Skeleton className="h-9 w-36" /> : null}
+            {kind === "cash" ? (
+                <>
+                    {/* Date, frecce del mese e tipo; sul telefono il pulsante «Filtri» e, sotto, le frecce. */}
+                    <Skeleton className="h-9 w-64 max-md:hidden" />
+                    <Skeleton className="h-9 w-44 max-md:hidden" />
+                    <Skeleton className="h-9 w-40 max-md:hidden" />
+                    <Skeleton className="h-10 w-24 md:hidden" />
+                    <Skeleton className="h-10 w-full md:hidden" />
+                </>
+            ) : null}
             {/* Sul telefono gli interventi hanno il pulsante «Filtri» accanto alla ricerca. */}
             {kind === "full" ? <Skeleton className="h-9 w-20 sm:hidden" /> : null}
         </div>

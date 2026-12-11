@@ -2,7 +2,7 @@
 
 Le **Impostazioni** (in fondo al menu a sinistra) sono divise in tre gruppi: **Preferenze**, **Laboratorio** e **Dati e sistema**. A sinistra scegli la sezione, a destra vedi cosa contiene. Sul telefono la scelta è un elenco: tocchi una sezione per aprirla e il tasto indietro ti riporta all'elenco.
 
-- La casella **Cerca…** in cima al menu trova una singola impostazione per nome o per parola chiave (per esempio «smtp», «nas», «password») e ti porta direttamente alla sezione giusta. Se un'impostazione è dentro un riquadro chiuso, come il Ripristino dei backup, il riquadro si apre da solo.
+- La casella **Cerca…** in cima al menu trova una singola impostazione per nome o per parola chiave (per esempio «smtp», «nas», «password») e ti porta direttamente alla sezione giusta. Puoi scorrere i risultati con le frecce ++arrow-up++ e ++arrow-down++ e aprire quello scelto con ++enter++. Se un'impostazione è dentro un riquadro chiuso, come il Ripristino dei backup, il riquadro si apre da solo.
 - Accanto ad alcune sezioni compare una piccola **etichetta di stato**, così non devi aprirle per sapere se c'è qualcosa da fare: **Backup** mostra «Fallito» se l'ultimo backup non è riuscito, **Sistema** mostra «Disco N%» se un disco sta per riempirsi, **Aggiornamenti** mostra la versione nuova disponibile.
 - Nelle sezioni che si salvano con un pulsante (**Azienda**, **Email**, **Backup**) appena cambi qualcosa compare in basso la barra **Modifiche non salvate**, con **Annulla** e **Salva**. Se cambi sezione con modifiche in sospeso l'app te lo chiede.
 
@@ -38,7 +38,7 @@ La card **Aspetto** ha due gruppi di scelte, una per riga.
 
 **Ripristina predefiniti** riporta le scelte di Aspetto ai valori di serie **senza cambiare** la modalità chiaro/scuro.
 
-Più sotto c'è la card **Scorciatoie da tastiera**, con la casella **Attiva le scorciatoie a un tasto**: spegnila se le [scorciatoie a un tasto](muoversi.md#le-scorciatoie-da-tastiera) scattano per sbaglio.
+Nella sezione **Tastiera**, subito sotto Tema, c'è la card **Scorciatoie da tastiera**, con l'interruttore **Attiva le scorciatoie a un tasto**: spegnilo se le [scorciatoie a un tasto](muoversi.md#le-scorciatoie-da-tastiera) scattano per sbaglio.
 
 Le scelte sono **personali** e ti seguono su ogni computer e telefono da cui entri con il tuo account: tema, colori, larghezza, ordine e colonne nascoste delle tabelle, righe per pagina, vista del calendario e gruppi aperti nella barra laterale. Quando entri da un dispositivo nuovo ritrovi le stesse impostazioni.
 
@@ -83,7 +83,7 @@ Più sotto c'è il **Logo**: premi **Scegli file…** e carica un'immagine (JPG,
 
 *(Amministratore)* Serve per [inviare gli interventi ai clienti](stampe-email.md#inviare-un-intervento-per-email) e per ricevere gli avvisi del sistema. Per attivarla:
 
-1. spunta **Abilita invio email**;
+1. accendi l'interruttore **Abilita invio email**;
 2. scrivi i dati del tuo provider di posta in **Server SMTP**: **Host**, **Porta**, **Connessione sicura (TLS/SSL)**, **Utente** e **Password** (te li dà chi gestisce la tua casella di posta);
 3. in **Mittente** scrivi il **Nome** e l'**Email** che i clienti vedranno come mittente;
 4. in **Avvisi** scrivi l'indirizzo che riceve gli **avvisi tecnici** (accessi da nuovi dispositivi, backup falliti, spazio su disco in esaurimento). Se lo lasci vuoto, vanno all'email dell'azienda;

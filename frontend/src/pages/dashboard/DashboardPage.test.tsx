@@ -187,7 +187,7 @@ describe("DashboardPage", () => {
             ["Da fatturare", "2"],
             ["Interventi completati", "7"],
         ]) {
-            expect(screen.getByRole("button", { name: new RegExp(`${label}.*${value}`) })).toBeInTheDocument();
+            expect(screen.getByRole("link", { name: new RegExp(`${label}.*${value}`) })).toBeInTheDocument();
         }
     });
 
@@ -210,23 +210,46 @@ describe("DashboardPage", () => {
         });
     });
 
-    it("ogni contatore porta all'elenco già filtrato, con un solo «Da fatturare» per laboratorio e interventi", async () => {
+    it("ogni contatore è un vero collegamento all'elenco già filtrato, con un solo «Da fatturare»", async () => {
         await renderPage();
 
-        await userEvent.click(screen.getByRole("button", { name: /Laboratorio chiusi/ }));
-        await userEvent.click(screen.getByRole("button", { name: /^Da fatturare.*2/ }));
-
-        expect(navigate).toHaveBeenCalledWith("/interventions?type=lab&status=completed");
-        expect(navigate).toHaveBeenCalledWith("/interventions?status=to_invoice");
+        // Un `<a href>` e non un pulsante: Ctrl+clic e clic centrale aprono una nuova scheda.
+        expect(screen.getByRole("link", { name: /Laboratorio aperti/ })).toHaveAttribute(
+            "href",
+            "/interventions?type=lab&status=open"
+        );
+        expect(screen.getByRole("link", { name: /Laboratorio chiusi/ })).toHaveAttribute(
+            "href",
+            "/interventions?type=lab&status=completed"
+        );
+        expect(screen.getByRole("link", { name: /^Da fatturare.*2/ })).toHaveAttribute(
+            "href",
+            "/interventions?status=to_invoice"
+        );
+        expect(screen.getByRole("link", { name: /Interventi aperti/ })).toHaveAttribute(
+            "href",
+            "/interventions?status=open"
+        );
+        expect(screen.getByRole("link", { name: /Interventi completati/ })).toHaveAttribute(
+            "href",
+            "/interventions?status=completed"
+        );
     });
 
-    it("i contatori si attivano anche da tastiera", async () => {
+    it("i contatori si raggiungono col Tab e la card degli incassi resta un pulsante", async () => {
         await renderPage();
 
-        screen.getByRole("button", { name: /Laboratorio aperti/ }).focus();
-        await userEvent.keyboard("{Enter}");
+        screen.getByRole("link", { name: /Laboratorio aperti/ }).focus();
+        expect(screen.getByRole("link", { name: /Laboratorio aperti/ })).toHaveFocus();
+        expect(screen.getByRole("button", { name: /Incassi mese/ })).toBeInTheDocument();
+    });
 
-        expect(navigate).toHaveBeenCalledWith("/interventions?type=lab&status=open");
+    it("l'importo nascosto ha un testo per lo screen reader, senza leggere i pallini", async () => {
+        await renderPage();
+
+        const card = screen.getByRole("button", { name: /Incassi mese/ });
+        expect(within(card).getByText(/^Importo nascosto/)).toHaveClass("sr-only");
+        expect(card.querySelector('span[aria-hidden="true"]')).toHaveTextContent("••••••");
     });
 
     /** L'incasso è nascosto finché non si apre la card: la dashboard sta spesso in vista al banco. */
@@ -421,9 +444,9 @@ describe("DashboardPage", () => {
         renderWithProviders(<DashboardPage />);
 
         await waitFor(() => {
-            expect(screen.getByRole("button", { name: /Laboratorio aperti/ })).toHaveTextContent("—");
+            expect(screen.getByRole("link", { name: /Laboratorio aperti/ })).toHaveTextContent("—");
         });
-        expect(screen.getByRole("button", { name: /Interventi completati/ })).toHaveTextContent("—");
+        expect(screen.getByRole("link", { name: /Interventi completati/ })).toHaveTextContent("—");
 
         await userEvent.click(screen.getByRole("button", { name: /Incassi mese/ }));
         const dialog = screen.getByRole("dialog", { name: "Incassi mese" });
@@ -437,7 +460,7 @@ describe("DashboardPage", () => {
 
         expect(await screen.findByText("Impossibile caricare i numeri della dashboard.")).toBeInTheDocument();
         // Il trattino ha un testo per gli screen reader.
-        expect(screen.getByRole("button", { name: /Laboratorio aperti/ })).toHaveTextContent("dato non disponibile");
+        expect(screen.getByRole("link", { name: /Laboratorio aperti/ })).toHaveTextContent("dato non disponibile");
 
         await userEvent.click(screen.getByRole("button", { name: "Riprova" }));
 

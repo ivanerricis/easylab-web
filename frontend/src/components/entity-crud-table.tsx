@@ -1,6 +1,7 @@
 import EntityTable, { type EntityColumn } from "@/components/entity-table";
 import { useColumnOrder } from "@/hooks/useColumnOrder";
 import type { RowAction } from "@/components/row-actions";
+import type { TableSort } from "@/lib/tableSort";
 import { Pencil, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -39,6 +40,9 @@ type EntityCrudTableProps<TRow extends { id: number }> = {
     loadError?: string | null;
     onRetry?: () => void;
     skeletonRowCount?: number;
+    /** L'ordinamento in vigore e come cambiarlo: le colonne con `sortKey` diventano intestazioni cliccabili. */
+    sort?: TableSort;
+    onSortChange?: (sort: TableSort) => void;
 };
 
 /**
@@ -66,6 +70,8 @@ const EntityCrudTable = <TRow extends { id: number }>({
     loadError,
     onRetry,
     skeletonRowCount,
+    sort,
+    onSortChange,
 }: EntityCrudTableProps<TRow>) => {
     const navigate = useNavigate();
     // Senza menu "Colonne" qui l'ordine si cambia solo trascinando le intestazioni.
@@ -111,6 +117,8 @@ const EntityCrudTable = <TRow extends { id: number }>({
             loadError={loadError}
             onRetry={onRetry}
             skeletonRowCount={skeletonRowCount}
+            sort={sort}
+            onSortChange={onSortChange}
         />
     );
 };

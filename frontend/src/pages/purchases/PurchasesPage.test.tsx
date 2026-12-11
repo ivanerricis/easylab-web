@@ -238,7 +238,7 @@ describe("PurchasesPage: storico", () => {
         const struck = await within(table()).findByText("Cartuccia");
         expect(struck).toHaveClass("line-through");
         expect(listPurchases).toHaveBeenLastCalledWith(expect.objectContaining({ view: "history" }));
-        expect(within(table()).getByText(/Tolto da Tommaso il /)).toBeInTheDocument();
+        expect(within(table()).getByText(/Tolta da Tommaso il /)).toBeInTheDocument();
         expect(await screen.findByText("Le voci tolte si cancellano dopo 45 giorni.")).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Nascondi storico" })).toHaveAttribute("aria-pressed", "true");
     });

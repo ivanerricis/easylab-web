@@ -2,6 +2,7 @@ import type { EntityCardSlot } from "@/components/entity-card-list";
 import { isCatchAllIssue } from "@/lib/issues";
 import { formatDate } from "@/lib/utils";
 import type { IssueDto } from "@/types/dtos";
+import type { SortDirection } from "@/lib/tableSort";
 import type { ReactNode } from "react";
 
 export type IssueColumn = {
@@ -10,16 +11,21 @@ export type IssueColumn = {
     className?: string;
     render: (row: IssueDto) => ReactNode;
     cardSlot?: EntityCardSlot;
+    /** Il campo `sortBy` dell'API che ordina per questa colonna: con `onSortChange` l'intestazione diventa cliccabile. */
+    sortKey?: string;
+    defaultSortDirection?: SortDirection;
 };
 
 export const issueColumns: IssueColumn[] = [
     {
         key: "id",
+        sortKey: "id",
         header: "ID",
         render: (row) => row.id,
     },
     {
         key: "description",
+        sortKey: "description",
         header: "Descrizione",
         cardSlot: "title",
         // La voce generica non ha i pulsanti di modifica ed eliminazione: senza una parola
@@ -36,6 +42,8 @@ export const issueColumns: IssueColumn[] = [
     },
     {
         key: "createdAt",
+        sortKey: "createdAt",
+        defaultSortDirection: "desc",
         header: "Creato il",
         render: (row) => formatDate(row.createdAt),
     },

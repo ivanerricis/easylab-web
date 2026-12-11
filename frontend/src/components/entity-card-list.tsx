@@ -8,7 +8,7 @@ import StatusBadge from "@/components/status-badge";
 import { useResolveStatusColor } from "@/components/status-colors-context";
 import { emptyValuePlaceholder } from "@/components/table-cells";
 import DetailItem, { DetailGrid } from "@/components/detail-item";
-import { isStatusColor, statusStyles } from "@/lib/statusColors";
+import { isStatusColor, statusStyles, type StatusColor } from "@/lib/statusColors";
 
 /**
  * Dove va una colonna nella scheda su mobile. Lo dice la colonna stessa, accanto alla sua
@@ -53,6 +53,12 @@ export type EntityCardColumn<T> = {
      * colore («Da incassare», «Da fatturare»…). Senza, la scheda usa `render`.
      */
     cardRender?: (row: T) => ReactNode;
+    /**
+     * Il colore della pillola per la colonna `badge`, quando non viene dallo stato della riga (es. il
+     * tipo di movimento in Cassa). Così la colonna dà un testo semplice e la pillola resta una sola:
+     * prima la Cassa disegnava la sua dentro quella grigia della scheda.
+     */
+    cardBadgeColor?: (row: T) => StatusColor;
 };
 
 /** Il valore di una colonna nella scheda: vedi `cardRender`. */
@@ -259,7 +265,11 @@ const EntityCardImpl = <T,>({
                     </div>
                 </div>
                 {badgeColumn ? (
-                    <StatusBadge color={isStatusColor(statusColor) ? statusColor : undefined}>
+                    <StatusBadge
+                        color={
+                            badgeColumn.cardBadgeColor?.(row) ?? (isStatusColor(statusColor) ? statusColor : undefined)
+                        }
+                    >
                         <span className="sr-only">{badgeColumn.header}: </span>
                         {renderCardValue(badgeColumn, row)}
                     </StatusBadge>

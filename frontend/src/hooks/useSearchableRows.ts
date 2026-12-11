@@ -1,18 +1,23 @@
 import { usePaginatedRows, type AccumulateOptions, type PageOverride } from "@/hooks/usePaginatedRows";
 import type { PaginatedResponse } from "@/lib/api/client";
+import type { SortDirection } from "@/lib/tableSort";
 
-type ListParams = {
+type ListParams<TSortBy extends string> = {
     page: number;
     pageSize: number;
     search: string;
+    sortBy?: TSortBy;
+    sortOrder?: SortDirection;
     signal: AbortSignal;
 };
 
-type UseSearchableRowsParams<TRow> = {
+type UseSearchableRowsParams<TRow, TSortBy extends string> = {
     /** La funzione di lista dell'entità: `listDevices`, `listIssues`, ... */
-    fetchRows: (params: ListParams) => Promise<PaginatedResponse<TRow>>;
+    fetchRows: (params: ListParams<TSortBy>) => Promise<PaginatedResponse<TRow>>;
     /** Già rallentato dal chiamante (vedi `useUrlSearchText`): qui si cerca subito. */
     searchText: string;
+    /** L'ordinamento scelto dall'intestazione di una colonna; assente, decide il server. */
+    sort?: { sortBy: TSortBy; sortOrder: SortDirection };
     currentPage: number;
     pageSize: number;
     /** Messaggio mostrato se la richiesta fallisce. */
@@ -37,19 +42,28 @@ type UseSearchableRowsParams<TRow> = {
  * rinominare in fase di destrutturazione — mentre ogni correzione al comportamento della
  * lista andava replicata su tutte le copie.
  */
-export const useSearchableRows = <TRow>({
+export const useSearchableRows = <TRow, TSortBy extends string = string>({
     fetchRows,
     searchText,
+    sort,
     currentPage,
     pageSize,
     errorMessage,
     onPageOutOfRange,
     accumulate,
-}: UseSearchableRowsParams<TRow>) => {
+}: UseSearchableRowsParams<TRow, TSortBy>) => {
     return usePaginatedRows<TRow>({
         fetchRows: (signal, override?: PageOverride) =>
-            fetchRows({ page: currentPage, pageSize, search: searchText, ...override, signal }),
-        queryKey: [currentPage, pageSize, searchText],
+            fetchRows({
+                page: currentPage,
+                pageSize,
+                search: searchText,
+                sortBy: sort?.sortBy,
+                sortOrder: sort?.sortOrder,
+                ...override,
+                signal,
+            }),
+        queryKey: [currentPage, pageSize, searchText, sort?.sortBy, sort?.sortOrder],
         errorMessage,
         page: currentPage,
         onPageOutOfRange,

@@ -1,5 +1,6 @@
 import { startTransition, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { LoadErrorState } from "@/components/entity-card-list";
 import RefreshButton from "@/components/refresh-button";
 import DataRetentionCard from "@/components/settings/dataRetentionCard";
 import {
@@ -55,6 +56,9 @@ const DiskValue = ({ disk }: { disk: SystemDiskDto }) => {
 const SystemSettingsPanel = () => {
     const [status, setStatus] = useState<SystemStatusDto | null>(null);
     const [isLoading, setIsLoading] = useState(true);
+    // Lettura fallita senza dati da mostrare: la card restava vuota, senza dire perché né
+    // come riprovare (il toast spariva dopo pochi secondi).
+    const [loadFailed, setLoadFailed] = useState(false);
     const cancelledRef = useRef(false);
 
     useEffect(() => {
@@ -69,8 +73,12 @@ const SystemSettingsPanel = () => {
             const result = await getSystemStatus();
             if (!cancelledRef.current) {
                 setStatus(result);
+                setLoadFailed(false);
             }
         } catch (error) {
+            if (!cancelledRef.current) {
+                setLoadFailed(true);
+            }
             toast.error(getApiErrorMessage(error, "Impossibile caricare lo stato del sistema"));
         } finally {
             if (!cancelledRef.current) {
@@ -97,6 +105,11 @@ const SystemSettingsPanel = () => {
             >
                 {isLoading ? (
                     <SettingsLoadingBox />
+                ) : !status && loadFailed ? (
+                    <LoadErrorState
+                        message="Impossibile caricare lo stato del sistema"
+                        onRetry={() => void loadStatus()}
+                    />
                 ) : status ? (
                     <>
                         {status.disks.length === 0 ? (

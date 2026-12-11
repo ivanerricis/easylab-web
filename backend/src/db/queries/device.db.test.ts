@@ -1,4 +1,7 @@
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { db } from "../index";
+import { deviceTable } from "../schema";
 import { insertDevice } from "../../test/db/fixtures";
 import { createDevice, listDevices } from "./device";
 
@@ -79,5 +82,47 @@ describe("listDevices: ricerca, ordinamento e paginazione", () => {
 
         expect(Array.isArray(result)).toBe(true);
         expect(result).toHaveLength(2);
+    });
+});
+
+describe("listDevices: ordinamento dalle intestazioni", () => {
+    const orderedIds = async (params: Omit<Parameters<typeof listDevices>[0], "page" | "pageSize">) => {
+        const result = await listDevices({ page: 1, pageSize: 100, ...params });
+
+        return Array.isArray(result) ? [] : result.items.map((item) => item.id);
+    };
+
+    it("di serie per nome", async () => {
+        const zeta = await insertDevice("Zeta");
+        const alfa = await insertDevice("Alfa");
+
+        expect(await orderedIds({})).toEqual([alfa.id, zeta.id]);
+    });
+
+    it("per nome e per id, nei due versi", async () => {
+        const zeta = await insertDevice("Zeta");
+        const alfa = await insertDevice("Alfa");
+
+        expect(await orderedIds({ sortBy: "name", sortOrder: "desc" })).toEqual([zeta.id, alfa.id]);
+        expect(await orderedIds({ sortBy: "id", sortOrder: "desc" })).toEqual([alfa.id, zeta.id]);
+    });
+
+    it("per data di creazione", async () => {
+        const old = await insertDevice("Zeta");
+        const recent = await insertDevice("Alfa");
+        await db
+            .update(deviceTable)
+            .set({ created_at: new Date("2020-01-01T00:00:00Z") })
+            .where(eq(deviceTable.id, old.id));
+
+        expect(await orderedIds({ sortBy: "createdAt", sortOrder: "desc" })).toEqual([recent.id, old.id]);
+        expect(await orderedIds({ sortBy: "createdAt", sortOrder: "asc" })).toEqual([old.id, recent.id]);
+    });
+
+    it("un campo fuori elenco vale l'ordine di serie", async () => {
+        const zeta = await insertDevice("Zeta");
+        const alfa = await insertDevice("Alfa");
+
+        expect(await orderedIds({ sortBy: "nope", sortOrder: "desc" })).toEqual([alfa.id, zeta.id]);
     });
 });

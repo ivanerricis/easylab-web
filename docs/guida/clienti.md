@@ -46,7 +46,7 @@ In alto trovi il **Tipo** (**Azienda** o **Privato**), per le aziende il **Refer
 
 I pulsanti in alto:
 
-- **Nuovo** apre un menu per creare un **intervento**, un **contratto** o un **dispositivo** con **quel cliente già selezionato**. Nuovo dispositivo chiede **Nome** e **Tipo** (obbligatori), più **Numero di serie**, **Marca e modello** e **Note**;
+- **Nuovo** apre un menu per creare un **intervento**, un **contratto** o un **dispositivo** con **quel cliente già selezionato**. Nuovo dispositivo chiede **Nome** e **Tipo** (obbligatori), più **Numero di serie** (si scrive da solo in maiuscolo), **Marca e modello** e **Note**;
 - **Modifica** cambia i suoi dati;
 - **Stampa** crea il **resoconto** del cliente (vedi sotto). Nella scheda **Dispositivi** resta al suo posto ma spento, perché i dispositivi non hanno un resoconto;
 - **Elimina** cancella il cliente. Non si può se ha ancora interventi, contratti, dispositivi o voci in «Da acquistare»: la finestra di conferma dice quanti ne ha, e l'app rifiuta l'eliminazione finché non sono stati eliminati.

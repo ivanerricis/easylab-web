@@ -182,6 +182,19 @@ const InterventionsPage = () => {
             [listUrlParams.dateTo]: null,
         });
 
+    // «Azzera» del pannello su telefono: i filtri come `handleResetFilters`, in più l'ordinamento torna al
+    // predefinito. La ricerca resta: è nel campo accanto, visibile, e si toglie con la sua X.
+    const handleResetFiltersAndSort = () =>
+        updateParams({
+            status: null,
+            billing: null,
+            type: null,
+            collaborator: null,
+            [listUrlParams.dateFrom]: null,
+            [listUrlParams.dateTo]: null,
+            [listUrlParams.sort]: null,
+        });
+
     const handleStatusFilterChange = (value: InterventionStatusFilter) => {
         // Il vecchio `billing` va tolto insieme: altrimenti "Tutti gli stati" lo rileggerebbe come da fatturare.
         updateParams({ status: value === defaultStatusFilter ? null : value, billing: null });
@@ -239,6 +252,7 @@ const InterventionsPage = () => {
                     onCollaboratorIdChange={(value) =>
                         updateParams({ collaborator: value === undefined ? null : String(value) })
                     }
+                    onReset={handleResetFiltersAndSort}
                     columnsMenu={
                         <ColumnVisibilityMenu
                             columns={orderedColumns}

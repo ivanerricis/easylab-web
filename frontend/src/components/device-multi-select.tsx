@@ -6,8 +6,11 @@ import { Plus } from "lucide-react";
 import { useId } from "react";
 
 type DeviceMultiSelectProps = {
-    /** Il gruppo ha un'etichetta per gli screen reader: il titolo visibile sta nel `FormField` attorno. */
-    "aria-label": string;
+    /**
+     * Il nome del gruppo per i lettori di schermo: di solito l'`id` dell'etichetta visibile
+     * (`aria-labelledby`), così il gruppo non ha due nomi diversi annidati uno nell'altro.
+     */
+    "aria-labelledby": string;
     /** I dispositivi del cliente scelto, già caricati. */
     devices: LinkedDeviceDto[];
     selectedIds: number[];
@@ -43,7 +46,7 @@ const DeviceMultiSelect = ({
         <div className="grid gap-2">
             <div
                 role="group"
-                aria-label={rest["aria-label"]}
+                aria-labelledby={rest["aria-labelledby"]}
                 aria-disabled={disabled || undefined}
                 className="grid max-h-40 gap-1 overflow-y-auto rounded-md border p-2"
             >

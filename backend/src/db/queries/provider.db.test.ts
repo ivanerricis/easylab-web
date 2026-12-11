@@ -82,3 +82,19 @@ describe("listProviders: ordinamento e paginazione", () => {
         expect(Array.isArray(result) ? [] : result.items).toHaveLength(1);
     });
 });
+
+describe("listProviders: ordinamento per id e campi sconosciuti", () => {
+    it("per id, nei due versi", async () => {
+        const first = await insertProvider({ providerName: "Zeta" });
+        const second = await insertProvider({ providerName: "Alfa" });
+
+        expect(await findIds({ sortBy: "id", sortOrder: "desc" })).toEqual([first.id, second.id].sort((a, b) => b - a));
+    });
+
+    it("un campo fuori elenco vale l'ordine per nome", async () => {
+        const zeta = await insertProvider({ providerName: "Zeta" });
+        const alfa = await insertProvider({ providerName: "Alfa" });
+
+        expect(await findIds({ sortBy: "toString", sortOrder: "asc" })).toEqual([alfa.id, zeta.id]);
+    });
+});

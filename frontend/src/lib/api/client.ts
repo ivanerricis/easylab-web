@@ -88,6 +88,12 @@ export type EntityListParams = {
     pageSize?: number;
     search?: string;
     /**
+     * L'ordinamento chiesto dall'intestazione di una colonna. È una stringa libera: il campo valido
+     * lo decide il server con un elenco chiuso (un valore sconosciuto vale l'ordine di serie).
+     */
+    sortBy?: string;
+    sortOrder?: "asc" | "desc";
+    /**
      * Annulla la richiesta quando il chiamante la supera con una più recente o smonta la
      * pagina: senza, il server porta comunque a termine una lista che nessuno leggerà.
      * Lo fornisce `usePaginatedRows`.
@@ -140,6 +146,8 @@ export const createEntityApi = <
                 pageSize: params.pageSize ?? 1000,
                 // Una ricerca di soli spazi non deve filtrare: il parametro sparisce dalla query.
                 search: params.search?.trim() || undefined,
+                // Solo se c'è un ordinamento: senza, la richiesta resta quella di prima e decide il server.
+                ...(params.sortBy ? { sortBy: params.sortBy, sortOrder: params.sortOrder } : {}),
                 ...options.extraListParams?.(params),
             },
             signal: params.signal,

@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { getMonthKey, getMonthLabel, getMonthLength, getMonthShortLabel, shiftMonthKey } from "./monthKey";
+import {
+    getMonthKey,
+    getMonthLabel,
+    getMonthLength,
+    getMonthRange,
+    getMonthShortLabel,
+    getWholeMonthKey,
+    shiftMonthKey,
+} from "./monthKey";
 
 describe("getMonthKey", () => {
     it("scrive il mese a due cifre, dall'ora locale", () => {
@@ -60,5 +68,24 @@ describe("getMonthShortLabel", () => {
     it("usa l'abbreviazione italiana del mese", () => {
         expect(getMonthShortLabel("2026-09")).toBe("set");
         expect(getMonthShortLabel("2026-01")).toBe("gen");
+    });
+});
+
+describe("getMonthRange", () => {
+    it("va dal primo all'ultimo giorno, febbraio bisestile compreso", () => {
+        expect(getMonthRange("2026-12")).toEqual({ dateFrom: "2026-12-01", dateTo: "2026-12-31" });
+        expect(getMonthRange("2028-02")).toEqual({ dateFrom: "2028-02-01", dateTo: "2028-02-29" });
+    });
+});
+
+describe("getWholeMonthKey", () => {
+    it("riconosce un mese intero", () => {
+        expect(getWholeMonthKey("2026-11-01", "2026-11-30")).toBe("2026-11");
+    });
+
+    it("non riconosce un periodo che non è un mese esatto", () => {
+        expect(getWholeMonthKey("2026-11-02", "2026-11-30")).toBeNull();
+        expect(getWholeMonthKey("2026-11-01", "2026-12-31")).toBeNull();
+        expect(getWholeMonthKey("2026-11-01", null)).toBeNull();
     });
 });

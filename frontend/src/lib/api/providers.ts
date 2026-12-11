@@ -12,7 +12,7 @@ type ProviderCreateInput = {
 
 type ProviderUpdateInput = Partial<ProviderCreateInput>;
 
-export type ProviderSortBy = "providerName" | "createdAt";
+export type ProviderSortBy = "id" | "providerName" | "createdAt";
 
 export type ListProvidersParams = EntityListParams & {
     sortBy?: ProviderSortBy;

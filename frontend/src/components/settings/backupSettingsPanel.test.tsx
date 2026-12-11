@@ -138,7 +138,8 @@ describe("BackupSettingsPanel", () => {
         expect(await screen.findByText(/Impossibile caricare le impostazioni backup/)).toBeInTheDocument();
         expect(screen.queryByLabelText("Backup automatico")).not.toBeInTheDocument();
 
-        await userEvent.click(screen.getByRole("button", { name: "Riprova" }));
+        // Ora anche la card Stato mostra il suo «Riprova»: ognuno rilegge le stesse impostazioni.
+        await userEvent.click(screen.getAllByRole("button", { name: "Riprova" })[0]);
 
         expect(await screen.findByLabelText("Backup automatico")).toBeInTheDocument();
         expect(api.updateBackupSettings).not.toHaveBeenCalled();

@@ -8,11 +8,13 @@ import type { ProviderDto } from "@/types/dtos";
 export const providerColumns: EntityColumn<ProviderDto>[] = [
     {
         key: "id",
+        sortKey: "id",
         header: "ID",
         render: (row) => row.id,
     },
     {
         key: "providerName",
+        sortKey: "providerName",
         header: "Fornitore",
         cardSlot: "title",
         hideable: false,
@@ -36,6 +38,8 @@ export const providerColumns: EntityColumn<ProviderDto>[] = [
     },
     {
         key: "createdAt",
+        sortKey: "createdAt",
+        defaultSortDirection: "desc",
         header: "Creato il",
         render: (row) => formatDate(row.createdAt),
     },

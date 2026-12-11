@@ -13,6 +13,9 @@ export type IssueSubmitValues = {
     description: string;
 };
 
+/** Lo stesso limite della colonna `issue.description` e della rotta: oltre, il server rifiuterebbe solo dopo «Salva». */
+const descriptionMaxLength = 255;
+
 type IssueDialogMode = "create" | "edit";
 
 type Props = {
@@ -41,6 +44,12 @@ const CreateIssueDialog = ({ open, onOpenChange, onSubmit, mode = "create", init
     const handleConfirm = async () => {
         if (description.trim() === "") {
             setDescriptionError("Inserisci una descrizione del difetto");
+            document.getElementById("description")?.focus();
+            return;
+        }
+
+        if (description.trim().length > descriptionMaxLength) {
+            setDescriptionError(`La descrizione non può superare ${descriptionMaxLength} caratteri`);
             document.getElementById("description")?.focus();
             return;
         }
@@ -81,6 +90,7 @@ const CreateIssueDialog = ({ open, onOpenChange, onSubmit, mode = "create", init
                     <Textarea
                         {...fieldProps("description", { error: descriptionError, required: true })}
                         placeholder="Es. Display rotto"
+                        maxLength={descriptionMaxLength}
                         value={description}
                         onChange={(event) => {
                             setDescription(event.target.value);

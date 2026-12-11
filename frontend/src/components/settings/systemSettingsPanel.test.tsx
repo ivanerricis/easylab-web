@@ -103,6 +103,18 @@ describe("SystemSettingsPanel", () => {
         await waitFor(() => expect(toast.error).toHaveBeenCalled());
     });
 
+    it("se la lettura fallisce mostra l'errore con «Riprova», e riprovando carica i dati", async () => {
+        api.getSystemStatus.mockRejectedValueOnce(new Error("boom"));
+        renderWithProviders(<SystemSettingsPanel />);
+
+        expect(await screen.findByText("Impossibile caricare lo stato del sistema.")).toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole("button", { name: "Riprova" }));
+
+        expect(await screen.findByText(diskLabel)).toBeInTheDocument();
+        expect(screen.queryByText("Impossibile caricare lo stato del sistema.")).not.toBeInTheDocument();
+    });
+
     it("il pulsante aggiorna ricarica lo stato", async () => {
         renderWithProviders(<SystemSettingsPanel />);
         await screen.findByText(diskLabel);

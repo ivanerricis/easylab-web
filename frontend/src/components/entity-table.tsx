@@ -2,6 +2,7 @@ import EntityCardList, { LoadErrorState, type EntityCardSlot } from "@/component
 import { RowActionButtons, type RowAction } from "@/components/row-actions";
 import RowMenuItems from "@/components/row-menu-items";
 import { useResolveStatusColor } from "@/components/status-colors-context";
+import type { StatusColor } from "@/lib/statusColors";
 import { renderCellValue } from "@/components/table-cells";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
@@ -40,6 +41,8 @@ export type EntityColumn<TRow> = {
     cardCollapsed?: boolean;
     /** Il valore nella scheda su mobile, se diverso da `render`: vedi `EntityCardColumn`. */
     cardRender?: (row: TRow) => ReactNode;
+    /** Il colore della pillola nella scheda su mobile: vedi `EntityCardColumn`. */
+    cardBadgeColor?: (row: TRow) => StatusColor;
     /**
      * Il campo `sortBy` dell'API che ordina per questa colonna. Solo le colonne che il server
      * sa ordinare ce l'hanno: un'intestazione cliccabile che non fa niente sarebbe peggio di

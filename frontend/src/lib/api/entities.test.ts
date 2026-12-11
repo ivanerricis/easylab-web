@@ -124,6 +124,23 @@ describe.each(entities)("api $name", ({ name, list, create, update, remove, payl
         ]);
     });
 
+    /** L'ordinamento delle intestazioni arriva al server come `sortBy`/`sortOrder`, uguale per ogni anagrafica. */
+    it("inoltra l'ordinamento scelto dall'intestazione", async () => {
+        const get = mockResponse("get", { items: [], totalItems: 0, page: 1, pageSize: 20, totalPages: 0 });
+
+        await (list as (params: object) => Promise<unknown>)({
+            page: 1,
+            pageSize: 20,
+            sortBy: "createdAt",
+            sortOrder: "desc",
+        });
+
+        expect(get).toHaveBeenCalledWith(`/${name}`, {
+            params: expect.objectContaining({ sortBy: "createdAt", sortOrder: "desc" }),
+            signal: undefined,
+        });
+    });
+
     /** Una ricerca di soli spazi non deve filtrare: il parametro sparisce dalla query. */
     it("omette la ricerca vuota e applica i valori predefiniti di pagina", async () => {
         const get = mockResponse("get", { items: [], totalItems: 0, page: 1, pageSize: 1000, totalPages: 0 });

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, CircleDashed, Loader2, Play } from "lucide-react";
+import { LoadErrorState } from "@/components/entity-card-list";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
@@ -146,7 +147,9 @@ const BackupStatusCard = ({ panel }: { panel: BackupPanel }) => {
             action={
                 <Button
                     type="button"
-                    disabled={panel.isRunningBackup || panel.isSaving || panel.isLoading}
+                    // Con la lettura fallita il modulo ha i valori di partenza, non la configurazione vera
+                    // (NAS compreso): il backup partirebbe con i passi sbagliati nella finestra di avanzamento.
+                    disabled={panel.isRunningBackup || panel.isSaving || panel.isLoading || panel.loadFailed}
                     onClick={() => void panel.handleRunBackup()}
                 >
                     <Play className="size-4" />
@@ -156,6 +159,13 @@ const BackupStatusCard = ({ panel }: { panel: BackupPanel }) => {
         >
             {panel.isLoading ? (
                 <SettingsLoadingBox />
+            ) : panel.loadFailed ? (
+                // Senza, dopo una lettura fallita la card mostrava "Nessun backup eseguito finora" e
+                // "Mai eseguito" (i valori di partenza), che sembrano dati veri e non lo sono.
+                <LoadErrorState
+                    message="Impossibile caricare lo stato del backup"
+                    onRetry={() => void panel.reloadSettings()}
+                />
             ) : (
                 <>
                     <SettingsStatusHero tone={headline.tone} icon={headline.icon} title={headline.title}>

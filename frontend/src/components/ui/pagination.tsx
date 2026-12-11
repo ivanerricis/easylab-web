@@ -48,7 +48,9 @@ function PaginationButton({ className, isActive, type = "button", ...props }: Pa
             aria-current={isActive ? "page" : undefined}
             className={cn(
                 buttonVariants({ variant: isActive ? "default" : "ghost" }),
-                "pointer-coarse:min-w-11",
+                // Quadrati come gli altri pulsanti-icona: senza una larghezza minima "1" usciva largo 28px
+                // e "2" 31px, alti 36. Coi numeri a tre cifre il pulsante si allarga, ma resta alto uguale.
+                "min-w-9 px-2 tabular-nums pointer-coarse:min-w-11",
                 className
             )}
             {...props}
@@ -58,7 +60,7 @@ function PaginationButton({ className, isActive, type = "button", ...props }: Pa
 
 function PaginationPrevious({ className, ...props }: React.ComponentProps<typeof PaginationButton>) {
     return (
-        <PaginationButton aria-label="Vai alla pagina precedente" className={cn("gap-1 px-3", className)} {...props}>
+        <PaginationButton aria-label="Vai alla pagina precedente" className={cn("px-0", className)} {...props}>
             <ChevronLeft className="size-4" />
             <span className="sr-only">Precedente</span>
         </PaginationButton>
@@ -67,7 +69,7 @@ function PaginationPrevious({ className, ...props }: React.ComponentProps<typeof
 
 function PaginationNext({ className, ...props }: React.ComponentProps<typeof PaginationButton>) {
     return (
-        <PaginationButton aria-label="Vai alla pagina successiva" className={cn("gap-1 px-3", className)} {...props}>
+        <PaginationButton aria-label="Vai alla pagina successiva" className={cn("px-0", className)} {...props}>
             <span className="sr-only">Successiva</span>
             <ChevronRight className="size-4" />
         </PaginationButton>

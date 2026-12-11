@@ -313,7 +313,7 @@ test("la lista filtrata si ritrova tornando dal dettaglio, e modifica ed elimina
     // Il filtro arriva dall'indirizzo (come dai collegamenti della dashboard), ricerca e pagina
     // dall'interfaccia.
     await page.goto("/interventions?type=lab&status=all");
-    await page.getByRole("searchbox", { name: "Cerca intervento..." }).fill("rossi");
+    await page.getByRole("searchbox", { name: "Cerca interventi per cliente" }).fill("rossi");
     await expect(page).toHaveURL(/[?&]q=rossi/);
     await expect(labRow(page, 51)).toHaveCount(0);
 
@@ -337,7 +337,7 @@ test("la lista filtrata si ritrova tornando dal dettaglio, e modifica ed elimina
     // "Indietro" del browser: stessa ricerca, stesso filtro, stessa pagina, stesso punto.
     await page.goBack();
     await expect(page).toHaveURL(listUrl);
-    await expect(page.getByRole("searchbox", { name: "Cerca intervento..." })).toHaveValue("rossi");
+    await expect(page.getByRole("searchbox", { name: "Cerca interventi per cliente" })).toHaveValue("rossi");
     await expect(labRow(page, 40)).toBeVisible();
     await expect.poll(() => listScrollTop(page, scrolled.depth)).toBe(scrolled.top);
 
@@ -370,7 +370,7 @@ test("la lista filtrata si ritrova tornando dal dettaglio, e modifica ed elimina
 
     await expect(page).toHaveURL(listUrl);
     await expect(page.getByText("Intervento eliminato con successo")).toBeVisible();
-    await expect(page.getByRole("searchbox", { name: "Cerca intervento..." })).toHaveValue("rossi");
+    await expect(page.getByRole("searchbox", { name: "Cerca interventi per cliente" })).toHaveValue("rossi");
     await expect(labRow(page, 39)).toBeVisible();
     await expect(labRow(page, 40)).toHaveCount(0);
     // Il 41 scivola dalla terza pagina alla seconda.

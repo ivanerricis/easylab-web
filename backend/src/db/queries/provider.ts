@@ -5,7 +5,7 @@ import type { NewProvider, UpdateProvider } from "../types";
 import { takeUnpaginated } from "./pagination";
 import { containsText, parseIdSearch } from "./search";
 
-type ProviderSortBy = "providerName" | "createdAt";
+type ProviderSortBy = "id" | "providerName" | "createdAt";
 
 type ListProvidersParams = {
     page?: number;
@@ -31,8 +31,15 @@ export const listProviders = async ({ page, pageSize, search, sortBy, sortOrder 
           ]
         : [];
     const whereClause = searchConditions.length > 0 ? or(...searchConditions) : undefined;
-    const sortColumn =
-        (sortBy as ProviderSortBy | undefined) === "createdAt" ? providerTable.created_at : providerTable.providerName;
+    // Elenco chiuso: `sortBy` non arriva mai dentro la query, un valore sconosciuto vale il nome.
+    const sortColumns = {
+        id: providerTable.id,
+        providerName: providerTable.providerName,
+        createdAt: providerTable.created_at,
+    } satisfies Record<ProviderSortBy, unknown>;
+    const sortColumn = Object.hasOwn(sortColumns, sortBy ?? "")
+        ? sortColumns[sortBy as ProviderSortBy]
+        : providerTable.providerName;
     // L'id come ultimo criterio: con due fornitori creati nello stesso istante la pagina
     // successiva non deve poterli riordinare e ripetere o saltare una riga.
     const baseQuery = db

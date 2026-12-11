@@ -1,4 +1,7 @@
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { db } from "../index";
+import { IssueTable } from "../schema";
 import { insertIssue } from "../../test/db/fixtures";
 import { createIssue, deleteIssueById, listIssues, updateIssueById } from "./issue";
 
@@ -122,5 +125,42 @@ describe("listIssues: ricerca, ordinamento e paginazione", () => {
 
         expect(Array.isArray(result)).toBe(true);
         expect(result).toHaveLength(2);
+    });
+});
+
+describe("listIssues: ordinamento dalle intestazioni", () => {
+    const orderedIds = async (params: Omit<Parameters<typeof listIssues>[0], "page" | "pageSize">) => {
+        const result = await listIssues({ page: 1, pageSize: 100, ...params });
+
+        return Array.isArray(result) ? [] : result.items.map((item) => item.id);
+    };
+
+    it("per descrizione, nei due versi", async () => {
+        const zeta = await insertIssue("Zeta");
+        const alfa = await insertIssue("Alfa");
+
+        expect(await orderedIds({ sortBy: "description", sortOrder: "asc" })).toEqual([alfa.id, zeta.id]);
+        expect(await orderedIds({ sortBy: "description", sortOrder: "desc" })).toEqual([zeta.id, alfa.id]);
+    });
+
+    it("per data di creazione e per id", async () => {
+        const old = await insertIssue("Zeta");
+        const recent = await insertIssue("Alfa");
+        await db
+            .update(IssueTable)
+            .set({ created_at: new Date("2020-01-01T00:00:00Z") })
+            .where(eq(IssueTable.id, old.id));
+
+        expect(await orderedIds({ sortBy: "createdAt", sortOrder: "asc" })).toEqual([old.id, recent.id]);
+        expect(await orderedIds({ sortBy: "createdAt", sortOrder: "desc" })).toEqual([recent.id, old.id]);
+        expect(await orderedIds({ sortBy: "id", sortOrder: "asc" })).toEqual([old.id, recent.id]);
+    });
+
+    it("un campo fuori elenco vale l'ordine di serie: i più recenti in cima", async () => {
+        const first = await insertIssue("Zeta");
+        const second = await insertIssue("Alfa");
+
+        expect(await orderedIds({ sortBy: "nope", sortOrder: "asc" })).toEqual([second.id, first.id]);
+        expect(await orderedIds({})).toEqual([second.id, first.id]);
     });
 });

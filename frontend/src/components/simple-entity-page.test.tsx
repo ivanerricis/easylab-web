@@ -216,4 +216,47 @@ describe("SimpleEntityPage", () => {
         expect(within(table()).queryByRole("button", { name: "Elimina difetto 1" })).not.toBeInTheDocument();
         expect(within(table()).getByRole("button", { name: "Modifica difetto 2" })).toBeInTheDocument();
     });
+
+    describe("ordinamento dalle intestazioni", () => {
+        it("clic su «Nome»: chiede al server l'ordine per nome e ripete al secondo clic nel verso opposto", async () => {
+            await renderDevices();
+
+            await userEvent.click(within(table()).getByRole("button", { name: /Nome/ }));
+            await waitFor(() => {
+                expect(listDevices).toHaveBeenLastCalledWith(
+                    expect.objectContaining({ sortBy: "name", sortOrder: "asc" })
+                );
+            });
+
+            await userEvent.click(within(table()).getByRole("button", { name: /Nome/ }));
+            await waitFor(() => {
+                expect(listDevices).toHaveBeenLastCalledWith(
+                    expect.objectContaining({ sortBy: "name", sortOrder: "desc" })
+                );
+            });
+        });
+
+        it("senza ordinamento scelto non manda sortBy: decide il server", async () => {
+            await renderDevices();
+
+            expect(listDevices.mock.calls[0][0].sortBy).toBeUndefined();
+        });
+
+        it("un ordinamento scritto a mano su un campo che la tabella non ordina viene ignorato", async () => {
+            listDevices.mockResolvedValue(page(devices));
+            renderWithProviders(<DevicesPage />, { route: "/?sort=password:asc" });
+            await within(table()).findByText("Notebook");
+
+            expect(listDevices.mock.calls[0][0].sortBy).toBeUndefined();
+        });
+
+        it("parte dall'ordinamento dell'indirizzo", async () => {
+            renderWithProviders(<DevicesPage />, { route: "/?sort=createdAt:desc" });
+            await within(table()).findByText("Notebook");
+
+            expect(listDevices).toHaveBeenCalledWith(
+                expect.objectContaining({ sortBy: "createdAt", sortOrder: "desc" })
+            );
+        });
+    });
 });

@@ -130,7 +130,7 @@ const CreateCustomerDeviceDialog = ({
             await onSubmit({
                 type: form.type,
                 name: form.name.trim(),
-                serialNumber: form.serialNumber.trim() || null,
+                serialNumber: form.serialNumber.trim().toUpperCase() || null,
                 model: form.model.trim() || null,
                 note: form.note.trim() || null,
             });
@@ -195,15 +195,32 @@ const CreateCustomerDeviceDialog = ({
                     <FormField id="device-serialNumber" label="Numero di serie" {...fieldLayout}>
                         <Input
                             {...fieldProps("device-serialNumber")}
+                            placeholder="es. PF3XK2Y9"
                             maxLength={255}
+                            // I numeri di serie si scrivono in maiuscolo: lo si fa mentre si digita, così
+                            // quello salvato è uguale a quello stampato sull'etichetta del dispositivo.
+                            autoCapitalize="characters"
+                            autoCorrect="off"
+                            spellCheck={false}
                             value={form.serialNumber}
-                            onChange={(event) => update({ serialNumber: event.target.value })}
+                            onChange={(event) => {
+                                const input = event.target;
+                                const caret = input.selectionStart;
+                                update({ serialNumber: input.value.toUpperCase() });
+                                // Riscrivere il valore (anche solo in maiuscolo) sposta il cursore in fondo:
+                                // lo si rimette dov'era, altrimenti correggere un carattere in mezzo è
+                                // impossibile.
+                                if (caret !== null) {
+                                    requestAnimationFrame(() => input.setSelectionRange(caret, caret));
+                                }
+                            }}
                         />
                     </FormField>
 
                     <FormField id="device-model" label="Marca e modello" {...fieldLayout}>
                         <Input
                             {...fieldProps("device-model")}
+                            placeholder="es. Lenovo ThinkPad T14"
                             maxLength={255}
                             value={form.model}
                             onChange={(event) => update({ model: event.target.value })}

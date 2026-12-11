@@ -10,6 +10,7 @@ import { interventionTypeOptions } from "@/lib/interventions";
 import { allInterventionStates, interventionStateLabels } from "@/lib/interventionStates";
 import { ArrowUpDown, ListFilter, Tag } from "lucide-react";
 import {
+    DEFAULT_INTERVENTION_SORT_OPTION,
     interventionSortOptions,
     type InterventionSortOption,
     type InterventionStatusFilter,
@@ -37,6 +38,8 @@ type InterventionsFiltersProps = {
     /** Il collaboratore per cui la lista è filtrata (dall'indirizzo): è «I miei interventi» se è `myCollaboratorId`. */
     collaboratorId: number | undefined;
     onCollaboratorIdChange: (value: number | undefined) => void;
+    /** Riporta filtri e ordinamento ai valori di serie (la ricerca resta): è il pulsante «Azzera» del pannello su telefono. */
+    onReset?: () => void;
     onRefresh: () => void | Promise<unknown>;
     isRefreshing?: boolean;
     /** Il menu "Colonne", in fondo alla riga dei filtri. */
@@ -82,6 +85,7 @@ const InterventionsFilters = ({
     myCollaboratorId,
     collaboratorId,
     onCollaboratorIdChange,
+    onReset,
     onRefresh,
     isRefreshing,
     columnsMenu,
@@ -93,6 +97,7 @@ const InterventionsFilters = ({
         Boolean(dateFrom || dateTo),
         collaboratorId !== undefined,
     ].filter(Boolean).length;
+    const sortLabel = interventionSortOptions.find((option) => option.value === sortOption)?.label;
 
     const myInterventionsToggle = (className?: string) =>
         myCollaboratorId === null ? null : (
@@ -145,9 +150,20 @@ const InterventionsFilters = ({
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-1.5">
             <div className="flex items-center gap-2 sm:contents">
                 <RefreshButton onRefresh={onRefresh} isRefreshing={isRefreshing} />
-                <SearchInput value={searchText} onValueChange={onSearchTextChange} placeholder="Cerca intervento..." />
+                <SearchInput
+                    value={searchText}
+                    onValueChange={onSearchTextChange}
+                    // Il segnaposto è corto perché il campo è stretto; il nome per intero (quello che legge lo
+                    // screen reader) elenca ciò che la ricerca del server trova davvero: vedi `matchingInterventionIds`.
+                    placeholder="Cliente, telefono, ID..."
+                    label="Cerca interventi per cliente, telefono, ID, dispositivo, problema o note"
+                />
                 {isMobile ? (
-                    <MobileFiltersSheet activeCount={activeFilters}>
+                    <MobileFiltersSheet
+                        activeCount={activeFilters}
+                        onReset={onReset}
+                        canReset={activeFilters > 0 || sortOption !== DEFAULT_INTERVENTION_SORT_OPTION}
+                    >
                         <MobileFilterField label="Stato">{statusControl("sheet")}</MobileFilterField>
                         <MobileFilterField label="Tipo">{typeControl("sheet")}</MobileFilterField>
                         {myCollaboratorId === null ? null : (
@@ -169,6 +185,14 @@ const InterventionsFilters = ({
                     </MobileFiltersSheet>
                 ) : null}
             </div>
+
+            {/* Su telefono l'ordinamento sta dentro il pannello: senza questa riga non si vedrebbe in che
+                ordine è l'elenco finché non lo si apre. */}
+            {isMobile && sortLabel ? (
+                <p className="text-xs text-muted-foreground" data-testid="mobile-sort-summary">
+                    Ordine: {sortLabel}
+                </p>
+            ) : null}
 
             {isMobile ? null : (
                 <div className="flex flex-wrap items-center gap-2 sm:contents">

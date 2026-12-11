@@ -5,6 +5,7 @@ import PrintRangeDialog from "@/components/dialogs/printRangeDialog";
 import EntityTable from "@/components/entity-table";
 import DateRangeFilter from "@/components/filters/date-range-filter";
 import FilterSelect from "@/components/filters/filter-select";
+import MobileFiltersSheet, { MobileFilterField } from "@/components/filters/mobile-filters-sheet";
 import PageHeader from "@/components/page-header";
 import RefreshButton from "@/components/refresh-button";
 import type { RowAction } from "@/components/row-actions";
@@ -18,6 +19,7 @@ import {
     useListUrlState,
     useUrlSearchText,
 } from "@/hooks/useListUrlState";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { usePaginatedRows } from "@/hooks/usePaginatedRows";
 import { useListAccumulation } from "@/hooks/useListAccumulation";
 import { usePendingAction } from "@/hooks/usePendingAction";
@@ -26,10 +28,13 @@ import { deleteCashMovement, getCashPrintUrl, getCashSummary, listCashMovements,
 import { cashKindLabels, isManualCashMovement } from "@/lib/cash";
 import { resolveEmptyListMessage } from "@/lib/emptyListMessage";
 import { formatSortOption, type TableSort } from "@/lib/tableSort";
-import { formatDateISO, formatEuro, openPrintWindow } from "@/lib/utils";
+import { getMonthKey, getMonthLabel, getMonthRange, getWholeMonthKey, shiftMonthKey } from "@/lib/monthKey";
+import { cn, formatDateISO, formatEuro, openPrintWindow } from "@/lib/utils";
 import type { CashMovementDto, CashMovementKind, CashSummaryDto } from "@/types/dtos";
 import {
     Banknote,
+    ChevronLeft,
+    ChevronRight,
     CircleMinus,
     CirclePlus,
     ListFilter,
@@ -88,6 +93,80 @@ const CashPage = () => {
     const hasPeriodParams = urlDateFrom != null || urlDateTo != null;
     const dateFrom = hasPeriodParams ? urlDateFrom : defaultRange.dateFrom;
     const dateTo = hasPeriodParams ? urlDateTo : defaultRange.dateTo;
+
+    // Le frecce sfogliano i mesi interi, accanto ai campi delle date che restano per i periodi
+    // liberi. Il mese di partenza è quello della data «Dal» (o «Al», o di oggi se il periodo è aperto).
+    const isMobile = useIsMobile();
+    const wholeMonthKey = getWholeMonthKey(dateFrom, dateTo);
+    const anchorMonthKey = (dateFrom ?? dateTo)?.slice(0, 7) ?? getMonthKey(new Date());
+    const goToMonth = (delta: number) => {
+        const range = getMonthRange(shiftMonthKey(anchorMonthKey, delta));
+        updateParams({ [listUrlParams.dateFrom]: range.dateFrom, [listUrlParams.dateTo]: range.dateTo });
+    };
+
+    // Gli stessi controlli nella barra (computer) e nel pannello «Filtri» (telefono).
+    const dateRange = (layout?: "stacked") => (
+        <DateRangeFilter
+            layout={layout}
+            dateFrom={dateFrom}
+            onDateFromChange={(value) =>
+                // Con una data sola l'altro estremo resta quello in vista: scriverlo nell'indirizzo
+                // evita che togliere un estremo riporti al mese di partenza.
+                updateParams({
+                    [listUrlParams.dateFrom]: value ?? null,
+                    [listUrlParams.dateTo]: dateTo ?? null,
+                })
+            }
+            dateTo={dateTo}
+            onDateToChange={(value) =>
+                updateParams({
+                    [listUrlParams.dateFrom]: dateFrom ?? null,
+                    [listUrlParams.dateTo]: value ?? null,
+                })
+            }
+            onClearDates={() => updateParams({ [listUrlParams.dateFrom]: null, [listUrlParams.dateTo]: null })}
+        />
+    );
+    const monthStepper = (className?: string) => (
+        <div className={cn("flex items-center gap-1", className)} role="group" aria-label="Cambia mese">
+            <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label="Mese precedente"
+                title="Mese precedente"
+                onClick={() => goToMonth(-1)}
+            >
+                <ChevronLeft />
+            </Button>
+            {wholeMonthKey ? (
+                <span className="min-w-28 text-center text-sm font-medium capitalize" aria-live="polite">
+                    {getMonthLabel(wholeMonthKey)}
+                </span>
+            ) : null}
+            <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label="Mese successivo"
+                title="Mese successivo"
+                onClick={() => goToMonth(1)}
+            >
+                <ChevronRight />
+            </Button>
+        </div>
+    );
+    const kindSelect = (variant?: "sheet") => (
+        <FilterSelect
+            variant={variant}
+            value={kindFilter}
+            onValueChange={(value) => updateParams({ [kindParam]: value === "all" ? null : value })}
+            options={kindFilters.map((value) => ({ value, label: kindFilterLabels[value] }))}
+            allOption={{ value: "all", label: "Tutti i movimenti" }}
+            label="Filtra per tipo"
+            icon={ListFilter}
+        />
+    );
 
     // Con «Tutte» le righe si accumulano scorrendo, a blocchi: vedi `useListAccumulation`.
     const { fetchPage, fetchPageSize, accumulate } = useListAccumulation(currentPage, pageSize, setCurrentPage);
@@ -210,25 +289,44 @@ const CashPage = () => {
             <PageHeader
                 title="Cassa"
                 action={
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Button type="button" variant="outline" size="lg" onClick={() => setPrintOpen(true)}>
+                    // Sotto `md` i tre pulsanti restano solo icone, quadrati, accanto al titolo: con le
+                    // etichette andavano su due righe e spingevano giù la lista (il nome resta in `aria-label`).
+                    <div className="flex items-center gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="lg"
+                            className="max-md:aspect-square max-md:px-0"
+                            aria-label="Stampa resoconto"
+                            title="Stampa resoconto"
+                            onClick={() => setPrintOpen(true)}
+                        >
                             <Printer />
-                            Stampa resoconto
+                            <span className="hidden md:inline">Stampa resoconto</span>
                         </Button>
                         {/* Outline con testo rosso: il rosso pieno nell'app vuol dire «elimina». */}
                         <Button
                             type="button"
                             variant="outline"
                             size="lg"
-                            className="text-destructive-text hover:text-destructive-text"
+                            className="text-destructive-text hover:text-destructive-text max-md:aspect-square max-md:px-0"
+                            aria-label="Prelievo"
+                            title="Prelievo"
                             onClick={() => openNew("withdrawal")}
                         >
                             <Minus />
-                            Prelievo
+                            <span className="hidden md:inline">Prelievo</span>
                         </Button>
-                        <Button type="button" size="lg" onClick={() => openNew("deposit")}>
+                        <Button
+                            type="button"
+                            size="lg"
+                            className="max-md:aspect-square max-md:px-0"
+                            aria-label="Aggiunta"
+                            title="Aggiunta"
+                            onClick={() => openNew("deposit")}
+                        >
                             <Plus />
-                            Aggiunta
+                            <span className="hidden md:inline">Aggiunta</span>
                         </Button>
                     </div>
                 }
@@ -267,75 +365,112 @@ const CashPage = () => {
 
             {/* Conta la larghezza del contenuto, non della finestra (come la Dashboard): a 1024px con
                 la barra laterale aperta quattro riquadri non ci stavano e uscivano a destra. */}
-            <div className="@container">
-                <div className="grid grid-cols-2 gap-3 @min-[56rem]:grid-cols-4">
-                    <CardDashboard
-                        // `balance` è il saldo di oggi (tutti i movimenti), non quello a fine periodo: gli altri
-                        // riquadri sono invece totali del periodo scelto.
-                        text="Saldo oggi"
-                        icon={Wallet}
-                        iconColor="text-primary"
-                        numberColor="text-primary-text"
-                        number={money(summary.data?.balance)}
-                        isLoading={summary.isLoading}
-                    />
-                    <CardDashboard
-                        text="Incassi interventi del periodo"
-                        mobileText="Incassi"
-                        icon={Banknote}
-                        number={money(incomeAmount)}
-                        isLoading={summary.isLoading}
-                    />
-                    <CardDashboard
-                        text="Aggiunte del periodo"
-                        mobileText="Aggiunte"
-                        icon={CirclePlus}
-                        iconColor="text-emerald-600 dark:text-emerald-400"
-                        number={money(totals?.deposit.amount)}
-                        isLoading={summary.isLoading}
-                    />
-                    <CardDashboard
-                        text="Prelievi del periodo"
-                        mobileText="Prelievi"
-                        icon={CircleMinus}
-                        iconColor="text-destructive"
-                        number={money(totals?.withdrawal.amount)}
-                        isLoading={summary.isLoading}
-                    />
+            {isMobile ? (
+                // Sul telefono un riquadro solo: il saldo in grande, i tre totali del periodo su una riga.
+                // I quattro riquadri della versione larga prendevano metà schermo e alla lista restava
+                // un movimento alla volta.
+                <section aria-label="Riepilogo cassa" className="rounded-lg border bg-card px-3 py-2.5 shadow-xs">
+                    <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-sm text-muted-foreground">Saldo oggi</span>
+                        <span className="text-xl font-semibold text-primary-text tabular-nums">
+                            {summary.isLoading ? "…" : money(summary.data?.balance)}
+                        </span>
+                    </div>
+                    <dl className="mt-1.5 grid grid-cols-3 gap-2 border-t pt-1.5 text-sm">
+                        {[
+                            { label: "Incassi", value: incomeAmount, className: "" },
+                            {
+                                label: "Aggiunte",
+                                value: totals?.deposit.amount,
+                                className: "text-emerald-700 dark:text-emerald-400",
+                            },
+                            { label: "Prelievi", value: totals?.withdrawal.amount, className: "text-destructive-text" },
+                        ].map((item) => (
+                            <div key={item.label} className="min-w-0">
+                                <dt className="text-xs text-muted-foreground">{item.label}</dt>
+                                <dd className={cn("truncate font-medium tabular-nums", item.className)}>
+                                    {summary.isLoading ? "…" : money(item.value)}
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                </section>
+            ) : (
+                <div className="@container">
+                    <div className="grid grid-cols-2 gap-3 @min-[56rem]:grid-cols-4">
+                        <CardDashboard
+                            // `balance` è il saldo di oggi (tutti i movimenti), non quello a fine periodo: gli altri
+                            // riquadri sono invece totali del periodo scelto.
+                            text="Saldo oggi"
+                            icon={Wallet}
+                            iconColor="text-primary"
+                            numberColor="text-primary-text"
+                            number={money(summary.data?.balance)}
+                            isLoading={summary.isLoading}
+                        />
+                        <CardDashboard
+                            text="Incassi interventi del periodo"
+                            mobileText="Incassi"
+                            icon={Banknote}
+                            number={money(incomeAmount)}
+                            isLoading={summary.isLoading}
+                        />
+                        <CardDashboard
+                            text="Aggiunte del periodo"
+                            mobileText="Aggiunte"
+                            icon={CirclePlus}
+                            iconColor="text-emerald-600 dark:text-emerald-400"
+                            number={money(totals?.deposit.amount)}
+                            isLoading={summary.isLoading}
+                        />
+                        <CardDashboard
+                            text="Prelievi del periodo"
+                            mobileText="Prelievi"
+                            icon={CircleMinus}
+                            iconColor="text-destructive"
+                            number={money(totals?.withdrawal.amount)}
+                            isLoading={summary.isLoading}
+                        />
+                    </div>
                 </div>
-            </div>
+            )}
 
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                <RefreshButton onRefresh={reloadAll} isRefreshing={isLoading} />
-                <SearchInput value={searchText} onValueChange={setSearchText} placeholder="Cerca movimento..." />
-                <DateRangeFilter
-                    dateFrom={dateFrom}
-                    onDateFromChange={(value) =>
-                        // Con una data sola l'altro estremo resta quello in vista: scriverlo nell'indirizzo
-                        // evita che togliere un estremo riporti al mese di partenza.
-                        updateParams({
-                            [listUrlParams.dateFrom]: value ?? null,
-                            [listUrlParams.dateTo]: dateTo ?? null,
-                        })
-                    }
-                    dateTo={dateTo}
-                    onDateToChange={(value) =>
-                        updateParams({
-                            [listUrlParams.dateFrom]: dateFrom ?? null,
-                            [listUrlParams.dateTo]: value ?? null,
-                        })
-                    }
-                    onClearDates={() => updateParams({ [listUrlParams.dateFrom]: null, [listUrlParams.dateTo]: null })}
-                />
-                <FilterSelect
-                    value={kindFilter}
-                    onValueChange={(value) => updateParams({ [kindParam]: value === "all" ? null : value })}
-                    options={kindFilters.map((value) => ({ value, label: kindFilterLabels[value] }))}
-                    allOption={{ value: "all", label: "Tutti i movimenti" }}
-                    label="Filtra per tipo"
-                    icon={ListFilter}
-                />
-            </div>
+            {isMobile ? (
+                // Sul telefono restano a vista la ricerca e le frecce del mese; date e tipo stanno nel
+                // pannello «Filtri», come negli Interventi (prima occupavano tre righe sopra la lista).
+                <div className="flex flex-col gap-2">
+                    <div className="flex items-center gap-2">
+                        <RefreshButton onRefresh={reloadAll} isRefreshing={isLoading} />
+                        <SearchInput
+                            value={searchText}
+                            onValueChange={setSearchText}
+                            placeholder="Cerca movimento..."
+                        />
+                        <MobileFiltersSheet
+                            activeCount={(kindFilter === "all" ? 0 : 1) + (hasPeriodParams ? 1 : 0)}
+                            onReset={() =>
+                                updateParams({
+                                    [listUrlParams.dateFrom]: null,
+                                    [listUrlParams.dateTo]: null,
+                                    [kindParam]: null,
+                                })
+                            }
+                        >
+                            <MobileFilterField label="Tipo">{kindSelect("sheet")}</MobileFilterField>
+                            {dateRange("stacked")}
+                        </MobileFiltersSheet>
+                    </div>
+                    {monthStepper("justify-between")}
+                </div>
+            ) : (
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <RefreshButton onRefresh={reloadAll} isRefreshing={isLoading} />
+                    <SearchInput value={searchText} onValueChange={setSearchText} placeholder="Cerca movimento..." />
+                    {dateRange()}
+                    {monthStepper()}
+                    {kindSelect()}
+                </div>
+            )}
 
             <div className="flex min-h-0 flex-1 flex-col gap-4">
                 <div className="min-h-0 flex-1 overflow-y-auto">

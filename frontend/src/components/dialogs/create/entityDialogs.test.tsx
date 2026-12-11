@@ -14,6 +14,8 @@ vi.mock("sonner", () => ({
 
 import CreateCollaboratorDialog from "./createCollaboratorDialog";
 import CreateCustomerDialog from "./createCustomerDialog";
+import CreateCustomerDeviceDialog from "./createCustomerDeviceDialog";
+import CreateDeviceDialog from "./createDeviceDialog";
 import CreateIssueDialog from "./createIssueDialog";
 import CreateTechnicianDialog from "./createTechnicianDialog";
 import { PHONE_INVALID_MESSAGE } from "@/lib/phone";
@@ -417,6 +419,71 @@ describe("CreateIssueDialog", () => {
 
         await waitFor(() => {
             expect(onSubmit).toHaveBeenCalledWith({ description: "Schermo rotto" });
+        });
+    });
+});
+
+describe("limite di 255 caratteri", () => {
+    it("il dialogo del difetto ferma la digitazione e rifiuta una descrizione troppo lunga", async () => {
+        const onSubmit = vi.fn();
+        renderWithProviders(
+            <CreateIssueDialog
+                open
+                onOpenChange={() => {}}
+                onSubmit={onSubmit}
+                mode="edit"
+                initialValues={{ id: 1, description: "x".repeat(256) } as never}
+            />
+        );
+
+        expect(screen.getByLabelText(/Descrizione/)).toHaveAttribute("maxlength", "255");
+        await save();
+
+        expect(screen.getByRole("alert")).toHaveTextContent("La descrizione non può superare 255 caratteri");
+        expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it("il dialogo del dispositivo a catalogo ferma la digitazione e rifiuta un nome troppo lungo", async () => {
+        const onSubmit = vi.fn();
+        renderWithProviders(
+            <CreateDeviceDialog
+                open
+                onOpenChange={() => {}}
+                onSubmit={onSubmit}
+                mode="edit"
+                initialValues={{ id: 1, name: "x".repeat(256) } as never}
+            />
+        );
+
+        expect(screen.getByLabelText(/Nome dispositivo/)).toHaveAttribute("maxlength", "255");
+        await save();
+
+        expect(screen.getByRole("alert")).toHaveTextContent("Il nome del dispositivo non può superare 255 caratteri");
+        expect(onSubmit).not.toHaveBeenCalled();
+    });
+});
+
+describe("CreateCustomerDeviceDialog", () => {
+    it("mostra esempi nei campi e scrive il numero di serie in maiuscolo", async () => {
+        const onSubmit = vi.fn();
+        renderWithProviders(<CreateCustomerDeviceDialog open onOpenChange={() => {}} onSubmit={onSubmit} />);
+
+        const serial = screen.getByLabelText("Numero di serie");
+        expect(serial).toHaveAttribute("placeholder", "es. PF3XK2Y9");
+        expect(serial).toHaveAttribute("autocapitalize", "characters");
+        expect(serial).toHaveAttribute("spellcheck", "false");
+        expect(screen.getByLabelText("Marca e modello")).toHaveAttribute("placeholder", "es. Lenovo ThinkPad T14");
+
+        await userEvent.type(screen.getByLabelText(/^Nome/), "Portatile");
+        await userEvent.type(serial, "pf3xk2y9");
+        expect(serial).toHaveValue("PF3XK2Y9");
+
+        await userEvent.click(screen.getByRole("combobox", { name: /Tipo/ }));
+        await userEvent.click((await screen.findAllByRole("option"))[0]);
+        await save();
+
+        await waitFor(() => {
+            expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ serialNumber: "PF3XK2Y9" }));
         });
     });
 });

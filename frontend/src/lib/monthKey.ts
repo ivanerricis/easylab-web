@@ -75,3 +75,21 @@ export const getMonthLength = (monthKey: string) => {
 
     return new Date(year, month, 0).getDate();
 };
+
+/** Primo e ultimo giorno del mese, come date "AAAA-MM-GG" dei filtri (es. Cassa). */
+export const getMonthRange = (monthKey: string) => ({
+    dateFrom: `${monthKey}-01`,
+    dateTo: `${monthKey}-${String(getMonthLength(monthKey)).padStart(2, "0")}`,
+});
+
+/** Il mese che il periodo copre per intero (dal primo all'ultimo giorno); `null` se non è un mese esatto. */
+export const getWholeMonthKey = (dateFrom: string | null | undefined, dateTo: string | null | undefined) => {
+    if (!dateFrom || !dateTo) {
+        return null;
+    }
+
+    const monthKey = dateFrom.slice(0, 7);
+    const range = getMonthRange(monthKey);
+
+    return parseMonthKey(monthKey) && range.dateFrom === dateFrom && range.dateTo === dateTo ? monthKey : null;
+};

@@ -46,7 +46,7 @@ Le scelte sono **personali** e ti seguono su ogni computer e telefono da cui ent
 
 ### Colori di stato
 
-Nella sezione **Tema**, in una card a parte sotto **Aspetto**, c'è **Colori di stato**: per ogni stato di **Interventi** e **Contratti** (per esempio «Da fatturare» o «Aperto») si sceglie uno di otto colori: rosso, arancione, giallo, verde, azzurro, blu, viola, grigio. Sotto ogni gruppo c'è la legenda, che fa da anteprima. **Ripristina predefiniti** riporta i colori di serie.
+Nella sezione **Tema**, in una card a parte sotto **Aspetto**, c'è **Colori di stato**: per ogni stato di **Interventi** e **Contratti** (per esempio «Da fatturare» o «Aperto») si sceglie uno di otto colori: rosso, arancione, giallo, verde, azzurro, blu, viola, grigio. Sotto ogni gruppo c'è la legenda, che fa da anteprima. **Ripristina predefiniti** riporta i colori di serie per **tutti gli utenti**, quindi prima chiede conferma.
 
 A differenza del resto del Tema, questa scelta vale per **tutti gli utenti** e la fa solo l'**amministratore**; gli altri vedono i colori ma non li cambiano. Si applica a tabelle, schede su telefono, calendario e legende.
 

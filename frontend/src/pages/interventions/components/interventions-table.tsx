@@ -1,4 +1,6 @@
 import EntityTable from "@/components/entity-table";
+import { Button } from "@/components/ui/button";
+import { FilterX } from "lucide-react";
 import { resolveEmptyListMessage } from "@/lib/emptyListMessage";
 import type { TableSort } from "@/lib/tableSort";
 import { getInterventionRowColor } from "@/lib/interventions";
@@ -34,6 +36,8 @@ type InterventionsTableProps = {
      */
     searchText?: string;
     hasActiveFilters?: boolean;
+    /** Toglie ricerca e filtri: se c'è, con la lista vuota per colpa dei filtri compare "Azzera filtri". */
+    onResetFilters?: () => void;
     /** La chiave delle preferenze della tabella: la vista laboratorio ha la sua. */
     tableKey?: string;
 };
@@ -59,33 +63,55 @@ const InterventionsTable = ({
     onColumnMove,
     searchText,
     hasActiveFilters,
+    onResetFilters,
     tableKey = "interventions",
 }: InterventionsTableProps) => {
+    // Il pulsante sta sotto la tabella e non nella cella del messaggio: `EntityTable` accetta solo
+    // testo come messaggio di lista vuota. Solo a caricamento finito e senza errore, altrimenti
+    // lampeggerebbe durante ogni ricarica di una lista ancora vuota.
+    const showResetFilters =
+        onResetFilters !== undefined &&
+        (hasActiveFilters || (searchText ?? "").trim() !== "") &&
+        rows.length === 0 &&
+        !isInitialLoading &&
+        !isRefetching &&
+        !loadError;
+
     return (
-        <EntityTable
-            tableKey={tableKey}
-            columns={columns}
-            rows={rows}
-            getRowKey={(row) => row.id}
-            emptyMessage={resolveEmptyListMessage({
-                emptyMessage: "Nessun intervento disponibile.",
-                searchText,
-                hasActiveFilters,
-                filteredMessage: "Nessun intervento corrisponde ai filtri.",
-            })}
-            getRowActions={getRowActions}
-            getRowStatusColor={(row) => getInterventionRowColor(row)}
-            onRowOpen={(row) => onOpenIntervention(row.id)}
-            isInitialLoading={isInitialLoading}
-            isRefetching={isRefetching}
-            loadError={loadError}
-            onRetry={onRetry}
-            skeletonRowCount={skeletonRowCount}
-            sort={sort}
-            onSortChange={onSortChange}
-            hiddenColumnKeys={hiddenColumnKeys}
-            onColumnMove={onColumnMove}
-        />
+        <>
+            <EntityTable
+                tableKey={tableKey}
+                columns={columns}
+                rows={rows}
+                getRowKey={(row) => row.id}
+                emptyMessage={resolveEmptyListMessage({
+                    emptyMessage: "Nessun intervento disponibile.",
+                    searchText,
+                    hasActiveFilters,
+                    filteredMessage: "Nessun intervento corrisponde ai filtri.",
+                })}
+                getRowActions={getRowActions}
+                getRowStatusColor={(row) => getInterventionRowColor(row)}
+                onRowOpen={(row) => onOpenIntervention(row.id)}
+                isInitialLoading={isInitialLoading}
+                isRefetching={isRefetching}
+                loadError={loadError}
+                onRetry={onRetry}
+                skeletonRowCount={skeletonRowCount}
+                sort={sort}
+                onSortChange={onSortChange}
+                hiddenColumnKeys={hiddenColumnKeys}
+                onColumnMove={onColumnMove}
+            />
+            {showResetFilters ? (
+                <div className="flex justify-center py-3">
+                    <Button variant="outline" onClick={onResetFilters}>
+                        <FilterX className="size-4" />
+                        Azzera filtri
+                    </Button>
+                </div>
+            ) : null}
+        </>
     );
 };
 

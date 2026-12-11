@@ -100,7 +100,11 @@ describe("AppErrorBoundary", () => {
             </AppErrorBoundary>
         );
 
-        await user.click(screen.getByRole("button", { name: /Riprova/i }));
+        // Non è un guasto: l'app è stata aggiornata, e il testo lo dice.
+        expect(screen.getByRole("heading", { name: "È uscita una nuova versione" })).toBeInTheDocument();
+        expect(screen.queryByText(/Si è verificato un errore inatteso/i)).not.toBeInTheDocument();
+
+        await user.click(screen.getByRole("button", { name: "Ricarica la pagina" }));
 
         expect(reload).toHaveBeenCalled();
     });

@@ -336,6 +336,42 @@ describe("InterventionsPage", () => {
         expect(await within(table()).findByText("Nessun intervento corrisponde ai filtri.")).toBeInTheDocument();
     });
 
+    it("con filtri attivi e nessun risultato, Azzera filtri toglie tutto tranne l'ordinamento", async () => {
+        const user = userEvent.setup();
+        listInterventions.mockResolvedValue({ items: [], totalItems: 0, page: 1, pageSize: 10, totalPages: 0 });
+        renderWithProviders(<InterventionsPage />, {
+            route: "/interventions?status=completed&type=remote&collaborator=5&from=2026-09-01&to=2026-09-30&q=rossi&sort=customer:asc",
+        });
+
+        await user.click(await screen.findByRole("button", { name: "Azzera filtri" }));
+
+        await waitFor(() =>
+            expect(listInterventions).toHaveBeenLastCalledWith(
+                expect.objectContaining({
+                    status: "all",
+                    type: "all",
+                    search: "",
+                    dateFrom: undefined,
+                    dateTo: undefined,
+                    collaboratorId: undefined,
+                    sortBy: "customer",
+                    sortOrder: "asc",
+                    page: 1,
+                })
+            )
+        );
+        expect(screen.queryByRole("button", { name: "Azzera filtri" })).not.toBeInTheDocument();
+    });
+
+    it("senza filtri non offre Azzera filtri", async () => {
+        listInterventions.mockResolvedValue({ items: [], totalItems: 0, page: 1, pageSize: 10, totalPages: 0 });
+        renderWithProviders(<InterventionsPage />);
+
+        await within(table()).findByText("Nessun intervento disponibile.");
+
+        expect(screen.queryByRole("button", { name: "Azzera filtri" })).not.toBeInTheDocument();
+    });
+
     it("senza filtri né ricerca e nessun risultato mostra l'elenco vuoto", async () => {
         listInterventions.mockResolvedValue({ items: [], totalItems: 0, page: 1, pageSize: 10, totalPages: 0 });
         renderWithProviders(<InterventionsPage />);

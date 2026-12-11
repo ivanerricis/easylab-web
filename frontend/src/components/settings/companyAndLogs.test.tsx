@@ -106,6 +106,45 @@ describe("CompanySettingsPanel", () => {
         });
     });
 
+    it("l'email è facoltativa ma, se compilata, deve essere valida", async () => {
+        await renderPanel();
+        const email = screen.getByLabelText(/^Email/);
+
+        await userEvent.clear(email);
+        await userEvent.type(email, "info@");
+        await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+
+        expect(email).toHaveAccessibleDescription("L'email dell'azienda non è valida");
+        expect(email).toHaveFocus();
+        expect(api.updateCompanySettings).not.toHaveBeenCalled();
+
+        await userEvent.type(email, "easylab.it");
+        expect(email).not.toHaveAccessibleDescription();
+
+        await userEvent.clear(email);
+        await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+
+        await waitFor(() => {
+            expect(api.updateCompanySettings).toHaveBeenCalledWith(expect.objectContaining({ email: "" }));
+        });
+    });
+
+    it("se il caricamento fallisce mostra «Riprova» al posto del modulo e non salva i valori di partenza", async () => {
+        api.getCompanySettings.mockRejectedValueOnce(new Error("Server irraggiungibile"));
+        renderWithProviders(<CompanySettingsPanel />);
+
+        expect(await screen.findByText(/Impossibile caricare i dati dell'azienda/)).toBeInTheDocument();
+        expect(screen.queryByLabelText(/^Nome/)).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Salva" })).not.toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole("button", { name: "Riprova" }));
+
+        await waitFor(() => {
+            expect(screen.getByLabelText(/^Nome/)).toHaveValue("EasyLab");
+        });
+        expect(api.updateCompanySettings).not.toHaveBeenCalled();
+    });
+
     it("salva i dati ripuliti e torna pulito", async () => {
         await renderPanel();
         // "Salva" sta nella barra delle modifiche, che compare solo con qualcosa da salvare.

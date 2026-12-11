@@ -93,13 +93,31 @@ describe("StatusColorsCard", () => {
         expect(within(interventionGroup("Aperto")).getByRole("radio", { name: "Rosso" })).toBeChecked();
     });
 
-    it("«Ripristina predefiniti» rimanda tutti i colori di serie", async () => {
+    it("«Ripristina predefiniti» chiede conferma e, confermato, rimanda tutti i colori di serie", async () => {
         updateStatusColorSettings.mockResolvedValue(defaultStatusColors);
         render(<Harness user={admin} />);
 
         await userEvent.click(screen.getByRole("button", { name: "Ripristina predefiniti" }));
 
+        // Prima della conferma non parte niente, e il testo dice che vale per tutti.
+        const dialog = await screen.findByRole("dialog", { name: "Ripristina colori predefiniti" });
+        expect(within(dialog).getByText(/per tutti gli utenti/)).toBeInTheDocument();
+        expect(updateStatusColorSettings).not.toHaveBeenCalled();
+
+        await userEvent.click(within(dialog).getByRole("button", { name: "Ripristina" }));
+
         expect(updateStatusColorSettings).toHaveBeenCalledWith(defaultStatusColors);
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    });
+
+    it("annullando la conferma di «Ripristina predefiniti» non salva niente", async () => {
+        render(<Harness user={admin} />);
+
+        await userEvent.click(screen.getByRole("button", { name: "Ripristina predefiniti" }));
+        const dialog = await screen.findByRole("dialog", { name: "Ripristina colori predefiniti" });
+        await userEvent.click(within(dialog).getByRole("button", { name: "Annulla" }));
+
+        expect(updateStatusColorSettings).not.toHaveBeenCalled();
     });
 
     it("chi non è amministratore vede la scelta ma non può cambiarla", () => {

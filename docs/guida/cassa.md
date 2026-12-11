@@ -10,10 +10,12 @@ In alto ci sono quattro riquadri:
 
 | Riquadro | Cosa dice |
 |---|---|
-| **Saldo in cassa** | I contanti che ci sono **adesso**. Non dipende dal periodo scelto. |
-| **Incassi interventi** | Quanto è entrato nel periodo da interventi pagati in contanti. |
-| **Aggiunte** | Quanto hai messo in cassa a mano nel periodo. |
-| **Prelievi** | Quanto hai tolto a mano nel periodo. |
+| **Saldo oggi** | I contanti che ci sono **adesso**. Non dipende dal periodo scelto. |
+| **Incassi interventi del periodo** | Quanto è entrato nel periodo da interventi pagati in contanti. |
+| **Aggiunte del periodo** | Quanto hai messo in cassa a mano nel periodo. |
+| **Prelievi del periodo** | Quanto hai tolto a mano nel periodo. |
+
+Su telefono i riquadri hanno nomi corti («Incassi», «Aggiunte», «Prelievi»).
 
 Se un valore non si riesce a leggere, il riquadro mostra «—».
 
@@ -28,6 +30,8 @@ All'apertura vedi **il mese in corso**. Sopra la tabella trovi:
 Le colonne sono **Data**, **Tipo**, **Descrizione / motivazione**, **Registrato da**, **Entrata**, **Uscita**, **Saldo** e **Azioni**. Un clic sull'intestazione **Data** inverte l'ordine (di serie prima i più recenti). Per ordine, colonne, righe per pagina e il resto vedi [Elenchi e filtri](elenchi.md).
 
 Il **Tipo** è un'etichetta colorata: **Intervento** viola, **Aggiunta** verde, **Prelievo** rosso. Le entrate sono in verde, le uscite in rosso.
+
+In **Registrato da** le righe degli interventi dicono **Automatico** e, tra parentesi, chi ha salvato l'intervento come pagato (per esempio «Automatico (Ivan)»): nessuno le scrive a mano, nascono da sole. Aggiunte e prelievi mostrano chi li ha registrati.
 
 La colonna **Saldo** è il totale della cassa **dopo quel movimento**. Non cambia se filtri o cambi pagina: una riga mostra sempre lo stesso saldo.
 

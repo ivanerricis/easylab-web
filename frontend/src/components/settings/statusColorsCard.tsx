@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Check, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
+import CustomDialog from "@/components/dialogs/customDialog";
 import { SettingsCard } from "@/components/settings/settingsUi";
 import { useStatusColors } from "@/components/status-colors-context";
 import { useAuth } from "@/components/use-auth";
@@ -70,6 +71,7 @@ const StatusColorsCard = () => {
     const { user } = useAuth();
     const { colors, setColors } = useStatusColors();
     const [isSaving, setIsSaving] = useState(false);
+    const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
     const canEdit = user?.isAdmin === true;
 
     const save = async (next: StatusColorMap, payload: Record<string, string>) => {
@@ -85,6 +87,11 @@ const StatusColorsCard = () => {
         } finally {
             setIsSaving(false);
         }
+    };
+
+    const handleReset = async () => {
+        await save({ ...defaultStatusColors }, { ...defaultStatusColors });
+        setIsResetConfirmOpen(false);
     };
 
     const handleChange = (key: StatusKey, color: StatusColor) => {
@@ -108,7 +115,7 @@ const StatusColorsCard = () => {
                         type="button"
                         variant="outline"
                         disabled={isSaving}
-                        onClick={() => void save({ ...defaultStatusColors }, { ...defaultStatusColors })}
+                        onClick={() => setIsResetConfirmOpen(true)}
                     >
                         <RotateCcw className="size-4" />
                         Ripristina predefiniti
@@ -120,6 +127,25 @@ const StatusColorsCard = () => {
                 `data-status-cell`): si vede subito come apparirà, anche con il livello scelto in
                 "Colore delle righe". Prima c'erano solo i pallini e, sotto, una legenda: per gli
                 interventi non si capiva quale riga stesse cambiando. */}
+            {/* Il ripristino cambia i colori di tutti gli utenti e non si annulla con un clic: prima
+                partiva subito, e un clic sbagliato cancellava le scelte fatte. */}
+            <CustomDialog
+                open={isResetConfirmOpen}
+                onOpenChange={(nextOpen) => {
+                    if (!isSaving) {
+                        setIsResetConfirmOpen(nextOpen);
+                    }
+                }}
+                title="Ripristina colori predefiniti"
+                description="I colori di stato di interventi e contratti tornano a quelli originali, per tutti gli utenti. Le scelte fatte finora andranno perse."
+                destructive
+                confirmLabel={isSaving ? "Ripristino..." : "Ripristina"}
+                confirmIcon={RotateCcw}
+                confirmDisabled={isSaving}
+                cancelDisabled={isSaving}
+                onCancel={() => setIsResetConfirmOpen(false)}
+                onConfirm={() => void handleReset()}
+            />
             <div className="grid gap-4">
                 {groups.map((group) => (
                     <div key={group.title} className="grid gap-2">

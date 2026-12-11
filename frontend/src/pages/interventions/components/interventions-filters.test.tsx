@@ -40,6 +40,16 @@ beforeEach(() => {
     isMobile.value = false;
 });
 
+describe("InterventionsFilters: date", () => {
+    it("dice che il filtro è sulla data di creazione, non su quella della colonna Data/Orario", () => {
+        renderFilters();
+
+        expect(screen.getByRole("button", { name: "Creato dal" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Creato al" })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Data di inizio" })).not.toBeInTheDocument();
+    });
+});
+
 describe("InterventionsFilters: I miei interventi", () => {
     it("non c'è se l'account non ha un collaboratore collegato", () => {
         renderFilters({ myCollaboratorId: null });

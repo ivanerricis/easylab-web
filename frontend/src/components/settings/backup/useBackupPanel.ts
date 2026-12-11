@@ -210,6 +210,8 @@ export const useBackupPanel = ({ onDirtyChange }: Options = {}) => {
         isDirty,
         discardChanges,
         isLoading,
+        loadFailed,
+        reload: reloadSettings,
         isSaving,
         errors,
         setErrors,
@@ -593,6 +595,8 @@ Il dump è comunque salvato sul server.`.trim(),
 
     return {
         isLoading,
+        loadFailed,
+        reloadSettings,
         isSaving,
         isRunningBackup,
         formValues,

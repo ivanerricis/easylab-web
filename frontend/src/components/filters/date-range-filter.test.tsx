@@ -30,6 +30,39 @@ const endField = () => screen.getByRole("button", { name: "Data di fine" });
 const dayCell = (isoDate: string) => document.querySelector(`[data-day="${isoDate}"] button`);
 
 describe("DateRangeFilter", () => {
+    it("le etichette dei campi si possono sostituire, di serie sono Data di inizio/fine", () => {
+        const noop = () => {};
+        const { unmount } = render(
+            <DateRangeFilter
+                dateFrom={undefined}
+                onDateFromChange={noop}
+                dateTo={undefined}
+                onDateToChange={noop}
+                onClearDates={noop}
+            />
+        );
+        expect(startField()).toHaveTextContent("Data inizio");
+        unmount();
+
+        render(
+            <DateRangeFilter
+                dateFrom={undefined}
+                onDateFromChange={noop}
+                dateTo={undefined}
+                onDateToChange={noop}
+                onClearDates={noop}
+                fieldLabels={{
+                    fromPlaceholder: "Creato dal",
+                    fromAriaLabel: "Creato dal",
+                    toPlaceholder: "Creato al",
+                    toAriaLabel: "Creato al",
+                }}
+            />
+        );
+        expect(screen.getByRole("button", { name: "Creato dal" })).toHaveTextContent("Creato dal");
+        expect(screen.getByRole("button", { name: "Creato al" })).toHaveTextContent("Creato al");
+    });
+
     it("impedisce di scegliere un inizio successivo alla fine, e viceversa", async () => {
         const user = userEvent.setup();
         render(<Harness initialFrom="2026-03-10" initialTo="2026-03-20" />);

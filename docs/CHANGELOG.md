@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-11 — Revisione UI di tutta l'app: difetti e ritocchi](changelog/2026-12.md#2026-12-11-revisione-ui-di-tutta-lapp-difetti-e-ritocchi)
 - [2026-12-11 — Campi Dispositivo e Contratto più chiari, numero di serie facoltativo](changelog/2026-12.md#2026-12-11-campi-dispositivo-e-contratto-piu-chiari-numero-di-serie-facoltativo)
 - [2026-12-10 — Intervento legato a un dispositivo del cliente, anche senza contratto](changelog/2026-12.md#2026-12-10-intervento-legato-a-un-dispositivo-del-cliente-anche-senza-contratto)
 - [2026-12-10 — Impostazioni riordinate: Stati e colori, Tastiera e Conservazione dati](changelog/2026-12.md#2026-12-10-impostazioni-riordinate-stati-e-colori-tastiera-e-conservazione-dati)

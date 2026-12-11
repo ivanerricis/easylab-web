@@ -201,6 +201,36 @@ describe("CustomerPage", () => {
         expect(screen.getByRole("button", { name: "Stampa resoconto interventi" })).toBeInTheDocument();
     });
 
+    it("telefono ed email sono collegamenti tel: e mailto:", async () => {
+        await renderPage("/clients/3", "/clients/:id");
+
+        expect(await screen.findByRole("link", { name: "333" })).toHaveAttribute("href", "tel:333");
+        expect(screen.getByRole("link", { name: "mario@example.com" })).toHaveAttribute(
+            "href",
+            "mailto:mario@example.com"
+        );
+        expect(screen.getByText("Telefono")).toBeInTheDocument();
+    });
+
+    it("per un'azienda il telefono è quello del referente", async () => {
+        api.getCustomer.mockResolvedValueOnce({
+            id: 3,
+            kind: "company",
+            companyName: "Rossi Srl",
+            firstName: "Mario",
+            lastName: "Rossi",
+            phoneNumber: "333",
+            phoneNumberSecondary: null,
+            email: null,
+            city: null,
+            createdAt: "2026-01-01T00:00:00.000Z",
+            updatedAt: null,
+        });
+        renderWithProviders(<CustomerPage />, { route: "/clients/3", path: "/clients/:id" });
+
+        expect(await screen.findByText("Telefono referente")).toBeInTheDocument();
+    });
+
     it("gli interventi del cliente hanno le azioni di riga", async () => {
         api.sendInterventionEmail.mockResolvedValue({ message: "Email inviata a mario@example.com" });
         await renderPage("/clients/3/interventions", "/clients/:id/interventions");

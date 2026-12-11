@@ -38,6 +38,15 @@ const SignedContractSection = ({ contract, onChanged }: SignedContractSectionPro
         onDone: () => onChanged(),
     });
 
+    // La sostituzione cancella il PDF firmato già caricato: come "Elimina", chiede conferma, e solo
+    // dopo che il file è stato scelto (così il dialogo può dire cosa si sta sostituendo).
+    const replaceAction = usePendingAction<File>({
+        run: (file) => uploadSignedContract(contract.id, file),
+        successMessage: "Contratto firmato sostituito",
+        errorMessage: "Impossibile caricare il contratto firmato",
+        onDone: () => onChanged(),
+    });
+
     const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
         // Svuotato subito: così scegliere di nuovo lo stesso file fa ripartire il caricamento.
@@ -59,11 +68,16 @@ const SignedContractSection = ({ contract, onChanged }: SignedContractSectionPro
             return;
         }
 
+        if (signed) {
+            replaceAction.open(file);
+            return;
+        }
+
         setIsUploading(true);
 
         try {
             await uploadSignedContract(contract.id, file);
-            toast.success(signed ? "Contratto firmato sostituito" : "Contratto firmato caricato");
+            toast.success("Contratto firmato caricato");
             await onChanged();
         } catch (error) {
             toast.error(getApiErrorMessage(error, "Impossibile caricare il contratto firmato"));
@@ -75,7 +89,7 @@ const SignedContractSection = ({ contract, onChanged }: SignedContractSectionPro
     const chooseFile = () => inputRef.current?.click();
 
     return (
-        <DetailSection title="Contratto firmato" isBusy={isUploading}>
+        <DetailSection title="Contratto firmato" isBusy={isUploading || replaceAction.isRunning}>
             {/* Il campo nativo apre la finestra del sistema; il pulsante visibile lo comanda,
                 come in `SettingsFileInput`. `relative`: vedi lo stesso commento lì. */}
             <div className="relative flex flex-col gap-3">
@@ -101,6 +115,9 @@ const SignedContractSection = ({ contract, onChanged }: SignedContractSectionPro
                                 </p>
                             </div>
                         </div>
+                        <p className="text-sm text-muted-foreground">
+                            Solo PDF, massimo {formatFileSize(signedContractMaxBytes)}.
+                        </p>
                         <div className="flex flex-wrap gap-2">
                             <Button
                                 type="button"
@@ -110,14 +127,19 @@ const SignedContractSection = ({ contract, onChanged }: SignedContractSectionPro
                                 <ExternalLink className="size-4" />
                                 Apri
                             </Button>
-                            <Button type="button" variant="outline" disabled={isUploading} onClick={chooseFile}>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                disabled={replaceAction.isRunning}
+                                onClick={chooseFile}
+                            >
                                 <RefreshCw className="size-4" />
-                                {isUploading ? "Caricamento…" : "Sostituisci"}
+                                {replaceAction.isRunning ? "Caricamento…" : "Sostituisci"}
                             </Button>
                             <Button
                                 type="button"
                                 variant="outline"
-                                disabled={isUploading}
+                                disabled={replaceAction.isRunning}
                                 onClick={() => deleteAction.open()}
                                 className="text-destructive hover:text-destructive"
                             >
@@ -131,6 +153,9 @@ const SignedContractSection = ({ contract, onChanged }: SignedContractSectionPro
                         <p className="text-sm text-muted-foreground">
                             Nessun contratto firmato. Stampa il contratto, fallo firmare al cliente e carica qui la
                             scansione in PDF: potrai poi inviarla al cliente via email.
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                            Solo PDF, massimo {formatFileSize(signedContractMaxBytes)}.
                         </p>
                         <div>
                             <Button type="button" variant="outline" disabled={isUploading} onClick={chooseFile}>
@@ -154,6 +179,23 @@ const SignedContractSection = ({ contract, onChanged }: SignedContractSectionPro
                 confirmDisabled={deleteAction.isRunning}
                 onCancel={deleteAction.close}
                 onConfirm={deleteAction.confirm}
+            />
+
+            <CustomDialog
+                open={replaceAction.isOpen}
+                onOpenChange={replaceAction.onOpenChange}
+                title="Sostituire il contratto firmato?"
+                description={
+                    signed
+                        ? `Il PDF attuale (${signed.fileName}, caricato il ${formatDateTime(signed.uploadedAt)}) verrà sostituito da "${replaceAction.pending?.name ?? ""}". L'operazione non si può annullare.`
+                        : undefined
+                }
+                confirmLabel="Sostituisci"
+                confirmIcon={RefreshCw}
+                cancelLabel="Annulla"
+                confirmDisabled={replaceAction.isRunning}
+                onCancel={replaceAction.close}
+                onConfirm={replaceAction.confirm}
             />
         </DetailSection>
     );

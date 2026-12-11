@@ -139,6 +139,49 @@ describe("SystemSettingsPanel", () => {
         expect(screen.getByRole("button", { name: "Salva: Storico «Da acquistare»" })).toBeDisabled();
     });
 
+    it("sotto ogni campo scrive l'intervallo ammesso, e un valore fuori intervallo dà un errore", async () => {
+        renderWithProviders(<SystemSettingsPanel />);
+
+        const field = await screen.findByLabelText("Storico «Da acquistare»");
+        await waitFor(() => expect(field).toHaveValue(90));
+        expect(field).toHaveAccessibleDescription("Da 1 a 365 giorni");
+        expect(screen.getByLabelText("Log delle azioni")).toHaveAccessibleDescription("Da 1 a 90 giorni");
+
+        await userEvent.clear(field);
+        await userEvent.type(field, "366");
+
+        expect(field).toBeInvalid();
+        expect(field).toHaveAccessibleDescription(/Inserisci un numero intero da 1 a 365 giorni/);
+        expect(screen.getByRole("alert")).toHaveTextContent("Inserisci un numero intero da 1 a 365 giorni");
+    });
+
+    it("si può svuotare il campo senza che compaia 0", async () => {
+        renderWithProviders(<SystemSettingsPanel />);
+
+        const field = await screen.findByLabelText("Storico «Da acquistare»");
+        await waitFor(() => expect(field).toHaveValue(90));
+
+        await userEvent.clear(field);
+
+        expect(field).toHaveDisplayValue("");
+        expect(screen.getByRole("button", { name: "Salva: Storico «Da acquistare»" })).toBeDisabled();
+        // Vuoto non è ancora un errore: l'intervallo è già scritto sotto.
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("se il caricamento fallisce mostra «Riprova» al posto del campo, e riprovando lo carica", async () => {
+        api.getPurchaseRetention.mockRejectedValueOnce(new Error("boom"));
+        renderWithProviders(<SystemSettingsPanel />);
+
+        expect(await screen.findByText(/Impossibile caricare la conservazione dello storico/)).toBeInTheDocument();
+        expect(screen.queryByLabelText("Storico «Da acquistare»")).not.toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole("button", { name: "Riprova" }));
+
+        const field = await screen.findByLabelText("Storico «Da acquistare»");
+        await waitFor(() => expect(field).toHaveValue(90));
+    });
+
     it("nella stessa card mostra i giorni dei log e li salva", async () => {
         renderWithProviders(<SystemSettingsPanel />);
 

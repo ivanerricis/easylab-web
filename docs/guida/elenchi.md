@@ -15,7 +15,9 @@ Accanto alla ricerca trovi i filtri di quella pagina:
 - il **filtro di stato**: negli interventi «Tutti gli stati» e i sei stati («Aperto», «Pagato», «Da fatturare», «Fatturato», «Non dovuto», «Completato (contratto)»). Cliccando «Interventi completati» nella dashboard vedi anche «Tutti i chiusi»;
 - negli interventi, il filtro del **tipo** («Tutti i tipi», in sede, in laboratorio, da remoto, consegna materiale) e **I miei interventi**, se il tuo account è collegato a un collaboratore;
 - l'**ordinamento**: per esempio «Più recenti», «Meno recenti», «Cliente (A-Z)»; negli interventi anche per data dell'intervento e per stato;
-- le due date **Dal** e **Al** per guardare solo un periodo. Cliccando una data si apre il **calendario** dell'app, lo stesso di tutti i campi data: i menu del **mese** e dell'**anno** cambiano subito periodo, **Oggi** salta al giorno corrente e, dove la data può restare vuota, **Cancella** la svuota. Il giorno di fine non può precedere quello di inizio. **Pulisci date** (un'icona, il nome compare passandoci sopra) toglie entrambe le date.
+- le due date **Dal** e **Al** per guardare solo un periodo. Cliccando una data si apre il **calendario** dell'app, lo stesso di tutti i campi data: i menu del **mese** e dell'**anno** cambiano subito periodo, **Oggi** salta al giorno corrente e, dove la data può restare vuota, **Cancella** la svuota. Il giorno di fine non può precedere quello di inizio. **Pulisci date** (un'icona, il nome compare passandoci sopra) toglie entrambe le date. Negli interventi le due date si chiamano **Creato dal** e **Creato al**: guardano il giorno in cui l'intervento è stato **creato**, non la sua data/orario.
+
+Se i filtri non lasciano nessun intervento, sotto la tabella compare **Azzera filtri**: toglie ricerca, stato, tipo, date e **I miei interventi** in un colpo solo (l'ordinamento resta).
 
 Puoi anche **ordinare cliccando l'intestazione** di una colonna che ha le frecce ⇅ (per esempio **Cliente** o **Creato il**): un clic ordina in un verso, il successivo nel verso opposto.
 
@@ -24,7 +26,7 @@ Puoi anche **ordinare cliccando l'intestazione** di una colonna che ha le frecce
 
 ## Scegliere le colonne
 
-Il pulsante **Colonne** apre un menu con la spunta su ogni colonna: togli quelle che non ti servono (per esempio la password) o aggiungi quelle nascoste (come **Stato**). **Mostra tutte** le riaccende. La colonna del cliente non si può nascondere.
+Il pulsante **Colonne** apre un menu con la spunta su ogni colonna: togli quelle che non ti servono (per esempio la password) o aggiungi quelle nascoste (come **Stato**, o **Collaboratore** negli interventi). **Mostra tutte** le riaccende. La colonna del cliente non si può nascondere.
 
 Puoi anche cambiare l'**ordine delle colonne**: trascina l'intestazione di una colonna dove la vuoi, oppure usa le frecce **su** e **giù** accanto a ogni voce del menu **Colonne**. **Ripristina ordine** riporta l'ordine di partenza. Colonne, ordine e larghezze restano salvati sul tuo account, quindi le ritrovi su ogni computer e telefono.
 

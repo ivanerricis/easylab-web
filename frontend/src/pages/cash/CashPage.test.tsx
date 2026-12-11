@@ -92,13 +92,25 @@ describe("CashPage", () => {
 
         expect(screen.getByRole("heading", { name: "Cassa" })).toBeInTheDocument();
         expect(await screen.findByText(/999,50/)).toBeInTheDocument();
-        expect(screen.getByText("Saldo in cassa")).toBeInTheDocument();
+        expect(screen.getByText("Saldo oggi")).toBeInTheDocument();
+        // Gli altri riquadri sono totali del periodo scelto, e lo dicono.
+        for (const label of ["Incassi interventi del periodo", "Aggiunte del periodo", "Prelievi del periodo"]) {
+            expect(screen.getByText(label)).toBeInTheDocument();
+        }
         expect(screen.getByText(/250,00/)).toBeInTheDocument(); // interventi
         expect(screen.getByText(/333,00/)).toBeInTheDocument();
         expect(screen.getByText(/77,00/)).toBeInTheDocument();
         expect(screen.getByRole("button", { name: /Stampa resoconto/ })).toBeInTheDocument();
         expect(screen.getByRole("button", { name: /^Prelievo/ })).toBeInTheDocument();
         expect(screen.getByRole("button", { name: /^Aggiunta/ })).toBeInTheDocument();
+    });
+
+    it("il pulsante «Prelievo» non è rosso pieno (quello è dell'eliminazione)", async () => {
+        renderPage();
+
+        const button = await screen.findByRole("button", { name: /^Prelievo/ });
+        expect(button).toHaveAttribute("data-variant", "outline");
+        expect(button).toHaveClass("text-destructive-text");
     });
 
     it("chiede movimenti e riquadri del mese in corso, dal più recente", async () => {
@@ -141,6 +153,14 @@ describe("CashPage", () => {
         );
         expect(within(table()).getByText(/Verdi Anna/)).toBeInTheDocument();
         expect(within(table()).getByText(/Smartphone, recupero dati/)).toBeInTheDocument();
+    });
+
+    it("in «Registrato da» le righe degli interventi dicono Automatico e chi le ha causate", async () => {
+        renderPage();
+        await within(table()).findByText("Fondo cassa per il resto");
+
+        expect(within(table()).getAllByText("Automatico (Tommaso)")).toHaveLength(2);
+        expect(within(table()).getAllByText("Ivan")).toHaveLength(2);
     });
 
     it("ogni #numero nella motivazione di un movimento manuale è un link all'intervento", async () => {

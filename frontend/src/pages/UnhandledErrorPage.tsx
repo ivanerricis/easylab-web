@@ -7,12 +7,15 @@ type UnhandledErrorPageProps = {
     title?: string;
     message?: string;
     onRetry?: () => void;
+    /** Il testo del pulsante principale (di serie "Riprova"). */
+    retryLabel?: string;
 };
 
 const UnhandledErrorPage = ({
     title = "Si è verificato un errore inatteso",
     message = "Abbiamo riscontrato un problema non gestito. Prova a ricaricare la pagina oppure torna alla dashboard.",
     onRetry,
+    retryLabel = "Riprova",
 }: UnhandledErrorPageProps) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const [isInsideMain, setIsInsideMain] = useState(false);
@@ -78,7 +81,7 @@ const UnhandledErrorPage = ({
                         }}
                     >
                         <RotateCcw className="size-4" />
-                        Riprova
+                        {retryLabel}
                     </Button>
                 </CardContent>
             </Card>

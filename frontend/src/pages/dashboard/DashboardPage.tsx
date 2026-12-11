@@ -225,7 +225,7 @@ const DashboardPage = () => {
                 >
                     <CardDashboard
                         text="Laboratorio aperti"
-                        mobileText="Aperti"
+                        mobileText="Lab aperti"
                         icon={CircleDashed}
                         number={formatCount(stats?.lab.openCount)}
                         iconColor="text-destructive"
@@ -234,7 +234,7 @@ const DashboardPage = () => {
                     />
                     <CardDashboard
                         text="Laboratorio chiusi"
-                        mobileText="Chiusi"
+                        mobileText="Lab chiusi"
                         icon={CircleCheck}
                         number={formatCount(stats?.lab.closedCount)}
                         iconColor="text-status-green-foreground"
@@ -255,7 +255,7 @@ const DashboardPage = () => {
 
                     <CardDashboard
                         text="Interventi aperti"
-                        mobileText="Aperti"
+                        mobileText="Interventi aperti"
                         icon={CalendarClock}
                         number={formatCount(stats?.scheduledCount)}
                         iconColor="text-destructive"

@@ -43,6 +43,18 @@ type InterventionsFiltersProps = {
     columnsMenu?: ReactNode;
 };
 
+/**
+ * Il filtro date di Interventi lavora sulla data di creazione (`created_at` sul server), non su
+ * quella della colonna "Data/Orario": le etichette lo dicono, altrimenti chi filtra per il giorno
+ * dell'intervento perde le righe senza capire perché.
+ */
+const createdDateLabels = {
+    fromPlaceholder: "Creato dal",
+    fromAriaLabel: "Creato dal",
+    toPlaceholder: "Creato al",
+    toAriaLabel: "Creato al",
+};
+
 /** Le sei voci del filtro "Stato", nell'ordine della legenda. */
 const statusOptions = allInterventionStates.map((state) => ({ value: state, label: interventionStateLabels[state] }));
 
@@ -146,11 +158,13 @@ const InterventionsFilters = ({
                         <MobileFilterField label="Ordina per">{sortControl("sheet")}</MobileFilterField>
                         <DateRangeFilter
                             layout="stacked"
+                            stackedLabels={{ from: "Creato dal", to: "Creato al" }}
                             dateFrom={dateFrom}
                             onDateFromChange={onDateFromChange}
                             dateTo={dateTo}
                             onDateToChange={onDateToChange}
                             onClearDates={onClearDates}
+                            fieldLabels={createdDateLabels}
                         />
                     </MobileFiltersSheet>
                 ) : null}
@@ -176,6 +190,7 @@ const InterventionsFilters = ({
                             dateTo={dateTo}
                             onDateToChange={onDateToChange}
                             onClearDates={onClearDates}
+                            fieldLabels={createdDateLabels}
                         />
 
                         {columnsMenu ? <div className="ml-auto hidden sm:block">{columnsMenu}</div> : null}

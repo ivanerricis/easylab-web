@@ -28,6 +28,20 @@ type DateRangeFilterProps = {
      * "Stato" e "Tipo". Il nome accessibile resta "Data di inizio"/"Data di fine".
      */
     stackedLabels?: { from: string; to: string };
+    /**
+     * Segnaposto e nome accessibile dei due campi (di serie "Data inizio"/"Data di inizio" e
+     * "Data fine"/"Data di fine"). Servono a chi filtra su una data precisa: in Interventi il
+     * filtro lavora sulla data di creazione, e accanto alla colonna "Data/Orario" "Data inizio"
+     * faceva credere che fosse quella.
+     */
+    fieldLabels?: { fromPlaceholder: string; fromAriaLabel: string; toPlaceholder: string; toAriaLabel: string };
+};
+
+const defaultFieldLabels = {
+    fromPlaceholder: "Data inizio",
+    fromAriaLabel: "Data di inizio",
+    toPlaceholder: "Data fine",
+    toAriaLabel: "Data di fine",
 };
 
 /**
@@ -48,6 +62,7 @@ const DateRangeFilter = ({
     onClearDates,
     layout = "inline",
     stackedLabels = { from: "Da", to: "A" },
+    fieldLabels = defaultFieldLabels,
 }: DateRangeFilterProps) => {
     if (layout === "stacked") {
         return (
@@ -56,8 +71,8 @@ const DateRangeFilter = ({
                     <label className="grid gap-1.5 text-sm font-medium">
                         {stackedLabels.from}
                         <DatePickerField
-                            aria-label="Data di inizio"
-                            placeholder="Data inizio"
+                            aria-label={fieldLabels.fromAriaLabel}
+                            placeholder={fieldLabels.fromPlaceholder}
                             value={dateFrom ?? ""}
                             max={dateTo}
                             clearable
@@ -68,8 +83,8 @@ const DateRangeFilter = ({
                     <label className="grid gap-1.5 text-sm font-medium">
                         {stackedLabels.to}
                         <DatePickerField
-                            aria-label="Data di fine"
-                            placeholder="Data fine"
+                            aria-label={fieldLabels.toAriaLabel}
+                            placeholder={fieldLabels.toPlaceholder}
                             value={dateTo ?? ""}
                             min={dateFrom}
                             clearable
@@ -98,8 +113,8 @@ const DateRangeFilter = ({
         <>
             <div className="flex items-center gap-1.5">
                 <DatePickerField
-                    aria-label="Data di inizio"
-                    placeholder="Data inizio"
+                    aria-label={fieldLabels.fromAriaLabel}
+                    placeholder={fieldLabels.fromPlaceholder}
                     value={dateFrom ?? ""}
                     max={dateTo}
                     clearable
@@ -109,8 +124,8 @@ const DateRangeFilter = ({
                 />
                 <span className="text-sm text-muted-foreground">-</span>
                 <DatePickerField
-                    aria-label="Data di fine"
-                    placeholder="Data fine"
+                    aria-label={fieldLabels.toAriaLabel}
+                    placeholder={fieldLabels.toPlaceholder}
                     value={dateTo ?? ""}
                     min={dateFrom}
                     clearable

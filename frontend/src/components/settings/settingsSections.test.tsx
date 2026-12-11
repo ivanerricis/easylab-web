@@ -1178,13 +1178,38 @@ describe("EmailSettingsPanel", () => {
         return host;
     };
 
-    it("se il caricamento fallisce lo dice", async () => {
-        api.getEmailSettings.mockRejectedValue(new Error("Server irraggiungibile"));
+    it("se il caricamento fallisce lo dice e offre «Riprova» al posto del modulo", async () => {
+        api.getEmailSettings.mockRejectedValueOnce(new Error("Server irraggiungibile"));
+        api.getEmailSettings.mockResolvedValue(saved);
         renderWithUser(<EmailSettingsPanel />);
 
         await waitFor(() => {
             expect(toast.error).toHaveBeenCalledWith("Server irraggiungibile");
         });
+        expect(await screen.findByText(/Impossibile caricare le impostazioni email/)).toBeInTheDocument();
+        expect(screen.queryByLabelText(/^Host SMTP/)).not.toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole("button", { name: "Riprova" }));
+
+        await waitFor(() => {
+            expect(screen.getByLabelText(/^Host SMTP/)).toHaveValue(saved.host);
+        });
+        expect(api.updateEmailSettings).not.toHaveBeenCalled();
+    });
+
+    it("si può svuotare il campo Porta senza che compaia 0", async () => {
+        await renderLoaded();
+        const port = screen.getByLabelText("Porta");
+
+        await userEvent.clear(port);
+        expect(port).toHaveDisplayValue("");
+
+        await userEvent.click(saveButton());
+        expect(port).toHaveAccessibleDescription("La porta SMTP deve essere un numero valido");
+        expect(api.updateEmailSettings).not.toHaveBeenCalled();
+
+        await userEvent.type(port, "465");
+        expect(port).toHaveValue(465);
     });
 
     /** La password salvata non torna mai al browser: il campo resta vuoto e lo dice. */

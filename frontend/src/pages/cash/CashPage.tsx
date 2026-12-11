@@ -215,7 +215,14 @@ const CashPage = () => {
                             <Printer />
                             Stampa resoconto
                         </Button>
-                        <Button type="button" variant="destructive" size="lg" onClick={() => openNew("withdrawal")}>
+                        {/* Outline con testo rosso: il rosso pieno nell'app vuol dire «elimina». */}
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="lg"
+                            className="text-destructive-text hover:text-destructive-text"
+                            onClick={() => openNew("withdrawal")}
+                        >
                             <Minus />
                             Prelievo
                         </Button>
@@ -263,7 +270,9 @@ const CashPage = () => {
             <div className="@container">
                 <div className="grid grid-cols-2 gap-3 @min-[56rem]:grid-cols-4">
                     <CardDashboard
-                        text="Saldo in cassa"
+                        // `balance` è il saldo di oggi (tutti i movimenti), non quello a fine periodo: gli altri
+                        // riquadri sono invece totali del periodo scelto.
+                        text="Saldo oggi"
                         icon={Wallet}
                         iconColor="text-primary"
                         numberColor="text-primary-text"
@@ -271,21 +280,23 @@ const CashPage = () => {
                         isLoading={summary.isLoading}
                     />
                     <CardDashboard
-                        text="Incassi interventi"
+                        text="Incassi interventi del periodo"
                         mobileText="Incassi"
                         icon={Banknote}
                         number={money(incomeAmount)}
                         isLoading={summary.isLoading}
                     />
                     <CardDashboard
-                        text="Aggiunte"
+                        text="Aggiunte del periodo"
+                        mobileText="Aggiunte"
                         icon={CirclePlus}
                         iconColor="text-emerald-600 dark:text-emerald-400"
                         number={money(totals?.deposit.amount)}
                         isLoading={summary.isLoading}
                     />
                     <CardDashboard
-                        text="Prelievi"
+                        text="Prelievi del periodo"
+                        mobileText="Prelievi"
                         icon={CircleMinus}
                         iconColor="text-destructive"
                         number={money(totals?.withdrawal.amount)}

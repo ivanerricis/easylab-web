@@ -941,6 +941,17 @@ describe("settings router: logo, azienda, email e aggiornamento", () => {
         expect(response.body.message).toBe("Email di prova inviata con successo a lab@example.com");
     });
 
+    it("la mail di prova accetta una richiesta senza password: la risolve il server", async () => {
+        vi.mocked(testEmailConnection).mockResolvedValue(undefined as never);
+
+        const response = await request(buildApp(true))
+            .post("/api/settings/email/test")
+            .send({ ...emailBody, enabled: undefined, alertEmail: undefined, password: undefined });
+
+        expect(response.status).toBe(200);
+        expect(testEmailConnection).toHaveBeenCalledWith(expect.not.objectContaining({ password: expect.anything() }));
+    });
+
     it("la mail di prova rifiuta un mittente che non è un indirizzo", async () => {
         const response = await request(buildApp(true))
             .post("/api/settings/email/test")

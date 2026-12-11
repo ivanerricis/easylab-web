@@ -202,16 +202,14 @@ const InterventionPage = () => {
                                       ),
                                   },
                               ]
-                            : [
-                                  {
-                                      label: "Ora inizio",
-                                      value: isAssistance ? formatInterventionTime(intervention.startTime) : "-",
-                                  },
-                                  {
-                                      label: "Ora fine",
-                                      value: isAssistance ? formatInterventionTime(intervention.endTime) : "-",
-                                  },
-                              ]),
+                            : // Gli orari esistono solo per l'assistenza (come nel dialogo di creazione):
+                              // per la consegna di materiale sarebbero due "-" senza significato.
+                              isAssistance
+                              ? [
+                                    { label: "Ora inizio", value: formatInterventionTime(intervention.startTime) },
+                                    { label: "Ora fine", value: formatInterventionTime(intervention.endTime) },
+                                ]
+                              : []),
                     ]}
                 />
 

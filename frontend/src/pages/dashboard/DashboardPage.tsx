@@ -15,6 +15,7 @@ import CardDashboard, {
     dashboardCardLayoutClassName,
     dashboardCardValueClassName,
 } from "./components/cardDashboard";
+import { LoadErrorState } from "@/components/entity-card-list";
 import SetupChecklistCard from "./components/setupChecklistCard";
 import CalendarSkeleton from "@/pages/calendar/components/calendar-skeleton";
 import { Card } from "@/components/ui/card";
@@ -116,6 +117,7 @@ const DashboardPage = () => {
         revenueComparison,
         isLoading,
         hasLoadedOnce: hasLoadedMetricsOnce,
+        hasLoadError,
         reloadStats,
     } = useDashboardStats();
 
@@ -468,6 +470,16 @@ const DashboardPage = () => {
                         </DialogContent>
                     </Dialog>
                 </div>
+                {/* Il toast sparisce da solo e le schede restavano a "—" senza spiegazione: la riga
+                    resta finché non si riprova (o il caricamento riesce). */}
+                {hasLoadError && !isLoading ? (
+                    <div className="mt-3" role="alert">
+                        <LoadErrorState
+                            message="Impossibile caricare i numeri della dashboard"
+                            onRetry={() => void reloadStats()}
+                        />
+                    </div>
+                ) : null}
             </div>
 
             {/* Il calendario prende tutto lo spazio che resta sotto le schede (`flex-1`), con un

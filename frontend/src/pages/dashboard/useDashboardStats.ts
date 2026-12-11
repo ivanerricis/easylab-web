@@ -26,6 +26,11 @@ type DashboardStatsState = {
      * contro un velo che intercetta il clic.
      */
     hasLoadedOnce: boolean;
+    /**
+     * L'ultimo caricamento è fallito: oltre al toast (che sparisce) la pagina mostra una riga fissa
+     * con "Riprova". Si azzera a ogni nuovo tentativo e al successo.
+     */
+    hasLoadError: boolean;
 };
 
 /**
@@ -42,6 +47,7 @@ export const useDashboardStats = () => {
         loadedMonth: null,
         isStatsLoading: true,
         hasLoadedOnce: false,
+        hasLoadError: false,
     }));
     const { selectedMonth, stats } = state;
     // Il mese scelto anche in un ref, per chi lo legge dopo un `await`: la creazione di un intervento
@@ -69,7 +75,7 @@ export const useDashboardStats = () => {
     const loadStats = useCallback(
         async (month: string) => {
             const request = startStatsRequest();
-            setState((previous) => ({ ...previous, isStatsLoading: true }));
+            setState((previous) => ({ ...previous, isStatsLoading: true, hasLoadError: false }));
 
             try {
                 const nextStats = await getInterventionStats(month, request.signal);
@@ -86,6 +92,7 @@ export const useDashboardStats = () => {
                 }
 
                 toast.error(getApiErrorMessage(error, "Impossibile caricare i dati dashboard"));
+                setState((previous) => ({ ...previous, hasLoadError: true }));
 
                 // L'etichetta torna al mese dei numeri a schermo. Senza un mese caricato resta
                 // quella scelta, e i numeri sono "—".
@@ -172,6 +179,7 @@ export const useDashboardStats = () => {
         revenueComparison,
         isLoading: state.isStatsLoading,
         hasLoadedOnce: state.hasLoadedOnce,
+        hasLoadError: state.hasLoadError,
         reloadStats,
     };
 };

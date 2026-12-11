@@ -1,6 +1,14 @@
-import { and, asc, desc, eq, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, or, sql } from "drizzle-orm";
 import { db } from "../index";
-import { customerTable, type CustomerKind } from "../schema";
+import {
+    contractTable,
+    customerDeviceTable,
+    customerTable,
+    interventionTable,
+    purchaseItemTable,
+    type CustomerKind,
+} from "../schema";
+import { ApiError } from "../../services/apiError";
 import type { NewCustomer, UpdateCustomer } from "../types";
 import { takeUnpaginated, type UnpaginatedLimit } from "./pagination";
 import { containsText, containsTextAccentInsensitive, matchesAllWords, parseIdSearch } from "./search";
@@ -90,4 +98,51 @@ export const createCustomer = (data: NewCustomer) => db.insert(customerTable).va
 export const updateCustomerById = (id: number, data: UpdateCustomer) =>
     db.update(customerTable).set(data).where(eq(customerTable.id, id)).returning();
 
-export const deleteCustomerById = (id: number) => db.delete(customerTable).where(eq(customerTable.id, id)).returning();
+/** «1 intervento», «3 interventi»: le parti del messaggio quando il cliente non si può eliminare. */
+const countLabel = (count: number, singular: string, plural: string) => `${count} ${count === 1 ? singular : plural}`;
+
+/**
+ * Elimina il cliente solo se non ha più niente di collegato. Il controllo è qui, e non solo nelle
+ * chiavi esterne: un database a cui mancava `intervention_customer_id_customer_id_fk` (sviluppo,
+ * 2026-12-11) ha lasciato eliminare due clienti con i loro interventi, che sono rimasti senza
+ * cliente. Così il rifiuto non dipende dallo stato dei vincoli, e il messaggio dice tutto quello
+ * che c'è da eliminare prima, non solo la prima chiave che fallisce. Il `FOR UPDATE` blocca il
+ * cliente: nessun intervento nuovo può collegarsi fra il conteggio e l'eliminazione.
+ */
+export const deleteCustomerById = (id: number) =>
+    db.transaction(async (tx) => {
+        const [customer] = await tx
+            .select({ id: customerTable.id })
+            .from(customerTable)
+            .where(eq(customerTable.id, id))
+            .for("update");
+
+        if (!customer) {
+            return [];
+        }
+
+        const countOf = async (
+            table:
+                typeof interventionTable | typeof contractTable | typeof customerDeviceTable | typeof purchaseItemTable
+        ) => {
+            const [row] = await tx.select({ count: count() }).from(table).where(eq(table.customerId, id));
+            return row?.count ?? 0;
+        };
+
+        const linked = [
+            countLabel(await countOf(interventionTable), "intervento", "interventi"),
+            countLabel(await countOf(contractTable), "contratto", "contratti"),
+            countLabel(await countOf(customerDeviceTable), "dispositivo", "dispositivi"),
+            countLabel(await countOf(purchaseItemTable), "voce in «Da acquistare»", "voci in «Da acquistare»"),
+        ].filter((label) => !label.startsWith("0 "));
+
+        if (linked.length > 0) {
+            const list = linked.length === 1 ? linked[0] : `${linked.slice(0, -1).join(", ")} e ${linked.at(-1)}`;
+            throw new ApiError(
+                `Impossibile eliminare il cliente: prima vanno eliminati i dati collegati (${list}).`,
+                400
+            );
+        }
+
+        return tx.delete(customerTable).where(eq(customerTable.id, id)).returning();
+    });

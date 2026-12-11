@@ -7,7 +7,8 @@ import { contractEffectiveStatusOptions, contractStatusColor } from "@/lib/contr
 import { entityPaths } from "@/lib/entityPaths";
 import { contractColumnsWithout } from "@/pages/contracts/components/contract-columns";
 import type { ContractDto } from "@/types/dtos";
-import { ListFilter } from "lucide-react";
+import { ListFilter, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { RowAction } from "@/components/row-actions";
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
@@ -34,9 +35,11 @@ type CustomerContractsTableProps = {
     contracts: CustomerContractsList;
     /** I pulsanti di riga (`useContractRowActions`): modifica, stampa, eliminazione. */
     getRowActions: (contract: ContractDto) => RowAction[];
+    /** Apre il dialogo "Nuovo contratto" (lo stesso del menu "Nuovo"): il pulsante compare a lista vuota. */
+    onCreate: () => void;
 };
 
-export const CustomerContractsTable = ({ contracts, getRowActions }: CustomerContractsTableProps) => {
+export const CustomerContractsTable = ({ contracts, getRowActions, onCreate }: CustomerContractsTableProps) => {
     const navigate = useNavigate();
     // La colonna del cliente no: nella sua scheda sarebbe sempre lo stesso nome.
     const columns = useMemo(() => contractColumnsWithout("customerName"), []);
@@ -60,6 +63,18 @@ export const CustomerContractsTable = ({ contracts, getRowActions }: CustomerCon
                     onRetry={() => void contracts.reload()}
                     skeletonRowCount={contracts.pageSize}
                 />
+                {/* Solo senza alcun contratto: con un filtro che non trova niente "Nuovo" non sarebbe la risposta. */}
+                {contracts.rows.length === 0 &&
+                contracts.filter === "all" &&
+                !contracts.isInitialLoading &&
+                !contracts.error ? (
+                    <div className="flex justify-center py-3">
+                        <Button variant="outline" onClick={onCreate}>
+                            <Plus className="size-4" />
+                            Aggiungi contratto
+                        </Button>
+                    </div>
+                ) : null}
             </div>
 
             <TablePagination

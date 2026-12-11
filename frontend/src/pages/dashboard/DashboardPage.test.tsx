@@ -431,6 +431,22 @@ describe("DashboardPage", () => {
         expect(within(dialog).getAllByText("—")).toHaveLength(2);
     });
 
+    it("se i numeri non si caricano spiega l'errore e permette di riprovare", async () => {
+        api.getInterventionStats.mockRejectedValueOnce(new Error("Database non raggiungibile"));
+        renderWithProviders(<DashboardPage />);
+
+        expect(await screen.findByText("Impossibile caricare i numeri della dashboard.")).toBeInTheDocument();
+        // Il trattino ha un testo per gli screen reader.
+        expect(screen.getByRole("button", { name: /Laboratorio aperti/ })).toHaveTextContent("dato non disponibile");
+
+        await userEvent.click(screen.getByRole("button", { name: "Riprova" }));
+
+        await waitFor(() => {
+            expect(screen.queryByText("Impossibile caricare i numeri della dashboard.")).not.toBeInTheDocument();
+        });
+        expect(api.getInterventionStats).toHaveBeenCalledTimes(2);
+    });
+
     /** Il dialogo si scarica alla prima apertura: le scorciatoie devono aprirlo lo stesso. */
     it.each([
         ["r", "Nuovo intervento in laboratorio"],

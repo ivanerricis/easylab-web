@@ -6,6 +6,7 @@ import { entityPaths } from "@/lib/entityPaths";
 import { formatDate } from "@/lib/utils";
 import type { ContractDto } from "@/types/dtos";
 import { Link } from "react-router-dom";
+import ContractHoursCell from "./contract-hours-cell";
 
 // Le proprietà di `EntityColumn` (ordinamento, visibilità), con la chiave ristretta ai campi del
 // contratto più le colonne composte.
@@ -48,6 +49,12 @@ export const contractColumns: ContractColumn[] = [
         key: "package",
         header: "Pacchetto",
         render: (row) => (row.assistance ? formatContractPackage(row) : "-"),
+    },
+    {
+        key: "hours",
+        header: "Ore usate",
+        // Chi sta finendo le ore si vede dall'elenco, senza aprire ogni contratto.
+        render: (row) => <ContractHoursCell hours={row.hours} />,
     },
     {
         key: "devices",

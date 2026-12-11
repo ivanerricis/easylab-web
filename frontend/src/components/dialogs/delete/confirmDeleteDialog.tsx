@@ -29,7 +29,9 @@ const ConfirmDeleteDialog = ({ open, onOpenChange, title, description, isDeletin
         setConfirmText("");
     }
 
-    const isConfirmed = confirmText.trim().toUpperCase() === deleteConfirmKeyword;
+    // Solo la parola esatta, in maiuscolo: accettare anche "elimina" toglieva alla conferma il suo
+    // peso (2026-12-11). Lo spazio in fondo, che la tastiera del telefono aggiunge da sola, si perdona.
+    const isConfirmed = confirmText.trim() === deleteConfirmKeyword;
 
     return (
         <CustomDialog
@@ -55,8 +57,7 @@ const ConfirmDeleteDialog = ({ open, onOpenChange, title, description, isDeletin
                         // Sul telefono la tastiera partiva in minuscolo e il correttore
                         // trasformava "ELIMINA" in "Elimina" (o in un'altra parola): il pulsante
                         // restava spento senza un motivo visibile. Qui si chiedono le maiuscole e
-                        // niente correzioni; il confronto più sotto perdona comunque maiuscole e
-                        // spazi, perché la conferma sta nel digitare la parola, non nel come.
+                        // niente correzioni, perché il confronto vuole la parola in maiuscolo.
                         autoCapitalize="characters"
                         autoCorrect="off"
                         spellCheck={false}

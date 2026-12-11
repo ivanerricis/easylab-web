@@ -35,16 +35,22 @@ describe("ConfirmDeleteDialog", () => {
         expect(onConfirm).toHaveBeenCalledTimes(1);
     });
 
-    /**
-     * Sul telefono la tastiera mette la maiuscola solo alla prima lettera, e la tastiera
-     * suggerita aggiunge uno spazio dopo la parola: "Elimina " è la parola giusta scritta come la
-     * scrive un telefono, e prima lasciava il pulsante spento senza dire perché.
-     */
-    it("accetta la parola scritta come la scrive un telefono (maiuscole e spazi)", async () => {
+    // La conferma vuole la parola esatta: "elimina" o "Elimina" non bastano (2026-12-11).
+    it.each(["elimina", "Elimina"])("non accetta «%s»: la parola va scritta in maiuscolo", async (typed) => {
         renderDialog();
         const input = screen.getByLabelText("Digita ELIMINA per confermare");
 
-        await userEvent.type(input, "Elimina ");
+        await userEvent.type(input, typed);
+
+        expect(screen.getByRole("button", { name: "Elimina" })).toBeDisabled();
+    });
+
+    // La tastiera del telefono aggiunge da sola uno spazio dopo la parola: quello si perdona.
+    it("accetta ELIMINA con lo spazio che aggiunge la tastiera", async () => {
+        renderDialog();
+        const input = screen.getByLabelText("Digita ELIMINA per confermare");
+
+        await userEvent.type(input, "ELIMINA ");
 
         expect(screen.getByRole("button", { name: "Elimina" })).toBeEnabled();
     });

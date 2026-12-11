@@ -4,6 +4,8 @@ import TablePagination from "@/components/table-pagination";
 import type { CustomerDevicesList } from "@/hooks/useCustomerDevices";
 import { customerDeviceTypeLabels } from "@/lib/customerDevices";
 import type { CustomerDeviceDto } from "@/types/dtos";
+import { Button } from "@/components/ui/button";
+import { Plus } from "lucide-react";
 
 /** Le colonne della tabella dei dispositivi del cliente (nella sua scheda, quindi senza il cliente). */
 const customerDeviceColumns: EntityColumn<CustomerDeviceDto>[] = [
@@ -49,6 +51,8 @@ type CustomerDevicesTableProps = {
     /** Modifica ed elimina (`useCustomerDeviceRowActions`): pulsanti e menu col tasto destro. */
     getRowActions: (device: CustomerDeviceDto) => RowAction[];
     onEdit: (device: CustomerDeviceDto) => void;
+    /** Apre il dialogo "Nuovo dispositivo" (lo stesso del menu "Nuovo"): il pulsante compare a lista vuota. */
+    onCreate: () => void;
 };
 
 /**
@@ -56,7 +60,7 @@ type CustomerDevicesTableProps = {
  * "Nuovo dispositivo" sta nel menu "Nuovo" dell'intestazione. Non c'è una pagina del dispositivo:
  * il doppio click sulla riga apre la modifica.
  */
-export const CustomerDevicesTable = ({ devices, getRowActions, onEdit }: CustomerDevicesTableProps) => (
+export const CustomerDevicesTable = ({ devices, getRowActions, onEdit, onCreate }: CustomerDevicesTableProps) => (
     <>
         <div className="min-h-0 flex-1 overflow-auto">
             <EntityTable
@@ -73,6 +77,15 @@ export const CustomerDevicesTable = ({ devices, getRowActions, onEdit }: Custome
                 onRetry={() => void devices.reload()}
                 skeletonRowCount={devices.pageSize}
             />
+            {/* A lista vuota il menu "Nuovo" in alto non è il primo posto dove si guarda: l'azione sta sotto il messaggio. */}
+            {devices.rows.length === 0 && !devices.isInitialLoading && !devices.error ? (
+                <div className="flex justify-center py-3">
+                    <Button variant="outline" onClick={onCreate}>
+                        <Plus className="size-4" />
+                        Aggiungi dispositivo
+                    </Button>
+                </div>
+            ) : null}
         </div>
 
         <TablePagination

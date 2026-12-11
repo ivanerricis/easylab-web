@@ -392,6 +392,28 @@ describe("EntityTable", () => {
         expect(onRowOpen).not.toHaveBeenCalled();
     });
 
+    it("su touch apre la riga con un tocco solo; col mouse il click singolo non apre", () => {
+        const onRowOpen = vi.fn();
+        renderTable({ onRowOpen });
+        const table = screen.getByRole("table");
+        const cell = within(table).getByText("Mario");
+
+        fireEvent.pointerDown(cell, { pointerType: "mouse" });
+        fireEvent.click(cell);
+        expect(onRowOpen).not.toHaveBeenCalled();
+
+        fireEvent.pointerDown(cell, { pointerType: "touch" });
+        fireEvent.click(cell);
+        expect(onRowOpen).toHaveBeenCalledWith(rows[0]);
+
+        // Un tocco su un pulsante di riga resta del pulsante.
+        onRowOpen.mockClear();
+        const button = within(table).getByRole("button", { name: "Modifica 1" });
+        fireEvent.pointerDown(button, { pointerType: "touch" });
+        fireEvent.click(button);
+        expect(onRowOpen).not.toHaveBeenCalled();
+    });
+
     it("apre la riga da tastiera con Invio e con Spazio, solo se il focus è sulla riga", () => {
         const onRowOpen = vi.fn();
         renderTable({ onRowOpen });

@@ -484,6 +484,13 @@
             "when": 1777838827000,
             "tag": "0068_customer_device_optional_serial",
             "breakpoints": true
+        },
+        {
+            "idx": 69,
+            "version": "7",
+            "when": 1777925227000,
+            "tag": "0069_restore_missing_foreign_keys",
+            "breakpoints": true
         }
     ]
 }

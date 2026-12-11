@@ -152,7 +152,17 @@ describe("ContractsPage", () => {
         expect(within(table).getAllByText("Assistenza Remota Pack 20")).toHaveLength(2);
         expect(within(table).getByText("Scaduto")).toBeInTheDocument();
         expect(within(table).getByText("Attivo")).toBeInTheDocument();
-        for (const header of ["Cliente", "Fornitore", "Tipo", "Pacchetto", "Dispositivi", "Inizio", "Fine", "Stato"]) {
+        for (const header of [
+            "Cliente",
+            "Fornitore",
+            "Tipo",
+            "Pacchetto",
+            "Ore usate",
+            "Dispositivi",
+            "Inizio",
+            "Fine",
+            "Stato",
+        ]) {
             expect(within(table).getByRole("columnheader", { name: new RegExp(header) })).toBeInTheDocument();
         }
         expect(api.listContracts).toHaveBeenCalledWith(

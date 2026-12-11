@@ -31,6 +31,7 @@ import { usePendingAction } from "@/hooks/usePendingAction";
 import { openPrintWindow } from "@/lib/utils";
 import { formatCustomerName, toCustomerPayload } from "@/lib/customers";
 import { entityPaths } from "@/lib/entityPaths";
+import { customerDeleteDescription } from "./customerDeleteDescription";
 
 const kindFilters: CustomerKindFilter[] = ["all", "private", "company"];
 const sortOptionValues = customerSortOptions.map((option) => option.value);
@@ -200,7 +201,7 @@ const CustomersPage = () => {
                     title="Elimina cliente"
                     description={
                         deleteAction.pending
-                            ? `Sei sicuro di voler eliminare il cliente ${formatCustomerName(deleteAction.pending)}?`
+                            ? customerDeleteDescription(formatCustomerName(deleteAction.pending))
                             : "Sei sicuro di voler eliminare questo cliente?"
                     }
                     isDeleting={deleteAction.isRunning}

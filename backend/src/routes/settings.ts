@@ -183,7 +183,8 @@ const emailTestSchema = z
         port: z.coerce.number().int().min(1).max(65535),
         secure: z.boolean(),
         username: z.string().trim().min(1).max(255),
-        password: z.string().min(1).max(512),
+        // Assente o vuota: il server usa la password salvata, che il browser non riceve mai.
+        password: z.string().max(512).optional(),
         fromName: z.string().trim().max(255),
         fromEmail: z.string().trim().min(1).email().max(255),
     })

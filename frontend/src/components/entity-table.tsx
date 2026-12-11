@@ -339,7 +339,7 @@ const EntityTableRowImpl = <TRow,>({
     // in ognuno di essi. Prima solo alcuni lo facevano — `customer-link.tsx` e la cella delle
     // azioni, ma non `hover-detail-cell.tsx` — e un doppio click su un bottone rimasto scoperto
     // (es. "Altro" nella colonna del difetto) apriva il suo popover *e* la scheda insieme.
-    const handleRowDoubleClick = onRowOpen
+    const openRowUnlessInteractive = onRowOpen
         ? (event: React.MouseEvent<HTMLTableRowElement>) => {
               const target = event.target;
 
@@ -348,6 +348,26 @@ const EntityTableRowImpl = <TRow,>({
               }
 
               onRowOpen(row);
+          }
+        : undefined;
+    const handleRowDoubleClick = openRowUnlessInteractive;
+
+    // Su touch un tocco solo apre la riga: il doppio tocco è lento e il menu a pressione lunga non è
+    // affidabile su iOS, quindi su un tablet l'intervento non si apriva in modo evidente. Col mouse
+    // il click singolo resta libero (selezionare il testo, menu col tasto destro) e si apre col doppio
+    // click. Il tipo di puntatore si legge da `pointerdown`, non dall'evento `click`: Safari non
+    // sempre lo espone sul click. Lo scorrimento della lista non genera alcun click.
+    const lastPointerTypeRef = useRef("");
+    const handleRowPointerDown = onRowOpen
+        ? (event: React.PointerEvent<HTMLTableRowElement>) => {
+              lastPointerTypeRef.current = event.pointerType;
+          }
+        : undefined;
+    const handleRowClick = openRowUnlessInteractive
+        ? (event: React.MouseEvent<HTMLTableRowElement>) => {
+              if (lastPointerTypeRef.current === "touch") {
+                  openRowUnlessInteractive(event);
+              }
           }
         : undefined;
 
@@ -380,6 +400,8 @@ const EntityTableRowImpl = <TRow,>({
             tabIndex={onRowOpen ? 0 : undefined}
             aria-keyshortcuts={onRowOpen ? "Enter Space" : undefined}
             onDoubleClick={handleRowDoubleClick}
+            onPointerDown={handleRowPointerDown}
+            onClick={handleRowClick}
             onKeyDown={handleRowKeyDown}
         >
             {isSelected !== undefined ? (

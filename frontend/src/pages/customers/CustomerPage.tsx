@@ -32,6 +32,8 @@ import { formatDateTime, openPrintWindow } from "@/lib/utils";
 import { PhoneLink } from "@/components/table-cells";
 import { useCallback, useState } from "react";
 import { FileSignature, FlaskConical, HardHat, Monitor, Pencil, Plus, Printer } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { customerDeleteDescription } from "./customerDeleteDescription";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { customerInterventionColumns } from "./components/customer-detail-columns";
 import InterventionsTabs, { type InterventionsTab } from "@/components/interventions-tabs";
@@ -116,6 +118,7 @@ const CustomerPage = () => {
     // La stampa segue il tab: gli interventi chiedono prima l'intervallo di date, i contratti
     // aprono subito il PDF (tutti i contratti del cliente, senza intervallo).
     const printTitle = activeTab === "contracts" ? "Stampa i contratti del cliente" : "Stampa resoconto interventi";
+    const noPrintHint = "I dispositivi non hanno un resoconto da stampare";
 
     const handlePrint = () => {
         if (activeTab === "contracts") {
@@ -144,6 +147,16 @@ const CustomerPage = () => {
     const { reload: reloadContracts } = contracts;
     const devices = useCustomerDevices(customerId);
     const { reload: reloadDevices } = devices;
+
+    // I numeri delle tab e della conferma di eliminazione: noti solo a lista caricata e senza errore,
+    // e per interventi e contratti solo con il filtro su "tutti", perché `totalItems` è quello filtrato.
+    const knownCount = (list: { isInitialLoading: boolean; error: unknown; totalItems: number }, filtered = false) =>
+        list.isInitialLoading || list.error || filtered ? undefined : list.totalItems;
+    const counts = {
+        interventions: knownCount(lists.interventions, lists.interventions.filter !== "all"),
+        contracts: knownCount(contracts, contracts.filter !== "all"),
+        devices: knownCount(devices),
+    };
 
     // Prima i dati si potevano cambiare solo dall'elenco clienti: dalla scheda bisognava
     // tornare indietro, ritrovare il cliente e aprire lì il dialogo. Il nome nell'intestazione
@@ -281,7 +294,7 @@ const CustomerPage = () => {
                         </DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => setIsCreateInterventionDialogOpen(true)}>
                             <HardHat />
-                            Nuovo intervento
+                            Nuovo intervento (sede, remoto, consegna)
                         </DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => setIsCreateContractDialogOpen(true)}>
                             <FileSignature />
@@ -302,15 +315,36 @@ const CustomerPage = () => {
                     aria-label="Modifica cliente"
                 />
 
-                {/* La stampa segue il tab (vedi `handlePrint`); i dispositivi non hanno un resoconto. */}
-                {activeTab === "devices" ? null : (
+                {/* La stampa segue il tab (vedi `handlePrint`); i dispositivi non hanno un resoconto. Il
+                    pulsante resta al suo posto, spento: se sparisse, Modifica ed Elimina (solo icone su
+                    telefono) scivolerebbero di una posizione cambiando tab, e un tocco finirebbe su Elimina.
+                    Il `span` serve al suggerimento: un pulsante disabilitato non riceve il passaggio del mouse. */}
+                {activeTab === "devices" ? (
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <span className="inline-flex" tabIndex={0}>
+                                <Button
+                                    variant="default"
+                                    size="lg"
+                                    disabled
+                                    aria-label={`Stampa: ${noPrintHint.toLowerCase()}`}
+                                    className="pointer-events-none"
+                                >
+                                    <Printer className="size-5" />
+                                    <span className="hidden lg:inline">Stampa</span>
+                                </Button>
+                            </span>
+                        </TooltipTrigger>
+                        <TooltipContent>{noPrintHint}</TooltipContent>
+                    </Tooltip>
+                ) : (
                     <DetailHeaderAction icon={Printer} text="Stampa" onClick={handlePrint} aria-label={printTitle} />
                 )}
 
                 <DetailDeleteButton
                     label="Elimina cliente"
                     title="Elimina cliente"
-                    description={`Sei sicuro di voler eliminare il cliente ${customerName}?`}
+                    description={customerDeleteDescription(customerName, counts)}
                     onDelete={() => deleteCustomer(customerId)}
                     successMessage="Cliente eliminato con successo"
                     errorMessage="Impossibile eliminare il cliente"
@@ -373,16 +407,24 @@ const CustomerPage = () => {
                 interventionColumns={customerInterventionColumns}
                 tableKeyPrefix="customer"
                 ownerNoun="cliente"
+                counts={counts}
                 onOpenIntervention={handleOpenIntervention}
                 getInterventionActions={getInterventionActions}
                 contractsTab={{
                     filter: <CustomerContractsFilter contracts={contracts} />,
-                    content: <CustomerContractsTable contracts={contracts} getRowActions={getContractActions} />,
+                    content: (
+                        <CustomerContractsTable
+                            contracts={contracts}
+                            getRowActions={getContractActions}
+                            onCreate={() => setIsCreateContractDialogOpen(true)}
+                        />
+                    ),
                 }}
                 devicesTab={{
                     content: (
                         <CustomerDevicesTable
                             devices={devices}
+                            onCreate={() => setIsCreateDeviceDialogOpen(true)}
                             getRowActions={getDeviceActions}
                             onEdit={openEditDevice}
                         />

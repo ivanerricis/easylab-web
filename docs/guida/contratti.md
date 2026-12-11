@@ -4,7 +4,7 @@ Dal menu **Contratti → Contratti** trovi i contratti dei clienti: l'**assisten
 
 ![L'elenco dei contratti](img/contracts-list.png)
 
-L'elenco ha le colonne **Cliente**, **Fornitore**, **Tipo**, **Pacchetto**, **Dispositivi**, **Inizio**, **Fine** e **Stato**. I filtri scelgono il **tipo** (assistenza o noleggio) e lo **stato**. Il colore dell'ID dice lo stato: **verde** = attivo, **giallo** = bozza, **rosso** = scaduto o annullato. Per cercare, filtrare e ordinare vedi [Elenchi e filtri](elenchi.md).
+L'elenco ha le colonne **Cliente**, **Fornitore**, **Tipo**, **Pacchetto**, **Ore usate**, **Dispositivi**, **Inizio**, **Fine** e **Stato**. **Ore usate** dice per esempio «7 h di 10 h»; dall'80% aggiunge «in esaurimento» (in giallo), e a ore finite «esaurite» o «superate» (in rosso). Per i noleggi c'è «-». I filtri scelgono il **tipo** (assistenza o noleggio) e lo **stato**. Il colore dell'ID dice lo stato: **verde** = attivo, **giallo** = bozza, **rosso** = scaduto o annullato. Per cercare, filtrare e ordinare vedi [Elenchi e filtri](elenchi.md).
 
 ## Creare un contratto
 

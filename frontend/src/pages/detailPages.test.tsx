@@ -185,6 +185,20 @@ describe("InterventionPage", () => {
         expect(screen.queryByText("Problema")).not.toBeInTheDocument();
     });
 
+    it("mostra gli orari per l'assistenza ", async () => {
+        await renderPage();
+        expect(screen.getByText("Ora inizio")).toBeInTheDocument();
+        expect(screen.getByText("Ora fine")).toBeInTheDocument();
+    });
+
+    it("non mostra gli orari per una consegna", async () => {
+        api.getIntervention.mockResolvedValue({ ...intervention, type: "material_delivery", problem: null });
+        await renderPage();
+
+        expect(screen.queryByText("Ora inizio")).not.toBeInTheDocument();
+        expect(screen.queryByText("Ora fine")).not.toBeInTheDocument();
+    });
+
     it("salva la modifica con la nota e ricarica", async () => {
         editValues = {
             interventionId: 9,

@@ -913,8 +913,38 @@ const CreateContractDialog = ({
         { label: "Note", value: formValues.note.trim() || "-" },
     ];
 
+    // "Salva" resta spento finché il listino non è arrivato, ma l'errore sta nel passo Pacchetto: chi è
+    // già al Riepilogo vedrebbe un pulsante spento senza sapere perché. Qui si dice il motivo e si offre
+    // di riprovare o di tornare al passo del pacchetto.
+    const packagesBlockHint =
+        isAssistance && packagesStatus !== "ready" ? (
+            packagesStatus === "error" ? (
+                <div role="alert" className="grid gap-2 rounded-lg border border-destructive/40 px-3 py-2">
+                    <p className="text-sm text-destructive">
+                        Non puoi salvare: il listino dei pacchetti non si è caricato.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setPackagesAttempt((n) => n + 1)}
+                        >
+                            Riprova
+                        </Button>
+                        <Button type="button" variant="ghost" size="sm" onClick={() => setStep(stepOfField("package"))}>
+                            Vai al pacchetto
+                        </Button>
+                    </div>
+                </div>
+            ) : (
+                <p className="text-sm text-muted-foreground">Caricamento dei pacchetti: poi potrai salvare.</p>
+            )
+        ) : null;
+
     const summary = (
         <div className="grid gap-3">
+            {packagesBlockHint}
             <dl className="grid gap-3">
                 {summaryRows.map((row) => (
                     <div key={row.label} className="grid gap-0.5 border-b pb-2 last:border-b-0">

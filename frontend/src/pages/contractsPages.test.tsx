@@ -330,6 +330,65 @@ describe("ContractPage", () => {
         expect(openPrintWindow).toHaveBeenCalledWith("/api/contracts/21/print");
     });
 
+    it("l'eliminazione nomina contratto e cliente e dice cosa si porta via", async () => {
+        api.getContract.mockResolvedValue(contract());
+        await renderPage();
+
+        await userEvent.click(screen.getByRole("button", { name: "Elimina contratto" }));
+        const dialog = await screen.findByRole("dialog", { name: "Elimina contratto" });
+
+        expect(dialog).toHaveTextContent("Sei sicuro di voler eliminare il contratto #21 di Mario Rossi?");
+        expect(dialog).toHaveTextContent("i collegamenti ai dispositivi e gli avvisi collegati.");
+        expect(dialog).toHaveTextContent("Se ha interventi collegati non si può eliminare.");
+        // Il PDF firmato si nomina solo se c'è.
+        expect(dialog).not.toHaveTextContent("PDF firmato");
+    });
+
+    it("con un contratto firmato l'eliminazione dice che va via anche il PDF", async () => {
+        api.getContract.mockResolvedValue(
+            contract({
+                signedContract: {
+                    fileName: "firmato.pdf",
+                    sizeBytes: 1000,
+                    uploadedAt: "2026-06-02T10:00:00.000Z",
+                },
+            })
+        );
+        await renderPage();
+
+        await userEvent.click(screen.getByRole("button", { name: "Elimina contratto" }));
+        const dialog = await screen.findByRole("dialog", { name: "Elimina contratto" });
+
+        expect(dialog).toHaveTextContent("e il PDF firmato caricato");
+    });
+
+    it("il noleggio attivo mostra la prossima fatturazione, senza data un trattino", async () => {
+        api.getContract.mockResolvedValue(
+            contract({ type: "rental", assistance: null, billingMonths: 3, nextBillingDate: "2026-09-01" })
+        );
+        await renderPage();
+
+        const details = screen.getByRole("heading", { name: "Dettagli" }).closest("[data-slot=card]") as HTMLElement;
+        expect(within(details).getByText("Prossima fatturazione").parentElement).toHaveTextContent("01/09/2026");
+    });
+
+    it("il noleggio senza altre scadenze e l'assistenza: trattino o niente riga", async () => {
+        api.getContract.mockResolvedValue(
+            contract({ type: "rental", assistance: null, billingMonths: 3, nextBillingDate: null })
+        );
+        await renderPage();
+
+        const details = screen.getByRole("heading", { name: "Dettagli" }).closest("[data-slot=card]") as HTMLElement;
+        expect(within(details).getByText("Prossima fatturazione").parentElement).toHaveTextContent("-");
+    });
+
+    it("l'assistenza non ha la riga della prossima fatturazione", async () => {
+        api.getContract.mockResolvedValue(contract());
+        await renderPage();
+
+        expect(screen.queryByText("Prossima fatturazione")).not.toBeInTheDocument();
+    });
+
     it("con una bozza il pulsante dice Stampa preventivo", async () => {
         api.getContract.mockResolvedValue(contract({ status: "draft", effectiveStatus: "draft" }));
         await renderPage();

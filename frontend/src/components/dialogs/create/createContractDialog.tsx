@@ -37,6 +37,7 @@ import {
     coveredTypesOptions,
     customPackageKey,
     formatBillingPeriod,
+    formatCoveredTypes,
     formatPackageHours,
     formatPackagePrice,
     formatPackagePriority,
@@ -58,6 +59,7 @@ import { parseEuroAmount } from "@/lib/euroAmount";
 import { resolveCustomerId } from "@/lib/customerLookup";
 import { formatCustomerOption, toCustomerPayload } from "@/lib/customers";
 import { fieldErrorAria, hasFormChanged, reportFieldErrors } from "@/lib/formField";
+import { formatDeviceLine } from "@/lib/customerDevices";
 import { getTodayDateString } from "@/lib/interventions";
 import { toProviderPayload } from "@/lib/providers";
 import { cn, formatDate } from "@/lib/utils";
@@ -618,6 +620,7 @@ const CreateContractDialog = ({
             id="package"
             label="Pacchetto"
             className="gap-1"
+            required
             error={errors.package}
             description={
                 isCustomPackage ? (
@@ -676,7 +679,13 @@ const CreateContractDialog = ({
                 title="Pacchetto personalizzato"
                 className="sm:grid-cols-2 lg:grid-cols-3 [&>h3]:col-span-full"
             >
-                <FormField id="customHours" label="Ore incluse" className="gap-1" error={errors.customHours}>
+                <FormField
+                    id="customHours"
+                    label="Ore incluse"
+                    className="gap-1"
+                    error={errors.customHours}
+                    description="Obbligatorie se non sono illimitate."
+                >
                     {/* «Ore illimitate» accanto alla casella e non sotto: sotto la copriva il messaggio d'errore. */}
                     <div className="flex items-center gap-3">
                         <Input
@@ -788,8 +797,13 @@ const CreateContractDialog = ({
         </FormField>
     );
 
+    const draftHint = isDraft
+        ? "Da bozza il PDF è un preventivo: passa a Attivo quando il cliente accetta."
+        : "Il PDF è un contratto. Con stato Bozza diventa un preventivo.";
+
     const statusField = (
-        <FormField id="status" label="Stato" className="gap-1">
+        // La spiegazione della bozza sta qui, dove si sceglie lo stato: nel Riepilogo arrivava a cose fatte.
+        <FormField id="status" label="Stato" className="gap-1" description={draftHint}>
             <Select
                 value={formValues.status}
                 onValueChange={(status) => handleChange({ status: status as ContractStatus })}
@@ -857,14 +871,6 @@ const CreateContractDialog = ({
         </div>
     );
 
-    const draftHint = (
-        <p className="text-sm text-muted-foreground">
-            {isDraft
-                ? "Da bozza il PDF è un preventivo: passa a Attivo quando il cliente accetta."
-                : "Il PDF è un contratto. Con stato Bozza diventa un preventivo."}
-        </p>
-    );
-
     /** L'ultimo passo su telefono: tutto quello che si sta per salvare, da rileggere. */
     const summaryRows: { label: string; value: string }[] = [
         {
@@ -879,11 +885,14 @@ const CreateContractDialog = ({
         },
         {
             label: "Dispositivi",
+            // Una riga per dispositivo con tipo e seriale (come nella scheda del contratto): il solo nome
+            // non distingue due stampanti uguali. A capo con `whitespace-pre-line` sul valore.
             value:
                 formValues.deviceIds
-                    .map((id) => customerDevices.find((device) => device.id === id)?.name)
-                    .filter(Boolean)
-                    .join(", ") || "-",
+                    .map((id) => customerDevices.find((device) => device.id === id))
+                    .filter((device) => device !== undefined)
+                    .map(formatDeviceLine)
+                    .join("\n") || "-",
         },
         {
             label: "Periodo",
@@ -906,6 +915,17 @@ const CreateContractDialog = ({
                                 label: "Priorità d'intervento",
                                 value: formatPackagePriority(selectedPackage.priority),
                             },
+                        ]
+                      : []),
+                  // Quello che il cliente ha davvero scelto nel pacchetto personalizzato: nel listino li
+                  // decide il pacchetto, qui no e prima il riepilogo non li mostrava.
+                  ...(isCustomPackage
+                      ? [
+                            {
+                                label: "Interventi coperti",
+                                value: formatCoveredTypes(formValues.custom.coveredTypes),
+                            },
+                            { label: "Tipologia", value: formValues.custom.typology.trim() || "-" },
                         ]
                       : []),
               ]
@@ -949,11 +969,10 @@ const CreateContractDialog = ({
                 {summaryRows.map((row) => (
                     <div key={row.label} className="grid gap-0.5 border-b pb-2 last:border-b-0">
                         <dt className="text-sm text-muted-foreground">{row.label}</dt>
-                        <dd className="text-base font-medium break-words">{row.value}</dd>
+                        <dd className="text-base font-medium break-words whitespace-pre-line">{row.value}</dd>
                     </div>
                 ))}
             </dl>
-            {draftHint}
         </div>
     );
 
@@ -1048,7 +1067,6 @@ const CreateContractDialog = ({
                                     ) : null}
                                 </div>
                                 {noteField}
-                                {draftHint}
                             </>
                         )}
                     </div>

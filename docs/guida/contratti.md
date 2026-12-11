@@ -71,13 +71,13 @@ Cliccando un contratto si apre la sua scheda.
 In alto lo **stato**, il **tipo**, la **durata** e le date di **inizio** e **fine**. Sotto:
 
 - **Anagrafica**: cliente, fornitore e dispositivi coperti, con i collegamenti alle loro schede.
-- **Dettagli**: pacchetto, **ore incluse** («ore illimitate» per l'Assistenza Firewall), prezzo, priorità d'intervento, tipologia, e per il noleggio la **fatturazione** (ogni quanti mesi), poi note e date.
+- **Dettagli**: pacchetto, **ore incluse** («ore illimitate» per l'Assistenza Firewall), prezzo, priorità d'intervento, tipologia, e per il noleggio la **fatturazione** (ogni quanti mesi) e la **Prossima fatturazione** (la prossima data in cui fatturare, solo per i noleggi attivi), poi note e date.
 - **Contratto firmato**: stampa il contratto, fallo firmare al cliente e carica qui la scansione con **Carica PDF firmato** (solo PDF, al massimo 15 MB). **Sostituisci** mette un nuovo file al posto di quello caricato, dopo una conferma: il file vecchio non si recupera. Da quel momento puoi inviarla al cliente per email, all'indirizzo della sua anagrafica, con il pulsante **Invia al cliente** in alto.
 - **Ore del contratto**: quante ore hai usato e, se il pacchetto ha un monte ore, quante ne restano. Quando arrivi all'**80%** e quando le ore finiscono, l'app avvisa il **fornitore** per email; se l'email non è configurata o l'invio non riesce, l'avviso compare nelle notifiche dell'app (vedi [Muoversi nell'app](muoversi.md)). Con l'Assistenza Firewall leggi solo le ore usate, per esempio «3 h usate · ore illimitate».
 - **Storico mensile**: le ore usate mese per mese.
 - **Interventi collegati**: gli interventi fatti sotto questo contratto. Un intervento si collega scegliendo il contratto nella sua finestra: vedi [Interventi](interventi.md).
 
-I pulsanti in alto **aggiornano** la scheda, **modificano** il contratto, lo **stampano** in PDF, **inviano** al cliente il contratto firmato (**Invia al cliente**, solo dopo aver caricato il PDF firmato) ed **eliminano** il contratto.
+I pulsanti in alto **aggiornano** la scheda, **modificano** il contratto, lo **stampano** in PDF, **inviano** al cliente il contratto firmato (**Invia al cliente**, solo dopo aver caricato il PDF firmato) ed **eliminano** il contratto. L'eliminazione porta via con sé le condizioni, gli avvisi e il PDF firmato caricato; non si può se il contratto ha ancora interventi collegati.
 
 ## Il noleggio e l'avviso di fatturazione
 

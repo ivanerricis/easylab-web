@@ -3,7 +3,7 @@ import { db } from "../index";
 import { contractDeviceTable, customerDeviceTable, type CustomerDeviceType } from "../schema";
 import type { NewCustomerDevice, UpdateCustomerDevice } from "../types";
 import { takeUnpaginated } from "./pagination";
-import { containsText, parseIdSearch } from "./search";
+import { containsText, containsTextAccentInsensitive, parseIdSearch } from "./search";
 
 type ListCustomerDevicesParams = {
     page?: number;
@@ -23,13 +23,17 @@ export const listCustomerDevices = async ({
     const trimmedSearch = search?.trim();
     const pattern = `%${trimmedSearch ?? ""}%`;
     const idSearch = trimmedSearch ? parseIdSearch(trimmedSearch) : null;
+    // Nella scheda di un cliente (`customerId`) i dispositivi sono pochi e il confronto "Nicolo" = "Nicolò"
+    // costa poco; sull'elenco di tutti i dispositivi non c'è un indice che lo copra, quindi lì resta il
+    // confronto semplice.
+    const matches = customerId ? containsTextAccentInsensitive : containsText;
     const searchCondition = trimmedSearch
         ? or(
               idSearch != null ? eq(customerDeviceTable.id, idSearch) : undefined,
-              containsText(customerDeviceTable.name, pattern),
-              containsText(customerDeviceTable.serialNumber, pattern),
-              containsText(customerDeviceTable.model, pattern),
-              containsText(customerDeviceTable.note, pattern)
+              matches(customerDeviceTable.name, pattern),
+              matches(customerDeviceTable.serialNumber, pattern),
+              matches(customerDeviceTable.model, pattern),
+              matches(customerDeviceTable.note, pattern)
           )
         : undefined;
     const conditions = [

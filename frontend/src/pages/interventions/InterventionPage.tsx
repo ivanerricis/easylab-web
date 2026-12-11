@@ -194,7 +194,10 @@ const InterventionPage = () => {
                                       label: "Prezzo",
                                       value: intervention.price != null ? formatEuro(intervention.price) : "-",
                                   },
-                                  { label: "Prezzo tecnici", value: formatEuro(intervention.technicianPrice ?? 0) },
+                                  {
+                                      label: "Prezzo lavoro tecnico",
+                                      value: formatEuro(intervention.technicianPrice ?? 0),
+                                  },
                                   {
                                       label: "Totale",
                                       value: formatEuro(
@@ -224,7 +227,7 @@ const InterventionPage = () => {
                                 value={intervention.collaboratorName ?? (isLab ? "-" : "Collaboratore sconosciuto")}
                             />
                             {isLab ? <DetailItem label="Dispositivo" value={intervention.device ?? "-"} /> : null}
-                            {isLab ? <DetailItem label="Difetto catalogo" value={intervention.issue ?? "-"} /> : null}
+                            {isLab ? <DetailItem label="Difetto" value={intervention.issue ?? "-"} /> : null}
                             {intervention.contractId != null ? (
                                 <InterventionContractItem contractId={intervention.contractId} />
                             ) : null}
@@ -298,7 +301,10 @@ const InterventionPage = () => {
                                         label="Tecnico"
                                         value={intervention.technicianName ?? `Tecnico #${intervention.technicianId}`}
                                     />
-                                    <DetailItem label="Prezzo" value={formatEuro(intervention.technicianPrice ?? 0)} />
+                                    <DetailItem
+                                        label="Prezzo lavoro tecnico"
+                                        value={formatEuro(intervention.technicianPrice ?? 0)}
+                                    />
                                 </DetailGrid>
                             )}
                         </DetailSection>

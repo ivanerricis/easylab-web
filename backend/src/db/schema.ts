@@ -708,8 +708,8 @@ export const rentalBillingAlertTable = pgTable(
 );
 
 /**
- * I promemoria di fatturazione dei contratti di assistenza gi� inviati: una riga per contratto e
- * anno di contratto, dove `period_start` � l'anniversario dell'inizio (start_date + k anni).
+ * I promemoria di fatturazione dei contratti di assistenza già inviati: una riga per contratto e
+ * anno di contratto, dove `period_start` è l'anniversario dell'inizio (start_date + k anni).
  * L'UNIQUE impedisce di mandare due volte la stessa email; vedi `services/contractInvoiceReminder.ts`.
  */
 export const contractInvoiceReminderTable = pgTable(

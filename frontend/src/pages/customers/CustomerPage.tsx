@@ -30,6 +30,7 @@ import {
 } from "@/lib/api";
 import { formatDateTime, openPrintWindow } from "@/lib/utils";
 import { PhoneLink } from "@/components/table-cells";
+import { formatPersonName } from "@/lib/people";
 import { useCallback, useState } from "react";
 import { FileSignature, FlaskConical, HardHat, Monitor, Pencil, Plus, Printer } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -47,8 +48,8 @@ import { toContractCreatePayload } from "@/lib/contractForm";
 import CreateCustomerDeviceDialog, {
     type CustomerDeviceSubmitValues,
 } from "@/components/dialogs/create/createCustomerDeviceDialog";
-import { CustomerDevicesTable } from "./components/customer-devices-section";
-import { useCustomerDevices } from "@/hooks/useCustomerDevices";
+import { CustomerDevicesTable, CustomerDevicesTypeFilter } from "./components/customer-devices-section";
+import { useCustomerDevicesList } from "./hooks/useCustomerDevicesList";
 import { useCustomerDeviceRowActions } from "@/hooks/useCustomerDeviceRowActions";
 
 /**
@@ -145,17 +146,17 @@ const CustomerPage = () => {
 
     const contracts = useCustomerContracts(customerId);
     const { reload: reloadContracts } = contracts;
-    const devices = useCustomerDevices(customerId);
+    const devices = useCustomerDevicesList(customerId);
     const { reload: reloadDevices } = devices;
 
     // I numeri delle tab e della conferma di eliminazione: noti solo a lista caricata e senza errore,
-    // e per interventi e contratti solo con il filtro su "tutti", perché `totalItems` è quello filtrato.
+    // e per interventi, contratti e dispositivi solo senza filtro, perché `totalItems` è quello filtrato.
     const knownCount = (list: { isInitialLoading: boolean; error: unknown; totalItems: number }, filtered = false) =>
         list.isInitialLoading || list.error || filtered ? undefined : list.totalItems;
     const counts = {
         interventions: knownCount(lists.interventions, lists.interventions.filter !== "all"),
         contracts: knownCount(contracts, contracts.filter !== "all"),
-        devices: knownCount(devices),
+        devices: knownCount(devices, devices.isFiltered),
     };
 
     // Prima i dati si potevano cambiare solo dall'elenco clienti: dalla scheda bisognava
@@ -357,8 +358,15 @@ const CustomerPage = () => {
                 // Sotto `sm` diventano una card sola con il nome come titolo (vedi `DetailStats`).
                 <DetailStats
                     mobileTitle={customerName}
-                    gridClassName="xl:grid-cols-4"
+                    // Un'azienda ha due card in più (tipo e referente): in tre colonne stanno su due righe.
+                    gridClassName={customer.kind === "company" ? "xl:grid-cols-3" : "xl:grid-cols-5"}
                     items={[
+                        { label: "Tipo", value: customer.kind === "company" ? "Azienda" : "Privato" },
+                        // Il referente è la persona dei campi nome/cognome (il suo telefono è la card dopo). Il
+                        // dialogo non ha un campo per il ruolo, quindi qui c'è solo il nome.
+                        ...(customer.kind === "company"
+                            ? [{ label: "Referente", value: formatPersonName(customer).trim() || "-" }]
+                            : []),
                         {
                             // I due numeri uno sotto l'altro: recuperano la larghezza di una card,
                             // che va all'email (l'indirizzo lungo non va più a capo).
@@ -421,6 +429,7 @@ const CustomerPage = () => {
                     ),
                 }}
                 devicesTab={{
+                    filter: <CustomerDevicesTypeFilter devices={devices} />,
                     content: (
                         <CustomerDevicesTable
                             devices={devices}

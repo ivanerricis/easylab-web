@@ -4,6 +4,7 @@ import {
     contractEndDate,
     contractStatusColor,
     formatContractPackage,
+    formatCoveredTypes,
     formatHours,
     hoursUsageLevel,
     hoursUsagePercent,
@@ -100,6 +101,13 @@ describe("formattazione", () => {
         expect(formatPackageHours({ includedHours: null, period: "contract" })).toBe("ore illimitate");
         expect(formatPackagePriority(1)).toBe("1 (massima)");
         expect(formatPackagePriority(4)).toBe("4");
+    });
+
+    it("scrive i tipi coperti come la select, in qualunque ordine", () => {
+        expect(formatCoveredTypes(["remote", "customer_site", "lab"])).toBe("Da remoto, dal cliente e in laboratorio");
+        expect(formatCoveredTypes(["customer_site", "remote"])).toBe("Da remoto e dal cliente");
+        expect(formatCoveredTypes(["lab"])).toBe("Solo in laboratorio");
+        expect(formatCoveredTypes([])).toBe("-");
     });
 
     it("scrive il contratto nel menu dell'intervento", () => {

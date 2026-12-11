@@ -23,7 +23,8 @@ import {
     signedContractMaxBytes,
 } from "../db/schema";
 import { getAppTimeZone, getLabConfig } from "../config/lab";
-import { currentMonthKey } from "../db/queries/timeZone";
+import { currentLocalDay, currentMonthKey } from "../db/queries/timeZone";
+import { getNextRentalBillingDate } from "../db/queries/rentalBilling";
 import { getCustomerById } from "../db/queries/customer";
 import {
     findCustomerDeviceIdsOfCustomer,
@@ -682,7 +683,14 @@ contractsRouter.get("/:id", validate({ params: idParamsSchema }), async (req, re
 
     const devicesByContract = await listDevicesOfContracts([id]);
 
-    res.json({ ...toContractDto(contract, devicesByContract.get(id) ?? []), ...hours });
+    // La prossima fatturazione ha senso solo per un noleggio ancora in corso: usa lo stesso
+    // calendario dell'avviso al fornitore, così la data mostrata è quella dell'email.
+    const nextBillingDate =
+        contract.type === "rental" && contract.effectiveStatus === "active"
+            ? await getNextRentalBillingDate(id, currentLocalDay(timeZone))
+            : null;
+
+    res.json({ ...toContractDto(contract, devicesByContract.get(id) ?? []), ...hours, nextBillingDate });
 });
 
 contractsRouter.post(

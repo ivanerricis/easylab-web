@@ -231,6 +231,98 @@ describe("CustomerPage", () => {
         expect(await screen.findByText("Telefono referente")).toBeInTheDocument();
     });
 
+    it("un privato ha la card «Tipo» e nessun referente", async () => {
+        await renderPage("/clients/3", "/clients/:id");
+
+        const tipo = (await screen.findAllByText("Tipo"))
+            .map((element) => element.closest("[data-slot='detail-stat']"))
+            .find((card) => card != null) as HTMLElement;
+        expect(within(tipo).getByText("Privato")).toBeInTheDocument();
+        expect(screen.queryByText("Referente")).not.toBeInTheDocument();
+    });
+
+    it("un'azienda ha «Tipo: Azienda» e il referente con nome e cognome", async () => {
+        api.getCustomer.mockResolvedValueOnce({
+            id: 3,
+            kind: "company",
+            companyName: "Rossi Srl",
+            firstName: "Mario",
+            lastName: "Bianchi",
+            phoneNumber: "333",
+            phoneNumberSecondary: null,
+            email: null,
+            city: null,
+            createdAt: "2026-01-01T00:00:00.000Z",
+            updatedAt: null,
+        });
+        renderWithProviders(<CustomerPage />, { route: "/clients/3", path: "/clients/:id" });
+
+        await screen.findByText("Referente");
+        expect(screen.getAllByText("Azienda").length).toBeGreaterThan(0);
+        const referente = screen.getByText("Referente").closest("[data-slot='detail-stat']") as HTMLElement;
+        expect(within(referente).getByText("Mario Bianchi")).toBeInTheDocument();
+    });
+
+    it("un'azienda senza nome del referente mostra un trattino", async () => {
+        api.getCustomer.mockResolvedValueOnce({
+            id: 3,
+            kind: "company",
+            companyName: "Rossi Srl",
+            firstName: null,
+            lastName: null,
+            phoneNumber: null,
+            phoneNumberSecondary: null,
+            email: null,
+            city: null,
+            createdAt: "2026-01-01T00:00:00.000Z",
+            updatedAt: null,
+        });
+        renderWithProviders(<CustomerPage />, { route: "/clients/3", path: "/clients/:id" });
+
+        const referente = (await screen.findByText("Referente")).closest("[data-slot='detail-stat']") as HTMLElement;
+        expect(within(referente).getByText("-")).toBeInTheDocument();
+    });
+
+    it("la ricerca dei dispositivi interroga il server e toglie il numero dalla tab", async () => {
+        await renderPage("/clients/3/devices", "/clients/:id/devices");
+        await screen.findByRole("tab", { name: "Dispositivi: 1" });
+
+        await userEvent.type(screen.getByRole("searchbox", { name: "Cerca tra i dispositivi del cliente" }), "nas");
+
+        await waitFor(() =>
+            expect(api.listCustomerDevices).toHaveBeenLastCalledWith(
+                expect.objectContaining({ customerId: 3, search: "nas", type: "all" })
+            )
+        );
+        // Il totale filtrato non è il numero dei dispositivi del cliente: la tab non lo scrive.
+        await waitFor(() => expect(screen.getByRole("tab", { name: "Dispositivi" })).toBeInTheDocument());
+    });
+
+    it("il filtro per tipo dei dispositivi manda il tipo al server", async () => {
+        await renderPage("/clients/3/devices", "/clients/:id/devices");
+        await screen.findByRole("tab", { name: "Dispositivi: 1" });
+
+        await userEvent.click(screen.getByRole("combobox", { name: "Filtra i dispositivi per tipo" }));
+        await userEvent.click(await screen.findByRole("option", { name: "Firewall" }));
+
+        await waitFor(() =>
+            expect(api.listCustomerDevices).toHaveBeenLastCalledWith(
+                expect.objectContaining({ customerId: 3, type: "firewall" })
+            )
+        );
+    });
+
+    it("con un filtro che non trova niente non propone «Aggiungi dispositivo»", async () => {
+        await renderPage("/clients/3/devices", "/clients/:id/devices");
+        await screen.findAllByText("Server NAS");
+        api.listCustomerDevices.mockResolvedValue(page([]));
+
+        await userEvent.type(screen.getByRole("searchbox", { name: "Cerca tra i dispositivi del cliente" }), "zzz");
+
+        expect((await screen.findAllByText("Nessun dispositivo corrisponde alla ricerca."))[0]).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Aggiungi dispositivo" })).not.toBeInTheDocument();
+    });
+
     it("gli interventi del cliente hanno le azioni di riga", async () => {
         api.sendInterventionEmail.mockResolvedValue({ message: "Email inviata a mario@example.com" });
         await renderPage("/clients/3/interventions", "/clients/:id/interventions");

@@ -71,6 +71,10 @@ export const coveredTypesOptionValue = (types: readonly CoverableInterventionTyp
         (option) => option.types.length === types.length && option.types.every((type) => types.includes(type))
     )?.value ?? "";
 
+/** I tipi coperti scelti come l'etichetta della select ("Da remoto e dal cliente"), in qualunque ordine arrivino. */
+export const formatCoveredTypes = (types: readonly CoverableInterventionType[]) =>
+    coveredTypesOptions.find((option) => option.value === coveredTypesOptionValue(types))?.label ?? "-";
+
 /**
  * I tipi di intervento che consumano le ore del pacchetto di un contratto: li dice il server, dal
  * listino o dai dati del personalizzato. La consegna di materiale non ne consuma mai.

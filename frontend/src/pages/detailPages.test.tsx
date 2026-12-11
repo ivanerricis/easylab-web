@@ -357,7 +357,7 @@ describe("InterventionPage in laboratorio", () => {
         expect(document.title).toBe("Intervento #5 - Mario Rossi · EasyLab");
         expect(detailValue("Telefono")).toBe("06 123456");
         expect(detailValue("Dispositivo")).toBe("Notebook");
-        expect(detailValue("Difetto catalogo")).toBe("Altro");
+        expect(detailValue("Difetto")).toBe("Altro");
         expect(detailValue("Collaboratore")).toBe("Luca Bianchi");
         expect(detailValue("Problema riscontrato")).toBe("Non carica");
         expect(detailValue("Password")).toBe("0000");

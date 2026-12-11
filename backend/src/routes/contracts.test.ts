@@ -23,6 +23,9 @@ vi.mock("../db/queries/customerDevice", () => ({
     findCustomerDeviceIdsOfCustomer: vi.fn(),
 }));
 
+// Il calendario di fatturazione vero lo prova `services/rentalBilling.db.test.ts`.
+vi.mock("../db/queries/rentalBilling", () => ({ getNextRentalBillingDate: vi.fn() }));
+
 vi.mock("../services/emailManager", () => ({ sendEmail: vi.fn() }));
 vi.mock("../services/logoManager", () => ({ loadPrintableLogo: vi.fn() }));
 
@@ -66,6 +69,7 @@ import {
     updateContractById,
 } from "../db/queries/contract";
 import { sumContractSeconds } from "../db/queries/contractHours";
+import { getNextRentalBillingDate } from "../db/queries/rentalBilling";
 import { findCustomerDeviceIdsOfCustomer, listDevicesOfContracts } from "../db/queries/customerDevice";
 import { sendEmail } from "../services/emailManager";
 import { consumeEmailSendSlot, emailSendMaxPerWindow, resetEmailSendRateLimit } from "../services/emailSendRateLimit";
@@ -194,7 +198,9 @@ describe("contracts router", () => {
             const response = await request(buildApp()).get("/api/contracts/7");
 
             expect(response.status).toBe(200);
-            expect(response.body).toEqual({ ...dto, ...hoursSummary });
+            // L'assistenza non ha fatturazione periodica: nessuna data e nessuna query sul calendario.
+            expect(response.body).toEqual({ ...dto, ...hoursSummary, nextBillingDate: null });
+            expect(getNextRentalBillingDate).not.toHaveBeenCalled();
             expect(getContractById).toHaveBeenCalledWith(7, "Europe/Rome");
             // Il mese corrente è quello del laboratorio, nel formato YYYY-MM.
             expect(getContractHoursSummary).toHaveBeenCalledWith(
@@ -212,6 +218,37 @@ describe("contracts router", () => {
             expect(response.body).toMatchObject({ hours: null, monthlyHours: [] });
             expect(getContractHoursSummary).not.toHaveBeenCalled();
         });
+
+        it("per il noleggio attivo espone la prossima data di fatturazione", async () => {
+            vi.mocked(getContractById).mockResolvedValue([rentalRow] as never);
+            vi.mocked(getNextRentalBillingDate).mockResolvedValue("2027-01-01");
+
+            const response = await request(buildApp()).get("/api/contracts/8");
+
+            expect(response.body.nextBillingDate).toBe("2027-01-01");
+            expect(getNextRentalBillingDate).toHaveBeenCalledWith(8, expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
+        });
+
+        it("il noleggio senza altre scadenze ha la prossima fatturazione nulla", async () => {
+            vi.mocked(getContractById).mockResolvedValue([rentalRow] as never);
+            vi.mocked(getNextRentalBillingDate).mockResolvedValue(null);
+
+            const response = await request(buildApp()).get("/api/contracts/8");
+
+            expect(response.body.nextBillingDate).toBeNull();
+        });
+
+        it.each(["draft", "expired", "cancelled"])(
+            "il noleggio %s non ha una prossima fatturazione",
+            async (effectiveStatus) => {
+                vi.mocked(getContractById).mockResolvedValue([{ ...rentalRow, effectiveStatus }] as never);
+
+                const response = await request(buildApp()).get("/api/contracts/8");
+
+                expect(response.body.nextBillingDate).toBeNull();
+                expect(getNextRentalBillingDate).not.toHaveBeenCalled();
+            }
+        );
 
         it("la lista porta le ore con una sola query aggregata, senza il riepilogo per contratto", async () => {
             const firewallRow = { ...flatRow, id: 9, package: "firewall", includedHours: null, priceCents: 90000 };

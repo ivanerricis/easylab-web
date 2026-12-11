@@ -56,6 +56,18 @@ import SignedContractSection from "./components/signed-contract-section";
 const sortedMonthlyHours = (contract: ContractDto) =>
     [...(contract.monthlyHours ?? [])].sort((a, b) => b.month.localeCompare(a.month));
 
+/**
+ * Cosa si porta via l'eliminazione, come fa il server (`DELETE /contracts/:id`): i dati di
+ * assistenza, i collegamenti ai dispositivi, gli avvisi e il PDF firmato se c'è. I dispositivi
+ * restano nell'anagrafica del cliente. Con interventi collegati il server rifiuta.
+ */
+const contractDeleteDescription = (contract: ContractDto) =>
+    `Sei sicuro di voler eliminare il contratto #${contract.id} di ${contract.customerName}? ` +
+    `Verranno eliminati anche i dati di assistenza, i collegamenti ai dispositivi e gli avvisi collegati${
+        contract.signedContract ? ", e il PDF firmato caricato" : ""
+    }. I dispositivi restano nell'anagrafica del cliente. ` +
+    "Se ha interventi collegati non si può eliminare. L'operazione non si può annullare.";
+
 // Le colonne della scheda cliente più i pulsanti di riga: fuori dal componente, così restano
 // lo stesso array a ogni render e le righe in `memo` non si ridisegnano.
 const contractInterventionColumns = [...customerInterventionColumns, interventionActionsColumn];
@@ -204,7 +216,7 @@ const ContractPage = () => {
                 <DetailDeleteButton
                     label="Elimina contratto"
                     title="Elimina contratto"
-                    description={`Sei sicuro di voler eliminare il contratto ID ${contract.id}?`}
+                    description={contractDeleteDescription(contract)}
                     onDelete={() => deleteContract(contract.id)}
                     successMessage="Contratto eliminato con successo"
                     errorMessage="Impossibile eliminare il contratto"
@@ -318,6 +330,12 @@ const ContractPage = () => {
                             ) : null}
                             {contract.billingMonths != null ? (
                                 <DetailItem label="Fatturazione" value={formatBillingPeriod(contract.billingMonths)} />
+                            ) : null}
+                            {contract.type === "rental" ? (
+                                <DetailItem
+                                    label="Prossima fatturazione"
+                                    value={contract.nextBillingDate ? formatDate(contract.nextBillingDate) : "-"}
+                                />
                             ) : null}
                             <DetailItem label="Note" value={contract.note ?? "-"} longText />
                             <DetailItem label="Creato il" value={formatDateTime(contract.createdAt)} />

@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-11 — Revisione UI: dispositivi del cliente, noleggi e dialogo del contratto](changelog/2026-12.md#2026-12-11-revisione-ui-dispositivi-del-cliente-noleggi-e-dialogo-del-contratto)
 - [2026-12-11 — Clienti con dati collegati non più eliminabili per sbaglio, e i dieci punti UI più importanti](changelog/2026-12.md#2026-12-11-clienti-con-dati-collegati-non-piu-eliminabili-per-sbaglio-e-i-dieci-punti-ui-piu-importanti)
 - [2026-12-11 — Revisione UI di tutta l'app: difetti e ritocchi](changelog/2026-12.md#2026-12-11-revisione-ui-di-tutta-lapp-difetti-e-ritocchi)
 - [2026-12-11 — Campi Dispositivo e Contratto più chiari, numero di serie facoltativo](changelog/2026-12.md#2026-12-11-campi-dispositivo-e-contratto-piu-chiari-numero-di-serie-facoltativo)

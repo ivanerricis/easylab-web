@@ -306,6 +306,30 @@ describe("CreateContractDialog", () => {
         expect(screen.getByText("Preventivo (bozza)")).toBeInTheDocument();
     });
 
+    it("spiega la bozza sotto «Stato», dove si sceglie, e lo cambia con la scelta", async () => {
+        renderWithProviders(<CreateContractDialog open onOpenChange={() => {}} onSubmit={vi.fn()} />);
+
+        expect(screen.getByText(/^Il PDF è un contratto/)).toBeInTheDocument();
+
+        await chooseOption("Stato", "Bozza");
+
+        expect(
+            screen.getByText("Da bozza il PDF è un preventivo: passa a Attivo quando il cliente accetta.")
+        ).toBeInTheDocument();
+        expect(screen.queryByText(/^Il PDF è un contratto/)).not.toBeInTheDocument();
+    });
+
+    it("segna il pacchetto come obbligatorio e dice che le ore sono obbligatorie se non illimitate", async () => {
+        renderWithProviders(<CreateContractDialog open onOpenChange={() => {}} onSubmit={vi.fn()} />);
+
+        expect(await screen.findByRole("combobox", { name: /^Pacchetto.*obbligatorio/ })).toBeInTheDocument();
+        expect(screen.queryByText("Obbligatorie se non sono illimitate.")).not.toBeInTheDocument();
+
+        await chooseOption(/^Pacchetto/, "Personalizzato");
+
+        expect(screen.getByText("Obbligatorie se non sono illimitate.")).toBeInTheDocument();
+    });
+
     describe("dispositivi coperti", () => {
         it("la scelta è spenta finché non c'è un cliente, poi elenca i suoi dispositivi", async () => {
             renderWithProviders(<CreateContractDialog open onOpenChange={() => {}} onSubmit={vi.fn()} />);
@@ -450,6 +474,32 @@ describe("CreateContractDialog", () => {
             });
         });
 
+        it("nel Riepilogo il pacchetto personalizzato mostra interventi coperti e tipologia, e i dispositivi con tipo e seriale", async () => {
+            renderWithProviders(<CreateContractDialog open onOpenChange={() => {}} onSubmit={vi.fn()} />);
+
+            await fillParties();
+            await userEvent.click(await screen.findByRole("checkbox", { name: /Server NAS/ }));
+            await userEvent.click(screen.getByRole("button", { name: "Avanti" }));
+            await screen.findByText("Passo 2 di 4:");
+            await userEvent.click(screen.getByRole("button", { name: "Avanti" }));
+            await screen.findByText("Passo 3 di 4:");
+
+            await chooseOption(/^Pacchetto/, "Personalizzato");
+            await userEvent.type(screen.getByLabelText(/^Ore incluse/), "30");
+            await userEvent.type(screen.getByLabelText(/^Prezzo/), "500");
+            await chooseOption(/^Interventi coperti/, "Da remoto e dal cliente");
+            await userEvent.type(screen.getByLabelText(/^Tipologia/), "Teleassistenza e on site");
+            await userEvent.click(screen.getByRole("button", { name: "Avanti" }));
+            await screen.findByText("Passo 4 di 4:");
+
+            const valueOf = (label: string) => screen.getByText(label).nextElementSibling;
+            expect(valueOf("Interventi coperti")).toHaveTextContent("Da remoto e dal cliente");
+            expect(valueOf("Tipologia")).toHaveTextContent("Teleassistenza e on site");
+            expect(valueOf("Dispositivi")).toHaveTextContent("Server NAS – Server – S/N SN-1");
+            // La spiegazione della bozza non sta più nel Riepilogo: è sotto «Stato».
+            expect(screen.queryByText(/Il PDF è un contratto/)).not.toBeInTheDocument();
+        });
+
         it("se il listino non si è caricato, il Riepilogo dice perché «Salva» è spento e permette di riprovare", async () => {
             listContractPackages.mockRejectedValueOnce(new Error("Server non raggiungibile"));
             renderWithProviders(<CreateContractDialog open onOpenChange={() => {}} onSubmit={vi.fn()} />);
@@ -505,7 +555,7 @@ describe("CreateContractDialog", () => {
         renderWithProviders(<CreateContractDialog open onOpenChange={() => {}} onSubmit={vi.fn()} />);
 
         await waitFor(() => {
-            expect(screen.getByRole("combobox", { name: "Pacchetto" })).toHaveTextContent("Assistenza Remota Pack 20");
+            expect(screen.getByRole("combobox", { name: /^Pacchetto/ })).toHaveTextContent("Assistenza Remota Pack 20");
         });
         expect(listContractPackages).toHaveBeenCalledTimes(1);
         // Il primo del listino è già scelto: ore, prezzo, priorità e tipologia stanno sotto il menu.
@@ -513,7 +563,7 @@ describe("CreateContractDialog", () => {
         expect(screen.getByText("Priorità d'intervento: 4")).toBeInTheDocument();
         expect(screen.getByText("Teleassistenza, solo software")).toBeInTheDocument();
 
-        await userEvent.click(screen.getByRole("combobox", { name: "Pacchetto" }));
+        await userEvent.click(screen.getByRole("combobox", { name: /^Pacchetto/ }));
         expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(
             // In fondo al listino, il pacchetto personalizzato (card 95).
             [...packagesList.map((item) => item.name), "Personalizzato"]
@@ -524,7 +574,7 @@ describe("CreateContractDialog", () => {
         expect(screen.getByText("Priorità d'intervento: 1 (massima)")).toBeInTheDocument();
 
         await userEvent.click(screen.getByRole("radio", { name: "Noleggio" }));
-        expect(screen.queryByRole("combobox", { name: "Pacchetto" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("combobox", { name: /^Pacchetto/ })).not.toBeInTheDocument();
     });
 
     it("se il listino non si carica lo dice e permette di riprovare", async () => {
@@ -537,7 +587,7 @@ describe("CreateContractDialog", () => {
         await userEvent.click(screen.getByRole("button", { name: "Riprova" }));
 
         await waitFor(() => {
-            expect(screen.getByRole("combobox", { name: "Pacchetto" })).toHaveTextContent("Assistenza Remota Pack 20");
+            expect(screen.getByRole("combobox", { name: /^Pacchetto/ })).toHaveTextContent("Assistenza Remota Pack 20");
         });
         expect(listContractPackages).toHaveBeenCalledTimes(2);
     });
@@ -551,7 +601,7 @@ describe("CreateContractDialog", () => {
         expect(screen.getByRole("combobox", { name: "Durata" })).toBeDisabled();
         expect(screen.getByText("Il pacchetto di assistenza dura sempre 12 mesi")).toBeInTheDocument();
 
-        await chooseOption("Pacchetto", "Supporto Base");
+        await chooseOption(/^Pacchetto/, "Supporto Base");
         expect(screen.getByRole("combobox", { name: "Durata" })).toBeDisabled();
 
         await userEvent.click(screen.getByRole("radio", { name: "Noleggio" }));
@@ -564,7 +614,7 @@ describe("CreateContractDialog", () => {
         renderWithProviders(<CreateContractDialog open onOpenChange={() => {}} onSubmit={onSubmit} />);
 
         await fillParties();
-        await chooseOption("Pacchetto", "Pronti Via 60");
+        await chooseOption(/^Pacchetto/, "Pronti Via 60");
         await save();
 
         await waitFor(() => {
@@ -587,7 +637,7 @@ describe("CreateContractDialog", () => {
         renderWithProviders(<CreateContractDialog open onOpenChange={() => {}} onSubmit={onSubmit} />);
 
         await fillParties();
-        await chooseOption("Pacchetto", "Supporto Plus");
+        await chooseOption(/^Pacchetto/, "Supporto Plus");
         await save();
 
         await waitFor(() => {
@@ -602,7 +652,7 @@ describe("CreateContractDialog", () => {
         renderWithProviders(<CreateContractDialog open onOpenChange={() => {}} onSubmit={onSubmit} />);
 
         await fillParties();
-        await chooseOption("Pacchetto", "Assistenza Firewall");
+        await chooseOption(/^Pacchetto/, "Assistenza Firewall");
 
         expect(screen.getByText(/^ore illimitate · 150,00\s€ \+ IVA$/)).toBeInTheDocument();
         expect(screen.queryByText(/0 ore/)).not.toBeInTheDocument();
@@ -788,7 +838,7 @@ describe("CreateContractDialog", () => {
         expect(screen.getByRole("radio", { name: "Noleggio" })).toBeDisabled();
         expect(screen.getByLabelText(/^Cliente/)).toHaveValue("Mario Rossi");
         await waitFor(() => {
-            expect(screen.getByRole("combobox", { name: "Pacchetto" })).toHaveTextContent("Pronti Via 40");
+            expect(screen.getByRole("combobox", { name: /^Pacchetto/ })).toHaveTextContent("Pronti Via 40");
         });
 
         // I dispositivi collegati partono selezionati; togliendone uno, il salvataggio consegna l'altro.

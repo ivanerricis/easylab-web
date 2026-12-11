@@ -7,7 +7,7 @@
 In cima alla pagina c'è la riga **Aggiungi materiale…**:
 
 1. Scrivi il materiale (per esempio «Toner nero»).
-2. Premi ++enter++: la voce entra in lista con quantità **1**, il campo si svuota e resta pronto per la prossima.
+2. Premi **Aggiungi** accanto al campo (o ++enter++): la voce entra in lista con quantità **1**, il campo si svuota e resta pronto per la prossima.
 
 Il tasto ++n++ porta il cursore su quella riga da qualunque punto della pagina. Per cambiare la quantità, aggiungere un cliente o delle note, apri **Modifica** dal pulsante della riga o dal tasto destro del mouse.
 

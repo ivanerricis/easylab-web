@@ -38,11 +38,11 @@ Cliccando il nome di un cliente (in qualunque elenco) si apre la sua scheda.
 
 ![La scheda di un cliente](img/customer-detail.png)
 
-In alto trovi telefono, email, località e **Cliente dal** (la data di creazione). Sotto, tre schede da scegliere, ognuna con accanto il numero di voci che contiene (per interventi e contratti, solo con il filtro su «tutti»):
+In alto trovi il **Tipo** (**Azienda** o **Privato**), per le aziende il **Referente**, poi telefono, email, località e **Cliente dal** (la data di creazione). Sotto, tre schede da scegliere, ognuna con accanto il numero di voci che contiene (per interventi e contratti, solo con il filtro su «tutti»):
 
 - **Interventi**: tutti i suoi lavori, compresi i dispositivi lasciati in laboratorio (tipo **Laboratorio**), con il filtro per stato;
 - **Contratti**: i suoi contratti di assistenza e di noleggio, con un filtro per stato;
-- **Dispositivi**: i dispositivi del cliente, con **Nome**, **Tipo**, **Marca e modello**, **Numero di serie** e **Note**. Sono quelli che poi scegli come «coperti» in un [contratto](contratti.md). Se il cliente non ne ha, sotto il messaggio c'è **Aggiungi dispositivo** (e, nella scheda Contratti vuota, **Aggiungi contratto**).
+- **Dispositivi**: i dispositivi del cliente, con **Nome**, **Tipo**, **Marca e modello**, **Numero di serie** e **Note**. Sono quelli che poi scegli come «coperti» in un [contratto](contratti.md). Accanto alle schede scegli il **tipo** da mostrare, sopra l'elenco cerchi per nome, marca e modello o numero di serie. Se il cliente non ne ha, sotto il messaggio c'è **Aggiungi dispositivo** (e, nella scheda Contratti vuota, **Aggiungi contratto**).
 
 I pulsanti in alto:
 

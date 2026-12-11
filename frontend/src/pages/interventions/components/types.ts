@@ -1,4 +1,4 @@
-import type { InterventionState } from "@/lib/interventionStates";
+import { allInterventionStates, type InterventionState } from "@/lib/interventionStates";
 import type { InterventionType } from "@/types/dtos";
 
 // Derivati dai tipi invece di ripeterne i valori: uno stato o un tipo nuovo entra nei
@@ -8,6 +8,16 @@ import type { InterventionType } from "@/types/dtos";
 export type InterventionStatusFilter = "all" | InterventionState | "completed";
 
 export type InterventionTypeFilter = "all" | InterventionType;
+
+/** I valori ammessi dei due filtri: li leggono la pagina (dall'indirizzo) e i filtri predefiniti (da localStorage). */
+export const interventionStatusFilters: InterventionStatusFilter[] = ["all", ...allInterventionStates, "completed"];
+export const interventionTypeFilters: InterventionTypeFilter[] = [
+    "all",
+    "material_delivery",
+    "customer_site",
+    "remote",
+    "lab",
+];
 
 export type InterventionSortOption =
     | "createdAt:desc"

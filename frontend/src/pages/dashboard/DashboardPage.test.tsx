@@ -216,23 +216,23 @@ describe("DashboardPage", () => {
         // Un `<a href>` e non un pulsante: Ctrl+clic e clic centrale aprono una nuova scheda.
         expect(screen.getByRole("link", { name: /Laboratorio aperti/ })).toHaveAttribute(
             "href",
-            "/interventions?type=lab&status=open"
+            "/interventions?type=lab&status=open&collaborator=all"
         );
         expect(screen.getByRole("link", { name: /Laboratorio chiusi/ })).toHaveAttribute(
             "href",
-            "/interventions?type=lab&status=completed"
+            "/interventions?type=lab&status=completed&collaborator=all"
         );
         expect(screen.getByRole("link", { name: /^Da fatturare.*2/ })).toHaveAttribute(
             "href",
-            "/interventions?status=to_invoice"
+            "/interventions?type=all&status=to_invoice&collaborator=all"
         );
         expect(screen.getByRole("link", { name: /Interventi aperti/ })).toHaveAttribute(
             "href",
-            "/interventions?status=open"
+            "/interventions?type=all&status=open&collaborator=all"
         );
         expect(screen.getByRole("link", { name: /Interventi completati/ })).toHaveAttribute(
             "href",
-            "/interventions?status=completed"
+            "/interventions?type=all&status=completed&collaborator=all"
         );
     });
 

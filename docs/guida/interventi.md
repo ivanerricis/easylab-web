@@ -24,7 +24,7 @@ Il colore dell'ID dice lo stato, uno per ogni colore, e sotto l'elenco una **leg
 | **Grigio** | **Non dovuto** | Chiuso senza niente da incassare. |
 | **Viola** | **Completato (contratto)** | Chiuso e coperto da un contratto di assistenza: non si paga a parte. |
 
-Se il tuo account è collegato a un collaboratore (lo fa l'amministratore in [Impostazioni → Utenti](impostazioni.md#utenti)), accanto ai filtri c'è **I miei interventi**: mostra solo quelli assegnati a te. Su telefono sta nel pannello **Filtri**. Il filtro resta nell'indirizzo della pagina, come gli altri. Il [calendario](dashboard.md#il-calendario-degli-interventi) della dashboard mostra invece sempre tutti gli interventi.
+Se il tuo account è collegato a un collaboratore (lo fa l'amministratore in [Impostazioni → Utenti](impostazioni.md#utenti)), accanto ai filtri c'è **I miei interventi**: mostra solo quelli assegnati a te. Su telefono sta nel pannello **Filtri**. Il filtro resta nell'indirizzo della pagina, come gli altri. Stato, tipo, ordine e **I miei interventi** con cui la pagina si apre li scegli in [Impostazioni → Elenchi](impostazioni.md#elenchi): **Azzera** riporta a quelli, e le card della dashboard aprono sempre il filtro che dicono. Il [calendario](dashboard.md#il-calendario-degli-interventi) della dashboard mostra invece sempre tutti gli interventi.
 
 Gli interventi di oggi compaiono anche nelle [notifiche](muoversi.md#le-notifiche) e nel [calendario](dashboard.md#il-calendario-degli-interventi).
 

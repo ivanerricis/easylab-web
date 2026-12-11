@@ -145,13 +145,17 @@ const DashboardPage = () => {
     };
 
     // Il laboratorio è il filtro Tipo = Laboratorio degli interventi: le card portano al filtro già impostato
-    // ("completed" = tutti i chiusi).
-    const labPath = (statusFilter: "open" | "completed") => `/interventions?type=lab&status=${statusFilter}`;
+    // ("completed" = tutti i chiusi). Tipo, stato e collaboratore sono scritti sempre: i filtri predefiniti
+    // dell'utente (Impostazioni → Elenchi) valgono solo dove l'indirizzo tace, e una card deve contare
+    // quello che dice.
+    const labPath = (statusFilter: "open" | "completed") =>
+        `/interventions?type=lab&status=${statusFilter}&collaborator=all`;
 
-    const interventionsPath = (statusFilter: "open" | "completed") => `/interventions?status=${statusFilter}`;
+    const interventionsPath = (statusFilter: "open" | "completed") =>
+        `/interventions?type=all&status=${statusFilter}&collaborator=all`;
 
     // Dalla 0054 "da fatturare" è uno stato come gli altri: la card porta al filtro "Stato" già impostato.
-    const toInvoicePath = "/interventions?status=to_invoice";
+    const toInvoicePath = "/interventions?type=all&status=to_invoice&collaborator=all";
 
     return (
         <div className="relative flex min-h-full w-full flex-col gap-4">

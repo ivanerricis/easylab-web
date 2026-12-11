@@ -54,11 +54,21 @@ export function App() {
                                                     link) portano all'elenco con il filtro Tipo = Laboratorio. */}
                                                 <Route
                                                     path="reports"
-                                                    element={<Navigate to="/interventions?type=lab" replace />}
+                                                    element={
+                                                        <Navigate
+                                                            to="/interventions?type=lab&status=open&collaborator=all"
+                                                            replace
+                                                        />
+                                                    }
                                                 />
                                                 <Route
                                                     path="reports/:id"
-                                                    element={<Navigate to="/interventions?type=lab" replace />}
+                                                    element={
+                                                        <Navigate
+                                                            to="/interventions?type=lab&status=open&collaborator=all"
+                                                            replace
+                                                        />
+                                                    }
                                                 />
                                                 <Route path="interventions" element={<InterventionsPage />} />
                                                 <Route path="interventions/:id" element={<InterventionPage />} />

@@ -54,6 +54,18 @@ export const settingsSearchEntries = [
     },
     { section: "keyboard", label: "Scorciatoie da tastiera", anchor: "search-shortcuts", keywords: "tasti shortcut" },
     {
+        section: "lists",
+        label: "Filtri predefiniti degli interventi",
+        anchor: "search-list-interventions",
+        keywords: "elenchi filtri predefiniti interventi ordine stato tipo i miei azzera",
+    },
+    {
+        section: "lists",
+        label: "Filtri predefiniti dei contratti",
+        anchor: "search-list-contracts",
+        keywords: "elenchi filtri predefiniti contratti ordine stato tipo",
+    },
+    {
         section: "security",
         label: "Verifica in due passaggi",
         anchor: "search-two-factor",

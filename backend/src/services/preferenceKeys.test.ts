@@ -18,6 +18,7 @@ describe("isAllowedPreferenceKey", () => {
         "easylab-web-table-column-widths:reports",
         "easylab-web-table-hidden-columns:customers",
         "easylab-web-table-column-order:interventions",
+        "easylab-web-list-default-filters:interventions",
         "sidebar-group-settings",
     ])("ammette %s", (key) => {
         expect(isAllowedPreferenceKey(key)).toBe(true);
@@ -30,6 +31,7 @@ describe("isAllowedPreferenceKey", () => {
         "__proto__",
         "easylab-web-table-column-widths:",
         "sidebar-group-",
+        "easylab-web-list-default-filters:",
         "easylab-web-unknown",
         `easylab-web-table-column-widths:${"x".repeat(100)}`,
     ])("rifiuta %j", (key) => {

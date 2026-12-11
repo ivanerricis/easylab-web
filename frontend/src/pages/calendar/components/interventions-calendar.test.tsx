@@ -442,6 +442,26 @@ describe("InterventionsCalendar: filtri", () => {
         expect(localStorage.getItem(filtersKey)).toBeNull();
     });
 
+    it("sul telefono la legenda è di soli pallini e i filtri stanno nel pannello «Filtri»", async () => {
+        const originalWidth = window.innerWidth;
+        window.innerWidth = 375;
+
+        try {
+            renderCalendar(vi.fn(), { events: [event, invoiced] });
+
+            // Niente pulsanti nella legenda: gli stati si accendono e spengono dal pannello.
+            expect(screen.queryByRole("button", { name: "Aperto" })).not.toBeInTheDocument();
+            await userEvent.click(screen.getByRole("button", { name: "Filtri" }));
+            await userEvent.click(screen.getByRole("switch", { name: "Aperto" }));
+
+            expect(screen.getByRole("switch", { name: "Aperto" })).not.toBeChecked();
+            expect(JSON.parse(localStorage.getItem(filtersKey) ?? "{}")).toEqual({ hidden: ["intervention.unpaid"] });
+            expect(screen.getByRole("button", { name: "Azzera" })).toBeEnabled();
+        } finally {
+            window.innerWidth = originalWidth;
+        }
+    });
+
     it("riparte dai filtri salvati e «Mostra tutti» li toglie", async () => {
         localStorage.setItem(filtersKey, JSON.stringify({ hidden: ["intervention.invoiced"] }));
         renderCalendar(vi.fn(), { events: [event, invoiced] });

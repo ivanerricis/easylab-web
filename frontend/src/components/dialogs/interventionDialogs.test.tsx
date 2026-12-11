@@ -1130,7 +1130,7 @@ describe("contratto di assistenza negli interventi", () => {
             });
         });
 
-        it("prima del cliente il campo c'è ma spento, e un cliente senza dispositivi rimanda al +", async () => {
+        it("prima del cliente il campo c'è ma spento", async () => {
             listContracts.mockResolvedValue(pageOf([]));
             renderWithProviders(
                 <CreateInterventionDialog open onOpenChange={() => {}} onSubmit={vi.fn()} initialDate="2026-10-05" />
@@ -1146,10 +1146,9 @@ describe("contratto di assistenza negli interventi", () => {
                 await screen.findByRole("option", { name: "Mario Rossi - 333" }, { timeout: 10_000 })
             );
 
-            expect(
-                await screen.findByText("Il cliente non ha ancora dispositivi: crealo con «+».")
-            ).toBeInTheDocument();
-            expect(deviceSelect()).toBeEnabled();
+            await waitFor(() => {
+                expect(deviceSelect()).toBeEnabled();
+            });
         });
 
         it("il laboratorio non ha il dispositivo del cliente", async () => {

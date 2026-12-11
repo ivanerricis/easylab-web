@@ -505,17 +505,7 @@ export const InterventionDetailsSection = ({
                 {/* Uno qualunque dei dispositivi del cliente, con o senza contratto; il laboratorio
                     ha quello del catalogo. C'è anche senza dispositivi, per il «+». */}
                 {showDeviceField && !isLabIntervention(values.type) ? (
-                    <FormField
-                        labelSize="sm"
-                        id="customerDeviceId"
-                        label="Dispositivo"
-                        className="gap-1 lg:col-span-2"
-                        description={
-                            !deviceBlockedHint && deviceChoices.length === 0
-                                ? "Il cliente non ha ancora dispositivi: crealo con «+»."
-                                : undefined
-                        }
-                    >
+                    <FormField labelSize="sm" id="customerDeviceId" label="Dispositivo" className="gap-1 lg:col-span-2">
                         <div className="flex">
                             <Select
                                 disabled={deviceBlockedHint != null}

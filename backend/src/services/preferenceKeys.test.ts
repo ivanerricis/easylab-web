@@ -12,6 +12,7 @@ describe("isAllowedPreferenceKey", () => {
         "easylab-web-theme-accent",
         "easylab-web-theme-accent-custom",
         "easylab-web-calendar-view",
+        "easylab-web-calendar-filters",
         "easylab-web-motion",
         "easylab-web-table-rows-per-page",
         "easylab-web-table-rows-per-page:interventions",

@@ -17,6 +17,7 @@ const exactKeys: readonly string[] = [
     "easylab-web-motion",
     "easylab-web-keyboard-shortcuts",
     "easylab-web-calendar-view",
+    "easylab-web-calendar-filters",
     "easylab-web-table-rows-per-page",
 ];
 

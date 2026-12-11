@@ -10,6 +10,20 @@ import { useStatusColors } from "@/components/status-colors-context";
 import type { StatusColor, StatusKey } from "@/lib/statusColors";
 import { interventionLegend } from "@/lib/statusLegends";
 import StatusLegend from "@/components/status-legend";
+import FilterSelect from "@/components/filters/filter-select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { useAuth } from "@/components/use-auth";
+import { formatInterventionType } from "@/lib/interventions";
+import { preferencesHydratedEvent } from "@/lib/preferencesSync";
+import {
+    type CalendarFilters,
+    type CalendarTypeFilter,
+    calendarTypeFilters,
+    getStoredCalendarFilters,
+    setStoredCalendarFilters,
+} from "@/lib/calendarFilters";
+import { ListFilter } from "lucide-react";
 import { addDays, endOfMonth, endOfWeek, format, getDay, parse, startOfMonth, startOfWeek } from "date-fns";
 import { it } from "date-fns/locale";
 import {
@@ -19,6 +33,7 @@ import {
     Suspense,
     type SyntheticEvent,
     useEffect,
+    useCallback,
     useMemo,
     useRef,
     useState,
@@ -341,6 +356,9 @@ const InterventionsCalendar = ({
     const [date, setDate] = useState(() => new Date());
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
     const hasOpenedCreateDialog = useHasBeenOpen(isCreateDialogOpen);
+    const { user } = useAuth();
+    const collaboratorId = user?.collaboratorId ?? null;
+    const [filters, setFilters] = useState<CalendarFilters>(() => getStoredCalendarFilters());
     const [initialInterventionDate, setInitialInterventionDate] = useState("");
     // Il tipo dell'ultimo puntatore premuto sul calendario: la stessa azione della libreria
     // ("select") è un trascinamento col mouse ma una pressione lunga col dito.
@@ -398,8 +416,40 @@ const InterventionsCalendar = ({
         [statusColors]
     );
 
+    // Le preferenze del server arrivano dopo l'accesso, a calendario già montato: i filtri si rileggono.
+    useEffect(() => {
+        const onHydrated = () => setFilters(getStoredCalendarFilters());
+
+        window.addEventListener(preferencesHydratedEvent, onHydrated);
+        return () => window.removeEventListener(preferencesHydratedEvent, onHydrated);
+    }, []);
+
+    const updateFilters = useCallback((next: CalendarFilters) => {
+        setFilters(next);
+        setStoredCalendarFilters(next);
+    }, []);
+
+    // «Solo i miei» senza un collaboratore collegato non può filtrare: una scelta salvata da un altro
+    // account non deve svuotare il calendario senza modo di spegnerla (la casella è disabilitata).
+    const isMineActive = filters.mine && collaboratorId !== null;
+
+    // Il filtro lavora sugli eventi già caricati (il calendario li chiede per intervallo visibile) e
+    // lascia intatto l'ordine, che la libreria calcola poi dalle priorità registrate qui sotto.
+    const visibleEvents = useMemo(
+        () =>
+            events.filter(
+                (event) =>
+                    !filters.hidden.includes(getInterventionRowColor(event.resource)) &&
+                    (filters.type === "all" || event.resource.type === filters.type) &&
+                    (!isMineActive || event.resource.collaboratorId === collaboratorId)
+            ),
+        [events, filters.hidden, filters.type, isMineActive, collaboratorId]
+    );
+
     // Prima del disegno: la libreria ordina gli eventi mentre renderizza, e legge le priorità da qui.
-    useMemo(() => registerStatusPriorities(events), [events]);
+    useMemo(() => registerStatusPriorities(visibleEvents), [visibleEvents]);
+
+    const hasActiveFilters = filters.hidden.length > 0 || filters.type !== "all" || isMineActive;
 
     const handleViewChange = (nextView: View) => {
         setView(nextView);
@@ -484,7 +534,7 @@ const InterventionsCalendar = ({
                 <Calendar
                     localizer={localizer}
                     culture="it"
-                    events={events}
+                    events={visibleEvents}
                     messages={messages}
                     formats={formats}
                     view={view}
@@ -505,7 +555,59 @@ const InterventionsCalendar = ({
                 />
             </CardContent>
 
-            <StatusLegend items={interventionLegend} className="px-6 pb-1 max-sm:px-3" />
+            {/* La legenda fa da filtro: sul telefono va a capo e Tipo e «Solo i miei» scendono sotto. */}
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-6 pb-1 max-sm:px-3">
+                <StatusLegend
+                    items={interventionLegend}
+                    hiddenKeys={filters.hidden}
+                    onToggle={(key) =>
+                        updateFilters({
+                            ...filters,
+                            hidden: filters.hidden.includes(key)
+                                ? filters.hidden.filter((hiddenKey) => hiddenKey !== key)
+                                : [...filters.hidden, key],
+                        })
+                    }
+                />
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <FilterSelect<CalendarTypeFilter>
+                        variant="inline"
+                        value={filters.type}
+                        onValueChange={(type) => updateFilters({ ...filters, type })}
+                        options={calendarTypeFilters
+                            .filter((type): type is Exclude<CalendarTypeFilter, "all"> => type !== "all")
+                            .map((type) => ({ value: type, label: formatInterventionType(type) }))}
+                        allOption={{ value: "all", label: "Tutti i tipi" }}
+                        label="Filtra per tipo"
+                        icon={ListFilter}
+                    />
+                    <span
+                        className="flex items-center gap-2"
+                        title={
+                            collaboratorId === null ? "Il tuo account non è collegato a un collaboratore" : undefined
+                        }
+                    >
+                        <Checkbox
+                            id="calendar-mine"
+                            checked={isMineActive}
+                            disabled={collaboratorId === null}
+                            onCheckedChange={(checked) => updateFilters({ ...filters, mine: checked === true })}
+                        />
+                        <Label htmlFor="calendar-mine" className="cursor-pointer text-xs text-muted-foreground">
+                            Solo i miei
+                        </Label>
+                    </span>
+                    {hasActiveFilters ? (
+                        <button
+                            type="button"
+                            onClick={() => updateFilters({ hidden: [], type: "all", mine: false })}
+                            className="cursor-pointer rounded-md text-xs text-primary underline-offset-2 focus-outline hover:underline pointer-coarse:min-h-11"
+                        >
+                            Mostra tutti
+                        </button>
+                    ) : null}
+                </div>
+            </div>
 
             {hasOpenedCreateDialog ? (
                 <Suspense fallback={null}>

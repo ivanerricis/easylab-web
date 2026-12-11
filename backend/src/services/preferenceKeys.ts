@@ -23,6 +23,7 @@ export const preferenceExactKeys = [
     "easylab-web-motion",
     "easylab-web-keyboard-shortcuts",
     "easylab-web-calendar-view",
+    "easylab-web-calendar-filters",
     // La vecchia chiave globale delle righe per pagina: è ancora il ripiego delle tabelle senza scelta.
     "easylab-web-table-rows-per-page",
 ] as const;

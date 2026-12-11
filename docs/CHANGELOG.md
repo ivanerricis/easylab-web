@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-11 — Calendario: filtri per stato, tipo e «Solo i miei»](changelog/2026-12.md#2026-12-11-calendario-filtri-per-stato-tipo-e-solo-i-miei)
 - [2026-12-11 — Revisione UI: Cassa su telefono e mesi, ordinamento delle anagrafiche, errori di caricamento](changelog/2026-12.md#2026-12-11-revisione-ui-cassa-su-telefono-e-mesi-ordinamento-delle-anagrafiche-errori-di-caricamento)
 - [2026-12-11 — Revisione UI: dispositivi del cliente, noleggi e dialogo del contratto](changelog/2026-12.md#2026-12-11-revisione-ui-dispositivi-del-cliente-noleggi-e-dialogo-del-contratto)
 - [2026-12-11 — Clienti con dati collegati non più eliminabili per sbaglio, e i dieci punti UI più importanti](changelog/2026-12.md#2026-12-11-clienti-con-dati-collegati-non-piu-eliminabili-per-sbaglio-e-i-dieci-punti-ui-piu-importanti)

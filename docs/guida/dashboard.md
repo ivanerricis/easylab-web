@@ -53,7 +53,14 @@ Sotto i numeri c'è il calendario con tutti gli interventi. I colori sono quelli
 
 ![La vista settimanale del calendario](img/calendar-week.png)
 
-Nel calendario compaiono **tutti** gli interventi, di tutti i collaboratori. Per vedere solo i tuoi usa **I miei interventi** nell'[elenco degli interventi](interventi.md).
+Di serie nel calendario compaiono **tutti** gli interventi, di tutti i collaboratori. Se sono troppi puoi sceglierne alcuni, sotto il calendario:
+
+- **La legenda è un interruttore**: clicca una voce (per esempio «Pagato») e gli interventi di quel colore spariscono; la voce diventa sbiadita e barrata. Cliccala di nuovo per rivederli.
+- **Tipo** mostra solo gli interventi in laboratorio, in sede, da remoto o le consegne di materiale.
+- **Solo i miei** tiene gli interventi del collaboratore collegato al tuo account (è spento se l'account non ha un collaboratore).
+- **Mostra tutti** compare quando c'è un filtro attivo e li toglie tutti insieme.
+
+L'app ricorda la scelta, su ogni dispositivo. Il filtro riguarda solo il calendario: i numeri della dashboard e l'[elenco degli interventi](interventi.md) restano completi (lì c'è **I miei interventi**).
 
 Cosa puoi fare:
 

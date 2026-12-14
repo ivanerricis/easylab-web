@@ -395,7 +395,7 @@ describe("lista con saldo progressivo", () => {
         expect(byReportNumber.map((item) => item.kind)).toContain("intervention");
     });
 
-    it("il movimento di un laboratorio porta cliente, dispositivo e problema, e chi l'ha registrato", async () => {
+    it("il movimento di un laboratorio porta cliente, dispositivo (senza il difetto) e chi l'ha registrato", async () => {
         const customer = await insertCustomer({ firstName: "Anna", lastName: "Neri" });
         const user = await insertUser({ username: "Ivan" });
         const report = await openLab({ customerId: customer.id, problem: "Non si accende" });
@@ -412,7 +412,8 @@ describe("lista con saldo progressivo", () => {
             createdBy: "Ivan",
             balance: 60,
         });
-        expect(item.description).toContain("Non si accende");
+        expect(item.description).not.toContain("Non si accende");
+        expect(item.description).toBeTruthy();
     });
 
     it("il movimento di un intervento ha la descrizione, o il tipo se manca", async () => {

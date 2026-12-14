@@ -17,7 +17,7 @@ import type { NewIntervention, UpdateIntervention } from "../types";
 import { takeUnpaginated, type UnpaginatedLimit } from "./pagination";
 import { syncInterventionCash } from "./cashMovement";
 import { customerName, customerNameOrDash, personName } from "./personName";
-import { containsText, parseIdSearch } from "./search";
+import { containsText, containsTextAccentInsensitive, matchesAllWords, parseIdSearch } from "./search";
 import { currentLocalDay, currentMonthKey, onLocalDays } from "./timeZone";
 
 type InterventionSortBy = "createdAt" | "interventionDate" | "customer" | "status";
@@ -63,6 +63,11 @@ type ListInterventionsParams = {
  * Dalla 0066 (laboratorio) la ricerca trova anche problema, note, password, dispositivo e difetto,
  * quelli che prima cercava la lista dei report. Tipo e stato non ci sono: nessuno dei due ha un
  * indice che regga un `ILIKE '%…%'`, e la pagina ha i due menù dedicati.
+ *
+ * Dal 2026-12-14 cliente e collaboratore si trovano come nella lista Clienti: "Anna Romano" (nome e
+ * cognome in colonne diverse, in qualsiasi ordine) con `matchesAllWords`, e i nomi senza accenti
+ * ("Nicolo" trova "Nicolò"): per il cliente sugli indici `immutable_unaccent` delle migration 0034
+ * e 0056; i collaboratori non hanno quegli indici, ma sono poche righe.
  */
 const matchingInterventionIds = (search: string) => {
     const pattern = `%${search}%`;
@@ -83,19 +88,24 @@ const matchingInterventionIds = (search: string) => {
             .innerJoin(customerTable, eq(customerTable.id, interventionTable.customerId))
             .where(
                 or(
-                    containsText(customerTable.firstName, pattern),
-                    containsText(customerTable.lastName, pattern),
-                    containsText(customerTable.companyName, pattern),
+                    containsTextAccentInsensitive(customerTable.firstName, pattern),
+                    containsTextAccentInsensitive(customerTable.lastName, pattern),
+                    containsTextAccentInsensitive(customerTable.companyName, pattern),
                     containsText(customerTable.phoneNumber, pattern),
-                    containsText(customerTable.phoneNumberSecondary, pattern)
+                    containsText(customerTable.phoneNumberSecondary, pattern),
+                    matchesAllWords(
+                        [customerTable.companyName, customerTable.firstName, customerTable.lastName],
+                        search
+                    )
                 )
             ),
         interventionIds()
             .innerJoin(collaboratorTable, eq(collaboratorTable.id, interventionTable.collaboratorId))
             .where(
                 or(
-                    containsText(collaboratorTable.firstName, pattern),
-                    containsText(collaboratorTable.lastName, pattern)
+                    containsTextAccentInsensitive(collaboratorTable.firstName, pattern),
+                    containsTextAccentInsensitive(collaboratorTable.lastName, pattern),
+                    matchesAllWords([collaboratorTable.firstName, collaboratorTable.lastName], search)
                 )
             ),
         interventionIds()

@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-14 — Ricerca degli interventi per «Nome Cognome» e senza accenti](changelog/2026-12.md#2026-12-14-ricerca-degli-interventi-per-nome-cognome-e-senza-accenti)
 - [2026-12-14 — Eliminata la tabella temporanea report_migration_map](changelog/2026-12.md#2026-12-14-eliminata-la-tabella-temporanea-report_migration_map)
 - [2026-12-11 — Guida: screenshot rifatti e note della v1.16.0](changelog/2026-12.md#2026-12-11-guida-screenshot-rifatti-e-note-della-v1160)
 - [2026-12-11 — Calendario: filtri per stato, tipo e «Solo i miei»](changelog/2026-12.md#2026-12-11-calendario-filtri-per-stato-tipo-e-solo-i-miei)

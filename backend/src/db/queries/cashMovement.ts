@@ -5,7 +5,6 @@ import {
     customerTable,
     deviceTable,
     interventionTable,
-    IssueTable,
     userTable,
     type CashMovementKind,
 } from "../schema";
@@ -135,11 +134,6 @@ const ledger = () =>
 
 const customerNameExpr = customerName();
 
-/** Il problema del laboratorio: il testo scritto a mano se c'è, altrimenti l'etichetta del difetto dal catalogo. */
-const issueTextExpr = sql<
-    string | null
->`coalesce(nullif(trim(${interventionTable.problem}), ''), ${IssueTable.description})`;
-
 const selectCashRows = () => {
     const cte = ledger();
 
@@ -154,7 +148,6 @@ const selectCashRows = () => {
             interventionId: cashMovementTable.interventionId,
             customer: customerNameExpr,
             deviceName: deviceTable.name,
-            issueText: issueTextExpr,
             interventionType: interventionTable.type,
             interventionDescription: interventionTable.description,
             createdBy: userTable.username,
@@ -167,7 +160,6 @@ const selectCashRows = () => {
         .leftJoin(interventionTable, eq(interventionTable.id, cashMovementTable.interventionId))
         .leftJoin(customerTable, eq(customerTable.id, interventionTable.customerId))
         .leftJoin(deviceTable, eq(deviceTable.id, interventionTable.deviceId))
-        .leftJoin(IssueTable, eq(IssueTable.id, interventionTable.issueId))
         .leftJoin(userTable, eq(userTable.id, cashMovementTable.createdByUserId));
 };
 
@@ -178,10 +170,10 @@ const toCashItem = (row: CashRow) => {
     let description: string | null = null;
 
     if (row.kind === "intervention") {
-        // Il laboratorio si descrive con dispositivo e problema, come sulla ricevuta.
+        // Il laboratorio si descrive solo con il dispositivo: il difetto non serve in cassa (2026-12-14).
         description =
             row.interventionType === "lab"
-                ? [row.deviceName, row.issueText].filter(Boolean).join(" - ") || null
+                ? row.deviceName?.trim() || null
                 : row.interventionDescription?.trim() ||
                   (row.interventionType ? formatInterventionType(row.interventionType) : null);
     }

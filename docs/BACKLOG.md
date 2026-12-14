@@ -11,7 +11,7 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
 ## Indice
 
 **Interfaccia**
-- [Dopo la fusione dei report negli interventi in laboratorio](#dopo-la-fusione-dei-report-negli-interventi-in-laboratorio): togliere `report_migration_map`, rifare gli screenshot della guida, preferenze di colonne orfane.
+- [Dopo la fusione dei report negli interventi in laboratorio](#dopo-la-fusione-dei-report-negli-interventi-in-laboratorio): rifare gli screenshot della guida, preferenze di colonne orfane.
 - [Fatture come oggetto a sé](#fatture-come-oggetto-a-se): tabella delle fatture e pagina «Fatture», dopo il numero condiviso del 2026-12-03.
 - Rimandati dal PDF dei contratti (CHANGELOG del 2026-11-03):
   - **Invio per email del preventivo o del contratto da firmare.** Dal 2026-11-12 si invia al cliente
@@ -316,7 +316,6 @@ scelta.*
 
 *Dal 2026-12-10 (CHANGELOG, migrazione 0066) i report sono interventi di tipo `lab`. Restano da fare, dopo la release:*
 
-- **Eliminare la tabella `report_migration_map`** in una release successiva (migrazione di drop), **dopo** che l'utente ha stampato l'elenco vecchio numero → nuovo numero dei report che erano aperti alla migrazione (colonna `was_open`) e ha controllato di non averne più bisogno. Finché c'è, la tabella serve solo a quell'elenco: nessun codice dell'app la legge.
 - **Rifare gli screenshot della guida** per le pagine del laboratorio. Le immagini `docs/guida/img/report-*.png`, `reports-*.png`, `mobile-report*.png`, `mobile-reports.png` e `pdf-report.png` non corrispondono più alle schermate e sono state tolte dalle pagine (i file ci sono ancora, da sostituire o eliminare): serve una scheda del lavoro in laboratorio, la finestra di creazione e di modifica, l'elenco con il filtro Tipo = Laboratorio, la ricevuta stampata e l'elenco sul telefono (procedura: vedi il CHANGELOG sugli screenshot della guida). `riparazioni.md`, `elenchi.md`, `muoversi.md` e `stampe-email.md` sono le pagine dove rimetterle.
 - **Preferenze di colonne orfane.** Nel browser di chi usava l'app restano le preferenze della tabella salvate con la chiave `"reports"` (localStorage): nessuno le legge più, sono innocue e al massimo si cancellano con la pulizia dei dati del sito.
 

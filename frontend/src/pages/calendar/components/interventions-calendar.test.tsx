@@ -147,9 +147,11 @@ describe("InterventionsCalendar", () => {
         };
         renderCalendar(vi.fn(), { events: [paidWithoutInvoice] });
 
-        const rbcEvent = screen.getByText("Mario Rossi · Intervento in sede").closest(".rbc-event");
+        const rbcEvent = screen.getByText("Mario Rossi · Intervento in sede").closest<HTMLElement>(".rbc-event");
 
-        expect(rbcEvent).toHaveStyle({ backgroundColor: "var(--status-blue)" });
+        // Lo stile in linea, non quello calcolato: da jsdom 31 il calcolato risolve var() e il token
+        // non è definito nei test.
+        expect(rbcEvent?.style.backgroundColor).toBe("var(--status-blue)");
     });
 
     it("mostra sempre la legenda dei sei colori", () => {

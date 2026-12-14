@@ -164,13 +164,6 @@ cls("issue", "Issue", C1, 200, [
     "+ updated_at: datetime",
 ])
 enum("paymethod", "PaymentMethod", C0, 340, ["non_paid", "cash", "card"])
-# Tabella di appoggio della 0066 (report -> laboratori): resta una versione per il controllo, poi si elimina.
-cls("repmap", "ReportMigrationMap", C0, 40, [
-    "+ report_id: int PK [1]  {numero vecchio del report}",
-    "+ intervention_id: int FK UQ [1]  {→ Intervention}",
-    "+ was_open: boolean [1]",
-    "{temporanea: si elimina in una versione successiva}",
-], color=AUTH)
 # Accanto a Intervention, nel posto di InterventionType: in alto a destra non lo raggiungeva nessuna linea.
 cls("technician", "Technician", C3, 530, [
     "+ id: int PK",

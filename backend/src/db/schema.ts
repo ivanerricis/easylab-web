@@ -943,14 +943,3 @@ export const interventionTable = pgTable(
     ]
 );
 
-/**
- * La mappa vecchio numero del report -> nuovo numero dell'intervento, scritta dalla migration 0066
- * (`lab_replaces_report`). Temporanea: serve a stampare l'elenco dei report che erano aperti e a
- * riscrivere i `#N` della cassa; una release successiva la elimina (docs/BACKLOG.md). Nessun codice
- * dell'app la legge o la scrive.
- */
-export const reportMigrationMapTable = pgTable("report_migration_map", {
-    reportId: integer("report_id").primaryKey(),
-    interventionId: integer("intervention_id").notNull().unique(),
-    wasOpen: boolean("was_open").notNull(),
-});

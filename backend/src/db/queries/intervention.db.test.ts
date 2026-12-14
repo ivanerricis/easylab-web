@@ -89,6 +89,35 @@ describe("listInterventions: ricerca libera", () => {
         expect(await search("stampante bloccata")).toEqual([target.id]);
     });
 
+    it("trova il cliente scritto come «Nome Cognome», in qualsiasi ordine", async () => {
+        const customer = await insertCustomer({ firstName: "Zefira", lastName: "Quarzetti" });
+        const target = await insertIntervention({ customerId: customer.id });
+        const sameName = await insertCustomer({ firstName: "Zefira", lastName: "Rossi" });
+        await insertIntervention({ customerId: sameName.id });
+
+        expect(await search("Zefira Quarzetti")).toEqual([target.id]);
+        expect(await search("quarzetti  zefira")).toEqual([target.id]);
+    });
+
+    it("trova il collaboratore scritto come «Nome Cognome»", async () => {
+        const collaborator = await insertCollaborator({ firstName: "Zefiro", lastName: "Quarzini" });
+        const target = await insertIntervention({ collaboratorId: collaborator.id });
+        await insertIntervention();
+
+        expect(await search("Zefiro Quarzini")).toEqual([target.id]);
+    });
+
+    it("ignora gli accenti nei nomi di cliente e collaboratore", async () => {
+        const customer = await insertCustomer({ firstName: "Nicolò", lastName: "Zefirà" });
+        const byCustomer = await insertIntervention({ customerId: customer.id });
+        const collaborator = await insertCollaborator({ firstName: "Quarzò" });
+        const byCollaborator = await insertIntervention({ collaboratorId: collaborator.id });
+
+        expect(await search("zefira")).toEqual([byCustomer.id]);
+        expect(await search("Nicolo Zefira")).toEqual([byCustomer.id]);
+        expect(await search("quarzo")).toEqual([byCollaborator.id]);
+    });
+
     it("un numero trova l'intervento con quel numero, non quelli che lo contengono", async () => {
         const interventions = [];
         for (let index = 0; index < 12; index += 1) {

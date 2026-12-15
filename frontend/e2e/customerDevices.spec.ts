@@ -61,8 +61,9 @@ test("menu col tasto destro sulla riga di un dispositivo", async ({ page }) => {
     await page.goto("/customer-devices");
     await page.getByRole("cell", { name: "Dispositivo 4", exact: true }).click({ button: "right" });
 
-    await expect(page.getByRole("menuitem")).toHaveText(["Apri cliente", "Modifica", "Elimina"]);
+    await expect(page.getByRole("menuitem")).toHaveText(["Apri", "Apri cliente", "Modifica", "Elimina"]);
 
+    // «Apri» e «Modifica» fanno la stessa cosa: non esiste una pagina del dispositivo.
     await page.getByRole("menuitem", { name: "Modifica" }).click();
     const dialog = page.getByRole("dialog", { name: "Modifica dispositivo" });
     await expect(dialog).toBeVisible();

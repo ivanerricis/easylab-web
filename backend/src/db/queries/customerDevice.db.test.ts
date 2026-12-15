@@ -152,10 +152,28 @@ describe("customer_device", () => {
             expect(byCustomer[0].customerName).toBe(`Acme ${tag} (Anna)`);
             expect(byCustomer[1].customerName).toBe(`Mario ${tag}Rossi`);
             expect(names(byCustomerDesc)).toEqual([`${tag} A`, `${tag} C`, `${tag} B`]);
-            // Ordine alfabetico del tipo: nas, notebook, printer.
+            // Ordine alfabetico delle etichette: NAS, Notebook, Stampante.
             expect(names(byType)).toEqual([`${tag} B`, `${tag} C`, `${tag} A`]);
             // Un ordinamento sconosciuto vale il nome.
             expect(names(unknownSort)).toEqual([`${tag} A`, `${tag} B`, `${tag} C`]);
+        });
+
+        it("ordina per categoria secondo l'etichetta italiana, non secondo la chiave", async () => {
+            const tag = `Tt${Date.now()}`;
+            const customer = await insertCustomer();
+            // Per chiave verrebbero copier, firewall, cash_register, printer, server.
+            await insertCustomerDevice({ customerId: customer.id, name: `${tag} 1`, type: "copier" });
+            await insertCustomerDevice({ customerId: customer.id, name: `${tag} 2`, type: "firewall" });
+            await insertCustomerDevice({ customerId: customer.id, name: `${tag} 3`, type: "cash_register" });
+            await insertCustomerDevice({ customerId: customer.id, name: `${tag} 4`, type: "printer" });
+            await insertCustomerDevice({ customerId: customer.id, name: `${tag} 5`, type: "server" });
+
+            const asc = await listCustomerDevices({ search: tag, sortBy: "type" });
+            const desc = await listCustomerDevices({ search: tag, sortBy: "type", sortOrder: "desc" });
+
+            // Firewall, Fotocopiatrice, Registratore di cassa, Server, Stampante.
+            expect(names(asc)).toEqual([2, 1, 3, 5, 4].map((n) => `${tag} ${n}`));
+            expect(names(desc)).toEqual([4, 5, 3, 1, 2].map((n) => `${tag} ${n}`));
         });
 
         it("filtra per categoria e cerca anche nel nome del cliente, ignorando gli accenti", async () => {

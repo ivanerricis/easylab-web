@@ -7,6 +7,10 @@ export type CustomerDeviceSortOption =
     | "customer:desc"
     | "type:asc"
     | "type:desc"
+    | "model:asc"
+    | "model:desc"
+    | "serialNumber:asc"
+    | "serialNumber:desc"
     | "createdAt:desc"
     | "createdAt:asc";
 
@@ -22,6 +26,10 @@ export const customerDeviceSortOptions: { value: CustomerDeviceSortOption; label
     { value: "customer:desc", label: "Cliente (Z-A)" },
     { value: "type:asc", label: "Categoria (A-Z)" },
     { value: "type:desc", label: "Categoria (Z-A)" },
+    { value: "model:asc", label: "Marca e modello (A-Z)" },
+    { value: "model:desc", label: "Marca e modello (Z-A)" },
+    { value: "serialNumber:asc", label: "Numero di serie (A-Z)" },
+    { value: "serialNumber:desc", label: "Numero di serie (Z-A)" },
     { value: "createdAt:desc", label: "Più recenti" },
     { value: "createdAt:asc", label: "Meno recenti" },
 ];

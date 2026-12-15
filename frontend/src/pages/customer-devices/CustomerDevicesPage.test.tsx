@@ -141,6 +141,24 @@ describe("CustomerDevicesPage", () => {
         });
     });
 
+    it("ordina per marca e modello e per numero di serie dalle intestazioni", async () => {
+        await renderPage();
+
+        await userEvent.click(within(table()).getByRole("button", { name: /Marca e modello/ }));
+        await waitFor(() => {
+            expect(api.listCustomerDevices).toHaveBeenLastCalledWith(
+                expect.objectContaining({ sortBy: "model", sortOrder: "asc" })
+            );
+        });
+
+        await userEvent.click(within(table()).getByRole("button", { name: /Numero di serie/ }));
+        await waitFor(() => {
+            expect(api.listCustomerDevices).toHaveBeenLastCalledWith(
+                expect.objectContaining({ sortBy: "serialNumber", sortOrder: "asc" })
+            );
+        });
+    });
+
     it("modifica il dispositivo col nome del cliente nella descrizione", async () => {
         await renderPage();
 

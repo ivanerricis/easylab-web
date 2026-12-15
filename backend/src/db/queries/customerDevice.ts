@@ -1,6 +1,13 @@
 import { and, asc, desc, eq, getTableColumns, inArray, or, sql, type SQL } from "drizzle-orm";
 import { db } from "../index";
-import { contractDeviceTable, customerDeviceTable, customerTable, type CustomerDeviceType } from "../schema";
+import {
+    contractDeviceTable,
+    customerDeviceTable,
+    customerDeviceTypes,
+    customerTable,
+    type CustomerDeviceType,
+} from "../schema";
+import { customerDeviceTypeLabels } from "../../services/customerDeviceLabels";
 import type { NewCustomerDevice, UpdateCustomerDevice } from "../types";
 import { takeUnpaginated } from "./pagination";
 import { customerName } from "./personName";
@@ -54,10 +61,16 @@ export const listCustomerDevices = async ({
         type !== "all" ? eq(customerDeviceTable.type, type) : undefined,
     ].filter((condition): condition is SQL => condition != null);
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+    // La categoria si ordina per l'etichetta italiana che l'utente legge («Fotocopiatrice», non `copier`):
+    // la stessa tabella delle etichette di PDF ed email, quindi un solo elenco da mantenere.
+    const typeLabelOrder = sql`CASE ${customerDeviceTable.type} ${sql.join(
+        customerDeviceTypes.map((value) => sql`WHEN ${value} THEN ${customerDeviceTypeLabels[value]}`),
+        sql` `
+    )} END`;
     // Elenco chiuso: `sortBy` non arriva mai dentro la query, un valore sconosciuto vale il nome.
     const sortColumns = {
         name: customerDeviceTable.name,
-        type: customerDeviceTable.type,
+        type: typeLabelOrder,
         customer: customerName(),
         model: customerDeviceTable.model,
         serialNumber: customerDeviceTable.serialNumber,

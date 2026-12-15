@@ -17,6 +17,7 @@ const InterventionsPage = lazy(() => import("@/pages/interventions/Interventions
 const InterventionPage = lazy(() => import("./pages/interventions/InterventionPage"));
 const CustomersPage = lazy(() => import("@/pages/customers/CustomersPage"));
 const CustomerPage = lazy(() => import("./pages/customers/CustomerPage"));
+const CustomerDevicesPage = lazy(() => import("@/pages/customer-devices/CustomerDevicesPage"));
 const CollaboratorsPage = lazy(() => import("@/pages/collaborators/CollaboratorsPage"));
 const CollaboratorPage = lazy(() => import("./pages/collaborators/CollaboratorPage"));
 const TechnicianPage = lazy(() => import("@/pages/technicians/TechniciansPage"));
@@ -77,6 +78,7 @@ export function App() {
                                                     per tab, cambiare tab smontava e rimontava la pagina, che ricaricava
                                                     cliente, interventi, contratti e dispositivi. */}
                                                 <Route path="clients/:id/:tab?" element={<CustomerPage />} />
+                                                <Route path="customer-devices" element={<CustomerDevicesPage />} />
                                                 <Route path="collaborators" element={<CollaboratorsPage />} />
                                                 <Route path="collaborators/:id" element={<CollaboratorPage />} />
                                                 <Route path="technicians" element={<TechnicianPage />} />

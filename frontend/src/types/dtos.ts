@@ -45,7 +45,8 @@ export type DeviceDto = {
 };
 
 /** I tipi di dispositivo del cliente; le etichette italiane stanno in `lib/customerDevices.ts`. */
-export type CustomerDeviceType = "pc_desktop" | "server" | "copier" | "firewall" | "cash_register";
+export type CustomerDeviceType =
+    "pc_desktop" | "notebook" | "server" | "nas" | "printer" | "copier" | "firewall" | "cash_register";
 
 /** Un dispositivo del cliente (non il catalogo `DeviceDto` dei report). */
 export type CustomerDeviceDto = {
@@ -58,6 +59,8 @@ export type CustomerDeviceDto = {
     model: string | null;
     note: string | null;
     customerId: number;
+    /** Solo nell'elenco di tutti i dispositivi (`GET /customer-devices`): la risposta di crea e modifica non lo ha. */
+    customerName?: string | null;
     createdAt: string;
     updatedAt: string | null;
 };

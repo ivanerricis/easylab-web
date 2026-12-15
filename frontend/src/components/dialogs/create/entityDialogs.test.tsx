@@ -443,7 +443,7 @@ describe("limite di 255 caratteri", () => {
         expect(onSubmit).not.toHaveBeenCalled();
     });
 
-    it("il dialogo del dispositivo a catalogo ferma la digitazione e rifiuta un nome troppo lungo", async () => {
+    it("il dialogo del modello a catalogo ferma la digitazione e rifiuta un nome troppo lungo", async () => {
         const onSubmit = vi.fn();
         renderWithProviders(
             <CreateDeviceDialog
@@ -455,10 +455,10 @@ describe("limite di 255 caratteri", () => {
             />
         );
 
-        expect(screen.getByLabelText(/Nome dispositivo/)).toHaveAttribute("maxlength", "255");
+        expect(screen.getByLabelText(/Nome modello/)).toHaveAttribute("maxlength", "255");
         await save();
 
-        expect(screen.getByRole("alert")).toHaveTextContent("Il nome del dispositivo non può superare 255 caratteri");
+        expect(screen.getByRole("alert")).toHaveTextContent("Il nome del modello non può superare 255 caratteri");
         expect(onSubmit).not.toHaveBeenCalled();
     });
 });

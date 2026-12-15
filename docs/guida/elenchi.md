@@ -1,6 +1,6 @@
 # Elenchi e filtri
 
-Interventi, clienti, contratti, fornitori, collaboratori, tecnici, dispositivi, difetti, la [Cassa](cassa.md) e [Da acquistare](da-acquistare.md) sono tutti elenchi fatti allo stesso modo: imparandone uno li sai usare tutti.
+Interventi, clienti, i dispositivi dei clienti, contratti, fornitori, collaboratori, tecnici, modelli, difetti, la [Cassa](cassa.md) e [Da acquistare](da-acquistare.md) sono tutti elenchi fatti allo stesso modo: imparandone uno li sai usare tutti.
 
 ## Cercare
 
@@ -14,6 +14,7 @@ Accanto alla ricerca trovi i filtri di quella pagina:
 
 - il **filtro di stato**: negli interventi «Tutti gli stati» e i sei stati («Aperto», «Pagato», «Da fatturare», «Fatturato», «Non dovuto», «Completato (contratto)»). Cliccando «Interventi completati» nella dashboard vedi anche «Tutti i chiusi»;
 - negli interventi, il filtro del **tipo** («Tutti i tipi», in sede, in laboratorio, da remoto, consegna materiale) e **I miei interventi**, se il tuo account è collegato a un collaboratore;
+- nei dispositivi dei clienti, la **Categoria** (PC Desktop, Notebook, Server, NAS, Stampante, Fotocopiatrice, Firewall, Registratore di cassa);
 - l'**ordinamento**: per esempio «Più recenti», «Meno recenti», «Cliente (A-Z)»; negli interventi anche per data dell'intervento e per stato;
 - le due date **Dal** e **Al** per guardare solo un periodo. Cliccando una data si apre il **calendario** dell'app, lo stesso di tutti i campi data: i menu del **mese** e dell'**anno** cambiano subito periodo, **Oggi** salta al giorno corrente e, dove la data può restare vuota, **Cancella** la svuota. Il giorno di fine non può precedere quello di inizio. **Pulisci date** (un'icona, il nome compare passandoci sopra) toglie entrambe le date. Negli interventi le due date si chiamano **Creato dal** e **Creato al**: guardano il giorno in cui l'intervento è stato **creato**, non la sua data/orario.
 
@@ -53,7 +54,7 @@ Da tastiera la tabella è **una fermata sola** del tasto ++tab++: dentro, le fre
 Prima di eliminare qualcosa l'app chiede conferma: nella finestra devi scrivere la parola **ELIMINA**, in maiuscolo, e premere **Elimina**.
 
 !!! warning "Un elemento in uso non si elimina"
-    Non puoi eliminare un cliente, un collaboratore, un dispositivo o un difetto che è ancora collegato a degli interventi: l'app te lo dice e non cancella nulla. Per togliere un elemento prima devi eliminare o spostare ciò che lo usa.
+    Non puoi eliminare un cliente, un collaboratore, un modello o un difetto che è ancora collegato a degli interventi: l'app te lo dice e non cancella nulla. Per togliere un elemento prima devi eliminare o spostare ciò che lo usa.
 
 ## Pagine e righe per pagina
 

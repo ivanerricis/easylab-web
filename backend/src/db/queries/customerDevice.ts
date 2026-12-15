@@ -1,9 +1,17 @@
-import { and, asc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, inArray, or, sql, type SQL } from "drizzle-orm";
 import { db } from "../index";
-import { contractDeviceTable, customerDeviceTable, type CustomerDeviceType } from "../schema";
+import {
+    contractDeviceTable,
+    customerDeviceTable,
+    customerDeviceTypes,
+    customerTable,
+    type CustomerDeviceType,
+} from "../schema";
+import { customerDeviceTypeLabels } from "../../services/customerDeviceLabels";
 import type { NewCustomerDevice, UpdateCustomerDevice } from "../types";
 import { takeUnpaginated } from "./pagination";
-import { containsText, containsTextAccentInsensitive, parseIdSearch } from "./search";
+import { customerName } from "./personName";
+import { containsTextAccentInsensitive, parseIdSearch } from "./search";
 
 type ListCustomerDevicesParams = {
     page?: number;
@@ -11,7 +19,12 @@ type ListCustomerDevicesParams = {
     search?: string;
     customerId?: number;
     type?: "all" | CustomerDeviceType;
+    /** Arriva da `listQuerySchema` come stringa libera: un valore sconosciuto vale il nome. */
+    sortBy?: string;
+    sortOrder?: "asc" | "desc";
 };
+
+type CustomerDeviceSortBy = "name" | "type" | "customer" | "model" | "serialNumber" | "createdAt";
 
 export const listCustomerDevices = async ({
     page,
@@ -19,21 +32,27 @@ export const listCustomerDevices = async ({
     search,
     customerId,
     type = "all",
+    sortBy,
+    sortOrder = "asc",
 }: ListCustomerDevicesParams) => {
     const trimmedSearch = search?.trim();
     const pattern = `%${trimmedSearch ?? ""}%`;
     const idSearch = trimmedSearch ? parseIdSearch(trimmedSearch) : null;
-    // Nella scheda di un cliente (`customerId`) i dispositivi sono pochi e il confronto "Nicolo" = "Nicolò"
-    // costa poco; sull'elenco di tutti i dispositivi non c'è un indice che lo copra, quindi lì resta il
-    // confronto semplice.
-    const matches = customerId ? containsTextAccentInsensitive : containsText;
+    // Senza accenti anche sull'elenco di tutti i dispositivi (la pagina «Dispositivi clienti»): i
+    // dispositivi sono centinaia, non decine di migliaia, e il nome del cliente è comunque un'espressione
+    // calcolata che nessun indice copre. Gli indici trigram su nome e seriale non servono più a questa
+    // ricerca (confrontano il testo grezzo): il costo è una scansione della tabella, accettabile a
+    // questa scala; se i dispositivi crescessero di ordini di grandezza servirebbero indici su
+    // `immutable_unaccent(...)`.
+    const matches = containsTextAccentInsensitive;
     const searchCondition = trimmedSearch
         ? or(
               idSearch != null ? eq(customerDeviceTable.id, idSearch) : undefined,
               matches(customerDeviceTable.name, pattern),
               matches(customerDeviceTable.serialNumber, pattern),
               matches(customerDeviceTable.model, pattern),
-              matches(customerDeviceTable.note, pattern)
+              matches(customerDeviceTable.note, pattern),
+              matches(customerName(), pattern)
           )
         : undefined;
     const conditions = [
@@ -42,13 +61,32 @@ export const listCustomerDevices = async ({
         type !== "all" ? eq(customerDeviceTable.type, type) : undefined,
     ].filter((condition): condition is SQL => condition != null);
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+    // La categoria si ordina per l'etichetta italiana che l'utente legge («Fotocopiatrice», non `copier`):
+    // la stessa tabella delle etichette di PDF ed email, quindi un solo elenco da mantenere.
+    const typeLabelOrder = sql`CASE ${customerDeviceTable.type} ${sql.join(
+        customerDeviceTypes.map((value) => sql`WHEN ${value} THEN ${customerDeviceTypeLabels[value]}`),
+        sql` `
+    )} END`;
+    // Elenco chiuso: `sortBy` non arriva mai dentro la query, un valore sconosciuto vale il nome.
+    const sortColumns = {
+        name: customerDeviceTable.name,
+        type: typeLabelOrder,
+        customer: customerName(),
+        model: customerDeviceTable.model,
+        serialNumber: customerDeviceTable.serialNumber,
+        createdAt: customerDeviceTable.created_at,
+    } satisfies Record<CustomerDeviceSortBy, unknown>;
+    const sortColumn = Object.hasOwn(sortColumns, sortBy ?? "")
+        ? sortColumns[sortBy as CustomerDeviceSortBy]
+        : customerDeviceTable.name;
     // L'id come ultimo criterio: nomi uguali sono possibili, e la pagina successiva non deve
     // ripetere o saltare un dispositivo.
     const baseQuery = db
-        .select()
+        .select({ ...getTableColumns(customerDeviceTable), customerName: customerName() })
         .from(customerDeviceTable)
+        .leftJoin(customerTable, eq(customerTable.id, customerDeviceTable.customerId))
         .where(whereClause)
-        .orderBy(asc(customerDeviceTable.name), asc(customerDeviceTable.id));
+        .orderBy(sortOrder === "desc" ? desc(sortColumn) : asc(sortColumn), asc(customerDeviceTable.id));
 
     if (page == null || pageSize == null) {
         return takeUnpaginated(baseQuery, "customer devices");
@@ -59,6 +97,7 @@ export const listCustomerDevices = async ({
         db
             .select({ total: sql<number>`count(*)` })
             .from(customerDeviceTable)
+            .leftJoin(customerTable, eq(customerTable.id, customerDeviceTable.customerId))
             .where(whereClause),
     ]);
 

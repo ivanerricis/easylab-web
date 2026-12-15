@@ -62,6 +62,8 @@ const customerDeviceUpdateBodySchema = z
 const customerDeviceListQuerySchema = listQuerySchema.extend({
     customerId: z.coerce.number().int().positive().optional(),
     type: z.enum(["all", ...customerDeviceTypes]).optional(),
+    // Le stesse chiavi di `sortColumns` in `listCustomerDevices` (non importate: il test mocka quel modulo).
+    sortBy: z.enum(["name", "type", "customer", "model", "serialNumber", "createdAt"]).optional(),
 });
 
 const customerDevicesRouter = createCrudRouter({

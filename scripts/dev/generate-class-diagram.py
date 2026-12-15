@@ -294,7 +294,7 @@ cls("purchase", "PurchaseItem", CL, 240, [
     "+ created_at: datetime [1]",
     "+ updated_at: datetime",
 ])
-enum("custdevtype", "CustomerDeviceType", CL, 1120, ["pc_desktop", "server", "copier", "firewall", "cash_register"])
+enum("custdevtype", "CustomerDeviceType", CL, 1120, ["pc_desktop", "notebook", "server", "nas", "printer", "copier", "firewall", "cash_register"])
 cls("contdev", "ContractDevice", CL, 980, [
     "+ contract_id: int PK FK [1]",
     "+ customer_device_id: int PK FK [1]",

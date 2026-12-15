@@ -17,7 +17,12 @@ type CustomerDeviceUpdateInput = Partial<Omit<CustomerDeviceCreateInput, "custom
 export type ListCustomerDevicesParams = EntityListParams & {
     customerId?: number;
     type?: "all" | CustomerDeviceType;
+    sortBy?: CustomerDeviceSortBy;
+    sortOrder?: "asc" | "desc";
 };
+
+/** I campi per cui l'elenco dei dispositivi sa ordinare (`sortColumns` in `listCustomerDevices`). */
+export type CustomerDeviceSortBy = "name" | "type" | "customer" | "model" | "serialNumber" | "createdAt";
 
 // Le chiamate vengono tutte da `createEntityApi` (vedi `client.ts`).
 const customerDevicesApi = createEntityApi<

@@ -498,6 +498,13 @@
             "when": 1777925228000,
             "tag": "0070_drop_report_migration_map",
             "breakpoints": true
+        },
+        {
+            "idx": 71,
+            "version": "7",
+            "when": 1778011628000,
+            "tag": "0071_customer_device_more_types",
+            "breakpoints": true
         }
     ]
 }

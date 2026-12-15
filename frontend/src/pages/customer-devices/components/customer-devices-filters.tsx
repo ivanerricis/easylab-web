@@ -61,11 +61,7 @@ const CustomerDevicesFilters = ({
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
             <div className="flex items-center gap-2 sm:contents">
                 <RefreshButton onRefresh={onRefresh} isRefreshing={isRefreshing} />
-                <SearchInput
-                    value={searchText}
-                    onValueChange={onSearchTextChange}
-                    placeholder="Cerca dispositivo..."
-                />
+                <SearchInput value={searchText} onValueChange={onSearchTextChange} placeholder="Cerca dispositivo..." />
                 {isMobile ? (
                     <MobileFiltersSheet activeCount={category !== "all" ? 1 : 0}>
                         <MobileFilterField label="Categoria">{categoryControl("sheet")}</MobileFilterField>

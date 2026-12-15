@@ -10,8 +10,11 @@ import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 type CustomerDeviceRowActionsOptions = {
-    /** Il nome del cliente, per la descrizione dei dialoghi. */
-    customerName: string;
+    /**
+     * Il nome del cliente, per la descrizione dei dialoghi. Senza (l'elenco di tutti i dispositivi) si
+     * usa quello della riga, `customerName` del dispositivo.
+     */
+    customerName?: string;
     /** Dopo una modifica o un'eliminazione riuscita: di norma ricarica la lista. */
     onChanged: () => Promise<unknown> | void;
 };
@@ -71,7 +74,7 @@ export const useCustomerDeviceRowActions = ({ customerName, onChanged }: Custome
                     }}
                     mode="edit"
                     initialValues={deviceToEdit}
-                    customerName={customerName}
+                    customerName={customerName ?? deviceToEdit.customerName ?? undefined}
                     onSubmit={handleEdit}
                 />
             ) : null}

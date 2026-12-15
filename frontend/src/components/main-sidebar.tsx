@@ -34,6 +34,7 @@ import {
     HardHat,
     Laptop,
     LayoutDashboard,
+    MonitorSmartphone,
     Settings,
     ShoppingCart,
     Users,
@@ -84,6 +85,7 @@ const sidebarEntries: (SidebarItem | SidebarGroupDef)[] = [
         label: "Anagrafiche",
         icon: Database,
         items: [
+            { label: "Dispositivi clienti", path: "/customer-devices", icon: MonitorSmartphone },
             { label: "Collaboratori", path: "/collaborators", icon: BookUser },
             { label: "Tecnici esterni", path: "/technicians", icon: Wrench },
             { label: "Dispositivi", path: "/devices", icon: Laptop },

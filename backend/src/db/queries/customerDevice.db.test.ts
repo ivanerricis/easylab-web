@@ -52,6 +52,12 @@ describe("customer_device", () => {
         ).toBe("customer_device_type_check");
     });
 
+    it.each(["notebook", "nas", "printer"] as const)("accetta il tipo %s", async (type) => {
+        const customer = await insertCustomer();
+
+        await expect(insertCustomerDevice({ customerId: customer.id, type })).resolves.toMatchObject({ type });
+    });
+
     it("il numero di serie è unico per cliente, senza badare alle maiuscole", async () => {
         const customer = await insertCustomer();
         const other = await insertCustomer();
@@ -122,6 +128,57 @@ describe("customer_device", () => {
         expect(byAccent.map((row) => row.name)).toEqual(["Stampante Città"]);
         // La ricerca e il tipo si combinano (AND), non si sommano.
         expect(withType.map((row) => row.name)).toEqual(["Server"]);
+    });
+
+    describe("elenco di tutti i dispositivi", () => {
+        type Row = { name: string; type: string; customerName: string | null };
+        const names = (rows: unknown) => (rows as Row[]).map((row) => row.name);
+
+        it("riporta il nome del cliente e ordina per cliente e per categoria", async () => {
+            const tag = `Zz${Date.now()}`;
+            const rossi = await insertCustomer({ firstName: "Mario", lastName: `${tag}Rossi` });
+            const bianchi = await insertCustomer({ kind: "company", companyName: `Acme ${tag}`, firstName: "Anna" });
+            await insertCustomerDevice({ customerId: rossi.id, name: `${tag} A`, type: "printer" });
+            await insertCustomerDevice({ customerId: bianchi.id, name: `${tag} B`, type: "nas" });
+            await insertCustomerDevice({ customerId: rossi.id, name: `${tag} C`, type: "notebook" });
+
+            const byCustomer = (await listCustomerDevices({ search: tag, sortBy: "customer" })) as Row[];
+            const byCustomerDesc = await listCustomerDevices({ search: tag, sortBy: "customer", sortOrder: "desc" });
+            const byType = await listCustomerDevices({ search: tag, sortBy: "type" });
+            const unknownSort = await listCustomerDevices({ search: tag, sortBy: "id; drop table customer" });
+
+            // "Acme (Anna)" precede "Mario ...Rossi"; a pari cliente decide l'id.
+            expect(names(byCustomer)).toEqual([`${tag} B`, `${tag} A`, `${tag} C`]);
+            expect(byCustomer[0].customerName).toBe(`Acme ${tag} (Anna)`);
+            expect(byCustomer[1].customerName).toBe(`Mario ${tag}Rossi`);
+            expect(names(byCustomerDesc)).toEqual([`${tag} A`, `${tag} C`, `${tag} B`]);
+            // Ordine alfabetico del tipo: nas, notebook, printer.
+            expect(names(byType)).toEqual([`${tag} B`, `${tag} C`, `${tag} A`]);
+            // Un ordinamento sconosciuto vale il nome.
+            expect(names(unknownSort)).toEqual([`${tag} A`, `${tag} B`, `${tag} C`]);
+        });
+
+        it("filtra per categoria e cerca anche nel nome del cliente, ignorando gli accenti", async () => {
+            const tag = `Qq${Date.now()}`;
+            const customer = await insertCustomer({ firstName: "Nicolò", lastName: `${tag}Verdi` });
+            const other = await insertCustomer({ firstName: "Luca", lastName: `${tag}Neri` });
+            await insertCustomerDevice({ customerId: customer.id, name: "Uno", type: "nas" });
+            await insertCustomerDevice({ customerId: customer.id, name: "Due", type: "printer" });
+            await insertCustomerDevice({ customerId: other.id, name: "Tre", type: "nas" });
+
+            const byCustomer = await listCustomerDevices({ search: `nicolo ${tag}verdi` });
+            const byLastName = await listCustomerDevices({ search: `${tag}verdi`, type: "nas" });
+            const paged = (await listCustomerDevices({ search: tag, type: "nas", page: 1, pageSize: 1 })) as {
+                items: Row[];
+                totalItems: number;
+            };
+
+            expect(names(byCustomer)).toEqual(["Due", "Uno"]);
+            expect(names(byLastName)).toEqual(["Uno"]);
+            // Il conteggio usa lo stesso join e lo stesso filtro della pagina.
+            expect(paged.totalItems).toBe(2);
+            expect(paged.items).toHaveLength(1);
+        });
     });
 
     it("la ricerca paginata conta solo i risultati filtrati", async () => {

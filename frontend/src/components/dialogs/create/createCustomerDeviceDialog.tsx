@@ -3,16 +3,23 @@ import FormField from "@/components/form-field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { getApiErrorMessage } from "@/lib/api";
+import InputWithAdd from "@/components/inputWithAdd";
+import { getApiErrorMessage, listCustomers } from "@/lib/api";
+import { resolveCustomerId } from "@/lib/customerLookup";
+import { formatCustomerOption } from "@/lib/customers";
 import { customerDeviceTypeOptions } from "@/lib/customerDevices";
 import { fieldErrorAria, fieldProps } from "@/lib/formField";
 import type { CustomerDeviceDto, CustomerDeviceType } from "@/types/dtos";
 import { Save } from "lucide-react";
-import { startTransition, useEffect, useState } from "react";
+import { startTransition, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
-/** I valori che questo dialogo consegna a chi lo apre: il cliente lo sa chi apre il dialogo. */
+/**
+ * I valori che questo dialogo consegna a chi lo apre: il cliente lo sa chi apre il dialogo, tranne
+ * con `askCustomer` (la pagina «Dispositivi clienti»), dove lo sceglie l'utente e arriva in `customerId`.
+ */
 export type CustomerDeviceSubmitValues = {
+    customerId?: number;
     type: CustomerDeviceType;
     name: string;
     serialNumber: string | null;
@@ -26,11 +33,13 @@ type FormState = {
     serialNumber: string;
     model: string;
     note: string;
+    /** Solo con `askCustomer`: il testo della casella cliente. */
+    customer: string;
 };
 
-type FieldErrors = Partial<Record<"type" | "name", string>>;
+type FieldErrors = Partial<Record<"type" | "name" | "customer", string>>;
 
-const emptyForm: FormState = { type: "", name: "", serialNumber: "", model: "", note: "" };
+const emptyForm: FormState = { type: "", name: "", serialNumber: "", model: "", note: "", customer: "" };
 
 const toFormState = (device: CustomerDeviceDto | null): FormState =>
     device
@@ -40,6 +49,7 @@ const toFormState = (device: CustomerDeviceDto | null): FormState =>
               serialNumber: device.serialNumber ?? "",
               model: device.model ?? "",
               note: device.note ?? "",
+              customer: "",
           }
         : emptyForm;
 
@@ -53,6 +63,11 @@ type Props = {
     /** Il nome del cliente a cui appartiene il dispositivo, mostrato in descrizione: non si sceglie qui. */
     customerName?: string;
     /**
+     * Mostra il campo «Cliente» (ricerca fra i clienti, obbligatorio) invece di conoscere già il
+     * cliente: per «Nuovo dispositivo» dalla pagina con i dispositivi di tutti i clienti.
+     */
+    askCustomer?: boolean;
+    /**
      * Le etichette piccole del dialogo da cui si apre: dall'intervento (che le ha piccole per stare in
      * una schermata) quelle grandi stonavano, con i due dialoghi uno sopra l'altro.
      */
@@ -60,8 +75,8 @@ type Props = {
 };
 
 /**
- * Crea o modifica un dispositivo del cliente. Il cliente non è un campo: si apre dalla sua
- * scheda o dal modulo del contratto, che lo conoscono già.
+ * Crea o modifica un dispositivo del cliente. Di norma il cliente non è un campo: si apre dalla sua
+ * scheda o dal modulo del contratto, che lo conoscono già. Con `askCustomer` lo si sceglie qui.
  */
 const CreateCustomerDeviceDialog = ({
     open,
@@ -70,11 +85,14 @@ const CreateCustomerDeviceDialog = ({
     mode = "create",
     initialValues = null,
     customerName,
+    askCustomer = false,
     labelSize = "lg",
 }: Props) => {
     const [form, setForm] = useState<FormState>(toFormState(initialValues));
     const [errors, setErrors] = useState<FieldErrors>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
+    // Il testo della casella cliente -> id, riempito dai suggerimenti (stesso schema del dialogo contratto).
+    const [customerIdByOption, setCustomerIdByOption] = useState<Record<string, number>>({});
     const initialForm = toFormState(initialValues);
     const fieldLayout = labelSize === "sm" ? { labelSize, className: "gap-1" } : {};
     const isDirty = (Object.keys(form) as (keyof FormState)[]).some((key) => form[key] !== initialForm[key]);
@@ -87,6 +105,18 @@ const CreateCustomerDeviceDialog = ({
             });
         }
     }, [open, initialValues]);
+
+    const searchCustomers = useCallback(async (query: string, signal: AbortSignal) => {
+        const customers = await listCustomers({ pageSize: 8, search: query || undefined, signal });
+        const options = customers.items.map((customer) => ({ id: customer.id, label: formatCustomerOption(customer) }));
+
+        setCustomerIdByOption((previous) => ({
+            ...previous,
+            ...Object.fromEntries(options.map((item) => [item.label, item.id])),
+        }));
+
+        return options.map((item) => item.label);
+    }, []);
 
     const update = (patch: Partial<FormState>) => {
         setForm((previous) => ({ ...previous, ...patch }));
@@ -110,9 +140,13 @@ const CreateCustomerDeviceDialog = ({
             nextErrors.type = "Seleziona il tipo di dispositivo";
         }
 
+        if (askCustomer && form.customer.trim() === "") {
+            nextErrors.customer = "Seleziona il cliente";
+        }
+
         setErrors(nextErrors);
 
-        const firstInvalid = (["name", "type"] as const).find((key) => nextErrors[key]);
+        const firstInvalid = (["customer", "name", "type"] as const).find((key) => nextErrors[key]);
 
         if (firstInvalid || form.type === "") {
             if (firstInvalid) {
@@ -127,7 +161,12 @@ const CreateCustomerDeviceDialog = ({
 
         try {
             setIsSubmitting(true);
+            const customerId = askCustomer
+                ? await resolveCustomerId(customerIdByOption[form.customer] ?? null, form.customer)
+                : undefined;
+
             await onSubmit({
+                ...(customerId != null ? { customerId } : {}),
                 type: form.type,
                 name: form.name.trim(),
                 serialNumber: form.serialNumber.trim().toUpperCase() || null,
@@ -160,6 +199,27 @@ const CreateCustomerDeviceDialog = ({
             confirmDisabled={isSubmitting}
             content={
                 <div className={labelSize === "sm" ? "grid gap-3" : "grid gap-4"}>
+                    {askCustomer ? (
+                        <FormField
+                            id="device-customer"
+                            label="Cliente"
+                            required
+                            error={errors.customer}
+                            {...fieldLayout}
+                        >
+                            <InputWithAdd
+                                id="device-customer"
+                                {...fieldErrorAria("device-customer", errors.customer)}
+                                placeholder="Cerca il cliente"
+                                value={form.customer}
+                                onSearch={searchCustomers}
+                                isSelectedOption={customerIdByOption[form.customer] != null}
+                                onChange={(customer) => update({ customer })}
+                                required
+                            />
+                        </FormField>
+                    ) : null}
+
                     <FormField id="device-name" label="Nome" required error={errors.name} {...fieldLayout}>
                         <Input
                             {...fieldProps("device-name", { error: errors.name, required: true })}

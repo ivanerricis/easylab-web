@@ -60,6 +60,19 @@ describe("customer devices router", () => {
         );
     });
 
+    it("la lista senza cliente inoltra categoria, ordinamento e ricerca", async () => {
+        vi.mocked(listCustomerDevices).mockResolvedValue([device] as never);
+
+        const response = await request(buildApp()).get(
+            "/api/customer-devices?type=nas&sortBy=customer&sortOrder=desc&search=rossi"
+        );
+
+        expect(response.status).toBe(200);
+        expect(listCustomerDevices).toHaveBeenCalledWith(
+            expect.objectContaining({ type: "nas", sortBy: "customer", sortOrder: "desc", search: "rossi" })
+        );
+    });
+
     it("la lista paginata calcola totalPages", async () => {
         vi.mocked(listCustomerDevices).mockResolvedValue({ items: [device], totalItems: 25 } as never);
 
@@ -70,7 +83,8 @@ describe("customer devices router", () => {
 
     it.each([
         ["un cliente non valido", "customerId=0"],
-        ["un tipo sconosciuto", "type=stampante"],
+        ["un tipo sconosciuto", "type=tostapane"],
+        ["un ordinamento sconosciuto", "sortBy=password"],
     ])("la lista rifiuta %s", async (_label, query) => {
         expect((await request(buildApp()).get(`/api/customer-devices?${query}`)).status).toBe(400);
     });
@@ -128,17 +142,20 @@ describe("customer devices router", () => {
         expect(createCustomerDevice).not.toHaveBeenCalled();
     });
 
-    it.each(["pc_desktop", "server", "copier", "firewall", "cash_register"])("accetta il tipo %s", async (type) => {
-        vi.mocked(createCustomerDevice).mockResolvedValue([device] as never);
+    it.each(["pc_desktop", "notebook", "server", "nas", "printer", "copier", "firewall", "cash_register"])(
+        "accetta il tipo %s",
+        async (type) => {
+            vi.mocked(createCustomerDevice).mockResolvedValue([device] as never);
 
-        expect(
-            (
-                await request(buildApp())
-                    .post("/api/customer-devices")
-                    .send({ ...body, type })
-            ).status
-        ).toBe(201);
-    });
+            expect(
+                (
+                    await request(buildApp())
+                        .post("/api/customer-devices")
+                        .send({ ...body, type })
+                ).status
+            ).toBe(201);
+        }
+    );
 
     it("un numero di serie già usato dal cliente risponde 409 col messaggio italiano", async () => {
         vi.mocked(createCustomerDevice).mockRejectedValue(

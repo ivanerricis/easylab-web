@@ -6,7 +6,7 @@ Due piccoli elenchi servono a compilare in fretta e in modo uniforme gli [interv
 - **Difetti**: i problemi più comuni (Non si accende, Schermo rotto, Lentezza…).
 
 !!! note "Non sono i dispositivi del cliente"
-    Questo elenco contiene i **tipi** di dispositivo. I dispositivi veri di un cliente (con marca, modello e numero di serie) stanno nella scheda **Dispositivi** del [cliente](clienti.md#la-scheda-del-cliente).
+    Questo elenco contiene i **tipi** di dispositivo. I dispositivi veri di un cliente (con marca, modello e numero di serie) stanno nella scheda **Dispositivi** del [cliente](clienti.md#la-scheda-del-cliente), e tutti insieme, con il filtro per categoria, nella pagina [Dispositivi clienti](clienti.md#dispositivi-di-tutti-i-clienti).
 
 Tenerli ordinati serve anche a **contare e cercare**: se scrivi «Notebook» sempre allo stesso modo, trovi tutti i notebook con una ricerca.
 

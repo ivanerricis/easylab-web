@@ -42,7 +42,7 @@ In alto trovi il **Tipo** (**Azienda** o **Privato**), per le aziende il **Refer
 
 - **Interventi**: tutti i suoi lavori, compresi i dispositivi lasciati in laboratorio (tipo **Laboratorio**), con il filtro per stato;
 - **Contratti**: i suoi contratti di assistenza e di noleggio, con un filtro per stato;
-- **Dispositivi**: i dispositivi del cliente, con **Nome**, **Tipo**, **Marca e modello**, **Numero di serie** e **Note**. Sono quelli che poi scegli come «coperti» in un [contratto](contratti.md). Accanto alle schede scegli il **tipo** da mostrare, sopra l'elenco cerchi per nome, marca e modello o numero di serie. Se il cliente non ne ha, sotto il messaggio c'è **Aggiungi dispositivo** (e, nella scheda Contratti vuota, **Aggiungi contratto**).
+- **Dispositivi**: i dispositivi del cliente, con **Nome**, **Tipo**, **Marca e modello**, **Numero di serie** e **Note**. Sono quelli che poi scegli come «coperti» in un [contratto](contratti.md). Accanto alle schede scegli il **tipo** da mostrare, sopra l'elenco cerchi per nome, marca e modello o numero di serie. Se il cliente non ne ha, sotto il messaggio c'è **Aggiungi dispositivo** (e, nella scheda Contratti vuota, **Aggiungi contratto**). Le categorie sono **PC Desktop**, **Notebook**, **Server**, **NAS**, **Stampante**, **Fotocopiatrice**, **Firewall** e **Registratore di cassa**. Per vedere i dispositivi di **tutti** i clienti insieme c'è la pagina [Dispositivi clienti](#dispositivi-di-tutti-i-clienti).
 
 I pulsanti in alto:
 
@@ -61,3 +61,18 @@ Scegli un periodo con **Da** e **A**, oppure lascia vuoti i campi per stampare *
 
 !!! note "Resoconti molto lunghi"
     Il resoconto non può superare **2000 righe**. Se ne hai di più, l'app ti chiede di scegliere un periodo più breve e stamparlo in più parti.
+
+## Dispositivi di tutti i clienti
+
+La voce **Dispositivi clienti** del menu (gruppo **Anagrafiche**) elenca i dispositivi di **tutti** i clienti in un'unica tabella: utile per sapere, per esempio, quanti NAS o quali stampanti ci sono in giro, senza aprire un cliente alla volta.
+
+Le colonne sono **Categoria** (con la sua icona), **Nome**, **Cliente** (un link alla sua scheda), **Marca e modello**, **Numero di serie** e **Note**. Sopra la tabella:
+
+- **Cerca dispositivo o cliente…** trova per nome, marca e modello, numero di serie, note e anche per **nome del cliente**, senza badare agli accenti;
+- **Categoria** restringe l'elenco a un solo tipo (**Tutte** li mostra tutti): le categorie sono le stesse della scheda del cliente;
+- **Ordina per** e le intestazioni con le frecce ordinano per nome, cliente, categoria, marca e modello, numero di serie o data;
+- **Colonne** sceglie e riordina le colonne, come in [ogni elenco](elenchi.md).
+
+Ricerca, categoria, ordinamento e pagina restano nell'indirizzo della pagina, quindi si possono condividere.
+
+**Nuovo dispositivo** (o ++n++) apre la stessa finestra della scheda del cliente, con in più il campo **Cliente**: scrivi qualche lettera e scegli dai suggerimenti. Il doppio clic su una riga (o **Modifica** nel menu col tasto destro) apre la modifica, **Elimina** chiede di digitare ELIMINA, e **Apri cliente** porta alla scheda del cliente. Il cliente di un dispositivo non si cambia dopo la creazione.

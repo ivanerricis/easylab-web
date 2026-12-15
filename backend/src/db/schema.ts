@@ -391,7 +391,16 @@ export const providerTable = pgTable(
     ]
 );
 
-export const customerDeviceTypes = ["pc_desktop", "server", "copier", "firewall", "cash_register"] as const;
+export const customerDeviceTypes = [
+    "pc_desktop",
+    "notebook",
+    "server",
+    "nas",
+    "printer",
+    "copier",
+    "firewall",
+    "cash_register",
+] as const;
 export type CustomerDeviceType = (typeof customerDeviceTypes)[number];
 
 /**
@@ -431,7 +440,7 @@ export const customerDeviceTable = pgTable(
         unique("customer_device_customer_id_id_unique").on(table.customerId, table.id),
         check(
             "customer_device_type_check",
-            sql`${table.type} IN ('pc_desktop', 'server', 'copier', 'firewall', 'cash_register')`
+            sql`${table.type} IN ('pc_desktop', 'notebook', 'server', 'nas', 'printer', 'copier', 'firewall', 'cash_register')`
         ),
     ]
 );

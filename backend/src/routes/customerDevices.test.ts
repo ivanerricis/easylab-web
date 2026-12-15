@@ -103,6 +103,7 @@ describe("customer devices router", () => {
                 name: "NAS ufficio",
                 serialNumber: "SN-1",
                 model: null,
+                installDate: null,
                 note: null,
                 customerId: 3,
             },
@@ -133,6 +134,8 @@ describe("customer devices router", () => {
         ["con un tipo sconosciuto", { type: "stampante" }],
         ["senza cliente", { customerId: undefined }],
         ["con un campo sconosciuto", { colore: "rosso" }],
+        ["con una data di installazione inesistente", { installDate: "2026-02-31" }],
+        ["con una data di installazione non nel formato AAAA-MM-GG", { installDate: "03/12/2026" }],
     ])("rifiuta la creazione %s", async (_label, override) => {
         const response = await request(buildApp())
             .post("/api/customer-devices")
@@ -185,6 +188,22 @@ describe("customer devices router", () => {
 
         expect(updateCustomerDeviceById).toHaveBeenNthCalledWith(1, 5, { name: "Nuovo" });
         expect(updateCustomerDeviceById).toHaveBeenNthCalledWith(2, 5, { model: null, note: null });
+    });
+
+    it("salva la data di installazione e la svuota con una stringa vuota", async () => {
+        vi.mocked(createCustomerDevice).mockResolvedValue([device] as never);
+        vi.mocked(updateCustomerDeviceById).mockResolvedValue([device] as never);
+
+        await request(buildApp())
+            .post("/api/customer-devices")
+            .send({ ...body, installDate: "2026-12-03" });
+        await request(buildApp()).put("/api/customer-devices/5").send({ installDate: "" });
+
+        expect(createCustomerDevice).toHaveBeenCalledWith(
+            expect.objectContaining({ installDate: "2026-12-03" }),
+            expect.anything()
+        );
+        expect(updateCustomerDeviceById).toHaveBeenCalledWith(5, { installDate: null });
     });
 
     it("dettaglio e modifica rispondono 404 su un dispositivo mancante", async () => {

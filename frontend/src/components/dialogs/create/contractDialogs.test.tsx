@@ -434,6 +434,7 @@ describe("CreateContractDialog", () => {
                     name: "Ricoh sala",
                     serialNumber: "R-9",
                     model: null,
+                    installDate: null,
                     note: null,
                     customerId: 30,
                 });

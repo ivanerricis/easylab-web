@@ -11,6 +11,8 @@ export type CustomerDeviceSortOption =
     | "model:desc"
     | "serialNumber:asc"
     | "serialNumber:desc"
+    | "installDate:desc"
+    | "installDate:asc"
     | "createdAt:desc"
     | "createdAt:asc";
 
@@ -30,6 +32,8 @@ export const customerDeviceSortOptions: { value: CustomerDeviceSortOption; label
     { value: "model:desc", label: "Marca e modello (Z-A)" },
     { value: "serialNumber:asc", label: "Numero di serie (A-Z)" },
     { value: "serialNumber:desc", label: "Numero di serie (Z-A)" },
+    { value: "installDate:desc", label: "Installati di recente" },
+    { value: "installDate:asc", label: "Installati da più tempo" },
     { value: "createdAt:desc", label: "Più recenti" },
     { value: "createdAt:asc", label: "Meno recenti" },
 ];

@@ -207,7 +207,9 @@ const SecuritySettingsSection = () => {
     const remaining = status?.remainingRecoveryCodes ?? 0;
 
     return (
-        <SettingsSection>
+        // Da `xl` la pagina non scorre: le sessioni e i tentativi falliti si dividono l'altezza che
+        // resta e scorrono dentro di sé; la verifica in due passaggi non si restringe (`shrink-0`).
+        <SettingsSection className="flex min-h-0 flex-col *:shrink-0 sm:h-full">
             <SettingsCard
                 id="search-two-factor"
                 title="Verifica in due passaggi"
@@ -283,6 +285,8 @@ const SecuritySettingsSection = () => {
             <SettingsCard
                 id="search-sessions"
                 title="Le tue sessioni"
+                className="min-h-40 shrink!"
+                contentClassName="scroll-hint-y min-h-0 flex-1 overflow-y-auto"
                 description="Gli accessi aperti col tuo account, su questo e altri dispositivi."
                 action={
                     <RefreshButton
@@ -345,6 +349,8 @@ const SecuritySettingsSection = () => {
                 <SettingsCard
                     id="search-failed-logins"
                     title="Tentativi di accesso falliti"
+                    className="min-h-64 shrink!"
+                    contentClassName="flex min-h-0 flex-1 flex-col"
                     description="Gli ultimi accessi respinti su tutti gli account, dal registro delle azioni."
                     action={
                         <RefreshButton
@@ -362,7 +368,7 @@ const SecuritySettingsSection = () => {
                         motivo del rifiuto, schiacciato a destra. Caricamento e lista vuota hanno
                         l'aspetto di EntityTable: righe-scheletro e messaggio nella tabella. */}
                     <Table
-                        containerClassName="hidden max-h-64 overflow-y-auto @xl:block"
+                        containerClassName="hidden min-h-0 max-h-64 overflow-y-auto @xl:block xl:max-h-none"
                         aria-busy={isLoadingFailedLogins}
                     >
                         <TableHeader>

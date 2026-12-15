@@ -477,8 +477,11 @@ const SettingsPage = () => {
     // Il cambio resta a `xl` e non a `sm`: la barra laterale dell'app resta aperta da `md` in su, e
     // fra 640 e ~1280px, tolti barra e menu, alla sezione restavano 250–600px. La sezione è un
     // `@container`, così le griglie al suo interno si regolano sullo spazio che hanno davvero.
+    // `--scroll-hint-gap` compensa il `gap-4` di questo flex per la sua ombra, ma si eredita: nei
+    // contenitori annidati che scorrono (le tabelle delle sezioni) toglieva 16px all'altezza, e
+    // Colori di stato e Account scorrevano dentro di sé pur avendo spazio. Lo si azzera sui figli.
     return (
-        <div className="relative flex h-full min-h-0 w-full flex-col gap-4 overflow-y-auto [--scroll-hint-gap:--spacing(4)] max-xl:scroll-hint-y xl:flex-row xl:overflow-visible">
+        <div className="relative flex h-full min-h-0 w-full flex-col gap-4 overflow-y-auto [--scroll-hint-gap:--spacing(4)] *:[--scroll-hint-gap:0px] max-xl:scroll-hint-y xl:flex-row xl:overflow-visible">
             {/* Le altre pagine hanno il titolo nel PageHeader; qui il titolo visibile è la voce
                 attiva del menu, ma chi naviga per intestazioni deve comunque trovare un h1. */}
             <h1 className="sr-only">Impostazioni</h1>

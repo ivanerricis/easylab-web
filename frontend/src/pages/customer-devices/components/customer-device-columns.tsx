@@ -1,6 +1,7 @@
 import type { EntityColumn } from "@/components/entity-table";
 import CustomerLink from "@/components/customer-link";
 import { customerDeviceTypeIcons, customerDeviceTypeLabels } from "@/lib/customerDevices";
+import { formatDate } from "@/lib/utils";
 import type { CustomerDeviceDto } from "@/types/dtos";
 
 // Le proprietà di `EntityColumn` (ordinamento, visibilità), con la chiave ristretta ai campi
@@ -53,6 +54,12 @@ export const customerDeviceColumns: CustomerDeviceColumn[] = [
         header: "Numero di serie",
         sortKey: "serialNumber",
         render: (row) => row.serialNumber ?? "-",
+    },
+    {
+        key: "installDate",
+        header: "Installato il",
+        sortKey: "installDate",
+        render: (row) => (row.installDate ? formatDate(row.installDate) : "-"),
     },
     {
         key: "note",

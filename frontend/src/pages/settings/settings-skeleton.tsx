@@ -49,7 +49,7 @@ const SettingsPageSkeleton = () => {
         <div
             role="status"
             aria-busy="true"
-            className="relative flex h-full min-h-0 w-full flex-col gap-4 overflow-y-auto [--scroll-hint-gap:--spacing(4)] max-xl:scroll-hint-y xl:flex-row xl:overflow-visible"
+            className="relative flex h-full min-h-0 w-full flex-col gap-4 overflow-y-auto [--scroll-hint-gap:--spacing(4)] *:[--scroll-hint-gap:0px] max-xl:scroll-hint-y xl:flex-row xl:overflow-visible"
         >
             <span className="sr-only">Caricamento delle impostazioni</span>
             <Skeleton aria-hidden="true" className="h-9 w-full xl:hidden" />

@@ -69,7 +69,7 @@ const MobileFiltersSheet = ({
                     <SheetTitle className="text-section">Filtri</SheetTitle>
                     <SheetDescription className="sr-only">Filtra e ordina l&apos;elenco.</SheetDescription>
                 </SheetHeader>
-                <div className="scroll-hint-y flex flex-col gap-4 overflow-y-auto px-4 [--scroll-hint-gap:--spacing(4)]">
+                <div className="scroll-hint-y flex flex-col gap-4 overflow-y-auto px-4 [--scroll-hint-gap:--spacing(4)] *:[--scroll-hint-gap:0px]">
                     {children}
                 </div>
                 <SheetFooter>

@@ -4,6 +4,7 @@ import SearchInput from "@/components/search-input";
 import type { RowAction } from "@/components/row-actions";
 import TablePagination from "@/components/table-pagination";
 import { customerDeviceTypeLabels, customerDeviceTypeOptions } from "@/lib/customerDevices";
+import { formatDate } from "@/lib/utils";
 import type { CustomerDeviceDto } from "@/types/dtos";
 import { Button } from "@/components/ui/button";
 import { ListFilter, Plus } from "lucide-react";
@@ -33,6 +34,11 @@ const customerDeviceColumns: EntityColumn<CustomerDeviceDto>[] = [
         key: "serialNumber",
         header: "Numero di serie",
         render: (row) => row.serialNumber ?? "-",
+    },
+    {
+        key: "installDate",
+        header: "Installato il",
+        render: (row) => (row.installDate ? formatDate(row.installDate) : "-"),
     },
     {
         key: "note",

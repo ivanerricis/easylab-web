@@ -16,6 +16,7 @@ const CUSTOMER_DEVICE_SORT_FIELDS: Record<CustomerDeviceSortBy, true> = {
     customer: true,
     model: true,
     serialNumber: true,
+    installDate: true,
     createdAt: true,
 };
 

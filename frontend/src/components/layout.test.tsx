@@ -138,11 +138,8 @@ describe("MainSidebar", () => {
             expect(screen.getByRole("button", { name: "Contratti" })).toHaveAttribute("aria-expanded", "false");
             expect(currentLinks().map((link) => link.textContent)).toEqual(["Tecnici esterni"]);
             expect(screen.getByRole("link", { name: "Collaboratori" })).toHaveAttribute("href", "/collaborators");
-            expect(screen.getByRole("link", { name: "Dispositivi" })).toHaveAttribute("href", "/devices");
-            expect(screen.getByRole("link", { name: "Dispositivi clienti" })).toHaveAttribute(
-                "href",
-                "/customer-devices"
-            );
+            expect(screen.getByRole("link", { name: "Modelli" })).toHaveAttribute("href", "/devices");
+            expect(screen.getByRole("link", { name: "Dispositivi" })).toHaveAttribute("href", "/customer-devices");
             expect(screen.getByRole("link", { name: "Difetti" })).toHaveAttribute("href", "/issues");
         });
 

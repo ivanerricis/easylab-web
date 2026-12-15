@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { mockApi } from "./support/mockApi";
 
 /**
- * La pagina «Dispositivi clienti» nel browser vero: l'elenco di tutti i dispositivi, il filtro per
+ * La pagina «Dispositivi» nel browser vero: l'elenco di tutti i dispositivi, il filtro per
  * categoria (che arriva al server e resta nell'indirizzo) e il menu col tasto destro sulla riga.
  */
 
@@ -39,7 +39,7 @@ test("filtra i dispositivi per categoria e la scelta resta nell'indirizzo", asyn
     const api = await mockDevices(page);
 
     await page.goto("/customer-devices");
-    await expect(page.getByRole("heading", { name: "Dispositivi clienti" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Dispositivi" })).toBeVisible();
     await expect(page.getByRole("row")).toHaveCount(rows.length + 1);
 
     await page.getByRole("combobox", { name: "Categoria" }).click();

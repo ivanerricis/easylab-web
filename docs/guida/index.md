@@ -24,7 +24,7 @@ Se è la prima volta che entri, leggi nell'ordine:
 | Seguire un contratto di assistenza o di noleggio e le sue ore | [Contratti](contratti.md) |
 | Tenere il conto dei contanti, registrare un prelievo o un versamento | [Cassa](cassa.md) |
 | Segnare un materiale da comprare | [Da acquistare](da-acquistare.md) |
-| Aggiungere un dispositivo o un difetto che non c'è nell'elenco | [Dispositivi e difetti](dispositivi-difetti.md) |
+| Aggiungere un modello di dispositivo o un difetto che non c'è nell'elenco | [Modelli e difetti](dispositivi-difetti.md) |
 | Sapere chi è un collaboratore o un tecnico esterno | [Collaboratori e tecnici esterni](collaboratori-tecnici.md) |
 | Cercare qualcosa in tutta l'app | [Cerca ovunque](ricerca.md) |
 | Stampare un modulo o inviarlo per email | [Stampe ed email](stampe-email.md) |

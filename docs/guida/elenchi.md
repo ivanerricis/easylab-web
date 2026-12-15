@@ -1,6 +1,6 @@
 # Elenchi e filtri
 
-Interventi, clienti, i dispositivi dei clienti, contratti, fornitori, collaboratori, tecnici, dispositivi, difetti, la [Cassa](cassa.md) e [Da acquistare](da-acquistare.md) sono tutti elenchi fatti allo stesso modo: imparandone uno li sai usare tutti.
+Interventi, clienti, i dispositivi dei clienti, contratti, fornitori, collaboratori, tecnici, modelli, difetti, la [Cassa](cassa.md) e [Da acquistare](da-acquistare.md) sono tutti elenchi fatti allo stesso modo: imparandone uno li sai usare tutti.
 
 ## Cercare
 
@@ -54,7 +54,7 @@ Da tastiera la tabella è **una fermata sola** del tasto ++tab++: dentro, le fre
 Prima di eliminare qualcosa l'app chiede conferma: nella finestra devi scrivere la parola **ELIMINA**, in maiuscolo, e premere **Elimina**.
 
 !!! warning "Un elemento in uso non si elimina"
-    Non puoi eliminare un cliente, un collaboratore, un dispositivo o un difetto che è ancora collegato a degli interventi: l'app te lo dice e non cancella nulla. Per togliere un elemento prima devi eliminare o spostare ciò che lo usa.
+    Non puoi eliminare un cliente, un collaboratore, un modello o un difetto che è ancora collegato a degli interventi: l'app te lo dice e non cancella nulla. Per togliere un elemento prima devi eliminare o spostare ciò che lo usa.
 
 ## Pagine e righe per pagina
 

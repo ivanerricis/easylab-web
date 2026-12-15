@@ -43,13 +43,13 @@ const CreateDeviceDialog = ({ open, onOpenChange, onSubmit, mode = "create", ini
 
     const handleConfirm = async () => {
         if (name.trim() === "") {
-            setNameError("Il nome del dispositivo non può essere vuoto");
+            setNameError("Il nome del modello non può essere vuoto");
             document.getElementById("name")?.focus();
             return;
         }
 
         if (name.trim().length > nameMaxLength) {
-            setNameError(`Il nome del dispositivo non può superare ${nameMaxLength} caratteri`);
+            setNameError(`Il nome del modello non può superare ${nameMaxLength} caratteri`);
             document.getElementById("name")?.focus();
             return;
         }
@@ -64,7 +64,7 @@ const CreateDeviceDialog = ({ open, onOpenChange, onSubmit, mode = "create", ini
             setIsSubmitting(true);
             await onSubmit({ name });
             onOpenChange(false);
-            toast.success(mode === "edit" ? "Dispositivo aggiornato con successo" : "Dispositivo creato con successo");
+            toast.success(mode === "edit" ? "Modello aggiornato con successo" : "Modello creato con successo");
         } catch (error) {
             toast.error(getApiErrorMessage(error, "Impossibile salvare i dati"));
         } finally {
@@ -77,7 +77,7 @@ const CreateDeviceDialog = ({ open, onOpenChange, onSubmit, mode = "create", ini
             open={open}
             onOpenChange={onOpenChange}
             isDirty={isDirty}
-            title={mode === "edit" ? "Modifica dispositivo" : "Nuovo dispositivo"}
+            title={mode === "edit" ? "Modifica modello" : "Nuovo modello"}
             confirmLabel={isSubmitting ? "Salvataggio..." : "Salva"}
             confirmIcon={Save}
             cancelLabel="Annulla"
@@ -86,7 +86,7 @@ const CreateDeviceDialog = ({ open, onOpenChange, onSubmit, mode = "create", ini
             cancelDisabled={isSubmitting}
             confirmDisabled={isSubmitting}
             content={
-                <FormField id="name" label="Nome dispositivo" required error={nameError}>
+                <FormField id="name" label="Nome modello" required error={nameError}>
                     <Input
                         {...fieldProps("name", { error: nameError, required: true })}
                         placeholder="Es. iPhone 13"

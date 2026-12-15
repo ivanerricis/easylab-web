@@ -8,25 +8,25 @@ const toPayload = (values: DeviceSubmitValues) => ({ name: values.name.trim() })
 
 const DevicesPage = () => (
     <SimpleEntityPage<DeviceDto, DeviceSubmitValues>
-        title="Dispositivi"
-        createLabel="Crea dispositivo"
-        searchPlaceholder="Cerca dispositivo..."
-        entityLabel="dispositivo"
+        title="Modelli"
+        createLabel="Crea modello"
+        searchPlaceholder="Cerca modello..."
+        entityLabel="modello"
         tableKey="devices"
         columns={deviceColumns}
-        emptyMessage="Nessun dispositivo disponibile."
+        emptyMessage="Nessun modello disponibile."
         listRows={listDevices}
-        loadErrorMessage="Impossibile caricare i dispositivi"
+        loadErrorMessage="Impossibile caricare i modelli"
         Dialog={CreateDeviceDialog}
         onCreate={(values) => createDevice(toPayload(values))}
         onEdit={(row, values) => updateDevice(row.id, toPayload(values))}
         onDelete={(row) => deleteDevice(row.id)}
-        notFoundMessage="Dispositivo non trovato"
-        deleteTitle="Elimina dispositivo"
-        deleteDescription={(row) => `Sei sicuro di voler eliminare il dispositivo ${row.name}?`}
-        deleteFallbackDescription="Sei sicuro di voler eliminare questo dispositivo?"
-        deleteSuccessMessage="Dispositivo eliminato con successo"
-        deleteErrorMessage="Impossibile eliminare il dispositivo"
+        notFoundMessage="Modello non trovato"
+        deleteTitle="Elimina modello"
+        deleteDescription={(row) => `Sei sicuro di voler eliminare il modello ${row.name}?`}
+        deleteFallbackDescription="Sei sicuro di voler eliminare questo modello?"
+        deleteSuccessMessage="Modello eliminato con successo"
+        deleteErrorMessage="Impossibile eliminare il modello"
     />
 );
 

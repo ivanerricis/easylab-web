@@ -16,7 +16,7 @@ import { toast } from "sonner";
 
 /**
  * I valori che questo dialogo consegna a chi lo apre: il cliente lo sa chi apre il dialogo, tranne
- * con `askCustomer` (la pagina «Dispositivi clienti»), dove lo sceglie l'utente e arriva in `customerId`.
+ * con `askCustomer` (la pagina «Dispositivi»), dove lo sceglie l'utente e arriva in `customerId`.
  */
 export type CustomerDeviceSubmitValues = {
     customerId?: number;

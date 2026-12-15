@@ -42,7 +42,7 @@ In alto trovi il **Tipo** (**Azienda** o **Privato**), per le aziende il **Refer
 
 - **Interventi**: tutti i suoi lavori, compresi i dispositivi lasciati in laboratorio (tipo **Laboratorio**), con il filtro per stato;
 - **Contratti**: i suoi contratti di assistenza e di noleggio, con un filtro per stato;
-- **Dispositivi**: i dispositivi del cliente, con **Nome**, **Tipo**, **Marca e modello**, **Numero di serie** e **Note**. Sono quelli che poi scegli come «coperti» in un [contratto](contratti.md). Accanto alle schede scegli il **tipo** da mostrare, sopra l'elenco cerchi per nome, marca e modello o numero di serie. Se il cliente non ne ha, sotto il messaggio c'è **Aggiungi dispositivo** (e, nella scheda Contratti vuota, **Aggiungi contratto**). Le categorie sono **PC Desktop**, **Notebook**, **Server**, **NAS**, **Stampante**, **Fotocopiatrice**, **Firewall** e **Registratore di cassa**. Per vedere i dispositivi di **tutti** i clienti insieme c'è la pagina [Dispositivi clienti](#dispositivi-di-tutti-i-clienti).
+- **Dispositivi**: i dispositivi del cliente, con **Nome**, **Tipo**, **Marca e modello**, **Numero di serie** e **Note**. Sono quelli che poi scegli come «coperti» in un [contratto](contratti.md). Accanto alle schede scegli il **tipo** da mostrare, sopra l'elenco cerchi per nome, marca e modello o numero di serie. Se il cliente non ne ha, sotto il messaggio c'è **Aggiungi dispositivo** (e, nella scheda Contratti vuota, **Aggiungi contratto**). Le categorie sono **PC Desktop**, **Notebook**, **Server**, **NAS**, **Stampante**, **Fotocopiatrice**, **Firewall** e **Registratore di cassa**. Per vedere i dispositivi di **tutti** i clienti insieme c'è la pagina [Dispositivi](#dispositivi-di-tutti-i-clienti).
 
 I pulsanti in alto:
 
@@ -64,7 +64,7 @@ Scegli un periodo con **Da** e **A**, oppure lascia vuoti i campi per stampare *
 
 ## Dispositivi di tutti i clienti
 
-La voce **Dispositivi clienti** del menu (gruppo **Anagrafiche**) elenca i dispositivi di **tutti** i clienti in un'unica tabella: utile per sapere, per esempio, quanti NAS o quali stampanti ci sono in giro, senza aprire un cliente alla volta.
+La voce **Dispositivi** del menu (gruppo **Anagrafiche**) elenca i dispositivi di **tutti** i clienti in un'unica tabella: utile per sapere, per esempio, quanti NAS o quali stampanti ci sono in giro, senza aprire un cliente alla volta.
 
 Le colonne sono **Categoria** (con la sua icona), **Nome**, **Cliente** (un link alla sua scheda), **Marca e modello**, **Numero di serie** e **Note**. Sopra la tabella:
 

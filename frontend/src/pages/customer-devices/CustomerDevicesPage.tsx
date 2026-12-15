@@ -113,7 +113,7 @@ const CustomerDevicesPage = () => {
     return (
         <div className="relative flex h-full min-h-0 w-full flex-col gap-4">
             <PageHeader
-                title="Dispositivi clienti"
+                title="Dispositivi"
                 action={
                     <CreateEntityButton
                         label="Nuovo dispositivo"

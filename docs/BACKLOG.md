@@ -23,7 +23,7 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
   - **Testi legali (da inserire).** Oggi il PDF ha solo la frase sulla privacy e la regola delle ore:
     mancano le clausole vere (recesso, rinnovo, SLA, foro competente), che l'utente deve ancora fornire.
   - **Giorni di validità dell'offerta nel preventivo.**
-- **Dispositivi clienti nella ricerca globale.** La pagina «Dispositivi clienti» (CHANGELOG del 2026-12-15) ha la sua ricerca, ma la ricerca globale non ha ancora un gruppo per i dispositivi dei clienti: serve una richiesta in più nello stesso `Promise.allSettled`, un gruppo e un «Vedi tutti» che porti a `/customer-devices?q=`.
+- **Dispositivi clienti nella ricerca globale.** La pagina «Dispositivi» dei clienti (CHANGELOG del 2026-12-15) ha la sua ricerca, ma la ricerca globale non ha ancora un gruppo per i dispositivi dei clienti: serve una richiesta in più nello stesso `Promise.allSettled`, un gruppo e un «Vedi tutti» che porti a `/customer-devices?q=`.
 - Rimandati dai contratti (CHANGELOG del 2026-10-07):
   - **Un gruppo Fornitori nella ricerca globale.** Banale: `listProviders` e la pagina esistono,
     serve una richiesta in più nello stesso `Promise.allSettled`, un gruppo e un "Vedi tutti".

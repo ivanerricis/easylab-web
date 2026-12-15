@@ -58,7 +58,7 @@ beforeEach(() => {
 });
 
 /**
- * `SimpleEntityPage` è la pagina delle quattro anagrafiche: si prova attraverso Dispositivi
+ * `SimpleEntityPage` è la pagina delle quattro anagrafiche: si prova attraverso Modelli
  * e Difetti, che sono le due configurazioni reali più semplici.
  */
 describe("SimpleEntityPage", () => {
@@ -74,9 +74,9 @@ describe("SimpleEntityPage", () => {
         createDevice.mockResolvedValue({ id: 3 });
         await renderDevices();
 
-        await userEvent.click(screen.getByRole("button", { name: "Crea dispositivo" }));
-        const dialog = screen.getByRole("dialog", { name: "Nuovo dispositivo" });
-        await userEvent.type(within(dialog).getByLabelText(/Nome dispositivo/), "  Tablet  ");
+        await userEvent.click(screen.getByRole("button", { name: "Crea modello" }));
+        const dialog = screen.getByRole("dialog", { name: "Nuovo modello" });
+        await userEvent.type(within(dialog).getByLabelText(/Nome modello/), "  Tablet  ");
         await userEvent.click(within(dialog).getByRole("button", { name: "Salva" }));
 
         await waitFor(() => {
@@ -85,18 +85,18 @@ describe("SimpleEntityPage", () => {
         await waitFor(() => {
             expect(listDevices).toHaveBeenCalledTimes(2);
         });
-        expect(toastSuccess).toHaveBeenCalledWith("Dispositivo creato con successo");
+        expect(toastSuccess).toHaveBeenCalledWith("Modello creato con successo");
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
     it("non crea una riga con il nome vuoto e lo dice sotto il campo", async () => {
         await renderDevices();
 
-        await userEvent.click(screen.getByRole("button", { name: "Crea dispositivo" }));
+        await userEvent.click(screen.getByRole("button", { name: "Crea modello" }));
         const dialog = screen.getByRole("dialog");
         await userEvent.click(within(dialog).getByRole("button", { name: "Salva" }));
 
-        expect(within(dialog).getByRole("alert")).toHaveTextContent("Il nome del dispositivo non può essere vuoto");
+        expect(within(dialog).getByRole("alert")).toHaveTextContent("Il nome del modello non può essere vuoto");
         expect(createDevice).not.toHaveBeenCalled();
     });
 
@@ -104,9 +104,9 @@ describe("SimpleEntityPage", () => {
         updateDevice.mockResolvedValue({ id: 2 });
         await renderDevices();
 
-        await userEvent.click(within(table()).getByRole("button", { name: "Modifica dispositivo 2" }));
-        const dialog = screen.getByRole("dialog", { name: "Modifica dispositivo" });
-        const input = within(dialog).getByLabelText(/Nome dispositivo/);
+        await userEvent.click(within(table()).getByRole("button", { name: "Modifica modello 2" }));
+        const dialog = screen.getByRole("dialog", { name: "Modifica modello" });
+        const input = within(dialog).getByLabelText(/Nome modello/);
         await waitFor(() => {
             expect(input).toHaveValue("Smartphone");
         });
@@ -118,20 +118,20 @@ describe("SimpleEntityPage", () => {
         await waitFor(() => {
             expect(updateDevice).toHaveBeenCalledWith(2, { name: "Smartphone Pro" });
         });
-        expect(toastSuccess).toHaveBeenCalledWith("Dispositivo aggiornato con successo");
+        expect(toastSuccess).toHaveBeenCalledWith("Modello aggiornato con successo");
     });
 
     it("mostra l'errore del server e lascia il dialogo aperto", async () => {
-        createDevice.mockRejectedValue(new Error("Dispositivo già esistente"));
+        createDevice.mockRejectedValue(new Error("Modello già esistente"));
         await renderDevices();
 
-        await userEvent.click(screen.getByRole("button", { name: "Crea dispositivo" }));
+        await userEvent.click(screen.getByRole("button", { name: "Crea modello" }));
         const dialog = screen.getByRole("dialog");
-        await userEvent.type(within(dialog).getByLabelText(/Nome dispositivo/), "Notebook");
+        await userEvent.type(within(dialog).getByLabelText(/Nome modello/), "Notebook");
         await userEvent.click(within(dialog).getByRole("button", { name: "Salva" }));
 
         await waitFor(() => {
-            expect(toastError).toHaveBeenCalledWith("Dispositivo già esistente");
+            expect(toastError).toHaveBeenCalledWith("Modello già esistente");
         });
         expect(screen.getByRole("dialog")).toBeInTheDocument();
         expect(listDevices).toHaveBeenCalledTimes(1);
@@ -141,9 +141,9 @@ describe("SimpleEntityPage", () => {
         deleteDevice.mockResolvedValue({ id: 1 });
         await renderDevices();
 
-        await userEvent.click(within(table()).getByRole("button", { name: "Elimina dispositivo 1" }));
-        const dialog = screen.getByRole("dialog", { name: "Elimina dispositivo" });
-        expect(dialog).toHaveAccessibleDescription("Sei sicuro di voler eliminare il dispositivo Notebook?");
+        await userEvent.click(within(table()).getByRole("button", { name: "Elimina modello 1" }));
+        const dialog = screen.getByRole("dialog", { name: "Elimina modello" });
+        expect(dialog).toHaveAccessibleDescription("Sei sicuro di voler eliminare il modello Notebook?");
 
         await userEvent.type(within(dialog).getByLabelText("Digita ELIMINA per confermare"), "ELIMINA");
         await userEvent.click(within(dialog).getByRole("button", { name: "Elimina" }));
@@ -151,7 +151,7 @@ describe("SimpleEntityPage", () => {
         await waitFor(() => {
             expect(deleteDevice).toHaveBeenCalledWith(1);
         });
-        expect(toastSuccess).toHaveBeenCalledWith("Dispositivo eliminato con successo");
+        expect(toastSuccess).toHaveBeenCalledWith("Modello eliminato con successo");
         await waitFor(() => {
             expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
         });
@@ -159,16 +159,16 @@ describe("SimpleEntityPage", () => {
     });
 
     it("se l'eliminazione fallisce lo dice e resta sul dialogo", async () => {
-        deleteDevice.mockRejectedValue(new Error("Dispositivo usato in 3 report"));
+        deleteDevice.mockRejectedValue(new Error("Modello usato in 3 report"));
         await renderDevices();
 
-        await userEvent.click(within(table()).getByRole("button", { name: "Elimina dispositivo 1" }));
+        await userEvent.click(within(table()).getByRole("button", { name: "Elimina modello 1" }));
         const dialog = screen.getByRole("dialog");
         await userEvent.type(within(dialog).getByLabelText("Digita ELIMINA per confermare"), "ELIMINA");
         await userEvent.click(within(dialog).getByRole("button", { name: "Elimina" }));
 
         await waitFor(() => {
-            expect(toastError).toHaveBeenCalledWith("Dispositivo usato in 3 report");
+            expect(toastError).toHaveBeenCalledWith("Modello usato in 3 report");
         });
         expect(screen.getByRole("dialog")).toBeInTheDocument();
     });
@@ -178,7 +178,7 @@ describe("SimpleEntityPage", () => {
         listDevices.mockResolvedValue(page([]));
         renderWithProviders(<DevicesPage />);
 
-        expect(await within(table()).findByText("Nessun dispositivo disponibile.")).toBeInTheDocument();
+        expect(await within(table()).findByText("Nessun modello disponibile.")).toBeInTheDocument();
 
         await userEvent.type(screen.getByRole("searchbox"), "mrio");
 
@@ -193,8 +193,8 @@ describe("SimpleEntityPage", () => {
         listDevices.mockRejectedValueOnce(new Error("rete")).mockResolvedValueOnce(page(devices));
         renderWithProviders(<DevicesPage />);
 
-        expect(await within(table()).findByText("Impossibile caricare i dispositivi.")).toBeInTheDocument();
-        expect(screen.queryByText("Nessun dispositivo disponibile.")).not.toBeInTheDocument();
+        expect(await within(table()).findByText("Impossibile caricare i modelli.")).toBeInTheDocument();
+        expect(screen.queryByText("Nessun modello disponibile.")).not.toBeInTheDocument();
 
         await userEvent.click(within(table()).getByRole("button", { name: "Riprova" }));
 

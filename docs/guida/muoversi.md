@@ -11,17 +11,17 @@ Il menu laterale ti porta a tutte le pagine:
 | **Clienti** | L'anagrafica dei clienti e la loro storia. |
 | **Contratti** | I contratti di assistenza e di noleggio dei clienti ([Contratti](contratti.md)). |
 | **Fornitori** | Chi fornisce l'assistenza o il noleggio di un contratto. |
-| **Dispositivi clienti** | I dispositivi di tutti i clienti in un elenco solo, con il filtro per categoria ([Clienti](clienti.md#dispositivi-di-tutti-i-clienti)). |
+| **Dispositivi** | I dispositivi di tutti i clienti in un elenco solo, con il filtro per categoria ([Clienti](clienti.md#dispositivi-di-tutti-i-clienti)). |
 | **Collaboratori** | Le persone del laboratorio che seguono i lavori. |
 | **Tecnici esterni** | I tecnici esterni a cui si affida un lavoro. |
-| **Dispositivi** | L'elenco dei tipi di dispositivo (notebook, smartphone…). |
+| **Modelli** | L'elenco dei modelli di dispositivo che ti portano (notebook, smartphone…). |
 | **Difetti** | L'elenco dei difetti più comuni. |
 | **Cassa** | Il conto dei contanti: incassi, aggiunte e prelievi ([Cassa](cassa.md)). |
 | **Da acquistare** | La lista condivisa dei materiali da comprare. |
 | **Documentazione** | Apre questa guida in una nuova scheda (lo dice la piccola freccia ↗ accanto al nome). |
 | **Impostazioni** | Tema, sicurezza, e per l'amministratore la gestione del laboratorio. |
 
-**Contratti** e **Fornitori** stanno nel gruppo **Contratti**; **Dispositivi clienti**, **Collaboratori**, **Tecnici esterni**, **Dispositivi** e **Difetti** nel gruppo **Anagrafiche**. I gruppi si aprono e si chiudono con un clic sul nome. Un gruppo si apre da solo quando sei in una delle sue pagine, e il menu ricorda come l'hai lasciato (su ogni dispositivo, perché la scelta segue il tuo account). Con il menu chiuso a icone, un clic sul gruppo apre un piccolo elenco a lato. **Cassa**, **Da acquistare**, **Documentazione** e **Impostazioni** stanno in fondo al menu.
+**Contratti** e **Fornitori** stanno nel gruppo **Contratti**; **Dispositivi**, **Collaboratori**, **Tecnici esterni**, **Modelli** e **Difetti** nel gruppo **Anagrafiche**. I gruppi si aprono e si chiudono con un clic sul nome. Un gruppo si apre da solo quando sei in una delle sue pagine, e il menu ricorda come l'hai lasciato (su ogni dispositivo, perché la scelta segue il tuo account). Con il menu chiuso a icone, un clic sul gruppo apre un piccolo elenco a lato. **Cassa**, **Da acquistare**, **Documentazione** e **Impostazioni** stanno in fondo al menu.
 
 Il pulsante con il quadrato in alto a sinistra **chiude o riapre** il menu per lasciare più spazio alla pagina (da tastiera ++ctrl+b++). Sul telefono il menu compare sopra la pagina.
 

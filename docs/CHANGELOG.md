@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-15 — Data di installazione dei dispositivi e tabelle delle Impostazioni senza scroll di pagina](changelog/2026-12.md#2026-12-15-data-di-installazione-dei-dispositivi-e-tabelle-delle-impostazioni-senza-scroll-di-pagina)
 - [2026-12-15 — Pagina Dispositivi clienti e tre nuove categorie](changelog/2026-12.md#2026-12-15-pagina-dispositivi-clienti-e-tre-nuove-categorie)
 - [2026-12-15 — Su telefono niente scrollbar, indizi di scorrimento e un solo scroll nelle Impostazioni](changelog/2026-12.md#2026-12-15-su-telefono-niente-scrollbar-indizi-di-scorrimento-e-un-solo-scroll-nelle-impostazioni)
 - [2026-12-14 — Cassa: righe del laboratorio senza il difetto](changelog/2026-12.md#2026-12-14-cassa-righe-del-laboratorio-senza-il-difetto)

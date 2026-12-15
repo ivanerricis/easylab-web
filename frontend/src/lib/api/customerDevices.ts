@@ -7,6 +7,7 @@ type CustomerDeviceCreateInput = {
     name: string;
     serialNumber?: string | null;
     model?: string | null;
+    installDate?: string | null;
     note?: string | null;
     customerId: number;
 };
@@ -22,7 +23,8 @@ export type ListCustomerDevicesParams = EntityListParams & {
 };
 
 /** I campi per cui l'elenco dei dispositivi sa ordinare (`sortColumns` in `listCustomerDevices`). */
-export type CustomerDeviceSortBy = "name" | "type" | "customer" | "model" | "serialNumber" | "createdAt";
+export type CustomerDeviceSortBy =
+    "name" | "type" | "customer" | "model" | "serialNumber" | "installDate" | "createdAt";
 
 // Le chiamate vengono tutte da `createEntityApi` (vedi `client.ts`).
 const customerDevicesApi = createEntityApi<

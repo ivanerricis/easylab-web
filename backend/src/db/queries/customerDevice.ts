@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, getTableColumns, inArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, inArray, or, sql, type SQL } from "drizzle-orm";
 import { db } from "../index";
 import {
     contractDeviceTable,
@@ -24,7 +24,7 @@ type ListCustomerDevicesParams = {
     sortOrder?: "asc" | "desc";
 };
 
-type CustomerDeviceSortBy = "name" | "type" | "customer" | "model" | "serialNumber" | "createdAt";
+type CustomerDeviceSortBy = "name" | "type" | "customer" | "model" | "serialNumber" | "installDate" | "createdAt";
 
 export const listCustomerDevices = async ({
     page,
@@ -74,6 +74,7 @@ export const listCustomerDevices = async ({
         customer: customerName(),
         model: customerDeviceTable.model,
         serialNumber: customerDeviceTable.serialNumber,
+        installDate: customerDeviceTable.installDate,
         createdAt: customerDeviceTable.created_at,
     } satisfies Record<CustomerDeviceSortBy, unknown>;
     const sortColumn = Object.hasOwn(sortColumns, sortBy ?? "")
@@ -86,7 +87,12 @@ export const listCustomerDevices = async ({
         .from(customerDeviceTable)
         .leftJoin(customerTable, eq(customerTable.id, customerDeviceTable.customerId))
         .where(whereClause)
-        .orderBy(sortOrder === "desc" ? desc(sortColumn) : asc(sortColumn), asc(customerDeviceTable.id));
+        // I campi vuoti (modello, seriale, data di installazione) sempre in fondo, in tutti e due i
+        // versi: in decrescente Postgres li metterebbe in cima.
+        .orderBy(
+            sortOrder === "desc" ? sql`${sortColumn} DESC NULLS LAST` : sql`${sortColumn} ASC NULLS LAST`,
+            asc(customerDeviceTable.id)
+        );
 
     if (page == null || pageSize == null) {
         return takeUnpaginated(baseQuery, "customer devices");

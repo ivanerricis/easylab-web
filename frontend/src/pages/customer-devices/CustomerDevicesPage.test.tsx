@@ -216,6 +216,7 @@ describe("CustomerDevicesPage", () => {
                 name: "Notebook Anna",
                 serialNumber: null,
                 model: null,
+                installDate: null,
                 note: null,
             });
         });

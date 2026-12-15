@@ -274,11 +274,12 @@ cls("custdev", "CustomerDevice", CL, 490, [
     "+ name: text [1]",
     "+ serial_number: text [0..1]  {UQ per cliente}",
     "+ model: text  {marca e modello}",
+    "+ install_date: date",
     "+ note: text",
     "+ created_at: datetime [1]",
     "+ updated_at: datetime",
     "+ customer_id: int FK [1]  {UQ con id}",
-], color=NEW)
+], color=NEW, new_rows=(5,))
 # Lista condivisa «Da acquistare», sopra CustomerDevice (stessa colonna): la voce tolta resta nello
 # storico (removed_at) finché un job orario non la cancella. Le FK verso User (SET NULL) non hanno
 # una linea, perché User sta all'altro capo del diagramma: stanno nelle righe.

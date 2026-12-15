@@ -406,11 +406,15 @@ const UsersSettingsSection = () => {
     const refetchingClassName = isLoading && !isInitialLoading ? "opacity-60 transition-opacity" : undefined;
 
     return (
-        <SettingsSection>
+        // Alta quanto le righe, fino al fondo della pagina: oltre scorre la tabella, non la pagina
+        // (come i Log).
+        <SettingsSection className="flex min-h-0 flex-col sm:h-full">
             {/* "Account" e non "Utenti": era il nome della sezione, ripetuto subito sotto. */}
             <SettingsCard
                 id="search-accounts"
                 title="Account"
+                className="min-h-0"
+                contentClassName="flex min-h-0 flex-1 flex-col"
                 action={
                     <>
                         <RefreshButton
@@ -430,7 +434,11 @@ const UsersSettingsSection = () => {
                     SettingsPage), non dello schermo, come nei Log: a 768px con la barra laterale
                     aperta la sezione è larga circa 440px, e con `sm:` la tabella c'era già, con
                     nome, contrassegni e data che spingevano il menu delle azioni contro il bordo. */}
-                <Table containerClassName="hidden @xl:block" aria-busy={isLoading} className={refetchingClassName}>
+                <Table
+                    containerClassName="hidden min-h-0 @xl:block"
+                    aria-busy={isLoading}
+                    className={refetchingClassName}
+                >
                     <TableHeader>
                         <TableRow>
                             <TableHead>Nome utente</TableHead>

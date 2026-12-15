@@ -57,6 +57,8 @@ export type CustomerDeviceDto = {
     serialNumber: string | null;
     /** Marca e modello, facoltativi. */
     model: string | null;
+    /** Il giorno d'installazione (`AAAA-MM-GG`), facoltativo. */
+    installDate: string | null;
     note: string | null;
     customerId: number;
     /** Solo nell'elenco di tutti i dispositivi (`GET /customer-devices`): la risposta di crea e modifica non lo ha. */

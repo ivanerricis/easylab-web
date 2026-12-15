@@ -1,4 +1,5 @@
 import CustomDialog, { wideFormDialogClassName } from "@/components/dialogs/customDialog";
+import DatePickerField from "@/components/date-picker-field";
 import FormField from "@/components/form-field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -24,6 +25,7 @@ export type CustomerDeviceSubmitValues = {
     name: string;
     serialNumber: string | null;
     model: string | null;
+    installDate: string | null;
     note: string | null;
 };
 
@@ -32,6 +34,8 @@ type FormState = {
     name: string;
     serialNumber: string;
     model: string;
+    /** `AAAA-MM-GG` o vuota. */
+    installDate: string;
     note: string;
     /** Solo con `askCustomer`: il testo della casella cliente. */
     customer: string;
@@ -39,7 +43,15 @@ type FormState = {
 
 type FieldErrors = Partial<Record<"type" | "name" | "customer", string>>;
 
-const emptyForm: FormState = { type: "", name: "", serialNumber: "", model: "", note: "", customer: "" };
+const emptyForm: FormState = {
+    type: "",
+    name: "",
+    serialNumber: "",
+    model: "",
+    installDate: "",
+    note: "",
+    customer: "",
+};
 
 const toFormState = (device: CustomerDeviceDto | null): FormState =>
     device
@@ -48,6 +60,7 @@ const toFormState = (device: CustomerDeviceDto | null): FormState =>
               name: device.name,
               serialNumber: device.serialNumber ?? "",
               model: device.model ?? "",
+              installDate: device.installDate ?? "",
               note: device.note ?? "",
               customer: "",
           }
@@ -171,6 +184,7 @@ const CreateCustomerDeviceDialog = ({
                 name: form.name.trim(),
                 serialNumber: form.serialNumber.trim().toUpperCase() || null,
                 model: form.model.trim() || null,
+                installDate: form.installDate || null,
                 note: form.note.trim() || null,
             });
             onOpenChange(false);
@@ -284,6 +298,15 @@ const CreateCustomerDeviceDialog = ({
                             maxLength={255}
                             value={form.model}
                             onChange={(event) => update({ model: event.target.value })}
+                        />
+                    </FormField>
+
+                    <FormField id="device-installDate" label="Data di installazione" {...fieldLayout}>
+                        <DatePickerField
+                            id="device-installDate"
+                            value={form.installDate}
+                            onValueChange={(installDate) => update({ installDate })}
+                            clearable
                         />
                     </FormField>
 

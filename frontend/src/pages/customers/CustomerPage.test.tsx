@@ -540,6 +540,7 @@ describe("CustomerPage", () => {
                 name: "Firewall sede",
                 serialNumber: "FW-77",
                 model: null,
+                installDate: null,
                 note: null,
                 customerId: 3,
             });
@@ -567,6 +568,7 @@ describe("CustomerPage", () => {
                 name: "Server NAS",
                 serialNumber: "SN-1",
                 model: "Synology DS220",
+                installDate: null,
                 note: null,
             });
         });

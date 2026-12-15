@@ -419,6 +419,8 @@ export const customerDeviceTable = pgTable(
         serialNumber: varchar("serial_number", { length: 255 }),
         /** Marca e modello, facoltativi. */
         model: varchar("model", { length: 255 }),
+        /** Il giorno in cui è stato installato dal cliente, facoltativo (0072). */
+        installDate: date("install_date"),
         note: text("note"),
         ...timestamps,
         customerId: integer("customer_id")

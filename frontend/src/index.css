@@ -371,6 +371,25 @@ body,
         }
     }
 
+    /* Su telefono e tablet senza mouse niente scrollbar: lo scorrimento è del dito, e una barra
+     larga 14px mangiava spazio a ogni lista. Solo sui dispositivi dove nessun puntatore passa
+     sopra gli elementi (`hover: none`) e il principale è impreciso (`pointer: coarse`): sul
+     desktop restano, anche con uno schermo tattile, dove il mouse è il puntatore principale.
+     `scrollbar-width: none` nasconde la barra in Chrome, Edge e Firefox, ma proprio per questo
+     fa ignorare a Chrome le regole ::-webkit-scrollbar sopra: per questo il resto è coerente
+     e non serve disfarle. `display: none` serve a Safari più vecchi, che non hanno
+     `scrollbar-width`. Sta dopo i due rami precedenti: stessa specificità, vince l'ultima.
+     "C'è altro da scorrere" lo dicono `scroll-hint-y` e `scroll-hint-x`. */
+    @media (hover: none) and (pointer: coarse) {
+        * {
+            scrollbar-width: none;
+        }
+
+        ::-webkit-scrollbar {
+            display: none;
+        }
+    }
+
     html {
         @apply font-sans;
     }
@@ -414,7 +433,7 @@ body,
             bottom: calc(-1 * var(--scroll-hint-inset, 0px));
             z-index: 5;
             height: 1.5rem;
-            margin-top: -1.5rem;
+            margin-top: calc(-1.5rem - var(--scroll-hint-gap, 0px));
             pointer-events: none;
             opacity: 0;
             background: linear-gradient(to top, color-mix(in oklab, var(--foreground) 14%, transparent), transparent);
@@ -431,6 +450,48 @@ body,
     }
     to {
         opacity: 0;
+    }
+}
+
+/* Lo stesso per il bordo destro di un contenitore che scorre di lato (le tabelle strette): il
+   contenuto sfuma negli ultimi 1.5rem finché c'è altro a destra, e torna pieno arrivati in fondo.
+   È una maschera sul contenitore e non uno pseudo-elemento: un'ombra dipinta dietro il contenuto
+   sparirebbe sotto le celle opache, e uno sticky in orizzontale occuperebbe spazio in
+   verticale (qui `::after` è già dell'ombra in basso). La maschera non tocca l'impaginazione,
+   non scorre e vale per qualsiasi contenuto. Il valore animato è una proprietà registrata
+   (`@property`), perché solo così un gradiente si anima. Senza overflow la timeline è inattiva
+   e resta lo 0 di base: nessuna sfumatura. */
+@property --scroll-hint-x {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
+@utility scroll-hint-x {
+    @supports (animation-timeline: scroll()) {
+        mask-image: linear-gradient(to right, #000 calc(100% - var(--scroll-hint-x)), transparent);
+        animation: scroll-hint-x linear both;
+        animation-timeline: scroll(self inline);
+        animation-range: calc(100% - 2rem) 100%;
+    }
+}
+
+@keyframes scroll-hint-x {
+    from {
+        --scroll-hint-x: 1.5rem;
+    }
+    to {
+        --scroll-hint-x: 0px;
+    }
+}
+
+/* Nasconde la scrollbar di un contenitore anche sul desktop (la barra laterale: le voci
+   scorrono col dito o la rotella, e 14px di barra stanno male accanto al menu). */
+@utility no-scrollbar {
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
     }
 }
 

@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-15 — Su telefono niente scrollbar, indizi di scorrimento e un solo scroll nelle Impostazioni](changelog/2026-12.md#2026-12-15-su-telefono-niente-scrollbar-indizi-di-scorrimento-e-un-solo-scroll-nelle-impostazioni)
 - [2026-12-14 — Cassa: righe del laboratorio senza il difetto](changelog/2026-12.md#2026-12-14-cassa-righe-del-laboratorio-senza-il-difetto)
 - [2026-12-14 — Ricerca degli interventi per «Nome Cognome» e senza accenti](changelog/2026-12.md#2026-12-14-ricerca-degli-interventi-per-nome-cognome-e-senza-accenti)
 - [2026-12-14 — Eliminata la tabella temporanea report_migration_map](changelog/2026-12.md#2026-12-14-eliminata-la-tabella-temporanea-report_migration_map)

@@ -157,7 +157,7 @@ const ContractsPage = () => {
             />
 
             <div className="flex min-h-0 flex-1 flex-col gap-4">
-                <div className="min-h-0 flex-1 overflow-y-auto">
+                <div className="scroll-hint-y min-h-0 flex-1 overflow-y-auto">
                     <EntityTable
                         tableKey="contracts"
                         columns={orderedColumns}

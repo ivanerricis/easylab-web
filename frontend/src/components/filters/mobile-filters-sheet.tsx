@@ -69,7 +69,9 @@ const MobileFiltersSheet = ({
                     <SheetTitle className="text-section">Filtri</SheetTitle>
                     <SheetDescription className="sr-only">Filtra e ordina l&apos;elenco.</SheetDescription>
                 </SheetHeader>
-                <div className="flex flex-col gap-4 overflow-y-auto px-4">{children}</div>
+                <div className="scroll-hint-y flex flex-col gap-4 overflow-y-auto px-4 [--scroll-hint-gap:--spacing(4)]">
+                    {children}
+                </div>
                 <SheetFooter>
                     {onReset ? (
                         // Non chiude il pannello: dopo l'azzeramento si vede subito com'è tornata la lista

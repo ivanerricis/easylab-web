@@ -215,7 +215,7 @@ const TechnicianPage = () => {
                     />
                 </div>
 
-                <div className="min-h-0 flex-1 overflow-auto">
+                <div className="scroll-hint-y min-h-0 flex-1 overflow-auto">
                     <EntityTable
                         tableKey="technician-interventions"
                         columns={tableColumns}

@@ -99,7 +99,7 @@ export const CustomerDevicesTable = ({ devices, getRowActions, onEdit, onCreate 
     <>
         <CustomerDevicesSearch devices={devices} />
 
-        <div className="min-h-0 flex-1 overflow-auto">
+        <div className="scroll-hint-y min-h-0 flex-1 overflow-auto">
             <EntityTable
                 tableKey="customer-devices"
                 columns={customerDeviceColumns}

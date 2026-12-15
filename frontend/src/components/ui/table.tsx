@@ -16,7 +16,7 @@ function Table({
     return (
         <div
             data-slot="table-container"
-            className={cn("scroll-hint-y relative h-full w-full overflow-auto", containerClassName)}
+            className={cn("scroll-hint-y relative h-full w-full scroll-hint-x overflow-auto", containerClassName)}
         >
             <table data-slot="table" className={cn("w-full caption-bottom text-sm", className)} {...props} />
         </div>

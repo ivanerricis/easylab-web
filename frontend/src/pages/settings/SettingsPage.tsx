@@ -478,7 +478,7 @@ const SettingsPage = () => {
     // fra 640 e ~1280px, tolti barra e menu, alla sezione restavano 250–600px. La sezione è un
     // `@container`, così le griglie al suo interno si regolano sullo spazio che hanno davvero.
     return (
-        <div className="flex h-full min-h-0 w-full flex-col gap-4 overflow-y-auto xl:flex-row xl:overflow-visible">
+        <div className="relative flex h-full min-h-0 w-full flex-col gap-4 overflow-y-auto [--scroll-hint-gap:--spacing(4)] max-xl:scroll-hint-y xl:flex-row xl:overflow-visible">
             {/* Le altre pagine hanno il titolo nel PageHeader; qui il titolo visibile è la voce
                 attiva del menu, ma chi naviga per intestazioni deve comunque trovare un h1. */}
             <h1 className="sr-only">Impostazioni</h1>
@@ -608,7 +608,10 @@ const SettingsPage = () => {
                 direttamente sulla pagina, come le DetailSection delle schede. Prima erano una
                 scatola (sezione) nella scatola (card) nella scatola (riquadro). */}
             <section
-                className={cn("@container min-w-0 flex-1 xl:overflow-y-auto", !hasSectionInUrl && "max-xl:hidden")}
+                className={cn(
+                    "@container relative min-w-0 flex-1 xl:overflow-y-auto",
+                    !hasSectionInUrl && "max-xl:hidden"
+                )}
             >
                 {/* `key`: un confine nuovo per ogni sezione mostra subito lo scheletro. Con lo stesso
                     confine il cambio d'indirizzo (una transizione) teneva a schermo la sezione di prima

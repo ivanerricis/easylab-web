@@ -68,7 +68,7 @@ La voce **Dispositivi clienti** del menu (gruppo **Anagrafiche**) elenca i dispo
 
 Le colonne sono **Categoria** (con la sua icona), **Nome**, **Cliente** (un link alla sua scheda), **Marca e modello**, **Numero di serie** e **Note**. Sopra la tabella:
 
-- **Cerca dispositivo o cliente…** trova per nome, marca e modello, numero di serie, note e anche per **nome del cliente**, senza badare agli accenti;
+- **Cerca dispositivo…** trova per nome, marca e modello, numero di serie, note e anche per **nome del cliente**, senza badare agli accenti;
 - **Categoria** restringe l'elenco a un solo tipo (**Tutte** li mostra tutti): le categorie sono le stesse della scheda del cliente;
 - **Ordina per** e le intestazioni con le frecce ordinano per nome, cliente, categoria, marca e modello, numero di serie o data;
 - **Colonne** sceglie e riordina le colonne, come in [ogni elenco](elenchi.md).

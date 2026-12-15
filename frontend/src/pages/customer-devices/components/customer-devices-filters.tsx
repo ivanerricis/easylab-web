@@ -64,7 +64,7 @@ const CustomerDevicesFilters = ({
                 <SearchInput
                     value={searchText}
                     onValueChange={onSearchTextChange}
-                    placeholder="Cerca dispositivo o cliente..."
+                    placeholder="Cerca dispositivo..."
                 />
                 {isMobile ? (
                     <MobileFiltersSheet activeCount={category !== "all" ? 1 : 0}>

@@ -677,19 +677,19 @@ contractsRouter.get("/:id", validate({ params: idParamsSchema }), async (req, re
 
     // Le ore servono solo al dettaglio (la lista non le calcola: sarebbe una query per riga) e
     // solo per l'assistenza; il noleggio ha `hours: null` e nessuno storico.
-    const pack = assistanceOf(contract);
-    const hours = pack
-        ? await getContractHoursSummary(id, pack, currentMonthKey(timeZone))
-        : { hours: null, monthlyHours: [] };
-
-    const devicesByContract = await listDevicesOfContracts([id]);
-
     // La prossima fatturazione ha senso solo per un noleggio ancora in corso: usa lo stesso
     // calendario dell'avviso al fornitore, così la data mostrata è quella dell'email.
-    const nextBillingDate =
+    // Le tre letture dipendono solo dal contratto, non l'una dall'altra: in parallelo.
+    const pack = assistanceOf(contract);
+    const [hours, devicesByContract, nextBillingDate] = await Promise.all([
+        pack
+            ? getContractHoursSummary(id, pack, currentMonthKey(timeZone))
+            : Promise.resolve({ hours: null, monthlyHours: [] }),
+        listDevicesOfContracts([id]),
         contract.type === "rental" && contract.effectiveStatus === "active"
-            ? await getNextRentalBillingDate(id, currentLocalDay(timeZone))
-            : null;
+            ? getNextRentalBillingDate(id, currentLocalDay(timeZone))
+            : Promise.resolve(null),
+    ]);
 
     res.json({ ...toContractDto(contract, devicesByContract.get(id) ?? []), ...hours, nextBillingDate });
 });

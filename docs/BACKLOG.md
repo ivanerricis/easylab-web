@@ -99,21 +99,12 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
   - **Pagine profonde con OFFSET**: pagina 1500 della lista interventi 3,9 s (anche solo gli id:
     1 s in `EXPLAIN ANALYZE`). Con lo scroll infinito non si arriva così in fondo; se servisse,
     paginazione a chiave (`created_at`, `id`).
-  - **Ricerca interventi** 0,3–0,9 s da sola, 5 s di p50 con 50 richieste insieme. Analizzata il
-    2026-12-16 con `EXPLAIN ANALYZE`: le parole rare costano 11 ms, quelle nelle descrizioni
-    ("router") circa 90 ms. Il costo vero è un **nome di cliente comune** ("rossi": 500 clienti,
-    3.560 interventi, circa 450 ms). I clienti si trovano in 1 ms con l'indice trigram, ma poi
-    Postgres scorre tutti i 140.000 interventi per unirli (seq scan + hash join) invece di usare
-    `intervention_customer_id_idx`. In più la stessa UNION gira due volte, una per la pagina e una
-    per il totale. Strade, in ordine di costo:
-    1. calcolare gli id una volta sola (CTE materializzata o array) e usarli per pagina e totale:
-       circa metà del tempo;
-    2. cercare prima i clienti (1 ms) e filtrare poi `customer_id = ANY(...)`, così il
-       pianificatore vede quanti sono e sceglie l'indice quando sono pochi;
-    3. totale approssimato oltre una soglia ("più di 1.000 risultati");
-    4. una colonna `tsvector` con indice GIN per tutta la ricerca: la più veloce, ma una
-       migration e una ricerca a parole intere invece che a pezzi di parola.
-    Con i volumi reali del laboratorio (un decimo) oggi sta sotto i 100 ms.
+  - **Ricerca interventi**: fatta in due passi il 2026-12-16 (CHANGELOG), «rossi» da 185 a
+    35 ms. Restano lente solo le ricerche larghe («ma» 0,5 s, «33» 0,7 s), perché il totale
+    conta decine di migliaia di righe. Strade se servisse: totale approssimato oltre una soglia
+    («più di 1.000 risultati»), oppure una colonna `tsvector` con indice GIN (una migration, e la
+    ricerca diventa a parole intere invece che a pezzi di parola). Ai volumi reali del
+    laboratorio (un decimo) non serve.
   - **Postgres** è il primo a saturare sulle liste (fino al 900% di CPU): con 25–50 utenti
     contemporanei la lista interventi passa da 54 ms a 0,4–0,9 s. Per un laboratorio è un
     carico irrealistico, ma dice dove guardare.
@@ -184,7 +175,7 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
 
 **Prestazioni e codice**
 - [Rimandati dall'audit del codice del 2026-12-02](#rimandati-dallaudit-del-codice-del-2026-12-02):
-  indici trigram, cache della sessione, lettura dei log, attese in sequenza, caricamenti del frontend.
+  ricerca di dispositivi e contratti, lettura dei log, caricamenti del frontend.
 
 ---
 
@@ -346,10 +337,8 @@ scelta.*
 
 *La pulizia del codice morto fatta lo stesso giorno è nel CHANGELOG. Queste voci sono rimaste fuori per scelta.*
 
-- **Indici trigram per le ricerche di dispositivi e contratti.** Le ricerche su `customer_device.model`, `customer_device.note` e `contract.note` fanno una scansione della tabella, e il ramo `personName(...)` in `db/queries/contract.ts` non è indicizzabile. Strada: indici `gin_trgm_ops` sulle colonne di testo e `matchesAllWords` di `db/queries/search.ts` per le frasi, da misurare con `EXPLAIN` sui dati generati.
-- **Query di sessione a ogni richiesta API.** `authManager.getSessionUser` interroga il database a ogni chiamata autenticata. Strada: una cache breve per `tokenHash`, svuotata a logout, revoca e disattivazione dell'utente.
+- **Ricerca di dispositivi e contratti con il nome del cliente calcolato.** Entrambe confrontano `customerName()` riga per riga (i dispositivi anche con `immutable_unaccent`), e nessun indice copre quell'espressione: con 10.000 dispositivi e 3.000 contratti (dieci volte un laboratorio vero) una ricerca costa 280 e 160 ms anche senza risultati. Gli indici trigram su modello e note non servono (provati il 2026-12-16, CHANGELOG). Strada se servisse: come la ricerca degli interventi, prima gli id dei clienti (sui loro indici, con `matchesAllWords` per nome e cognome) e poi `customer_id = ANY(...)`. Ai volumi reali sono pochi millisecondi.
 - **Log del giorno letto per intero e filtrato in JS.** `logManager.readLogEntries` (anche per i login falliti della sezione Sicurezza) legge tutto il file del giorno e filtra in memoria. Strada: lettura dalla coda del file oppure una cache invalidata dalla data di modifica (`mtime`).
-- **Attese in sequenza di operazioni indipendenti.** `systemStatus.getSystemStatus`, `GET /api/contracts/:id` e il salvataggio di un intervento (che chiama `getContractById` completo) aspettano una dopo l'altra richieste che non dipendono fra loro. Strada: `Promise.all`, e per l'intervento una query più leggera del contratto intero.
 - **Frontend: caricamenti che non servono subito.**
   - la scheda cliente o collaboratore carica tutte le liste, anche quelle delle tab nascoste: serve un'opzione `enabled` in `usePaginatedRows`;
   - `useUpdateWatcher` interroga il server ogni 5 secondi anche da schede nascoste: pausa su `document.hidden` e intervallo di 30-60 secondi;

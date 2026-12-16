@@ -91,13 +91,11 @@ describe("customers router", () => {
         vi.mocked(getLabConfig).mockResolvedValue(labConfig as never);
     });
 
-    it("restituisce la lista non paginata quando mancano page/pageSize", async () => {
-        vi.mocked(listCustomers).mockResolvedValue([customer] as never);
-
+    it("rifiuta la lista senza page/pageSize invece di restituire l'intera tabella", async () => {
         const response = await request(buildApp()).get("/api/customers");
 
-        expect(response.status).toBe(200);
-        expect(response.body).toHaveLength(1);
+        expect(response.status).toBe(400);
+        expect(listCustomers).not.toHaveBeenCalled();
     });
 
     it("calcola totalPages quando la lista è paginata", async () => {
@@ -217,12 +215,12 @@ describe("customers router", () => {
     });
 
     it("passa il filtro per tipo alla lista e ignora un valore sconosciuto", async () => {
-        vi.mocked(listCustomers).mockResolvedValue([] as never);
+        vi.mocked(listCustomers).mockResolvedValue({ items: [], totalItems: 0 } as never);
 
-        await request(buildApp()).get("/api/customers?kind=company");
-        expect(listCustomers).toHaveBeenLastCalledWith({ kind: "company" });
+        await request(buildApp()).get("/api/customers?page=1&pageSize=10&kind=company");
+        expect(listCustomers).toHaveBeenLastCalledWith({ page: 1, pageSize: 10, kind: "company" });
 
-        const response = await request(buildApp()).get("/api/customers?kind=boh");
+        const response = await request(buildApp()).get("/api/customers?page=1&pageSize=10&kind=boh");
         expect(response.status).toBe(200);
         expect(vi.mocked(listCustomers).mock.lastCall?.[0]).not.toHaveProperty("kind", "boh");
     });

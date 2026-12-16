@@ -29,7 +29,7 @@ import {
 import { loadPrintableLogo } from "../services/logoManager";
 import { getAppTimeZone, getLabConfig } from "../config/lab";
 import { formatDateLabel, formatDayLabel, formatPhoneLabel } from "./formatting";
-import { idParamsSchema, listQuerySchema, sendListResponse } from "./crudRouter";
+import { idParamsSchema, pagedListQuerySchema, sendListResponse } from "./crudRouter";
 import { getIdParam, validate } from "./validation";
 import { validateSharedInvoice } from "./sharedInvoice";
 import { getCachedInterventionStats } from "../services/interventionStatsCache";
@@ -65,9 +65,9 @@ const timeRegex = /^\d{2}:\d{2}(:\d{2})?$/;
 
 const interventionSortFields = ["createdAt", "interventionDate", "customer", "status"] as const;
 
-// I campi comuni a ogni lista arrivano da `listQuerySchema`, qui si
+// I campi comuni a ogni lista arrivano da `pagedListQuerySchema`, qui si
 // aggiungono solo i filtri specifici degli interventi.
-const interventionListQuerySchema = listQuerySchema.extend({
+const interventionListQuerySchema = pagedListQuerySchema.extend({
     // Il filtro "Stato" della tabella: aperti, oppure una chiusura (0054). `scheduled` e
     // `completed` restano validi per i link salvati prima.
     status: z.enum(["all", "open", ...interventionStatuses, ...interventionSettlements]).optional(),

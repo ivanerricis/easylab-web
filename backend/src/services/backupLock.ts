@@ -11,6 +11,8 @@ let restoreInProgress = false;
 
 export const isDumpInProgress = () => dumpInProgress;
 
+export const isRestoreInProgress = () => restoreInProgress;
+
 export const assertNoOperationInProgress = () => {
     if (dumpInProgress || restoreInProgress) {
         throw new BackupManagerError("E gia in corso un'operazione sul database", 409);

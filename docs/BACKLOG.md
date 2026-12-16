@@ -102,16 +102,24 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
   - **Pagine profonde con OFFSET**: pagina 1500 della lista interventi 3,9 s (anche solo gli id:
     1 s in `EXPLAIN ANALYZE`). Con lo scroll infinito non si arriva così in fondo; se servisse,
     paginazione a chiave (`created_at`, `id`).
-  - **Ricerca interventi** 0,3–0,9 s da sola (UNION su quattro trigram più il cliente), 5 s di
-    p50 con 50 richieste insieme.
+  - **Ricerca interventi** 0,3–0,9 s da sola, 5 s di p50 con 50 richieste insieme. Analizzata il
+    2026-12-16 con `EXPLAIN ANALYZE`: le parole rare costano 11 ms, quelle nelle descrizioni
+    ("router") circa 90 ms. Il costo vero è un **nome di cliente comune** ("rossi": 500 clienti,
+    3.560 interventi, circa 450 ms). I clienti si trovano in 1 ms con l'indice trigram, ma poi
+    Postgres scorre tutti i 140.000 interventi per unirli (seq scan + hash join) invece di usare
+    `intervention_customer_id_idx`. In più la stessa UNION gira due volte, una per la pagina e una
+    per il totale. Strade, in ordine di costo:
+    1. calcolare gli id una volta sola (CTE materializzata o array) e usarli per pagina e totale:
+       circa metà del tempo;
+    2. cercare prima i clienti (1 ms) e filtrare poi `customer_id = ANY(...)`, così il
+       pianificatore vede quanti sono e sceglie l'indice quando sono pochi;
+    3. totale approssimato oltre una soglia ("più di 1.000 risultati");
+    4. una colonna `tsvector` con indice GIN per tutta la ricerca: la più veloce, ma una
+       migration e una ricerca a parole intere invece che a pezzi di parola.
+    Con i volumi reali del laboratorio (un decimo) oggi sta sotto i 100 ms.
   - **Postgres** è il primo a saturare sulle liste (fino al 900% di CPU): con 25–50 utenti
     contemporanei la lista interventi passa da 54 ms a 0,4–0,9 s. Per un laboratorio è un
     carico irrealistico, ma dice dove guardare.
-  - `/interventions?type=lab` e `/customers` senza paginazione rispondono ancora (troncati a
-    5.000 righe: 4 MB e 1,3 MB); il frontend non li usa più. Da togliere dopo aver controllato
-    che nessun altro chiamante li usi.
-  - Un ripristino con "svuota lo schema" scrive nel log un errore di una richiesta di polling che
-    trova la tabella `session` momentaneamente assente. Innocuo, ma rumoroso.
 
 **Qualità**
 - Dalla revisione di qualità del 2026-09-18 (il resto è nel CHANGELOG dello stesso giorno):

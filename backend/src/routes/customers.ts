@@ -16,7 +16,7 @@ import { getAppTimeZone, getLabConfig } from "../config/lab";
 import { toCsvInChunks } from "../services/csv";
 import { exportRowLimit } from "../db/queries/pagination";
 import { formatDayLabel, formatPhoneLabel } from "./formatting";
-import { createCrudRouter, idParamsSchema, listQuerySchema } from "./crudRouter";
+import { createCrudRouter, idParamsSchema, pagedListQuerySchema } from "./crudRouter";
 import { renderPdf } from "../services/pdf/pdfPool";
 import { registerSummaryPrintRoutes } from "./summaryPrint";
 import { phoneNumberSchema } from "./phone";
@@ -28,7 +28,7 @@ const customerExportQuerySchema = z.object({
 
 // Il filtro per tipo di cliente: un valore sconosciuto vale "tutti", come `kind` assente, invece
 // di far fallire l'intera lista per un parametro dell'URL.
-const customerListQuerySchema = listQuerySchema.extend({
+const customerListQuerySchema = pagedListQuerySchema.extend({
     kind: z.enum(customerKinds).optional().catch(undefined),
 });
 

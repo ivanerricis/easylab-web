@@ -31,6 +31,17 @@ export const listQuerySchema = z.object({
     sortOrder: z.enum(["asc", "desc"]).optional(),
 });
 
+/**
+ * Le liste di tabelle che crescono senza limite (clienti, interventi): pagina e dimensione
+ * obbligatorie. Senza, la rotta rispondeva con l'intera tabella fino a 5.000 righe (4 MB per gli
+ * interventi, stress test del 2026-12-16), e il frontend non la chiedeva più così da tempo.
+ * Export e stampe leggono tutte le righe dalla query, non da questa rotta.
+ */
+export const pagedListQuerySchema = listQuerySchema.extend({
+    page: z.coerce.number().int().min(1),
+    pageSize: z.coerce.number().int().min(1).max(maxPageSize),
+});
+
 type ListParams = {
     page?: number;
     pageSize?: number;

@@ -25,6 +25,7 @@ vi.mock("../db/queries/customerDevice", () => ({
     listDevicesOfContracts: vi.fn(async () => new Map()),
 }));
 
+vi.mock("../services/pdf/pdfPool", () => vi.importActual("../test/inlinePdfPool"));
 vi.mock("../services/contractPdf", () => ({
     createCustomerContractsPdfBuffer: vi.fn(),
 }));

@@ -14,6 +14,7 @@ vi.mock("../db/queries/cashMovement", () => ({
     deleteManualCashMovement: vi.fn(),
 }));
 
+vi.mock("../services/pdf/pdfPool", () => vi.importActual("../test/inlinePdfPool"));
 vi.mock("../services/cashPdf", () => ({ createCashPdfBuffer: vi.fn() }));
 
 vi.mock("../config/lab", () => ({

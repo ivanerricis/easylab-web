@@ -61,7 +61,8 @@ import {
 } from "../services/contractLabels";
 import { buildContractEmail, signedContractAttachmentName } from "../services/contractEmail";
 import { formatDeviceLine } from "../services/customerDeviceLabels";
-import { createContractPdfBuffer, type ContractPrintData } from "../services/contractPdf";
+import type { ContractPrintData } from "../services/contractPdf";
+import { renderPdf } from "../services/pdf/pdfPool";
 import { sendEmail } from "../services/emailManager";
 import { consumeEmailSendSlot } from "../services/emailSendRateLimit";
 import { loadPrintableLogo } from "../services/logoManager";
@@ -498,7 +499,7 @@ contractsRouter.get("/:id/print", validate({ params: idParamsSchema }), async (r
         return;
     }
 
-    const pdfBuffer = await createContractPdfBuffer(data);
+    const pdfBuffer = await renderPdf("contract", data);
 
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader(

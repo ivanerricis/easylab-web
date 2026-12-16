@@ -12,7 +12,8 @@ import {
 } from "../db/queries/cashMovement";
 import { cashMovementKinds } from "../db/schema";
 import { getAppTimeZone, getLabConfig } from "../config/lab";
-import { createCashPdfBuffer, type CashPrintRow } from "../services/cashPdf";
+import type { CashPrintRow } from "../services/cashPdf";
+import { renderPdf } from "../services/pdf/pdfPool";
 import { buildDateRangeLabel, formatDateTimeLabel } from "./formatting";
 import { createCrudRouter, listQuerySchema, printRangeQuerySchema } from "./crudRouter";
 import { summaryRowLimit } from "./summaryPrint";
@@ -147,7 +148,7 @@ const cashRouter = createCrudRouter({
             // Senza `page` la lista è sempre un array: il ramo `items` serve solo al tipo.
             const movements = Array.isArray(result) ? result : result.items;
 
-            const pdfBuffer = await createCashPdfBuffer({
+            const pdfBuffer = await renderPdf("cash", {
                 labName: lab.labName,
                 labEmail: lab.labEmail,
                 labAddress: lab.labAddress,

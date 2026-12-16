@@ -45,6 +45,7 @@ vi.mock("../db/queries/issue", () => ({
     getIssueById: vi.fn(),
 }));
 
+vi.mock("../services/pdf/pdfPool", () => vi.importActual("../test/inlinePdfPool"));
 vi.mock("../services/labReceiptPdf", () => ({
     createLabReceiptPdfBuffer: vi.fn(),
 }));

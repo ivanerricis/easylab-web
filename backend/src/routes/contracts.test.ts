@@ -48,6 +48,7 @@ vi.mock("../services/assistanceHours", async (importOriginal) => ({
 // Le ore della lista: la query vera la prova `db/queries/contractHours.db.test.ts`.
 vi.mock("../db/queries/contractHours", () => ({ sumContractSeconds: vi.fn() }));
 
+vi.mock("../services/pdf/pdfPool", () => vi.importActual("../test/inlinePdfPool"));
 vi.mock("../services/contractPdf", () => ({ createContractPdfBuffer: vi.fn() }));
 vi.mock("../db/queries/customer", () => ({ getCustomerById: vi.fn() }));
 vi.mock("../db/queries/provider", () => ({ getProviderById: vi.fn() }));

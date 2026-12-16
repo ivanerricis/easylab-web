@@ -29,8 +29,14 @@ BEGIN;
 -- confronti di latenza prima/dopo una modifica restano paragonabili.
 SELECT setseed(0.4242);
 
-TRUNCATE intervention, notification, "issue", device, collaborator, technician, customer
+-- collaborator non sta nel TRUNCATE: dalla 0060 "user".collaborator_id lo referenzia, e il
+-- CASCADE svuotava anche "user" e session (tutti gli account, contro quanto promesso sopra).
+-- Si stacca il collegamento e si cancellano le righe con DELETE, che non si propaga.
+UPDATE "user" SET collaborator_id = NULL WHERE collaborator_id IS NOT NULL;
+TRUNCATE intervention, notification, "issue", device, technician, customer
     RESTART IDENTITY CASCADE;
+DELETE FROM collaborator;
+SELECT setval(pg_get_serial_sequence('collaborator', 'id'), 1, false);
 
 -- ---------------------------------------------------------------- anagrafiche di supporto
 

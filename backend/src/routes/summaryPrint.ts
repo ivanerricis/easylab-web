@@ -1,7 +1,8 @@
 import type { Router } from "express";
 import { listInterventions } from "../db/queries/intervention";
 import type { UnpaginatedLimit } from "../db/queries/pagination";
-import { createCustomerInterventionsPdfBuffer, type CustomerInterventionsPrintData } from "../services/interventionPdf";
+import type { CustomerInterventionsPrintData } from "../services/interventionPdf";
+import { renderPdf } from "../services/pdf/pdfPool";
 import type { LabConfig } from "../config/lab";
 import { idParamsSchema, printRangeQuerySchema } from "./crudRouter";
 import { buildDateRangeLabel, formatDateLabel, formatScheduleLabel } from "./formatting";
@@ -70,7 +71,7 @@ export const registerSummaryPrintRoutes = (router: Router, options: SummaryPrint
         const result = await listInterventions(listParams);
         const interventions = Array.isArray(result) ? result : result.items;
 
-        const pdfBuffer = await createCustomerInterventionsPdfBuffer({
+        const pdfBuffer = await renderPdf("customerInterventions", {
             ...context,
             rangeLabel,
             interventionCount: interventions.length,

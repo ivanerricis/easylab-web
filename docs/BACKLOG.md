@@ -92,12 +92,29 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
   all'apertura. Oggi sono cataloghi piccoli (pochi KB); il tetto delle 5000 righe li
   troncherebbe senza avviso se crescessero. Il cliente invece è già cercato sul server
   (`lib/customerLookup.ts`, 2026-09-11).
-- Nessuna cache per i PDF, e generazione sincrona: il server resta fermo per tutta la durata
-  della stampa. Dal 2026-09-15 una ricevuta costa due impaginazioni invece di tre (CHANGELOG):
-  circa 260 ms su questa macchina sotto carico, un terzo in meno di prima, costanti con il
-  volume. Se le stampe diventassero tante, la strada è spostare pdfmake in un `worker_thread`
-  (il server resta libero) più che una cache, perché una ricevuta si stampa di rado due volte
-  uguale. Urgenza bassa.
+- **Dallo stress test del 2026-12-16** (stack di produzione separato, 20.000 clienti, 140.000
+  interventi, 8 core; script in CHANGELOG del giorno). Le stampe PDF sono già fuori dal thread
+  principale e le date del CSV già veloci (CHANGELOG); resta:
+  - **Export CSV**: la lettura di 20.000 righe da Postgres costa ancora circa 0,7 s nel processo
+    (parsing del driver `pg`), e durante l'export il p99 della navigazione degli altri arriva a
+    1,2 s. Strade: cursore a pezzi con risposta in streaming, oppure lettura e `toCsv` nel pool
+    di worker.
+  - **Statistiche della dashboard** (`/interventions/stats`): 150 ms da sole, 4,6 s di p50 con
+    50 richieste insieme. Tre aggregazioni su tutta la tabella a ogni apertura della dashboard;
+    candidate a una cache breve o a contatori.
+  - **Pagine profonde con OFFSET**: pagina 1500 della lista interventi 3,9 s (anche solo gli id:
+    1 s in `EXPLAIN ANALYZE`). Con lo scroll infinito non si arriva così in fondo; se servisse,
+    paginazione a chiave (`created_at`, `id`).
+  - **Ricerca interventi** 0,3–0,9 s da sola (UNION su quattro trigram più il cliente), 5 s di
+    p50 con 50 richieste insieme.
+  - **Postgres** è il primo a saturare sulle liste (fino al 900% di CPU): con 25–50 utenti
+    contemporanei la lista interventi passa da 54 ms a 0,4–0,9 s. Per un laboratorio è un
+    carico irrealistico, ma dice dove guardare.
+  - `/interventions?type=lab` e `/customers` senza paginazione rispondono ancora (troncati a
+    5.000 righe: 4 MB e 1,3 MB); il frontend non li usa più. Da togliere dopo aver controllato
+    che nessun altro chiamante li usi.
+  - Un ripristino con "svuota lo schema" scrive nel log un errore di una richiesta di polling che
+    trova la tabella `session` momentaneamente assente. Innocuo, ma rumoroso.
 
 **Qualità**
 - Dalla revisione di qualità del 2026-09-18 (il resto è nel CHANGELOG dello stesso giorno):

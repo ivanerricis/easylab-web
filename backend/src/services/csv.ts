@@ -65,8 +65,7 @@ const toTextCell = (text: string): string => (phoneLikePattern.test(text) ? `="$
 
 const dateTimeFormatters = new Map<string, Intl.DateTimeFormat>();
 
-/** `2026-09-22 00:30` nel fuso dato: la data e l'ora che vede chi lavora nel laboratorio. */
-const formatLocalDateTime = (value: Date, timeZone: string): string => {
+const getDateTimeFormatter = (timeZone: string) => {
     let formatter = dateTimeFormatters.get(timeZone);
 
     if (!formatter) {
@@ -82,9 +81,58 @@ const formatLocalDateTime = (value: Date, timeZone: string): string => {
         dateTimeFormatters.set(timeZone, formatter);
     }
 
-    const parts = Object.fromEntries(formatter.formatToParts(value).map((part) => [part.type, part.value]));
+    return formatter;
+};
 
-    return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
+const quarterHourMs = 15 * 60 * 1000;
+const offsetCache = new Map<string, number>();
+
+/**
+ * Lo scarto del fuso dall'UTC, in millisecondi, per l'istante dato.
+ *
+ * `formatToParts` costa circa 100 µs a chiamata: su un export di 20.000 clienti erano quasi due
+ * secondi in cui il server non rispondeva a nessuno (stress test del 2026-12-16). Lo scarto però
+ * cambia di rado, e sempre su un quarto d'ora UTC (anche nei fusi da :30 e :45), quindi si
+ * calcola una volta per quarto d'ora e il resto è aritmetica. La cache vale per un solo export
+ * (`toCsv` la svuota): al più una voce per quarto d'ora distinto delle sue date.
+ */
+const timeZoneOffsetMs = (instantMs: number, timeZone: string): number => {
+    const bucketStart = Math.floor(instantMs / quarterHourMs) * quarterHourMs;
+    const key = `${timeZone}|${bucketStart}`;
+    const cached = offsetCache.get(key);
+
+    if (cached !== undefined) {
+        return cached;
+    }
+
+    const parts = Object.fromEntries(
+        getDateTimeFormatter(timeZone)
+            .formatToParts(new Date(bucketStart))
+            .map((part) => [part.type, part.value])
+    );
+    const localAsUtc = Date.UTC(
+        Number(parts.year),
+        Number(parts.month) - 1,
+        Number(parts.day),
+        Number(parts.hour),
+        Number(parts.minute)
+    );
+    const offset = localAsUtc - bucketStart;
+    offsetCache.set(key, offset);
+
+    return offset;
+};
+
+const twoDigits = (value: number) => String(value).padStart(2, "0");
+
+/** `2026-09-22 00:30` nel fuso dato: la data e l'ora che vede chi lavora nel laboratorio. */
+const formatLocalDateTime = (value: Date, timeZone: string): string => {
+    const local = new Date(value.getTime() + timeZoneOffsetMs(value.getTime(), timeZone));
+
+    return (
+        `${local.getUTCFullYear()}-${twoDigits(local.getUTCMonth() + 1)}-${twoDigits(local.getUTCDate())} ` +
+        `${twoDigits(local.getUTCHours())}:${twoDigits(local.getUTCMinutes())}`
+    );
 };
 
 const toCsvText = (
@@ -118,6 +166,9 @@ const toCsvText = (
 const byteOrderMark = String.fromCharCode(0xfeff);
 
 export const toCsv = <TRow>(rows: TRow[], columns: CsvColumn<TRow>[], options: CsvOptions = {}): string => {
+    // Gli scarti del fuso valgono per questo file: tenerli fra un export e l'altro farebbe crescere
+    // la cache per tutta la vita del processo.
+    offsetCache.clear();
     const lines = [
         columns.map((column) => escapeCsvField(column.header)),
         ...rows.map((row) =>

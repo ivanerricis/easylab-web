@@ -110,6 +110,44 @@ describe("toCsv", () => {
             expect(dateOf(new Date("2026-01-15T23:05:00.000Z"), "UTC")).toBe("2026-01-15 23:05");
         });
 
+        it("segue il cambio dell'ora al minuto giusto, in tutte e due le direzioni", () => {
+            // 29 marzo 2026: alle 01:00 UTC Roma passa da +1 a +2.
+            expect(dateOf(new Date("2026-03-29T00:59:00.000Z"), "Europe/Rome")).toBe("2026-03-29 01:59");
+            expect(dateOf(new Date("2026-03-29T01:00:00.000Z"), "Europe/Rome")).toBe("2026-03-29 03:00");
+            // 25 ottobre 2026: alle 01:00 UTC torna a +1, e le 02:xx locali capitano due volte.
+            expect(dateOf(new Date("2026-10-25T00:59:00.000Z"), "Europe/Rome")).toBe("2026-10-25 02:59");
+            expect(dateOf(new Date("2026-10-25T01:00:00.000Z"), "Europe/Rome")).toBe("2026-10-25 02:00");
+        });
+
+        it("coincide con Intl su un anno intero, anche nei fusi da :30 e :45", () => {
+            const reference = (date: Date, timeZone: string) => {
+                const parts = Object.fromEntries(
+                    new Intl.DateTimeFormat("en-CA", {
+                        timeZone,
+                        year: "numeric",
+                        month: "2-digit",
+                        day: "2-digit",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        hourCycle: "h23",
+                    })
+                        .formatToParts(date)
+                        .map((part) => [part.type, part.value])
+                );
+                return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
+            };
+            const start = Date.UTC(2026, 0, 1);
+            // Un passo di 7 ore e 13 minuti: nessun allineamento con i quarti d'ora o con i giorni.
+            const step = (7 * 60 + 13) * 60 * 1000;
+
+            for (const timeZone of ["Europe/Rome", "America/New_York", "Australia/Lord_Howe", "Asia/Kathmandu"]) {
+                for (let instant = start; instant < start + 366 * 24 * 3600 * 1000; instant += step) {
+                    const date = new Date(instant + 37_000);
+                    expect(dateOf(date, timeZone)).toBe(reference(date, timeZone));
+                }
+            }
+        });
+
         it("senza fuso resta l'istante ISO in UTC", () => {
             expect(dateOf(new Date("2026-09-21T22:30:00.000Z"))).toBe("2026-09-21T22:30:00.000Z");
         });

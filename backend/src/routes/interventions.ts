@@ -19,8 +19,7 @@ import { resolvePackage, type AssistancePackageRow } from "../services/assistanc
 import { sendEmail } from "../services/emailManager";
 import { consumeEmailSendSlot } from "../services/emailSendRateLimit";
 import { buildInterventionEmail } from "../services/interventionEmail";
-import { createInterventionPdfBuffer } from "../services/interventionPdf";
-import { createLabReceiptPdfBuffer } from "../services/labReceiptPdf";
+import { renderPdf } from "../services/pdf/pdfPool";
 import { isCatchAllIssueDescription } from "../services/issueCatalog";
 import {
     formatInterventionPayment,
@@ -660,8 +659,8 @@ const loadInterventionPrintContext = async (id: number) => {
 /** Il PDF dell'intervento: la ricevuta di accettazione per il laboratorio, la scheda per gli altri. */
 const createPrintPdfBuffer = (context: NonNullable<Awaited<ReturnType<typeof loadInterventionPrintContext>>>) =>
     context.labReceiptData
-        ? createLabReceiptPdfBuffer(context.labReceiptData)
-        : createInterventionPdfBuffer(context.pdfData);
+        ? renderPdf("labReceipt", context.labReceiptData)
+        : renderPdf("intervention", context.pdfData);
 
 interventionsRouter.get("/:id/print", validate({ params: idParamsSchema }), async (req, res) => {
     const id = getIdParam(req);

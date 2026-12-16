@@ -14,6 +14,7 @@ import {
 import { startRentalBillingScheduler, stopRentalBillingScheduler } from "./services/rentalBilling";
 import { pool } from "./db";
 import { installConsoleFormat } from "./middleware/consoleFormat";
+import { destroyPdfPool } from "./services/pdf/pdfPool";
 
 installConsoleFormat();
 
@@ -85,6 +86,12 @@ const shutdown = (signal: NodeJS.Signals) => {
         void (async () => {
             if (error) {
                 console.error("Errore durante la chiusura del server HTTP:", error);
+            }
+
+            try {
+                await destroyPdfPool();
+            } catch (pdfPoolError) {
+                console.error("Errore durante la chiusura dei worker PDF:", pdfPoolError);
             }
 
             try {

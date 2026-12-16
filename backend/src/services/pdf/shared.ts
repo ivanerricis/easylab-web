@@ -214,9 +214,22 @@ export const dualFieldRow = (
     ];
 };
 
+// Il logo passato dal thread principale insieme al job di stampa (vedi `pdfWorker.ts`): nel
+// worker prende il posto della lettura dal disco, che userebbe una cache non invalidata quando
+// il logo cambia. `undefined` = non impostato, quindi fuori dal worker; `null` = nessun logo.
+let workerLogoDataUrl: string | null | undefined;
+
+export const setPdfLogoDataUrl = (dataUrl: string | null) => {
+    workerLogoDataUrl = dataUrl;
+};
+
 // I PDF vogliono il logo incorporato come data URL; le email lo allegano inline
 // direttamente da `loadPrintableLogo`, perché i client di posta bloccano le immagini `data:`.
 export const loadLogoDataUrl = async () => {
+    if (workerLogoDataUrl !== undefined) {
+        return workerLogoDataUrl;
+    }
+
     const logo = await loadPrintableLogo();
 
     if (!logo) {

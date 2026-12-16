@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-16 — Stampe PDF in un worker_thread, date del CSV veloci](changelog/2026-12.md#2026-12-16-stampe-pdf-in-un-worker_thread-date-del-csv-veloci)
 - [2026-12-16 — Immagine del backend su Debian slim](changelog/2026-12.md#2026-12-16-immagine-del-backend-su-debian-slim)
 - [2026-12-15 — Data di installazione dei dispositivi e tabelle delle Impostazioni senza scroll di pagina](changelog/2026-12.md#2026-12-15-data-di-installazione-dei-dispositivi-e-tabelle-delle-impostazioni-senza-scroll-di-pagina)
 - [2026-12-15 — Pagina Dispositivi clienti e tre nuove categorie](changelog/2026-12.md#2026-12-15-pagina-dispositivi-clienti-e-tre-nuove-categorie)

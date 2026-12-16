@@ -17,7 +17,7 @@ import { toCsv } from "../services/csv";
 import { exportRowLimit } from "../db/queries/pagination";
 import { formatDayLabel, formatPhoneLabel } from "./formatting";
 import { createCrudRouter, idParamsSchema, listQuerySchema } from "./crudRouter";
-import { createCustomerContractsPdfBuffer } from "../services/contractPdf";
+import { renderPdf } from "../services/pdf/pdfPool";
 import { registerSummaryPrintRoutes } from "./summaryPrint";
 import { phoneNumberSchema } from "./phone";
 import { getIdParam, validate } from "./validation";
@@ -169,7 +169,7 @@ const customersRouter = createCrudRouter({
             const contracts = [...rows].sort((a, b) => b.id - a.id);
             const devicesByContract = await listDevicesOfContracts(contracts.map((contract) => contract.id));
 
-            const pdfBuffer = await createCustomerContractsPdfBuffer({
+            const pdfBuffer = await renderPdf("customerContracts", {
                 ...context,
                 contractCount: contracts.length,
                 contracts: contracts.map((contract) => ({

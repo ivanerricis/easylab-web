@@ -17,6 +17,7 @@ vi.mock("../db/queries/intervention", () => ({
     listInterventions: vi.fn(),
 }));
 
+vi.mock("../services/pdf/pdfPool", () => vi.importActual("../test/inlinePdfPool"));
 vi.mock("../services/interventionPdf", () => ({
     createCustomerInterventionsPdfBuffer: vi.fn(),
 }));

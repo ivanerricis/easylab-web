@@ -12,7 +12,7 @@ import { listDevicesOfContracts } from "../db/queries/customerDevice";
 import { formatDeviceLine } from "../services/customerDeviceLabels";
 import { personDisplayName } from "../db/queries/personName";
 import { getAppTimeZone, getLabConfig } from "../config/lab";
-import { createCustomerContractsPdfBuffer } from "../services/contractPdf";
+import { renderPdf } from "../services/pdf/pdfPool";
 import { createCrudRouter, idParamsSchema } from "./crudRouter";
 import { formatDayLabel } from "./formatting";
 import { phoneNumberSchema } from "./phone";
@@ -78,7 +78,7 @@ const providersRouter = createCrudRouter({
             const devicesByContract = await listDevicesOfContracts(contracts.map((contract) => contract.id));
             const contactName = personDisplayName(provider.firstName ?? "", provider.lastName ?? "").trim();
 
-            const pdfBuffer = await createCustomerContractsPdfBuffer({
+            const pdfBuffer = await renderPdf("customerContracts", {
                 customerId: provider.id,
                 customerName: contactName ? `${provider.providerName} (${contactName})` : provider.providerName,
                 customerPhone: provider.phoneNumber,

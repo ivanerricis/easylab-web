@@ -9,6 +9,8 @@ const api = vi.hoisted(() => ({
     listContracts: vi.fn(),
     getIntervention: vi.fn(),
     getContract: vi.fn(),
+    listCustomerDevices: vi.fn(),
+    listProviders: vi.fn(),
 }));
 
 vi.mock("@/lib/api", async () => {
@@ -57,6 +59,30 @@ const contract = {
     customerName: "Mario Rossi",
 };
 
+const customerDevice = {
+    id: 14,
+    type: "printer",
+    name: "Stampante ufficio",
+    serialNumber: "SN-77",
+    model: "Brother HL",
+    installDate: null,
+    note: null,
+    customerId: 3,
+    customerName: "Mario Rossi",
+    ...timestamps,
+};
+
+const provider = {
+    id: 6,
+    providerName: "Rossi Forniture",
+    firstName: null,
+    lastName: null,
+    email: "info@example.com",
+    phoneNumber: "02 555 0101",
+    logoDataUrl: null,
+    ...timestamps,
+};
+
 const interventionDetail = { ...intervention, customerName: "Mario Rossi" };
 
 const notFound = () => new AxiosError("Not found", "ERR_BAD_REQUEST", undefined, undefined, { status: 404 } as never);
@@ -80,6 +106,9 @@ beforeEach(() => {
     api.listContracts.mockResolvedValue(page([contract]));
     api.getIntervention.mockResolvedValue(interventionDetail);
     api.getContract.mockResolvedValue(contract);
+    // Vuoti di serie: i gruppi nuovi non devono cambiare quello che provano gli altri test.
+    api.listCustomerDevices.mockResolvedValue(page([]));
+    api.listProviders.mockResolvedValue(page([]));
 });
 
 describe("GlobalSearch", () => {
@@ -97,13 +126,21 @@ describe("GlobalSearch", () => {
             expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
         });
 
-        await userEvent.click(screen.getByRole("button", { name: "Cerca in clienti, interventi, contratti e pagine" }));
+        await userEvent.click(
+            screen.getByRole("button", {
+                name: "Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine",
+            })
+        );
         expect(dialog()).toBeInTheDocument();
     });
 
     it("cerca in clienti e interventi insieme, e apre il risultato scelto", async () => {
         renderSearch();
-        await userEvent.click(screen.getByRole("button", { name: "Cerca in clienti, interventi, contratti e pagine" }));
+        await userEvent.click(
+            screen.getByRole("button", {
+                name: "Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine",
+            })
+        );
 
         await userEvent.type(input(), "rossi");
 
@@ -124,7 +161,11 @@ describe("GlobalSearch", () => {
 
     it("un numero senza cancelletto cerca ovunque, clienti compresi, e porta alla lista", async () => {
         renderSearch();
-        await userEvent.click(screen.getByRole("button", { name: "Cerca in clienti, interventi, contratti e pagine" }));
+        await userEvent.click(
+            screen.getByRole("button", {
+                name: "Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine",
+            })
+        );
 
         await userEvent.type(input(), "12");
 
@@ -140,7 +181,11 @@ describe("GlobalSearch", () => {
 
     it("mostra i contratti con cliente, dispositivo, tipo e stato, e apre quello scelto", async () => {
         renderSearch();
-        await userEvent.click(screen.getByRole("button", { name: "Cerca in clienti, interventi, contratti e pagine" }));
+        await userEvent.click(
+            screen.getByRole("button", {
+                name: "Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine",
+            })
+        );
 
         await userEvent.type(input(), "portatile");
 
@@ -159,7 +204,11 @@ describe("GlobalSearch", () => {
 
     it("con un numero di una cifra cerca anche nei contratti, e porta alla loro lista", async () => {
         renderSearch();
-        await userEvent.click(screen.getByRole("button", { name: "Cerca in clienti, interventi, contratti e pagine" }));
+        await userEvent.click(
+            screen.getByRole("button", {
+                name: "Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine",
+            })
+        );
 
         await userEvent.type(input(), "2");
 
@@ -175,7 +224,9 @@ describe("GlobalSearch", () => {
         const openAndType = async (text: string) => {
             renderSearch();
             await userEvent.click(
-                screen.getByRole("button", { name: "Cerca in clienti, interventi, contratti e pagine" })
+                screen.getByRole("button", {
+                    name: "Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine",
+                })
             );
             await userEvent.type(input(), text);
         };
@@ -190,6 +241,8 @@ describe("GlobalSearch", () => {
             expect(api.listCustomers).not.toHaveBeenCalled();
             expect(api.listInterventions).not.toHaveBeenCalled();
             expect(api.listContracts).not.toHaveBeenCalled();
+            expect(api.listCustomerDevices).not.toHaveBeenCalled();
+            expect(api.listProviders).not.toHaveBeenCalled();
             expect(within(dialog()).queryByRole("option", { name: /Vedi tutti/ })).not.toBeInTheDocument();
             expect(within(dialog()).queryByRole("option", { name: /Dashboard/ })).not.toBeInTheDocument();
             expect(within(dialog()).queryByText("Clienti")).not.toBeInTheDocument();
@@ -243,6 +296,8 @@ describe("GlobalSearch", () => {
             expect(api.listInterventions).toHaveBeenCalledWith(expect.objectContaining({ search: "server" }));
             expect(api.listContracts).toHaveBeenCalledWith(expect.objectContaining({ search: "server" }));
             expect(api.listCustomers).not.toHaveBeenCalled();
+            expect(api.listCustomerDevices).not.toHaveBeenCalled();
+            expect(api.listProviders).not.toHaveBeenCalled();
             expect(api.getIntervention).not.toHaveBeenCalled();
 
             await userEvent.click(within(dialog()).getByRole("option", { name: "Vedi tutti i contratti trovati" }));
@@ -262,14 +317,22 @@ describe("GlobalSearch", () => {
 
     it("suggerisce il # prima di scrivere", async () => {
         renderSearch();
-        await userEvent.click(screen.getByRole("button", { name: "Cerca in clienti, interventi, contratti e pagine" }));
+        await userEvent.click(
+            screen.getByRole("button", {
+                name: "Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine",
+            })
+        );
 
         expect(within(dialog()).getByText(/Digita # e un numero/)).toBeInTheDocument();
     });
 
     it("con una lettera sola non cerca, e filtra solo le pagine", async () => {
         renderSearch();
-        await userEvent.click(screen.getByRole("button", { name: "Cerca in clienti, interventi, contratti e pagine" }));
+        await userEvent.click(
+            screen.getByRole("button", {
+                name: "Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine",
+            })
+        );
 
         await userEvent.type(input(), "d");
 
@@ -280,10 +343,65 @@ describe("GlobalSearch", () => {
         expect(api.listCustomers).not.toHaveBeenCalled();
     });
 
+    it("mostra i dispositivi con cliente, categoria, modello e seriale, e apre la scheda del cliente", async () => {
+        api.listCustomerDevices.mockResolvedValue(page([customerDevice]));
+        renderSearch();
+        await userEvent.click(
+            screen.getByRole("button", {
+                name: "Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine",
+            })
+        );
+
+        await userEvent.type(input(), "stampante");
+
+        const option = await within(dialog()).findByRole("option", {
+            name: /Stampante ufficio · Mario Rossi.*Brother HL.*S\/N SN-77/,
+        });
+        expect(api.listCustomerDevices).toHaveBeenCalledWith(
+            expect.objectContaining({ search: "stampante", page: 1, pageSize: 5 })
+        );
+
+        await userEvent.click(within(dialog()).getByRole("option", { name: "Vedi tutti i dispositivi trovati" }));
+        expect(currentLocation()).toEqual({ pathname: "/customer-devices", params: { q: "stampante" } });
+
+        await userEvent.click(
+            screen.getByRole("button", {
+                name: "Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine",
+            })
+        );
+        await userEvent.type(input(), "stampante");
+        await userEvent.click(await within(dialog()).findByRole("option", { name: option.textContent ?? "" }));
+
+        expect(currentLocation().pathname).toBe("/clients/3");
+    });
+
+    it("mostra i fornitori con il telefono, e apre quello scelto", async () => {
+        api.listProviders.mockResolvedValue(page([provider]));
+        renderSearch();
+        await userEvent.click(
+            screen.getByRole("button", {
+                name: "Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine",
+            })
+        );
+
+        await userEvent.type(input(), "forniture");
+
+        const option = await within(dialog()).findByRole("option", { name: /Rossi Forniture.*02 555 0101/ });
+        expect(within(dialog()).getByRole("option", { name: "Vedi tutti i fornitori trovati" })).toBeInTheDocument();
+
+        await userEvent.click(option);
+
+        expect(currentLocation().pathname).toBe("/providers/6");
+    });
+
     it("non mostra il gruppo dei contratti se la ricerca non ne trova", async () => {
         api.listContracts.mockResolvedValue(page([]));
         renderSearch();
-        await userEvent.click(screen.getByRole("button", { name: "Cerca in clienti, interventi, contratti e pagine" }));
+        await userEvent.click(
+            screen.getByRole("button", {
+                name: "Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine",
+            })
+        );
 
         await userEvent.type(input(), "rossi");
 
@@ -297,7 +415,11 @@ describe("GlobalSearch", () => {
         api.listInterventions.mockResolvedValue(page([]));
         api.listContracts.mockResolvedValue(page([]));
         renderSearch();
-        await userEvent.click(screen.getByRole("button", { name: "Cerca in clienti, interventi, contratti e pagine" }));
+        await userEvent.click(
+            screen.getByRole("button", {
+                name: "Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine",
+            })
+        );
 
         await userEvent.type(input(), "zzzz");
 
@@ -309,7 +431,11 @@ describe("GlobalSearch", () => {
         api.listCustomers.mockRejectedValue(new Error("Timeout"));
         api.listContracts.mockRejectedValue(new Error("Timeout"));
         renderSearch();
-        await userEvent.click(screen.getByRole("button", { name: "Cerca in clienti, interventi, contratti e pagine" }));
+        await userEvent.click(
+            screen.getByRole("button", {
+                name: "Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine",
+            })
+        );
 
         await userEvent.type(input(), "rossi");
 
@@ -317,6 +443,8 @@ describe("GlobalSearch", () => {
         expect(toastError).not.toHaveBeenCalled();
 
         api.listInterventions.mockRejectedValue(new Error("Timeout"));
+        api.listCustomerDevices.mockRejectedValue(new Error("Timeout"));
+        api.listProviders.mockRejectedValue(new Error("Timeout"));
         await userEvent.type(input(), "x");
 
         await waitFor(() => {

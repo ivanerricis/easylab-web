@@ -159,14 +159,6 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
   il 2026-09-21, tranne la 2FA di `authManager`, ancora provata solo con un `db` finto.
 
 **Sicurezza e messa in produzione**
-- **L'accesso d'emergenza dalla LAN non permette il login** (da EL-08, 2026-09-14). Il cookie di
-  sessione è `Secure` in produzione (dal 2026-09-15 anche `__Host-`), e il browser scarta un
-  cookie `Secure` ricevuto su `http://` da un indirizzo che non sia `localhost`: aprendo
-  `http://<ip-della-vm>` come descrive il compose, la pagina di login risponde ma l'accesso non
-  resta. Rimedio che funziona già oggi senza toccare nulla: un tunnel SSH dalla postazione,
-  `ssh -L 8080:localhost:80 <utente>@<ip-della-vm>` (dopo aver pubblicato `80:8080` come dice il
-  compose) e poi `http://localhost:8080`, perché `localhost` per il browser è un'origine
-  sicura. Da decidere se documentarlo così o dare alla porta 8080 un cookie non `Secure`.
 - 2FA, collaudo a mano prima di considerarla in produzione: attivazione con un'app reale, login
   da telefono, ripristino di un backup con una `secret.key` diversa. Dal CHANGELOG del
   2026-09-08.

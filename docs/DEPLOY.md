@@ -242,9 +242,38 @@ Dopo il cambio:
 docker compose logs -f cloudflared
 ```
 
-Per un accesso di emergenza dalla LAN, aggiungi temporaneamente `ports: ["80:8080"]` al servizio `frontend` in `docker-compose.yml` e rilancia `docker compose up -d`. Ricordati di rimuoverlo dopo. La porta del container è la 8080, non la 80: su quella nginx ignora l'header `CF-Connecting-IP`, che dalla LAN chiunque potrebbe falsificare per aggirare il limite ai tentativi di login.
+Per lavorare dall'ufficio anche mentre il tunnel (o internet) non c'è, vedi [Accesso dalla rete dell'ufficio](#accesso-dalla-rete-dellufficio): va acceso prima, quando tutto funziona.
+
+### Accesso dalla rete dell'ufficio
+
+Un secondo ingresso, `https://<ip-della-vm>`, raggiungibile solo dalla rete locale: in ufficio si lavora anche quando internet o il tunnel Cloudflare non ci sono. È **spento di default**. Si accende dal menu (voce 8) o con:
+
+```bash
+scripts/set-lan-access.sh on      # chiede IP e porta, crea il certificato, riavvia il frontend
+scripts/set-lan-access.sh status  # indirizzo e scadenza del certificato
+scripts/set-lan-access.sh off
+```
+
+Cosa fa:
+
+- crea in `ops/lan-tls/` una piccola **autorità del laboratorio** (10 anni) e un certificato del server per l'IP della VM (825 giorni, il massimo che accettano iPhone e Mac). Rilanciare `on` rinnova il certificato o lo rifà per un IP nuovo, sempre con la stessa autorità, quindi i dispositivi non vanno riconfigurati;
+- scrive `LAN_HTTPS`, `LAN_HTTPS_IP`, `LAN_HTTPS_PORT` nel `.env` e aggiunge `compose.lan.yml` a `COMPOSE_FILE`, accanto all'override della modalità di accesso: le due scelte convivono, e `scripts/set-access-mode.sh` non la spegne;
+- nginx serve l'app sulla porta 8443 del container (pubblicata sulla 443 della VM, o sulla 8443 in modalità Caddy) con `frontend/nginx-lan.conf`.
+
+Il browser mostra un avviso finché sul dispositivo non è installato il certificato dell'autorità, che si scarica da `https://<ip-della-vm>/certificato-lan.crt`. La guida spiega come installarlo ([Primo accesso](guida/primo-accesso.md#entrare-dalla-rete-dellufficio)). Lo script stampa l'impronta SHA-256 da confrontare.
+
+Prima di accenderlo:
+
+- **l'IP della VM deve essere fisso** (voce 2 del menu, o una prenotazione sul router): il certificato vale solo per quell'indirizzo, e lo script avvisa se l'IP arriva dal DHCP;
+- **chi è sulla rete dell'ufficio vede la pagina di login**, anche dal Wi-Fi ospiti se non è separato. Il traffico è cifrato, e restano il limite ai tentativi di login e la verifica in due passaggi; da internet non cambia nulla;
+- **ufw non protegge questa porta**: Docker scrive le sue regole prima. Per restringerla a una sola interfaccia della VM, metti `LAN_HTTPS_BIND=<ip>` nel `.env`;
+- il limite ai tentativi conta l'IP vero di chi si collega (sulla 8443 nginx ignora `CF-Connecting-IP`). Dopo un accesso dalla LAN, in **Impostazioni → Sicurezza** i tentativi falliti devono mostrare l'IP del PC, non un `172.x` di Docker.
+
+Perché non la vecchia porta 8080 in chiaro: il cookie di sessione è `Secure` (`__Host-session`), e su `http://<ip>` il browser lo scarta. La pagina di login rispondeva, ma l'accesso non restava.
 
 ### File da conservare
+
+`ops/lan-tls/`, se hai acceso l'accesso dalla rete dell'ufficio, contiene la chiave dell'autorità del laboratorio (`ca.key`): è un **segreto** (chi la ha può fingersi qualunque sito sui dispositivi che hanno installato il certificato), esclusa da git e dai backup. Se la perdi, `scripts/set-lan-access.sh on` ne crea una nuova, ma il certificato va reinstallato sui dispositivi.
 
 `ops/cloudflared/` contiene `cert.pem` e le credenziali del tunnel: sono **segreti**, esclusi da git, e non finiscono nei backup dell'applicazione. Se perdi la VM, si rigenerano semplicemente rilanciando lo script di installazione.
 
@@ -451,6 +480,7 @@ Alcuni accorgimenti per limitare lo spazio occupato su una VM di produzione a lu
 
 - `docker-compose.yml`: configurazione shared/server
 - `compose.proxy.yml`, `compose.caddy.yml`: override delle modalità di accesso senza Cloudflare, attivati da `COMPOSE_FILE` nel `.env` (vedi [Altre modalità di accesso](#altre-modalita-di-accesso-reverse-proxy-tuo-o-caddy-incluso))
+- `compose.lan.yml`, `frontend/nginx-lan.conf`: ingresso HTTPS dalla rete dell'ufficio, aggiunto a `COMPOSE_FILE` da `scripts/set-lan-access.sh` (vedi [Accesso dalla rete dell'ufficio](#accesso-dalla-rete-dellufficio))
 - `docker-compose.dev.yml`: configurazione sviluppo locale
 - `scripts/vm-menu.sh`: menu interattivo che raggruppa gli script di questa pagina
 - `backend/Dockerfile`: backend produzione

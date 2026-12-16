@@ -173,10 +173,17 @@ describe("interventions router", () => {
     });
 
     describe("GET /", () => {
-        it("lista non paginata con status e type di default a 'all'", async () => {
-            vi.mocked(listInterventions).mockResolvedValue([storedIntervention] as never);
+        it("rifiuta la lista senza page/pageSize invece di restituire l'intera tabella", async () => {
+            const response = await request(buildApp()).get("/api/interventions?type=lab");
 
-            const response = await request(buildApp()).get("/api/interventions");
+            expect(response.status).toBe(400);
+            expect(listInterventions).not.toHaveBeenCalled();
+        });
+
+        it("lista con status e type di default a 'all'", async () => {
+            vi.mocked(listInterventions).mockResolvedValue({ items: [storedIntervention], totalItems: 1 } as never);
+
+            const response = await request(buildApp()).get("/api/interventions?page=1&pageSize=10");
 
             expect(response.status).toBe(200);
             expect(vi.mocked(listInterventions).mock.calls[0][0]).toMatchObject({ status: "all", type: "all" });
@@ -1313,9 +1320,9 @@ describe("interventions router", () => {
         });
 
         it("la lista inoltra il filtro per contratto", async () => {
-            vi.mocked(listInterventions).mockResolvedValue([] as never);
+            vi.mocked(listInterventions).mockResolvedValue({ items: [], totalItems: 0 } as never);
 
-            await request(buildApp()).get("/api/interventions?contractId=5");
+            await request(buildApp()).get("/api/interventions?page=1&pageSize=10&contractId=5");
 
             expect(vi.mocked(listInterventions).mock.calls[0][0]).toMatchObject({ contractId: 5 });
         });

@@ -22,6 +22,7 @@ import customerDevicesRouter from "./routes/customerDevices";
 import issuesRouter from "./routes/issues";
 import purchasesRouter from "./routes/purchases";
 import cashRouter from "./routes/cash";
+import { rejectDuringRestore } from "./middleware/rejectDuringRestore";
 import { clearInterventionStatsOnWrite } from "./services/interventionStatsCache";
 import interventionsRouter from "./routes/interventions";
 import notificationsRouter from "./routes/notifications";
@@ -109,6 +110,9 @@ app.use("/api", requireSameOrigin);
 app.get("/api/health", (_, res) => {
     res.json({ status: "ok" });
 });
+
+// Dopo la salute (il container resta "healthy" durante un ripristino), prima di login e sessione.
+app.use("/api", rejectDuringRestore);
 
 app.use("/api/auth", authRouter);
 

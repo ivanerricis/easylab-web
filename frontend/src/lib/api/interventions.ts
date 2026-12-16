@@ -136,14 +136,8 @@ const normalizeInterventionRow = (row: InterventionDto): InterventionDto => ({
     totalPrice: row.totalPrice == null ? null : Number(row.totalPrice),
 });
 
-export function listInterventions(): Promise<InterventionDto[]>;
-export function listInterventions(params: ListInterventionsParams): Promise<PaginatedResponse<InterventionDto>>;
-export async function listInterventions(params?: ListInterventionsParams) {
-    if (!params) {
-        const response = await api.get<InterventionDto[]>("/interventions");
-        return response.data.map(normalizeInterventionRow);
-    }
-
+/** Sempre a pagine: il backend non restituisce più l'intera tabella (2026-12-16). */
+export async function listInterventions(params: ListInterventionsParams): Promise<PaginatedResponse<InterventionDto>> {
     const response = await api.get<PaginatedResponse<InterventionDto>>("/interventions", {
         params: {
             page: params.page ?? 1,

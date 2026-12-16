@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toCsv } from "./csv";
+import { toCsv, toCsvInChunks } from "./csv";
 
 type Row = { id: number; name: string | null; active: boolean; note: string | null; createdAt: Date };
 
@@ -120,9 +120,11 @@ describe("toCsv", () => {
         });
 
         it("coincide con Intl su un anno intero, anche nei fusi da :30 e :45", () => {
+            const formatters = new Map<string, Intl.DateTimeFormat>();
             const reference = (date: Date, timeZone: string) => {
-                const parts = Object.fromEntries(
-                    new Intl.DateTimeFormat("en-CA", {
+                let formatter = formatters.get(timeZone);
+                if (!formatter) {
+                    formatter = new Intl.DateTimeFormat("en-CA", {
                         timeZone,
                         year: "numeric",
                         month: "2-digit",
@@ -130,10 +132,10 @@ describe("toCsv", () => {
                         hour: "2-digit",
                         minute: "2-digit",
                         hourCycle: "h23",
-                    })
-                        .formatToParts(date)
-                        .map((part) => [part.type, part.value])
-                );
+                    });
+                    formatters.set(timeZone, formatter);
+                }
+                const parts = Object.fromEntries(formatter.formatToParts(date).map((part) => [part.type, part.value]));
                 return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
             };
             const start = Date.UTC(2026, 0, 1);
@@ -182,5 +184,43 @@ describe("toCsv", () => {
                 toCsv<{ phone: string }>([{ phone: "0612345678" }], [{ header: "Tel", value: (r) => r.phone }])
             ).toContain("\r\n0612345678\r\n");
         });
+    });
+});
+
+describe("toCsvInChunks", () => {
+    it("scrive lo stesso file di toCsv, anche oltre un blocco di righe", async () => {
+        const rows: Row[] = Array.from({ length: 2_345 }, (_, index) => ({
+            id: index + 1,
+            name: index % 7 === 0 ? null : `Cliente "${index}"; via Roma`,
+            active: index % 2 === 0,
+            note: index % 11 === 0 ? "=SOMMA(A1)" : null,
+            createdAt: new Date(Date.UTC(2026, 2, 28) + index * 37 * 60_000),
+        }));
+
+        expect(await toCsvInChunks(rows, columns, { timeZone: "Europe/Rome" })).toBe(
+            toCsv(rows, columns, { timeZone: "Europe/Rome" })
+        );
+    });
+
+    it("senza righe scrive solo l'intestazione", async () => {
+        expect(await toCsvInChunks<Row>([], columns)).toBe(toCsv<Row>([], columns));
+    });
+
+    it("lascia passare altro lavoro fra un blocco e l'altro", async () => {
+        const rows: Row[] = Array.from({ length: 3_000 }, (_, index) => ({
+            id: index,
+            name: "x",
+            active: true,
+            note: null,
+            createdAt: new Date(0),
+        }));
+        let otherWorkRan = false;
+        setImmediate(() => {
+            otherWorkRan = true;
+        });
+
+        await toCsvInChunks(rows, columns);
+
+        expect(otherWorkRan).toBe(true);
     });
 });

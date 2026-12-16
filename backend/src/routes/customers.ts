@@ -13,7 +13,7 @@ import { listContracts } from "../db/queries/contract";
 import { customerDisplayName } from "../db/queries/personName";
 import { customerKinds } from "../db/schema";
 import { getAppTimeZone, getLabConfig } from "../config/lab";
-import { toCsv } from "../services/csv";
+import { toCsvInChunks } from "../services/csv";
 import { exportRowLimit } from "../db/queries/pagination";
 import { formatDayLabel, formatPhoneLabel } from "./formatting";
 import { createCrudRouter, idParamsSchema, listQuerySchema } from "./crudRouter";
@@ -125,7 +125,7 @@ const customersRouter = createCrudRouter({
             const customersResult = await listCustomers({ search, unpaginatedLimit: exportRowLimit });
             const customers = Array.isArray(customersResult) ? customersResult : customersResult.items;
 
-            const csv = toCsv(
+            const csv = await toCsvInChunks(
                 customers,
                 [
                     { header: "ID", value: (customer) => customer.id },

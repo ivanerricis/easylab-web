@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-16 — Export CSV a blocchi e statistiche della dashboard in cache](changelog/2026-12.md#2026-12-16-export-csv-a-blocchi-e-statistiche-della-dashboard-in-cache)
 - [2026-12-16 — Stampe PDF in un worker_thread, date del CSV veloci](changelog/2026-12.md#2026-12-16-stampe-pdf-in-un-worker_thread-date-del-csv-veloci)
 - [2026-12-16 — Difetto o dispositivo appena creato che risultava inesistente](changelog/2026-12.md#2026-12-16-difetto-o-dispositivo-appena-creato-che-risultava-inesistente)
 - [2026-12-16 — Immagine del backend su Debian slim](changelog/2026-12.md#2026-12-16-immagine-del-backend-su-debian-slim)

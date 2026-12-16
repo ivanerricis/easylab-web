@@ -108,9 +108,12 @@ export const usePaginatedRows = <TRow>({
     const rowsRef = useRef<TRow[]>([]);
     const totalItemsRef = useRef(0);
     const isBusyRef = useRef(false);
-    // La pagina che `loadMore` ha appena scritto nell'indirizzo: il cambio di chiave che ne segue
-    // non deve rifare la richiesta, le righe sono già in tabella.
-    const appendedPageRef = useRef<number | null>(null);
+    // Le pagine che `loadMore` ha scritto nell'indirizzo e che l'indirizzo non ha ancora mostrato: il
+    // cambio di chiave che ne segue non deve rifare la richiesta, le righe sono già in tabella. Più di
+    // una, perché scorrendo veloce un blocco può arrivare prima che l'indirizzo mostri il precedente:
+    // con una sola, la pagina 3 arrivata dopo che `loadMore` aveva già scritto la 4 sembrava una
+    // navigazione dell'utente e ricaricava da capo 300 righe (visto nei test del browser).
+    const appendedPagesRef = useRef(new Set<number>());
 
     // Dichiarato prima dell'effetto di caricamento così la ref è già aggiornata
     // quando quest'ultimo parte.
@@ -235,7 +238,7 @@ export const usePaginatedRows = <TRow>({
             setTotalItems(nextTotal);
 
             const loadedChunks = Math.ceil(merged.length / accumulating.chunk);
-            appendedPageRef.current = loadedChunks;
+            appendedPagesRef.current.add(loadedChunks);
             accumulating.setUrlPage(loadedChunks);
         } catch (error) {
             if (!request.isCurrent()) {
@@ -254,13 +257,22 @@ export const usePaginatedRows = <TRow>({
 
     useEffect(() => {
         // Il blocco appena aggiunto ha spostato la pagina dell'indirizzo, e con lei la chiave: le
-        // righe sono già in tabella, rifare la richiesta le farebbe sfarfallare per niente.
-        const appendedPage = appendedPageRef.current;
-        appendedPageRef.current = null;
+        // righe sono già in tabella, rifare la richiesta le farebbe sfarfallare per niente. Le pagine
+        // scritte prima di questa sono superate (React Router può unire gli aggiornamenti e mostrare
+        // solo l'ultimo): restassero in attesa, una vera navigazione a una di loro non ricaricherebbe.
+        const appendedPages = appendedPagesRef.current;
+        const urlPage = accumulateRef.current?.urlPage;
 
-        if (appendedPage != null && appendedPage === accumulateRef.current?.urlPage) {
+        if (urlPage != null && appendedPages.has(urlPage)) {
+            for (const appendedPage of appendedPages) {
+                if (appendedPage <= urlPage) {
+                    appendedPages.delete(appendedPage);
+                }
+            }
             return;
         }
+
+        appendedPages.clear();
 
         startTransition(() => {
             void load(false);

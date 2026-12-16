@@ -444,6 +444,64 @@ describe("usePaginatedRows: modalità accumula", () => {
         expect(result.current.rows).toHaveLength(199);
     });
 
+    // Scorrendo veloce due blocchi arrivano prima che l'indirizzo si aggiorni: la pagina 3 non è una
+    // navigazione dell'utente, e non deve ricaricare 300 righe da capo (visto nei test del browser).
+    it("due blocchi arrivati prima che l'indirizzo si aggiorni non fanno ricaricare la lista", async () => {
+        const fetchRows = vi
+            .fn()
+            .mockResolvedValueOnce(respond(rowsFrom(1, 100), 350))
+            .mockResolvedValueOnce(respond(rowsFrom(101, 100), 350))
+            .mockResolvedValueOnce(respond(rowsFrom(201, 100), 350));
+        const { result, rerender } = renderAccumulating(fetchRows);
+
+        await waitFor(() => expect(result.current.rows).toHaveLength(100));
+
+        await act(async () => {
+            await result.current.loadMore?.onLoadMore();
+            await result.current.loadMore?.onLoadMore();
+        });
+        expect(result.current.rows).toHaveLength(300);
+
+        // L'indirizzo arriva in ritardo, una pagina alla volta.
+        rerender({ urlPage: 2, filter: "" });
+        await act(async () => {});
+        rerender({ urlPage: 3, filter: "" });
+        await act(async () => {});
+
+        expect(fetchRows).toHaveBeenCalledTimes(3);
+        expect(result.current.rows).toHaveLength(300);
+
+        // Una pagina che l'app non ha scritto (l'utente torna indietro) ricarica come sempre.
+        fetchRows.mockResolvedValueOnce(respond(rowsFrom(1, 100), 350));
+        rerender({ urlPage: 1, filter: "" });
+        await waitFor(() => expect(fetchRows).toHaveBeenCalledTimes(4));
+    });
+
+    it("se l'indirizzo salta direttamente all'ultimo blocco, le pagine intermedie non restano in sospeso", async () => {
+        const fetchRows = vi
+            .fn()
+            .mockResolvedValueOnce(respond(rowsFrom(1, 100), 350))
+            .mockResolvedValueOnce(respond(rowsFrom(101, 100), 350))
+            .mockResolvedValueOnce(respond(rowsFrom(201, 100), 350));
+        const { result, rerender } = renderAccumulating(fetchRows);
+
+        await waitFor(() => expect(result.current.rows).toHaveLength(100));
+        await act(async () => {
+            await result.current.loadMore?.onLoadMore();
+            await result.current.loadMore?.onLoadMore();
+        });
+
+        // React Router ha unito i due aggiornamenti: arriva solo la pagina 3.
+        rerender({ urlPage: 3, filter: "" });
+        await act(async () => {});
+        expect(fetchRows).toHaveBeenCalledTimes(3);
+
+        // Più tardi l'utente va davvero alla pagina 2: deve ricaricare.
+        fetchRows.mockResolvedValueOnce(respond(rowsFrom(1, 200), 350));
+        rerender({ urlPage: 2, filter: "" });
+        await waitFor(() => expect(fetchRows).toHaveBeenCalledTimes(4));
+    });
+
     it("non chiede altro quando le righe sono tutte", async () => {
         const fetchRows = vi.fn().mockResolvedValue(respond(rowsFrom(1, 40), 40));
         const { result } = renderAccumulating(fetchRows);

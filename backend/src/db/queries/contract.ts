@@ -207,6 +207,17 @@ export const listContracts = async ({
     };
 };
 
+/**
+ * Tutti i contratti che passano i filtri, senza pagine: per i resoconti PDF. `listContracts` senza
+ * `page` dà già un elenco, ma il suo tipo resta "elenco o pagina" e ogni chiamante doveva
+ * controllarlo con `Array.isArray`.
+ */
+export const listAllContracts = async (params: Omit<ListContractsParams, "page" | "pageSize">) => {
+    const result = await listContracts(params);
+
+    return Array.isArray(result) ? result : result.items;
+};
+
 export const getContractById = (id: number, timeZone: string) =>
     selectContracts(timeZone).where(eq(contractTable.id, id));
 

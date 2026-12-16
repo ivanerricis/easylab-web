@@ -7,18 +7,16 @@ import {
     listCustomers,
     updateCustomerById,
 } from "../db/queries/customer";
-import { listDevicesOfContracts } from "../db/queries/customerDevice";
-import { formatDeviceLine } from "../services/customerDeviceLabels";
-import { listContracts } from "../db/queries/contract";
 import { customerDisplayName } from "../db/queries/personName";
 import { customerKinds } from "../db/schema";
 import { getAppTimeZone, getLabConfig } from "../config/lab";
 import { toCsvInChunks } from "../services/csv";
 import { exportRowLimit } from "../db/queries/pagination";
-import { formatDayLabel, formatPhoneLabel } from "./formatting";
+import { formatPhoneLabel } from "./formatting";
 import { createCrudRouter, idParamsSchema, pagedListQuerySchema } from "./crudRouter";
 import { renderPdf } from "../services/pdf/pdfPool";
 import { registerSummaryPrintRoutes } from "./summaryPrint";
+import { loadContractsSummary } from "./contractsSummaryPrint";
 import { phoneNumberSchema } from "./phone";
 import { getIdParam, validate } from "./validation";
 
@@ -162,38 +160,9 @@ const customersRouter = createCrudRouter({
                 return;
             }
 
-            const result = await listContracts({ customerId: id, timeZone: await getAppTimeZone() });
-            // Senza `page` la lista è sempre un array: il ramo `items` serve solo al tipo.
-            const rows = Array.isArray(result) ? result : result.items;
-            // Dal più recente, come l'elenco dei contratti.
-            const contracts = [...rows].sort((a, b) => b.id - a.id);
-            const devicesByContract = await listDevicesOfContracts(contracts.map((contract) => contract.id));
-
             const pdfBuffer = await renderPdf("customerContracts", {
                 ...context,
-                contractCount: contracts.length,
-                contracts: contracts.map((contract) => ({
-                    id: contract.id,
-                    type: contract.type,
-                    status: contract.effectiveStatus,
-                    providerName: contract.providerName,
-                    customerName: contract.customerName ?? "-",
-                    devices: (devicesByContract.get(contract.id) ?? []).map(formatDeviceLine),
-                    assistance:
-                        contract.package && contract.priceCents !== null
-                            ? {
-                                  package: contract.package,
-                                  includedHours: contract.includedHours,
-                                  priceCents: contract.priceCents,
-                                  customPriority: contract.customPriority,
-                                  customTypology: contract.customTypology,
-                                  customCoveredTypes: contract.customCoveredTypes,
-                              }
-                            : null,
-                    termMonths: contract.termMonths,
-                    startDateLabel: formatDayLabel(contract.startDate),
-                    endDateLabel: formatDayLabel(contract.endDate),
-                })),
+                ...(await loadContractsSummary({ customerId: id })),
             });
 
             res.setHeader("Content-Type", "application/pdf");

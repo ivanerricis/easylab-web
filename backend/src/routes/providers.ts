@@ -7,14 +7,11 @@ import {
     listProviders,
     updateProviderById,
 } from "../db/queries/provider";
-import { listContracts } from "../db/queries/contract";
-import { listDevicesOfContracts } from "../db/queries/customerDevice";
-import { formatDeviceLine } from "../services/customerDeviceLabels";
 import { personDisplayName } from "../db/queries/personName";
-import { getAppTimeZone, getLabConfig } from "../config/lab";
+import { getLabConfig } from "../config/lab";
 import { renderPdf } from "../services/pdf/pdfPool";
 import { createCrudRouter, idParamsSchema } from "./crudRouter";
-import { formatDayLabel } from "./formatting";
+import { loadContractsSummary } from "./contractsSummaryPrint";
 import { phoneNumberSchema } from "./phone";
 import { getIdParam, validate } from "./validation";
 
@@ -70,12 +67,6 @@ const providersRouter = createCrudRouter({
                 return;
             }
 
-            const result = await listContracts({ providerId: id, timeZone: await getAppTimeZone() });
-            // Senza `page` la lista è sempre un array: il ramo `items` serve solo al tipo.
-            const rows = Array.isArray(result) ? result : result.items;
-            // Dal più recente, come l'elenco dei contratti.
-            const contracts = [...rows].sort((a, b) => b.id - a.id);
-            const devicesByContract = await listDevicesOfContracts(contracts.map((contract) => contract.id));
             const contactName = personDisplayName(provider.firstName ?? "", provider.lastName ?? "").trim();
 
             const pdfBuffer = await renderPdf("customerContracts", {
@@ -86,29 +77,7 @@ const providersRouter = createCrudRouter({
                 subjectLabel: "Fornitore",
                 logoDataUrl: provider.logoDataUrl,
                 ...(await getLabConfig()),
-                contractCount: contracts.length,
-                contracts: contracts.map((contract) => ({
-                    id: contract.id,
-                    type: contract.type,
-                    status: contract.effectiveStatus,
-                    providerName: contract.providerName,
-                    customerName: contract.customerName ?? "-",
-                    devices: (devicesByContract.get(contract.id) ?? []).map(formatDeviceLine),
-                    assistance:
-                        contract.package && contract.priceCents !== null
-                            ? {
-                                  package: contract.package,
-                                  includedHours: contract.includedHours,
-                                  priceCents: contract.priceCents,
-                                  customPriority: contract.customPriority,
-                                  customTypology: contract.customTypology,
-                                  customCoveredTypes: contract.customCoveredTypes,
-                              }
-                            : null,
-                    termMonths: contract.termMonths,
-                    startDateLabel: formatDayLabel(contract.startDate),
-                    endDateLabel: formatDayLabel(contract.endDate),
-                })),
+                ...(await loadContractsSummary({ providerId: id })),
             });
 
             res.setHeader("Content-Type", "application/pdf");

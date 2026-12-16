@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-16 — Accesso dalla rete dell'ufficio in HTTPS](changelog/2026-12.md#2026-12-16-accesso-dalla-rete-dellufficio-in-https)
 - [2026-12-16 — Scorrimento con «Tutte» che si fermava, stampa contratti unica, telefoni cliccabili](changelog/2026-12.md#2026-12-16-scorrimento-con-tutte-che-si-fermava-stampa-contratti-unica-telefoni-cliccabili)
 - [2026-12-16 — Ricerca negli interventi in due passi, letture in parallelo](changelog/2026-12.md#2026-12-16-ricerca-negli-interventi-in-due-passi-letture-in-parallelo)
 - [2026-12-16 — Dispositivi e fornitori nella ricerca globale](changelog/2026-12.md#2026-12-16-dispositivi-e-fornitori-nella-ricerca-globale)

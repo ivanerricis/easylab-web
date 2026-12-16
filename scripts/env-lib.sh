@@ -91,3 +91,31 @@ check_trusted_proxy() {
         return 1
     fi
 }
+
+# --- COMPOSE_FILE ----------------------------------------------------------------------------
+
+# compose_file_set FILE: riscrive COMPOSE_FILE da ACCESS_MODE e LAN_HTTPS, le due scelte che
+# aggiungono un override alla compose. Lo usano set-access-mode.sh e set-lan-access.sh: se
+# ognuno scrivesse COMPOSE_FILE per conto suo, cambiare modalità di accesso spegnerebbe in
+# silenzio l'ingresso dalla LAN, e viceversa. Senza nessun override la chiave sparisce, e lo
+# stack è quello base (Cloudflare Tunnel), come sempre.
+compose_file_set() {
+    local file="$1" mode lan value="docker-compose.yml" extra=false
+    mode="$(env_get "$file" ACCESS_MODE)"
+    lan="$(env_get "$file" LAN_HTTPS)"
+    case "$mode" in
+        proxy | caddy)
+            value="$value:compose.$mode.yml"
+            extra=true
+            ;;
+    esac
+    if [ "$lan" = "on" ]; then
+        value="$value:compose.lan.yml"
+        extra=true
+    fi
+    if [ "$extra" = true ]; then
+        env_set "$file" COMPOSE_FILE "$value"
+    else
+        env_unset "$file" COMPOSE_FILE
+    fi
+}

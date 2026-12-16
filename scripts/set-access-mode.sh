@@ -167,15 +167,15 @@ esac
 case "$MODE" in
     cloudflare)
         # Tornare a Cloudflare vuol dire togliere ogni chiave delle altre modalità: senza
-        # COMPOSE_FILE lo stack è di nuovo quello base, e senza ACCESS_MODE gli script
-        # ragionano come sempre. PUBLIC_DOMAIN resta, serve anche al tunnel.
-        for key in ACCESS_MODE COMPOSE_FILE TRUSTED_PROXY PROXY_BIND PROXY_PORT ACME_EMAIL CADDY_SUBNET CADDY_IP CADDY_IP_RANGE; do
+        # ACCESS_MODE gli script ragionano come sempre, e COMPOSE_FILE (riscritto qui sotto)
+        # torna allo stack base, più l'ingresso dalla LAN se è acceso. PUBLIC_DOMAIN resta,
+        # serve anche al tunnel.
+        for key in ACCESS_MODE TRUSTED_PROXY PROXY_BIND PROXY_PORT ACME_EMAIL CADDY_SUBNET CADDY_IP CADDY_IP_RANGE; do
             env_unset "$ENV_PATH" "$key"
         done
         ;;
     proxy)
         env_set "$ENV_PATH" ACCESS_MODE proxy
-        env_set "$ENV_PATH" COMPOSE_FILE "docker-compose.yml:compose.proxy.yml"
         env_set "$ENV_PATH" TRUSTED_PROXY "$TRUSTED_PROXY"
         env_set "$ENV_PATH" PROXY_BIND "$PROXY_BIND"
         env_set "$ENV_PATH" PROXY_PORT "$PROXY_PORT"
@@ -186,7 +186,6 @@ case "$MODE" in
         ;;
     caddy)
         env_set "$ENV_PATH" ACCESS_MODE caddy
-        env_set "$ENV_PATH" COMPOSE_FILE "docker-compose.yml:compose.caddy.yml"
         env_set "$ENV_PATH" PUBLIC_DOMAIN "$PUBLIC_DOMAIN"
         env_set "$ENV_PATH" ACME_EMAIL "$ACME_EMAIL"
         # CADDY_SUBNET, CADDY_IP e CADDY_IP_RANGE, se già nel .env, restano: sono scelte a mano.
@@ -195,6 +194,15 @@ case "$MODE" in
         done
         ;;
 esac
+
+# Dopo ACCESS_MODE: COMPOSE_FILE si ricava da lì e da LAN_HTTPS (scripts/env-lib.sh).
+compose_file_set "$ENV_PATH"
+
+if [ "$MODE" = "caddy" ] && [ "$(env_get "$ENV_PATH" LAN_HTTPS)" = "on" ] && [ "$(env_get "$ENV_PATH" LAN_HTTPS_PORT)" = "443" ]; then
+    echo "" >&2
+    echo "Attenzione: l'ingresso dalla LAN usa la porta 443, che in modalità Caddy serve a Caddy." >&2
+    echo "Cambiala con: scripts/set-lan-access.sh on" >&2
+fi
 
 echo ""
 echo ".env aggiornato: modalità di accesso \"$MODE\"."

@@ -13,6 +13,23 @@ Dopo qualche tentativo sbagliato l'app ti chiede di aspettare prima di riprovare
 
 Se resti collegato, l'accesso dura **7 giorni di inattività**: se non usi l'app per una settimana, dovrai rientrare.
 
+## Entrare dalla rete dell'ufficio
+
+Se chi gestisce il server l'ha attivato, in laboratorio l'app si apre anche da un secondo indirizzo, del tipo `https://192.168.1.50`. Funziona anche quando internet non c'è, ma solo dai PC e dai telefoni collegati alla rete dell'ufficio. L'account e la password sono gli stessi; dovrai solo fare l'accesso una volta anche lì.
+
+La prima volta il browser avvisa che la connessione «non è privata»: l'indirizzo usa un certificato del laboratorio, che il browser non conosce. Per toglierlo una volta per tutte, su ogni dispositivo:
+
+1. Apri `https://<indirizzo>/certificato-lan.crt` (accetta l'avviso solo questa volta) e salva il file.
+2. Installalo come certificato **attendibile**:
+    - **Windows**: doppio clic sul file → **Installa certificato** → **Utente corrente** → **Colloca tutti i certificati nel seguente archivio** → **Autorità di certificazione radice attendibili**.
+    - **Android**: **Impostazioni → Sicurezza → Altre impostazioni di sicurezza → Installa da memoria → Certificato CA**, e scegli il file (le voci cambiano un po' da marca a marca).
+    - **iPhone e iPad**: apri il file e conferma il profilo in **Impostazioni → Profilo scaricato → Installa**; poi attivalo in **Impostazioni → Generali → Info → Impostazioni certificati attendibili**.
+    - **Mac**: doppio clic sul file, che si apre in Accesso Portachiavi; apri il certificato e in **Fidati** scegli **Fidati sempre**.
+3. Chiudi e riapri il browser.
+
+!!! warning "Installa solo il certificato del tuo laboratorio"
+    Un certificato attendibile installato a mano vale per tutti i siti. Scaricalo solo dall'indirizzo dell'ufficio e, se vuoi essere sicuro, confronta l'impronta con quella che ti dà chi gestisce il server.
+
 ## La verifica in due passaggi
 
 L'account amministratore, oltre alla password, chiede un **codice a 6 cifre** che cambia ogni 30 secondi e si legge su un'app del telefono (per esempio Google Authenticator, Aegis o 1Password). Così una password rubata da sola non basta per entrare.

@@ -64,9 +64,9 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
     all'admin (revisione di sicurezza del 2026-09-16). Deciso il 2026-12-07: si lascia così,
     password in chiaro a schermo e nell'export.
   - **Azioni rapide nella scheda dell'intervento in laboratorio.** Chiudere il lavoro o segnare "Avvisato" oggi
-    passa dal dialogo di modifica. Proposta: due pulsanti diretti, e il telefono come link
-    `tel:` (ed eventualmente WhatsApp per avvisare il cliente). Il nome del cliente come link
-    è già fatto (CHANGELOG del 2026-09-16).
+    passa dal dialogo di modifica. Proposta: due pulsanti diretti (ed eventualmente WhatsApp per
+    avvisare il cliente). Il nome del cliente come link è già fatto (CHANGELOG del 2026-09-16), il
+    telefono come link `tel:` dal 2026-12-16.
   - **Menu "Colonne" e ordinamento nelle altre tabelle.** Fatti per interventi e
     clienti (CHANGELOG del 2026-09-16). Restano fuori le quattro anagrafiche, che hanno poche
     colonne e un server che non le ordina, e le tabelle dentro le schede di cliente,
@@ -118,7 +118,12 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
     `backupState.computeNextRunAt`). Il prossimo formattatore creato all'import ripete il bug. La
     strada: passare il fuso anche a scheduler e nomi dei file, ricavando le parti della data con
     `Intl` come fa `currentMonthKey`, e smettere di toccare `TZ`. Rimandato perché tocca backup e
-    scheduler, che vanno riprovati a mano.
+    scheduler, che vanno riprovati a mano. Rivalutato il 2026-12-16: dipendono da `TZ` solo tre
+    punti (nomi degli archivi in `backupFiles.ts`, `computeNextRunAt` in `backupState.ts`,
+    l'orario dell'aggiornamento programmato in `updateSchedule.ts`), oggi non c'è nessun difetto
+    visibile, e il server ha un fuso solo. Il lavoro vero è trasformare un'ora del laboratorio
+    ("alle 02:00") in un istante senza `TZ`, cambio dell'ora compreso. Si fa quando si tocca uno
+    dei tre per altri motivi, non da solo.
   - **Le cinque liste delle anagrafiche** (`db/queries/{customer,collaborator,technician,device,issue}.ts`)
     hanno lo stesso scheletro di una trentina di righe, e l'ordinamento è incoerente (i difetti per
     data di creazione, gli altri per nome). Candidata a un `listSearchable(table, colonne, ordine)`.
@@ -310,7 +315,6 @@ scelta.*
   - ricerca globale e suggerimenti del cliente ordinati per rilevanza, mostrando il campo che
     corrisponde (oggi con "rossi" escono prima clienti che corrispondono solo per l'email);
   - conferma dell'invio email con l'indirizzo del destinatario;
-  - telefono ed email cliccabili (`tel:`, `mailto:`) nelle schede;
   - negli interventi di consegna, "Ora inizio" e "Ora fine" vuote nel riepilogo;
   (fatti nello stesso giorno, vedi CHANGELOG: "Rimuovi tutte" nelle notifiche, logo e nome
   nella pagina di accesso, confronto di "Incassi mese" sugli stessi giorni, e le due pulizie
@@ -344,7 +348,6 @@ scelta.*
   - `useUpdateWatcher` interroga il server ogni 5 secondi anche da schede nascoste: pausa su `document.hidden` e intervallo di 30-60 secondi;
   - la misura delle colonne in `entity-table.tsx` si rifà a ogni blocco di righe (`dataVersion: rows`): passare a `allRows`;
   - i dialoghi grandi sono importati staticamente e i cataloghi (dispositivi, difetti, collaboratori) vengono riscaricati a ogni apertura.
-- **`listContracts` e la stampa dei contratti.** `listContracts` obbliga a `Array.isArray` in 4 punti, e la route di stampa dei contratti è duplicata fra `routes/customers.ts` e `routes/providers.ts`. Strada: un tipo di ritorno unico e una funzione condivisa.
 - **`frontend/icon-candidates/`.** Archivio di design tenuto di proposito: da decidere se tenerlo nel repository o toglierlo.
 
 ## Test sul database vero, seconda parte

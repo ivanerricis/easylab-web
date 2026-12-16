@@ -90,6 +90,7 @@ import interventionsRouter from "./interventions";
 import { errorHandler } from "../middleware/errorHandler";
 import { exportRowLimit } from "../db/queries/pagination";
 import { consumeEmailSendSlot, emailSendMaxPerWindow, resetEmailSendRateLimit } from "../services/emailSendRateLimit";
+import { clearInterventionStats } from "../services/interventionStatsCache";
 
 const buildApp = () => {
     const app = express();
@@ -164,6 +165,8 @@ const storedIntervention = {
 describe("interventions router", () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        // I numeri della dashboard restano in cache per qualche secondo anche fra un test e l'altro.
+        clearInterventionStats();
         // clearAllMocks non toglie le risposte impostate: senza, un conflitto finto resterebbe.
         vi.mocked(findInvoiceConflict).mockResolvedValue(null);
         vi.mocked(getIssueById).mockResolvedValue([{ id: 2, description: "Non si accende" }] as never);

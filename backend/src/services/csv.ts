@@ -85,29 +85,16 @@ const getDateTimeFormatter = (timeZone: string) => {
 };
 
 const quarterHourMs = 15 * 60 * 1000;
-const offsetCache = new Map<string, number>();
+const dayMs = 24 * 60 * 60 * 1000;
+// Chiave `fuso|inizio del giorno UTC` → scarto, oppure null se quel giorno lo scarto cambia.
+const dayOffsetCache = new Map<string, number | null>();
+const quarterHourOffsetCache = new Map<string, number>();
 
-/**
- * Lo scarto del fuso dall'UTC, in millisecondi, per l'istante dato.
- *
- * `formatToParts` costa circa 100 µs a chiamata: su un export di 20.000 clienti erano quasi due
- * secondi in cui il server non rispondeva a nessuno (stress test del 2026-12-16). Lo scarto però
- * cambia di rado, e sempre su un quarto d'ora UTC (anche nei fusi da :30 e :45), quindi si
- * calcola una volta per quarto d'ora e il resto è aritmetica. La cache vale per un solo export
- * (`toCsv` la svuota): al più una voce per quarto d'ora distinto delle sue date.
- */
-const timeZoneOffsetMs = (instantMs: number, timeZone: string): number => {
-    const bucketStart = Math.floor(instantMs / quarterHourMs) * quarterHourMs;
-    const key = `${timeZone}|${bucketStart}`;
-    const cached = offsetCache.get(key);
-
-    if (cached !== undefined) {
-        return cached;
-    }
-
+/** Lo scarto del fuso all'istante dato, con `formatToParts`: preciso, ma circa 100 µs a chiamata. */
+const measureOffsetMs = (instantMs: number, timeZone: string): number => {
     const parts = Object.fromEntries(
         getDateTimeFormatter(timeZone)
-            .formatToParts(new Date(bucketStart))
+            .formatToParts(new Date(instantMs))
             .map((part) => [part.type, part.value])
     );
     const localAsUtc = Date.UTC(
@@ -117,10 +104,45 @@ const timeZoneOffsetMs = (instantMs: number, timeZone: string): number => {
         Number(parts.hour),
         Number(parts.minute)
     );
-    const offset = localAsUtc - bucketStart;
-    offsetCache.set(key, offset);
 
-    return offset;
+    return localAsUtc - Math.floor(instantMs / 60_000) * 60_000;
+};
+
+/**
+ * Lo scarto del fuso dall'UTC, in millisecondi, per l'istante dato.
+ *
+ * `formatToParts` chiamato per ogni data teneva fermo il server per secondi su un export di
+ * 20.000 clienti (stress test del 2026-12-16). Lo scarto cambia due volte l'anno: se è lo stesso
+ * all'inizio di un giorno UTC e all'inizio del successivo, vale per tutto il giorno (nessun fuso
+ * cambia ora due volte in un giorno). Solo nei giorni del cambio si scende al quarto d'ora, su cui
+ * cadono tutti i cambi, anche nei fusi da :30 e :45. La cache resta fra un export e l'altro: cresce
+ * di una voce per giorno distinto, qualche migliaio in dieci anni di dati.
+ */
+const timeZoneOffsetMs = (instantMs: number, timeZone: string): number => {
+    const dayStart = Math.floor(instantMs / dayMs) * dayMs;
+    const dayKey = `${timeZone}|${dayStart}`;
+    let dayOffset = dayOffsetCache.get(dayKey);
+
+    if (dayOffset === undefined) {
+        const atStart = measureOffsetMs(dayStart, timeZone);
+        dayOffset = atStart === measureOffsetMs(dayStart + dayMs, timeZone) ? atStart : null;
+        dayOffsetCache.set(dayKey, dayOffset);
+    }
+
+    if (dayOffset !== null) {
+        return dayOffset;
+    }
+
+    const bucketStart = Math.floor(instantMs / quarterHourMs) * quarterHourMs;
+    const bucketKey = `${timeZone}|${bucketStart}`;
+    let bucketOffset = quarterHourOffsetCache.get(bucketKey);
+
+    if (bucketOffset === undefined) {
+        bucketOffset = measureOffsetMs(bucketStart, timeZone);
+        quarterHourOffsetCache.set(bucketKey, bucketOffset);
+    }
+
+    return bucketOffset;
 };
 
 const twoDigits = (value: number) => String(value).padStart(2, "0");
@@ -165,18 +187,45 @@ const toCsvText = (
  */
 const byteOrderMark = String.fromCharCode(0xfeff);
 
-export const toCsv = <TRow>(rows: TRow[], columns: CsvColumn<TRow>[], options: CsvOptions = {}): string => {
-    // Gli scarti del fuso valgono per questo file: tenerli fra un export e l'altro farebbe crescere
-    // la cache per tutta la vita del processo.
-    offsetCache.clear();
-    const lines = [
-        columns.map((column) => escapeCsvField(column.header)),
-        ...rows.map((row) =>
-            columns.map((column) =>
-                escapeCsvField(toCsvText(column.value(row), { asText: column.asText, timeZone: options.timeZone }))
-            )
-        ),
-    ];
+const toCsvLine = <TRow>(row: TRow, columns: CsvColumn<TRow>[], options: CsvOptions) =>
+    columns
+        .map((column) =>
+            escapeCsvField(toCsvText(column.value(row), { asText: column.asText, timeZone: options.timeZone }))
+        )
+        .join(separator);
 
-    return `${byteOrderMark}${lines.map((line) => line.join(separator)).join("\r\n")}\r\n`;
+const headerLine = <TRow>(columns: CsvColumn<TRow>[]) =>
+    columns.map((column) => escapeCsvField(column.header)).join(separator);
+
+export const toCsv = <TRow>(rows: TRow[], columns: CsvColumn<TRow>[], options: CsvOptions = {}): string => {
+    const lines = [headerLine(columns), ...rows.map((row) => toCsvLine(row, columns, options))];
+
+    return `${byteOrderMark}${lines.join("\r\n")}\r\n`;
+};
+
+const csvChunkRows = 1000;
+
+/**
+ * Lo stesso file di `toCsv`, composto a blocchi di righe: fra un blocco e l'altro il thread torna
+ * libero per le altre richieste. È quello che usano gli export: 20.000 righe in un colpo solo
+ * erano centinaia di millisecondi in cui il server non rispondeva a nessuno.
+ */
+export const toCsvInChunks = async <TRow>(
+    rows: TRow[],
+    columns: CsvColumn<TRow>[],
+    options: CsvOptions = {}
+): Promise<string> => {
+    const lines = [headerLine(columns)];
+
+    for (let start = 0; start < rows.length; start += csvChunkRows) {
+        if (start > 0) {
+            await new Promise<void>((resolve) => setImmediate(resolve));
+        }
+
+        for (const row of rows.slice(start, start + csvChunkRows)) {
+            lines.push(toCsvLine(row, columns, options));
+        }
+    }
+
+    return `${byteOrderMark}${lines.join("\r\n")}\r\n`;
 };

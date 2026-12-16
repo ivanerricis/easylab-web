@@ -94,14 +94,11 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
   (`lib/customerLookup.ts`, 2026-09-11).
 - **Dallo stress test del 2026-12-16** (stack di produzione separato, 20.000 clienti, 140.000
   interventi, 8 core; script in CHANGELOG del giorno). Le stampe PDF sono già fuori dal thread
-  principale e le date del CSV già veloci (CHANGELOG); resta:
-  - **Export CSV**: la lettura di 20.000 righe da Postgres costa ancora circa 0,7 s nel processo
-    (parsing del driver `pg`), e durante l'export il p99 della navigazione degli altri arriva a
-    1,2 s. Strade: cursore a pezzi con risposta in streaming, oppure lettura e `toCsv` nel pool
-    di worker.
-  - **Statistiche della dashboard** (`/interventions/stats`): 150 ms da sole, 4,6 s di p50 con
-    50 richieste insieme. Tre aggregazioni su tutta la tabella a ogni apertura della dashboard;
-    candidate a una cache breve o a contatori.
+  principale, l'export CSV si compone a blocchi e le statistiche della dashboard sono in cache
+  (CHANGELOG); resta:
+  - **Export CSV**, se servisse ancora: la lettura delle righe da Postgres resta circa 1 s di
+    attesa, ma non blocca il server (al massimo 60 ms di fila, misurato). Un export è comunque
+    lento da solo (1–2 s per 20.000 clienti); più export insieme si mettono in fila.
   - **Pagine profonde con OFFSET**: pagina 1500 della lista interventi 3,9 s (anche solo gli id:
     1 s in `EXPLAIN ANALYZE`). Con lo scroll infinito non si arriva così in fondo; se servisse,
     paginazione a chiave (`created_at`, `id`).

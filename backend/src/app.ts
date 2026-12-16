@@ -22,6 +22,7 @@ import customerDevicesRouter from "./routes/customerDevices";
 import issuesRouter from "./routes/issues";
 import purchasesRouter from "./routes/purchases";
 import cashRouter from "./routes/cash";
+import { clearInterventionStatsOnWrite } from "./services/interventionStatsCache";
 import interventionsRouter from "./routes/interventions";
 import notificationsRouter from "./routes/notifications";
 import authRouter from "./routes/auth";
@@ -112,6 +113,8 @@ app.get("/api/health", (_, res) => {
 app.use("/api/auth", authRouter);
 
 app.use("/api", requireAuth, requirePasswordChangeCompleted, requireTwoFactorSetupCompleted);
+// Ogni scrittura svuota la cache dei numeri della dashboard: vedi services/interventionStatsCache.ts.
+app.use("/api", clearInterventionStatsOnWrite);
 
 app.use("/api/users", requireAdmin, usersRouter);
 app.use("/api/customers", customersRouter);

@@ -6,7 +6,6 @@ import {
     deleteInterventionById,
     getInterventionById,
     getInterventionDetailById,
-    getInterventionStats,
     listInterventions,
     updateInterventionById,
 } from "../db/queries/intervention";
@@ -33,7 +32,8 @@ import { formatDateLabel, formatDayLabel, formatPhoneLabel } from "./formatting"
 import { idParamsSchema, listQuerySchema, sendListResponse } from "./crudRouter";
 import { getIdParam, validate } from "./validation";
 import { validateSharedInvoice } from "./sharedInvoice";
-import { toCsv } from "../services/csv";
+import { getCachedInterventionStats } from "../services/interventionStatsCache";
+import { toCsvInChunks } from "../services/csv";
 import { exportRowLimit } from "../db/queries/pagination";
 import {
     interventionSettlements,
@@ -507,7 +507,7 @@ interventionsRouter.get("/export.csv", validate({ query: interventionExportQuery
     });
     const rows = Array.isArray(interventions) ? interventions : interventions.items;
 
-    const csv = toCsv(
+    const csv = await toCsvInChunks(
         rows,
         [
             { header: "ID", value: (intervention) => intervention.id },
@@ -565,7 +565,7 @@ const interventionStatsQuerySchema = z.object({
 
 interventionsRouter.get("/stats", validate({ query: interventionStatsQuerySchema }), async (req, res) => {
     const { month } = req.query as unknown as { month?: string };
-    const stats = await getInterventionStats(month, await getAppTimeZone());
+    const stats = await getCachedInterventionStats(month, await getAppTimeZone());
 
     res.json(stats);
 });

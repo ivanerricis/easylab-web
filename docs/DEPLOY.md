@@ -442,7 +442,7 @@ Ogni aggiornamento esegue anche `docker builder prune -f --filter until=24h`, pe
 
 Alcuni accorgimenti per limitare lo spazio occupato su una VM di produzione a lungo termine:
 
-- **Immagini**: backend e frontend usano Dockerfile multi-stage, e le immagini finali partono da basi Alpine (più leggere delle equivalenti Debian). La build del frontend gira su una Debian slim, ma quello stadio non finisce nell'immagine: ne resta solo il risultato, servito da nginx su Alpine.
+- **Immagini**: backend e frontend usano Dockerfile multi-stage. Il backend parte da una Debian slim (trixie), perché il client PostgreSQL 16 del backup arriva dal repository ufficiale PostgreSQL e non resta legato alla versione della distribuzione. Il frontend si compila su una Debian slim, ma quello stadio non finisce nell'immagine: ne resta solo il risultato, servito da nginx su Alpine.
 - **Cache di build**: `scripts/update-server.sh` esegue `docker builder prune` ad ogni aggiornamento (mantiene solo la cache delle ultime 24h, utile per rebuild ravvicinati).
 - **Backup database**: a ogni nuovo backup si eliminano i più vecchi, tenendo il numero impostato in Impostazioni > Backup (14 di default). Vale sia per la cartella sul server sia per le copie sul NAS.
 - **Log dei container**: `docker-compose.yml` limita i log di ogni servizio a 3 file da 10 MB (driver `json-file`), per evitare crescita illimitata su container sempre attivi (`restart: always`).

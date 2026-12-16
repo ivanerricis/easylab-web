@@ -23,4 +23,4 @@ done
 
 # `exec` matters: SIGTERM must reach Node, not this script — that is what makes the clean
 # shutdown in src/index.ts happen at all.
-exec su-exec node "$@"
+exec setpriv --reuid=node --regid=node --init-groups "$@"

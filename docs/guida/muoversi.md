@@ -58,7 +58,7 @@ Premi ++question++ da qualunque pagina per vedere l'elenco. Le principali:
 
 | Tasto | Cosa fa |
 |---|---|
-| ++ctrl+k++ | Cerca clienti, interventi, contratti e pagine (su Mac ++cmd+k++) |
+| ++ctrl+k++ | Cerca clienti, interventi, contratti, dispositivi, fornitori e pagine (su Mac ++cmd+k++) |
 | ++ctrl+b++ | Apre o chiude il menu a sinistra (su Mac ++cmd+b++) |
 | ++question++ | Mostra l'elenco delle scorciatoie |
 | ++slash++ | Va alla casella di ricerca della pagina |

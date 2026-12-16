@@ -19,8 +19,10 @@ import {
     getContract,
     getIntervention,
     listContracts,
+    listCustomerDevices,
     listCustomers,
     listInterventions,
+    listProviders,
 } from "@/lib/api";
 import { formatContractStatus, formatContractType, formatDeviceNames } from "@/lib/contracts";
 import { isSearchable, parseGlobalQuery } from "@/lib/globalSearchQuery";
@@ -28,7 +30,7 @@ import { entityPaths } from "@/lib/entityPaths";
 import { formatInterventionState, formatInterventionType } from "@/lib/interventions";
 import { formatDate, isMacLike, modifierKey } from "@/lib/utils";
 import Kbd from "@/components/ui/kbd";
-import type { ContractDto, CustomerDto, InterventionDto } from "@/types/dtos";
+import type { ContractDto, CustomerDeviceDto, CustomerDto, InterventionDto, ProviderDto } from "@/types/dtos";
 import {
     BookUser,
     Boxes,
@@ -52,6 +54,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { formatCustomerName } from "@/lib/customers";
+import { customerDeviceTypeLabels } from "@/lib/customerDevices";
 
 /** Quanti risultati per gruppo: è una scorciatoia, non un elenco. Per il resto c'è "Vedi tutti". */
 const resultsPerGroup = 5;
@@ -62,7 +65,14 @@ type SearchResults = {
     customers: CustomerDto[];
     interventions: InterventionRow[];
     contracts: ContractDto[];
+    customerDevices: CustomerDeviceDto[];
+    providers: ProviderDto[];
 };
+
+type ResultGroup = Exclude<keyof SearchResults, "query">;
+
+/** I gruppi nell'ordine in cui si chiedono; quello a schermo lo decide il JSX più sotto. */
+const resultGroups: ResultGroup[] = ["customers", "interventions", "contracts", "customerDevices", "providers"];
 
 /** Quello che serve alle righe: la lista e il dettaglio lo danno con nomi diversi, qui si uniscono. */
 type InterventionRow = Pick<InterventionDto, "id" | "customer" | "type" | "settlement" | "interventionDate">;
@@ -94,15 +104,15 @@ const shortcutLabel = `${modifierKey} K`;
 const customerName = (customer: CustomerDto) => formatCustomerName(customer);
 
 /**
- * La ricerca globale: una casella sola per clienti, interventi (laboratorio compreso) e contratti, più le pagine
- * dell'app. Si apre dal pulsante nell'intestazione o con Ctrl+K (⌘K su Mac).
+ * La ricerca globale: una casella sola per clienti, interventi (laboratorio compreso), contratti,
+ * dispositivi dei clienti e fornitori, più le pagine dell'app. Si apre dal pulsante nell'intestazione o con Ctrl+K (⌘K su Mac).
  *
  * Prima per trovare qualcosa bisognava sapere in quale sezione stava: il cliente si
  * cercava da Clienti, e il numero scritto su una ricevuta non si poteva digitare da nessuna
  * parte senza prima scegliere la pagina.
  *
- * I risultati arrivano dalle stesse ricerche delle tre liste (le stesse regole, compreso il
- * numero esatto), tre richieste in parallelo con pochi risultati ciascuna. "Vedi tutti"
+ * I risultati arrivano dalle stesse ricerche delle liste (le stesse regole, compreso il
+ * numero esatto), una richiesta per gruppo in parallelo con pochi risultati ciascuna. "Vedi tutti"
  * porta alla lista con la ricerca già scritta, grazie a `?q=` (vedi `useListUrlState`).
  */
 const GlobalSearch = () => {
@@ -157,46 +167,53 @@ const GlobalSearch = () => {
             }
         };
 
-        const customersRequest = scope === "all" ? listCustomers(common).then((page) => page.items) : null;
-        const numberedRequests: Promise<unknown[]>[] = exact
-            ? [
-                  findById(getIntervention, (intervention) => ({
+        // Clienti, dispositivi e fornitori solo senza `#`: il cancelletto è per i numeri scritti
+        // su ricevute e contratti. Per nome e non per posizione, perché i gruppi chiesti cambiano.
+        const everywhere = scope === "all";
+        const requests: Partial<Record<ResultGroup, Promise<unknown[]>>> = {
+            customers: everywhere ? listCustomers(common).then((page) => page.items) : undefined,
+            interventions: exact
+                ? findById(getIntervention, (intervention) => ({
                       id: intervention.id,
                       customer: intervention.customerName ?? "",
                       type: intervention.type,
                       status: intervention.status,
                       interventionDate: intervention.interventionDate,
-                  })),
-                  findById(getContract, (contract) => contract),
-              ]
-            : [
-                  listInterventions({ ...common, status: "all" }).then((page) => page.items),
-                  listContracts(common).then((page) => page.items),
-              ];
+                  }))
+                : listInterventions({ ...common, status: "all" }).then((page) => page.items),
+            contracts: exact
+                ? findById(getContract, (contract) => contract)
+                : listContracts(common).then((page) => page.items),
+            customerDevices: everywhere ? listCustomerDevices(common).then((page) => page.items) : undefined,
+            providers: everywhere ? listProviders(common).then((page) => page.items) : undefined,
+        };
+        const askedGroups = resultGroups.filter((group) => requests[group] != null);
 
-        void Promise.allSettled([customersRequest ?? Promise.resolve([]), ...numberedRequests]).then((settled) => {
+        void Promise.allSettled(askedGroups.map((group) => requests[group])).then((settled) => {
             if (controller.signal.aborted) {
                 return;
             }
 
             // Un gruppo che non risponde non deve svuotare gli altri: si mostra quello che c'è,
-            // e si avvisa solo se non è arrivato niente. I clienti, fuori da `#`, non contano.
-            const asked = customersRequest ? settled : settled.slice(1);
-            const failed = asked.filter((result) => result.status === "rejected");
+            // e si avvisa solo se non è arrivato niente.
+            const failed = settled.filter((result) => result.status === "rejected");
 
-            if (failed.length === asked.length) {
+            if (failed.length === settled.length) {
                 toast.error(getApiErrorMessage(failed[0].reason, "Impossibile completare la ricerca"));
             }
 
-            const [customers, interventions, contracts] = settled.map((result) =>
-                result.status === "fulfilled" ? result.value : []
-            );
+            const rowsOf = <T,>(group: ResultGroup) => {
+                const result = settled[askedGroups.indexOf(group)];
+                return (result?.status === "fulfilled" ? result.value : []) as T[];
+            };
 
             setResults({
                 query: trimmedQuery,
-                customers: customers as CustomerDto[],
-                interventions: interventions as InterventionRow[],
-                contracts: contracts as ContractDto[],
+                customers: rowsOf<CustomerDto>("customers"),
+                interventions: rowsOf<InterventionRow>("interventions"),
+                contracts: rowsOf<ContractDto>("contracts"),
+                customerDevices: rowsOf<CustomerDeviceDto>("customerDevices"),
+                providers: rowsOf<ProviderDto>("providers"),
             });
         });
 
@@ -235,9 +252,7 @@ const GlobalSearch = () => {
     // "Vedi tutti" apre la lista con `?q=`, che cerca anche nel testo: con il numero esatto
     // mostrerebbe proprio le corrispondenze che "#123" voleva evitare.
     const showSeeAll = !parsedQuery.exact;
-    const hasAnyResult =
-        currentResults != null &&
-        currentResults.customers.length + currentResults.interventions.length + currentResults.contracts.length > 0;
+    const hasAnyResult = currentResults != null && resultGroups.some((group) => currentResults[group].length > 0);
 
     return (
         <>
@@ -246,7 +261,7 @@ const GlobalSearch = () => {
                 size="icon-lg"
                 className="sm:w-auto sm:justify-start sm:gap-2 sm:px-3 sm:text-muted-foreground"
                 onClick={() => setOpen(true)}
-                aria-label="Cerca in clienti, interventi, contratti e pagine"
+                aria-label="Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine"
                 aria-keyshortcuts={isMacLike ? "Meta+K" : "Control+K"}
             >
                 <Search className="size-5" />
@@ -258,7 +273,7 @@ const GlobalSearch = () => {
                 open={open}
                 onOpenChange={handleOpenChange}
                 title="Ricerca"
-                description="Cerca clienti, interventi e contratti, o vai a una pagina."
+                description="Cerca clienti, interventi, contratti, dispositivi e fornitori, o vai a una pagina."
                 className="sm:max-w-xl"
             >
                 {/* Il filtro di cmdk resta spento: i risultati li sceglie già il server, e
@@ -400,6 +415,71 @@ const GlobalSearch = () => {
                                     >
                                         <Search className="text-primary" />
                                         Vedi tutti i contratti trovati
+                                    </CommandItem>
+                                ) : null}
+                            </CommandGroup>
+                        ) : null}
+
+                        {/* Dispositivi e fornitori in fondo: si cercano più di rado. Un dispositivo non
+                            ha una scheda sua, e porta al cliente come «Apri cliente» della sua pagina. */}
+                        {currentResults && currentResults.customerDevices.length > 0 ? (
+                            <CommandGroup heading="Dispositivi">
+                                {currentResults.customerDevices.map((device) => (
+                                    <CommandItem
+                                        key={device.id}
+                                        value={`customer-device-${device.id}`}
+                                        onSelect={() => go(entityPaths.customer(device.customerId))}
+                                    >
+                                        <MonitorSmartphone />
+                                        <div className="flex min-w-0 flex-col">
+                                            <span className="truncate">
+                                                {device.name}
+                                                {device.customerName ? ` · ${device.customerName}` : ""}
+                                            </span>
+                                            <span className="truncate text-xs text-muted-foreground">
+                                                {customerDeviceTypeLabels[device.type]}
+                                                {device.model ? ` · ${device.model}` : ""}
+                                                {device.serialNumber ? ` · S/N ${device.serialNumber}` : ""}
+                                            </span>
+                                        </div>
+                                    </CommandItem>
+                                ))}
+                                {showSeeAll ? (
+                                    <CommandItem
+                                        value="customer-devices-all"
+                                        onSelect={() => go(`/customer-devices?q=${searchParam}`)}
+                                        className="text-primary"
+                                    >
+                                        <Search className="text-primary" />
+                                        Vedi tutti i dispositivi trovati
+                                    </CommandItem>
+                                ) : null}
+                            </CommandGroup>
+                        ) : null}
+
+                        {currentResults && currentResults.providers.length > 0 ? (
+                            <CommandGroup heading="Fornitori">
+                                {currentResults.providers.map((provider) => (
+                                    <CommandItem
+                                        key={provider.id}
+                                        value={`provider-${provider.id}`}
+                                        onSelect={() => go(entityPaths.provider(provider.id))}
+                                    >
+                                        <Building2 />
+                                        <span className="truncate">{provider.providerName}</span>
+                                        <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+                                            {provider.phoneNumber}
+                                        </span>
+                                    </CommandItem>
+                                ))}
+                                {showSeeAll ? (
+                                    <CommandItem
+                                        value="providers-all"
+                                        onSelect={() => go(`/providers?q=${searchParam}`)}
+                                        className="text-primary"
+                                    >
+                                        <Search className="text-primary" />
+                                        Vedi tutti i fornitori trovati
                                     </CommandItem>
                                 ) : null}
                             </CommandGroup>

@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-16 — Dispositivi e fornitori nella ricerca globale](changelog/2026-12.md#2026-12-16-dispositivi-e-fornitori-nella-ricerca-globale)
 - [2026-12-16 — Liste di clienti e interventi solo a pagine, niente errori durante un ripristino](changelog/2026-12.md#2026-12-16-liste-di-clienti-e-interventi-solo-a-pagine-niente-errori-durante-un-ripristino)
 - [2026-12-16 — Export CSV a blocchi e statistiche della dashboard in cache](changelog/2026-12.md#2026-12-16-export-csv-a-blocchi-e-statistiche-della-dashboard-in-cache)
 - [2026-12-16 — Stampe PDF in un worker_thread, date del CSV veloci](changelog/2026-12.md#2026-12-16-stampe-pdf-in-un-worker_thread-date-del-csv-veloci)

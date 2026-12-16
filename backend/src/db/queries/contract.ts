@@ -63,7 +63,7 @@ const contractDerivedColumns = (timeZone: string) => {
 
 /**
  * Gli id dei contratti che corrispondono alla ricerca libera: una query per tabella, unite,
- * come `matchingInterventionIds` in `intervention.ts` (lì il perché: un solo ramo non
+ * come faceva la ricerca degli interventi fino al 2026-12-16 (il perché: un solo ramo non
  * indicizzato in un OR farebbe rinunciare Postgres agli indici trigram degli altri).
  * Il ramo dei dispositivi cerca nome, seriale e modello di quelli collegati.
  * Il ramo del cliente confronta anche il nome intero, così "Mario Rossi" trova Mario Rossi.

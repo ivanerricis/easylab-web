@@ -1,5 +1,17 @@
-import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
-import { union } from "drizzle-orm/pg-core";
+import {
+    and,
+    asc,
+    desc,
+    eq,
+    getTableColumns,
+    gte,
+    isNotNull,
+    isNull,
+    or,
+    sql,
+    type SQL,
+    type SQLWrapper,
+} from "drizzle-orm";
 import { db } from "../index";
 import {
     collaboratorTable,
@@ -54,11 +66,32 @@ type ListInterventionsParams = {
 };
 
 /**
- * Gli id degli interventi che corrispondono alla ricerca libera: una query per tabella, unite.
- * Prima era un'unica `OR` sulle colonne di più tabelle: Postgres usa gli indici trigram solo se
- * l'`OR` riguarda una tabella sola, quindi ogni ramo resta su una tabella e sui suoi indici.
- * Misure sul database di sviluppo (8000 interventi, pagina + totale): "stampante" 84 → 50 ms,
- * nessun risultato 140 → 1 ms.
+ * Un elenco di id come un solo parametro (`= ANY($1)`), non uno per valore come `inArray`: una
+ * ricerca larga ("a") trova migliaia di clienti, e node-postgres accetta al massimo 65.535
+ * parametri per query. Senza id la condizione non c'è.
+ */
+const isAnyOf = (column: SQLWrapper, ids: number[]) =>
+    ids.length > 0 ? sql`${column} = ANY(${sql.param(ids)}::int[])` : undefined;
+
+const idsOf = (rows: { id: number }[]) => rows.map((row) => row.id);
+
+/**
+ * La ricerca libera degli interventi, in due passi.
+ *
+ * 1. Clienti, collaboratori, dispositivi e difetti che corrispondono, ognuno sui suoi indici: sono
+ *    tabelle piccole rispetto agli interventi, e le quattro letture vanno in parallelo.
+ * 2. Una condizione sulla sola tabella `intervention`: testo (descrizione, problema, note,
+ *    password) oppure `customer_id = ANY(...)` e simili sugli id trovati.
+ *
+ * Fino al 2026-12-16 era una UNION di cinque query con i join, dentro `id IN (...)`. Due difetti,
+ * misurati con `EXPLAIN ANALYZE` su 140.000 interventi e 20.000 clienti: con un cognome comune
+ * ("rossi", 500 clienti) Postgres non sapeva quanti clienti sarebbero usciti, e invece di usare
+ * l'indice su `customer_id` scorreva tutti gli interventi (seq scan + hash join); e la UNION girava
+ * due volte, per la pagina e per il totale. Con gli id già in mano il pianificatore vede quanti
+ * sono, combina gli indici trigram e quelli sulle chiavi esterne (BitmapOr), e il totale conta una
+ * tabella sola. Pagina + totale: "rossi" 1.120 → circa 50 ms, "ma" 2.800 → 360 ms, "a" 4.000 →
+ * 190 ms; una parola rara resta sotto i 5 ms. Le corrispondenze sono le stesse di prima: ogni ramo
+ * della UNION era un join su una chiave esterna, cioè proprio "l'id sta fra quelli trovati".
  *
  * Dalla 0066 (laboratorio) la ricerca trova anche problema, note, password, dispositivo e difetto,
  * quelli che prima cercava la lista dei report. Tipo e stato non ci sono: nessuno dei due ha un
@@ -69,23 +102,14 @@ type ListInterventionsParams = {
  * ("Nicolo" trova "Nicolò"): per il cliente sugli indici `immutable_unaccent` delle migration 0034
  * e 0056; i collaboratori non hanno quegli indici, ma sono poche righe.
  */
-const matchingInterventionIds = (search: string) => {
+const interventionSearchCondition = async (search: string) => {
     const pattern = `%${search}%`;
     const idSearch = parseIdSearch(search);
-    const interventionIds = () => db.select({ id: interventionTable.id }).from(interventionTable);
 
-    return union(
-        interventionIds().where(
-            or(
-                idSearch != null ? eq(interventionTable.id, idSearch) : undefined,
-                containsText(interventionTable.description, pattern),
-                containsText(interventionTable.problem, pattern),
-                containsText(interventionTable.note, pattern),
-                containsText(interventionTable.password, pattern)
-            )
-        ),
-        interventionIds()
-            .innerJoin(customerTable, eq(customerTable.id, interventionTable.customerId))
+    const [customerIds, collaboratorIds, deviceIds, issueIds] = await Promise.all([
+        db
+            .select({ id: customerTable.id })
+            .from(customerTable)
             .where(
                 or(
                     containsTextAccentInsensitive(customerTable.firstName, pattern),
@@ -98,22 +122,37 @@ const matchingInterventionIds = (search: string) => {
                         search
                     )
                 )
-            ),
-        interventionIds()
-            .innerJoin(collaboratorTable, eq(collaboratorTable.id, interventionTable.collaboratorId))
+            )
+            .then(idsOf),
+        db
+            .select({ id: collaboratorTable.id })
+            .from(collaboratorTable)
             .where(
                 or(
                     containsTextAccentInsensitive(collaboratorTable.firstName, pattern),
                     containsTextAccentInsensitive(collaboratorTable.lastName, pattern),
                     matchesAllWords([collaboratorTable.firstName, collaboratorTable.lastName], search)
                 )
-            ),
-        interventionIds()
-            .innerJoin(deviceTable, eq(deviceTable.id, interventionTable.deviceId))
-            .where(containsText(deviceTable.name, pattern)),
-        interventionIds()
-            .innerJoin(IssueTable, eq(IssueTable.id, interventionTable.issueId))
+            )
+            .then(idsOf),
+        db.select({ id: deviceTable.id }).from(deviceTable).where(containsText(deviceTable.name, pattern)).then(idsOf),
+        db
+            .select({ id: IssueTable.id })
+            .from(IssueTable)
             .where(containsText(IssueTable.description, pattern))
+            .then(idsOf),
+    ]);
+
+    return or(
+        idSearch != null ? eq(interventionTable.id, idSearch) : undefined,
+        containsText(interventionTable.description, pattern),
+        containsText(interventionTable.problem, pattern),
+        containsText(interventionTable.note, pattern),
+        containsText(interventionTable.password, pattern),
+        isAnyOf(interventionTable.customerId, customerIds),
+        isAnyOf(interventionTable.collaboratorId, collaboratorIds),
+        isAnyOf(interventionTable.deviceId, deviceIds),
+        isAnyOf(interventionTable.issueId, issueIds)
     );
 };
 
@@ -173,9 +212,7 @@ export const listInterventions = async ({
     timeZone,
 }: ListInterventionsParams) => {
     const trimmedSearch = search?.trim();
-    const searchCondition = trimmedSearch
-        ? inArray(interventionTable.id, matchingInterventionIds(trimmedSearch))
-        : undefined;
+    const searchCondition = trimmedSearch ? await interventionSearchCondition(trimmedSearch) : undefined;
     const statusCondition = statusFilterCondition(status);
     const typeCondition = type !== "all" ? eq(interventionTable.type, type) : undefined;
     const dateCondition = onLocalDays(interventionTable.created_at, { from: dateFrom, to: dateTo }, timeZone);
@@ -304,8 +341,8 @@ export const listInterventions = async ({
     /**
      * Il totale senza i join: `customer_id` è NOT NULL con chiave esterna e gli altri join sono
      * left join su chiavi primarie, quindi nessuno può né scartare né duplicare righe, e contare
-     * `intervention` da sola dà lo stesso numero. La ricerca guarda solo `intervention.id`
-     * (vedi `matchingInterventionIds`).
+     * `intervention` da sola dà lo stesso numero. Anche la ricerca guarda solo colonne di
+     * `intervention` (vedi `interventionSearchCondition`).
      */
     const countQuery = db
         .select({ total: sql<number>`count(*)` })

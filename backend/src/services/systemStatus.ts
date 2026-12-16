@@ -139,12 +139,16 @@ const getSignedContractsUsage = async (): Promise<SystemStatus["signedContracts"
     }
 };
 
-export const getSystemStatus = async (): Promise<SystemStatus> => ({
-    disks: await getDisks(),
-    databaseSizeBytes: await getDatabaseSizeBytes(),
-    signedContracts: await getSignedContractsUsage(),
-    checkedAt: new Date().toISOString(),
-});
+/** Le tre letture non dipendono l'una dall'altra (dischi, database, file firmati): in parallelo. */
+export const getSystemStatus = async (): Promise<SystemStatus> => {
+    const [disks, databaseSizeBytes, signedContracts] = await Promise.all([
+        getDisks(),
+        getDatabaseSizeBytes(),
+        getSignedContractsUsage(),
+    ]);
+
+    return { disks, databaseSizeBytes, signedContracts, checkedAt: new Date().toISOString() };
+};
 
 // Chiavi dei dischi già segnalati come bassi. Si avvisa solo nel passaggio da ok a basso:
 // `upsertNotification` azzera `dismissedAt` a ogni chiamata, quindi ripetere l'avviso ogni ora

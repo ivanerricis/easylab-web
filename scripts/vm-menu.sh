@@ -62,6 +62,21 @@ do_access_mode() {
     esac
 }
 
+do_lan_access() {
+    local choice
+    echo ""
+    "$SCRIPT_DIR/set-lan-access.sh" status
+    echo " 1) Accendi, o rinnova il certificato"
+    echo " 2) Spegni"
+    echo " 0) Annulla"
+    read -r -p "Scelta: " choice
+    case "$choice" in
+        1) "$SCRIPT_DIR/set-lan-access.sh" on ;;
+        2) "$SCRIPT_DIR/set-lan-access.sh" off ;;
+        *) echo "Annullato." ;;
+    esac
+}
+
 do_install_updater() {
     sudo "$SCRIPT_DIR/install-updater.sh"
 }
@@ -100,6 +115,7 @@ show_menu() {
     echo " 5) Installa aggiornamenti automatici"
     echo " 6) Reset password utente"
     echo " 7) Ripristina backup database"
+    echo " 8) Accesso dalla rete dell'ufficio (HTTPS sull'IP della VM)"
     echo " 0) Esci"
     echo "==================================================="
 }
@@ -115,6 +131,7 @@ while true; do
         5) do_install_updater; pause ;;
         6) do_reset_password; pause ;;
         7) do_restore_db; pause ;;
+        8) do_lan_access; pause ;;
         0) exit 0 ;;
         *) echo "Scelta non valida." ;;
     esac

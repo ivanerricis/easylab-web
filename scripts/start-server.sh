@@ -61,3 +61,15 @@ case "$ACCESS_MODE" in
         fi
         ;;
 esac
+
+# L'ingresso dalla rete dell'ufficio si aggiunge a qualunque modalità (scripts/set-lan-access.sh).
+if [ "$(grep -E '^LAN_HTTPS=' .env 2>/dev/null | tail -n1 | cut -d= -f2- || true)" = "on" ]; then
+    LAN_IP="$(grep -E '^LAN_HTTPS_IP=' .env | tail -n1 | cut -d= -f2-)"
+    LAN_PORT="$(grep -E '^LAN_HTTPS_PORT=' .env | tail -n1 | cut -d= -f2-)"
+    echo ""
+    if [ "${LAN_PORT:-443}" = "443" ]; then
+        echo "Dalla rete dell'ufficio: https://$LAN_IP"
+    else
+        echo "Dalla rete dell'ufficio: https://$LAN_IP:$LAN_PORT"
+    fi
+fi

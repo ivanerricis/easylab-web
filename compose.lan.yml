@@ -1,0 +1,18 @@
+# Ingresso HTTPS dalla rete dell'ufficio (https://<ip-della-vm>), per lavorare anche quando
+# internet o il tunnel non ci sono. Si attiva con `scripts/set-lan-access.sh on`, che crea il
+# certificato in ops/lan-tls e aggiunge questo file a COMPOSE_FILE nel .env, accanto a quello
+# della modalità di accesso (vedi scripts/env-lib.sh, compose_file_set). Senza, questo file non
+# viene letto e lo stack è quello di sempre.
+#
+# Chi è sulla rete dell'ufficio vede la pagina di login; da internet non cambia nulla. Il
+# traffico è cifrato, e restano il limite ai tentativi di login (per IP, vedi nginx.conf) e la
+# verifica in due passaggi. ufw non protegge questa porta: Docker scrive le sue regole prima
+# delle sue. Per restringerla si usa LAN_HTTPS_BIND (un indirizzo della VM).
+services:
+  frontend:
+    ports:
+      - "${LAN_HTTPS_BIND:-0.0.0.0}:${LAN_HTTPS_PORT:-443}:8443"
+    volumes:
+      - ./frontend/nginx-lan.conf:/etc/nginx/conf.d/lan.conf:ro
+      # Solo i file che nginx usa: la chiave dell'autorità resta in ops/lan-tls, fuori dal container.
+      - ./ops/lan-tls/serve:/etc/nginx/lan-tls:ro

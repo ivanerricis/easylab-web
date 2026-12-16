@@ -175,7 +175,7 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
 
 **Prestazioni e codice**
 - [Rimandati dall'audit del codice del 2026-12-02](#rimandati-dallaudit-del-codice-del-2026-12-02):
-  indici trigram, cache della sessione, lettura dei log, caricamenti del frontend.
+  ricerca di dispositivi e contratti, lettura dei log, caricamenti del frontend.
 
 ---
 
@@ -337,8 +337,7 @@ scelta.*
 
 *La pulizia del codice morto fatta lo stesso giorno è nel CHANGELOG. Queste voci sono rimaste fuori per scelta.*
 
-- **Indici trigram per le ricerche di dispositivi e contratti.** Le ricerche su `customer_device.model`, `customer_device.note` e `contract.note` fanno una scansione della tabella, e il ramo `personName(...)` in `db/queries/contract.ts` non è indicizzabile. Strada: indici `gin_trgm_ops` sulle colonne di testo e `matchesAllWords` di `db/queries/search.ts` per le frasi, da misurare con `EXPLAIN` sui dati generati.
-- **Query di sessione a ogni richiesta API.** `authManager.getSessionUser` interroga il database a ogni chiamata autenticata. Strada: una cache breve per `tokenHash`, svuotata a logout, revoca e disattivazione dell'utente.
+- **Ricerca di dispositivi e contratti con il nome del cliente calcolato.** Entrambe confrontano `customerName()` riga per riga (i dispositivi anche con `immutable_unaccent`), e nessun indice copre quell'espressione: con 10.000 dispositivi e 3.000 contratti (dieci volte un laboratorio vero) una ricerca costa 280 e 160 ms anche senza risultati. Gli indici trigram su modello e note non servono (provati il 2026-12-16, CHANGELOG). Strada se servisse: come la ricerca degli interventi, prima gli id dei clienti (sui loro indici, con `matchesAllWords` per nome e cognome) e poi `customer_id = ANY(...)`. Ai volumi reali sono pochi millisecondi.
 - **Log del giorno letto per intero e filtrato in JS.** `logManager.readLogEntries` (anche per i login falliti della sezione Sicurezza) legge tutto il file del giorno e filtra in memoria. Strada: lettura dalla coda del file oppure una cache invalidata dalla data di modifica (`mtime`).
 - **Frontend: caricamenti che non servono subito.**
   - la scheda cliente o collaboratore carica tutte le liste, anche quelle delle tab nascoste: serve un'opzione `enabled` in `usePaginatedRows`;

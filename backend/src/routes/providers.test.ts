@@ -12,7 +12,7 @@ vi.mock("../db/queries/provider", () => ({
 }));
 // Contratti, PDF e config del laboratorio mockati, come in `customers.test.ts`.
 vi.mock("../db/queries/contract", () => ({
-    listContracts: vi.fn(),
+    listAllContracts: vi.fn(),
 }));
 vi.mock("../db/queries/customerDevice", () => ({
     listDevicesOfContracts: vi.fn(async () => new Map()),
@@ -34,7 +34,7 @@ import {
     listProviders,
     updateProviderById,
 } from "../db/queries/provider";
-import { listContracts } from "../db/queries/contract";
+import { listAllContracts } from "../db/queries/contract";
 import { createCustomerContractsPdfBuffer } from "../services/contractPdf";
 import providersRouter from "./providers";
 import { errorHandler } from "../middleware/errorHandler";
@@ -176,14 +176,14 @@ describe("providers router", () => {
 
             expect(response.status).toBe(404);
             expect(response.body).toEqual({ message: "Fornitore non trovato" });
-            expect(listContracts).not.toHaveBeenCalled();
+            expect(listAllContracts).not.toHaveBeenCalled();
         });
 
         it("genera il PDF con i contratti del fornitore dal più recente, con il cliente di ognuno", async () => {
             vi.mocked(getProviderById).mockResolvedValue([
                 { ...provider, firstName: "Anna", lastName: "Neri", logoDataUrl: "data:image/png;base64,TE9HTw==" },
             ] as never);
-            vi.mocked(listContracts).mockResolvedValue([
+            vi.mocked(listAllContracts).mockResolvedValue([
                 {
                     id: 2,
                     type: "assistance",
@@ -216,7 +216,7 @@ describe("providers router", () => {
             expect(response.status).toBe(200);
             expect(response.headers["content-type"]).toContain("application/pdf");
             expect(response.headers["content-disposition"]).toBe("inline; filename=contratti-fornitore-1.pdf");
-            expect(listContracts).toHaveBeenCalledWith({ providerId: 1, timeZone: "Europe/Rome" });
+            expect(listAllContracts).toHaveBeenCalledWith({ providerId: 1, timeZone: "Europe/Rome" });
             expect(createCustomerContractsPdfBuffer).toHaveBeenCalledWith(
                 expect.objectContaining({
                     customerId: 1,

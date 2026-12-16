@@ -1,4 +1,5 @@
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
+import { PhoneLink } from "@/components/table-cells";
 import DetailStats from "@/components/detail-stats";
 import { DetailHeader, DetailHeaderAction } from "@/components/detail-header";
 import EntityDetailGate from "@/components/entity-detail-gate";
@@ -167,7 +168,7 @@ const CollaboratorPage = () => {
                     mobileTitle={collaboratorName}
                     gridClassName="xl:grid-cols-4"
                     items={[
-                        { label: "Telefono", value: collaborator.phoneNumber ?? "-" },
+                        { label: "Telefono", value: <PhoneLink value={collaborator.phoneNumber} /> },
                         { label: "Collaboratore dal", value: formatDateTime(collaborator.createdAt) },
                     ]}
                 />

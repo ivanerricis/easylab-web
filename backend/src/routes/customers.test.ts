@@ -18,7 +18,7 @@ vi.mock("../db/queries/intervention", () => ({
 }));
 
 vi.mock("../db/queries/contract", () => ({
-    listContracts: vi.fn(),
+    listAllContracts: vi.fn(),
 }));
 
 vi.mock("../db/queries/customerDevice", () => ({
@@ -46,7 +46,7 @@ import {
     listCustomers,
     updateCustomerById,
 } from "../db/queries/customer";
-import { listContracts } from "../db/queries/contract";
+import { listAllContracts } from "../db/queries/contract";
 import { createCustomerContractsPdfBuffer } from "../services/contractPdf";
 import { listInterventions } from "../db/queries/intervention";
 import { createCustomerInterventionsPdfBuffer } from "../services/interventionPdf";
@@ -430,12 +430,12 @@ describe("customers router", () => {
 
             expect(response.status).toBe(404);
             expect(response.body).toEqual({ message: "Cliente non trovato" });
-            expect(listContracts).not.toHaveBeenCalled();
+            expect(listAllContracts).not.toHaveBeenCalled();
         });
 
         it("genera il PDF con i contratti dal più recente, stato effettivo e date", async () => {
             vi.mocked(getCustomerById).mockResolvedValue([customer] as never);
-            vi.mocked(listContracts).mockResolvedValue([
+            vi.mocked(listAllContracts).mockResolvedValue([
                 {
                     id: 2,
                     type: "assistance",
@@ -468,7 +468,7 @@ describe("customers router", () => {
             expect(response.status).toBe(200);
             expect(response.headers["content-type"]).toContain("application/pdf");
             expect(response.headers["content-disposition"]).toBe("inline; filename=contratti-cliente-5.pdf");
-            expect(listContracts).toHaveBeenCalledWith({ customerId: 5, timeZone: "Europe/Rome" });
+            expect(listAllContracts).toHaveBeenCalledWith({ customerId: 5, timeZone: "Europe/Rome" });
             expect(createCustomerContractsPdfBuffer).toHaveBeenCalledWith(
                 expect.objectContaining({
                     customerId: 5,
@@ -490,7 +490,7 @@ describe("customers router", () => {
 
         it("genera comunque il PDF per un cliente senza contratti", async () => {
             vi.mocked(getCustomerById).mockResolvedValue([customer] as never);
-            vi.mocked(listContracts).mockResolvedValue({ items: [], totalItems: 0 } as never);
+            vi.mocked(listAllContracts).mockResolvedValue([]);
             vi.mocked(createCustomerContractsPdfBuffer).mockResolvedValue(Buffer.from("pdf") as never);
 
             const response = await request(buildApp()).get("/api/customers/5/contracts/print");

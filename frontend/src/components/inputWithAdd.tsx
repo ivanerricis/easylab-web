@@ -39,6 +39,7 @@ type Props = Readonly<{
      * risposta, come fa `usePaginatedRows`.
      */
     onSearch?: (query: string, signal: AbortSignal) => Promise<string[]>;
+    /** Crea la voce scritta (già ripulita dagli spazi) e la sceglie: è lui a chiamare `onChange`. */
     onCreate?: (value: string) => Promise<void> | void;
     required?: boolean;
     inputClassName?: string;
@@ -261,8 +262,12 @@ const InputWithAdd = ({
 
         try {
             setIsCreating(true);
+            // La voce creata la sceglie `onCreate`, non questo componente: lui sa il nome che le ha
+            // dato il server e il suo id. Un `onChange(trimmed)` qui sotto arrivava dopo, con la
+            // funzione del render precedente: nel dialogo del laboratorio cercava il nome nella
+            // mappa dei difetti di prima della creazione, non lo trovava e azzerava l'id appena
+            // scelto ("il difetto non esiste", da riselezionare a mano).
             await onCreate(trimmed);
-            onChange(trimmed);
             closeList();
             returnFocusToInput();
         } finally {

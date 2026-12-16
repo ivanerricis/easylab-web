@@ -1,4 +1,5 @@
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
+import { PhoneLink } from "@/components/table-cells";
 import DetailItem, { DetailGrid, DetailSection } from "@/components/detail-item";
 import { DetailHeader, DetailHeaderAction } from "@/components/detail-header";
 import DetailStats, { DetailStatBadge } from "@/components/detail-stats";
@@ -221,7 +222,7 @@ const InterventionPage = () => {
                         {/* A righe come la scheda report: etichetta a sinistra, valore a destra. */}
                         <DetailGrid layout="rows">
                             <DetailItem label="Cliente" value={intervention.customerName ?? "Cliente sconosciuto"} />
-                            <DetailItem label="Telefono" value={intervention.customerPhone ?? "-"} />
+                            <DetailItem label="Telefono" value={<PhoneLink value={intervention.customerPhone} />} />
                             <DetailItem
                                 label="Collaboratore"
                                 value={intervention.collaboratorName ?? (isLab ? "-" : "Collaboratore sconosciuto")}

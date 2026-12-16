@@ -1,4 +1,5 @@
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
+import { PhoneLink } from "@/components/table-cells";
 import DetailStats from "@/components/detail-stats";
 import { DetailHeader, DetailHeaderAction } from "@/components/detail-header";
 import EntityTable from "@/components/entity-table";
@@ -193,7 +194,7 @@ const TechnicianPage = () => {
                     mobileTitle={technicianName}
                     gridClassName="xl:grid-cols-4"
                     items={[
-                        { label: "Telefono", value: technician.phoneNumber ?? "-" },
+                        { label: "Telefono", value: <PhoneLink value={technician.phoneNumber} /> },
                         { label: "Partita IVA", value: technician.vatNumber ?? "-" },
                     ]}
                 />

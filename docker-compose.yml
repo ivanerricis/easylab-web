@@ -63,8 +63,9 @@ services:
     # ampia, altrimenti SIGKILL arriva prima che finisca.
     stop_grace_period: 30s
     healthcheck:
-      # wget è fornito da busybox nell'immagine alpine, nessun pacchetto aggiuntivo.
-      test: [ "CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/health || exit 1" ]
+      # Con Node e il suo fetch, non wget o curl: l'immagine Debian slim non li ha, e
+      # installarli solo per questo non vale la pena.
+      test: [ "CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))" ]
       interval: 30s
       timeout: 5s
       retries: 3

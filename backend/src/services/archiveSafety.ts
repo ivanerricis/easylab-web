@@ -21,9 +21,10 @@ import path from "node:path";
  * La prima voce dell'elenco `tar -tv` che non è un file o una cartella semplici, o null.
  *
  * Il primo carattere è il tipo, come in `ls -l`: `-` file, `d` cartella, `l` collegamento
- * simbolico, `h` collegamento fisico per GNU tar. Busybox, il tar dell'immagine di produzione,
- * scrive invece i collegamenti fisici come file (`-rw-r--r-- … copia.sql -> dump.sql`, verificato
- * con busybox 1.37), da qui il controllo sulla freccia. GNU usa ` link to `.
+ * simbolico, `h` collegamento fisico per GNU tar, il tar dell'immagine di produzione, che li scrive
+ * con ` link to `. Busybox (l'immagine Alpine di prima) scrive invece i collegamenti fisici come
+ * file (`-rw-r--r-- … copia.sql -> dump.sql`, verificato con busybox 1.37), da qui anche il
+ * controllo sulla freccia.
  */
 export const findUnsafeTarEntry = (listing: string): string | null => {
     for (const line of listing.split("\n")) {

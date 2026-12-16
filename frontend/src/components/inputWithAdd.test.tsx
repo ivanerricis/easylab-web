@@ -84,7 +84,7 @@ describe("InputWithAdd", () => {
         expect(suggestionNames()).toEqual([]);
     });
 
-    it("crea il valore ripulito dagli spazi e lo mette nel campo", async () => {
+    it("crea il valore ripulito dagli spazi", async () => {
         const onCreate = vi.fn().mockResolvedValue(undefined);
         render(<Harness options={issues} onCreate={onCreate} />);
 
@@ -94,7 +94,43 @@ describe("InputWithAdd", () => {
         });
 
         expect(onCreate).toHaveBeenCalledWith("Tastiera");
-        expect(field()).toHaveValue("Tastiera");
+    });
+
+    /**
+     * La voce creata la sceglie `onCreate` (con il nome del server e il suo id). Un `onChange`
+     * del componente dopo la creazione la sovrascriveva con il testo digitato, e nel dialogo del
+     * laboratorio azzerava l'id del difetto appena creato.
+     */
+    it("dopo la creazione non sovrascrive la scelta fatta da onCreate", async () => {
+        const Selecting = () => {
+            const [value, setValue] = useState("");
+            const [changes, setChanges] = useState<string[]>([]);
+            const change = (next: string) => {
+                setValue(next);
+                setChanges((previous) => [...previous, next]);
+            };
+            return (
+                <>
+                    <InputWithAdd
+                        id="issue"
+                        value={value}
+                        options={issues}
+                        onChange={change}
+                        onCreate={async () => change("Tastiera rotta (dal server)")}
+                    />
+                    <output data-testid="last-change">{changes.at(-1)}</output>
+                </>
+            );
+        };
+        render(<Selecting />);
+
+        await userEvent.type(field(), "Tastiera");
+        await act(async () => {
+            fireEvent.click(screen.getByRole("option", { name: 'Crea "Tastiera"' }));
+        });
+
+        expect(field()).toHaveValue("Tastiera rotta (dal server)");
+        expect(screen.getByTestId("last-change")).toHaveTextContent("Tastiera rotta (dal server)");
     });
 
     /**

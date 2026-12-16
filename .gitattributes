@@ -1,0 +1,4 @@
+# Gli script shell girano in Linux (container, VM) anche quando il checkout è su Windows: con
+# CRLF lo shebang diventa `#!/bin/sh\r` e il container del backend non parte ("no such file or
+# directory" su docker-entrypoint.sh). LF sempre, qualunque sia core.autocrlf.
+*.sh text eol=lf

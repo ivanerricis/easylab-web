@@ -171,9 +171,10 @@ export const revealSettingsAnchor = (anchor: string) => {
     let attempts = 0;
     const timer = window.setInterval(() => {
         // La pagina può essere già stata smontata e il documento non esserci più (nei test,
-        // l'ambiente chiuso mentre il timer gira ancora): ci si ferma.
+        // l'ambiente chiuso mentre il timer gira ancora): ci si ferma. Senza `window.`, che in
+        // quel momento manca anch'esso: `clearInterval` globale c'è sempre, e sullo stesso id.
         if (typeof document === "undefined") {
-            window.clearInterval(timer);
+            clearInterval(timer);
             return;
         }
         const element = document.getElementById(anchor);

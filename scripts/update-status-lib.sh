@@ -89,6 +89,17 @@ latest_signed_release_tag() {
     return 1
 }
 
+# The release notes of the signed tag $1, as written for the users in .github/release-notes/<tag>.md
+# and shown in Settings > Updates. Read from the tag, not from the working tree, so the notes of an
+# update not installed yet can be read before installing it. Prints nothing when $1 is not a release
+# tag or the tag has no notes (the releases before the notes files). Capped: status.json is polled.
+release_notes() {
+    local tag="${1:-}"
+
+    [[ "$tag" =~ $RELEASE_TAG_REGEX ]] || return 0
+    git show "refs/tags/$tag:.github/release-notes/$tag.md" 2>/dev/null | head -c 20000 || true
+}
+
 # The installed version for display: "v1.2.0", "v1.2.0 + 3 commit" when HEAD is ahead of the tag, or
 # the short commit when no signed release tag is in the installed code (the installs from before the
 # releases). Only signed tags count, like for the update: a stray tag on HEAD is not a version.

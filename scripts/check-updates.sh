@@ -67,8 +67,14 @@ if release_tag="$(latest_signed_release_tag "$REPO_ROOT/ops/allowed_signers")" &
     update_available="true"
 fi
 
+# What each version brought, for Settings > Updates: the installed release (without the commits
+# after it, if any) and the one on offer, read before it is installed.
+installed_tag="$(latest_signed_release_tag "$REPO_ROOT/ops/allowed_signers" HEAD || true)"
+
 update_status \
     --arg currentCommit "$local_commit" \
+    --arg currentNotes "$(release_notes "$installed_tag")" \
+    --arg remoteNotes "$(release_notes "$remote_version")" \
     --arg currentVersion "$(current_version)" \
     --arg remoteCommit "$remote_commit" \
     --arg remoteVersion "$remote_version" \
@@ -79,6 +85,8 @@ update_status \
         currentVersion: $currentVersion,
         remoteCommit: $remoteCommit,
         remoteVersion: (if $remoteVersion == "" then null else $remoteVersion end),
+        currentNotes: (if $currentNotes == "" then null else $currentNotes end),
+        remoteNotes: (if $remoteNotes == "" then null else $remoteNotes end),
         updateAvailable: $updateAvailable,
         lastCheckedAt: $now,
         state: (if (.state // "idle") == "running" then .state else "idle" end)

@@ -48,6 +48,10 @@ export type UpdateStatus = {
     currentVersion: string | null;
     remoteCommit: string | null;
     remoteVersion: string | null;
+    // Le note di rilascio (Markdown, `.github/release-notes/<tag>.md`) della versione installata e
+    // di quella disponibile, lette dagli script dal tag firmato: null se il tag non le ha.
+    currentNotes: string | null;
+    remoteNotes: string | null;
     updateAvailable: boolean;
     lastCheckedAt: string | null;
     lastUpdateAt: string | null;
@@ -66,6 +70,8 @@ const defaultStatus: UpdateStatus = {
     currentVersion: null,
     remoteCommit: null,
     remoteVersion: null,
+    currentNotes: null,
+    remoteNotes: null,
     updateAvailable: false,
     lastCheckedAt: null,
     lastUpdateAt: null,
@@ -108,6 +114,8 @@ const sanitizeStatus = (input: Partial<UpdateStatus> | null | undefined): Update
     currentVersion: typeof input?.currentVersion === "string" ? input.currentVersion : null,
     remoteCommit: typeof input?.remoteCommit === "string" ? input.remoteCommit : null,
     remoteVersion: typeof input?.remoteVersion === "string" ? input.remoteVersion : null,
+    currentNotes: typeof input?.currentNotes === "string" ? input.currentNotes.slice(0, 20000) : null,
+    remoteNotes: typeof input?.remoteNotes === "string" ? input.remoteNotes.slice(0, 20000) : null,
     updateAvailable: Boolean(input?.updateAvailable),
     lastCheckedAt: typeof input?.lastCheckedAt === "string" ? input.lastCheckedAt : null,
     lastUpdateAt: typeof input?.lastUpdateAt === "string" ? input.lastUpdateAt : null,

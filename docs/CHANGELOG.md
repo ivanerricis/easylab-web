@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-22 — Note di rilascio in Impostazioni → Aggiornamenti](changelog/2026-12.md#2026-12-22-note-di-rilascio-in-impostazioni-aggiornamenti)
 - [2026-12-22 — File nella ricerca globale e niente barra orizzontale nelle tabelle](changelog/2026-12.md#2026-12-22-file-nella-ricerca-globale-e-niente-barra-orizzontale-nelle-tabelle)
 - [2026-12-22 — Selezione multipla e trascinamento nel tab File](changelog/2026-12.md#2026-12-22-selezione-multipla-e-trascinamento-nel-tab-file)
 - [2026-12-22 — Il caricamento dei file continua cambiando pagina](changelog/2026-12.md#2026-12-22-il-caricamento-dei-file-continua-cambiando-pagina)

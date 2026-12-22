@@ -261,12 +261,24 @@ settingsRouter.get("/update-state", async (_req, res) => {
 // in sola lettura): versione installata e disponibile, date delle ultime verifica e aggiornamento.
 // Niente hash dei commit, messaggio d'errore e log: restano su /update, riservato all'amministratore.
 settingsRouter.get("/update-info", async (_req, res) => {
-    const { state, currentVersion, remoteVersion, updateAvailable, lastCheckedAt, lastUpdateAt, lastUpdateStatus } =
-        await getUpdateStatus();
+    const {
+        state,
+        currentVersion,
+        remoteVersion,
+        currentNotes,
+        remoteNotes,
+        updateAvailable,
+        lastCheckedAt,
+        lastUpdateAt,
+        lastUpdateStatus,
+    } = await getUpdateStatus();
+    // Le note di rilascio sono quelle pubblicate su GitHub per tutti: niente di riservato.
     res.json({
         state,
         currentVersion,
         remoteVersion,
+        currentNotes,
+        remoteNotes,
         updateAvailable,
         lastCheckedAt,
         lastUpdateAt,

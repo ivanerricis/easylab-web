@@ -134,7 +134,12 @@ export const settingsSearchEntries = [
         anchor: "search-data-retention",
         keywords: "storico da acquistare acquisti log registro giorni cancellazione",
     },
-    { section: "update", label: "Aggiornamenti", anchor: "search-updates", keywords: "versione aggiorna release" },
+    {
+        section: "update",
+        label: "Aggiornamenti",
+        anchor: "search-updates",
+        keywords: "versione aggiorna release note di rilascio novità cosa cambia",
+    },
     { section: "logs", label: "Log delle azioni", anchor: "search-logs", keywords: "registro audit" },
 ] as const satisfies readonly SettingsSearchEntry[];
 

@@ -50,6 +50,11 @@ const status = {
     log: null,
 };
 
+// Il Markdown vero è provato dove si scrivono i file: qui conta quale nota compare e dove.
+vi.mock("@/components/markdown-text", () => ({
+    default: ({ children }: { children: string }) => <div data-testid="release-notes">{children}</div>,
+}));
+
 const reload = vi.fn();
 
 /** Fa passare un giro di polling (3 secondi) e lascia risolvere le promesse. */
@@ -97,6 +102,36 @@ describe("UpdateSettingsPanel", () => {
         expect(screen.getByText("È disponibile la v1.1.0")).toBeInTheDocument();
         expect(screen.getByText(/Installata: v1\.0\.0/)).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Aggiorna adesso" })).toBeEnabled();
+    });
+
+    it("mostra le note dell'aggiornamento disponibile e della versione installata", async () => {
+        api.getUpdateStatus.mockResolvedValue({
+            ...status,
+            remoteNotes: "Ricerca dei file",
+            currentNotes: "Selezione multipla",
+        });
+        await renderPanel();
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(0);
+        });
+
+        expect(screen.getByRole("heading", { name: "Cosa porta la v1.1.0" })).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "Cosa c'è nella v1.0.0 (installata)" })).toBeInTheDocument();
+        expect(screen.getAllByTestId("release-notes").map((notes) => notes.textContent)).toEqual([
+            "Ricerca dei file",
+            "Selezione multipla",
+        ]);
+    });
+
+    it("senza aggiornamento non mostra le note rimaste di quello vecchio, e senza note nessun riquadro", async () => {
+        api.getUpdateStatus.mockResolvedValue({ ...status, updateAvailable: false, remoteNotes: "vecchie" });
+        await renderPanel();
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(0);
+        });
+
+        expect(screen.queryByText("Note di rilascio")).not.toBeInTheDocument();
+        expect(screen.queryByText("vecchie")).not.toBeInTheDocument();
     });
 
     /** Un server non ancora passato ai tag (o con lo stato scritto dagli script vecchi): si vedono i commit. */

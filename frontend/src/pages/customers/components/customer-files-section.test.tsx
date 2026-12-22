@@ -24,6 +24,7 @@ vi.mock("sonner", () => ({
 import { CustomerFilesSection } from "./customer-files-section";
 import { useCustomerFiles } from "../hooks/useCustomerFiles";
 import { renderWithProviders } from "@/test/render";
+import { resetCustomerFileUploadsForTests } from "../hooks/customerFileUploads";
 
 const Harness = () => {
     const files = useCustomerFiles(3, true);
@@ -45,6 +46,7 @@ const file = {
 describe("CustomerFilesSection", () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        resetCustomerFileUploadsForTests();
         api.getCustomerFileCount.mockResolvedValue(1);
         api.listCustomerFiles.mockResolvedValue({
             path: [
@@ -106,6 +108,45 @@ describe("CustomerFilesSection", () => {
         expect(api.uploadCustomerFiles.mock.calls[0][1].items.map((item: { path: string }) => item.path)).toEqual([
             "note.txt",
         ]);
+    });
+
+    it("cambiando pagina il caricamento continua, la barra riappare al ritorno e la scheda chiede conferma prima di chiudersi", async () => {
+        api.findUploadConflicts.mockResolvedValue([]);
+        let finish: (value: unknown[]) => void = () => {};
+        api.uploadCustomerFiles.mockImplementation(
+            (_customerId: number, params: { onProgress: (loaded: number) => void }) => {
+                params.onProgress(2);
+                return new Promise((resolve) => {
+                    finish = resolve;
+                });
+            }
+        );
+        const first = renderWithProviders(<Harness />, { route: "/clients/3/files" });
+        await screen.findAllByText("offerta.pdf");
+
+        const input = first.container.querySelector<HTMLInputElement>('input[type="file"][multiple]')!;
+        await userEvent.upload(input, [new File(["ciao"], "note.txt")]);
+        expect(await screen.findByText(/Caricamento 0\/1/)).toBeInTheDocument();
+
+        const leave = new Event("beforeunload", { cancelable: true });
+        window.dispatchEvent(leave);
+        expect(leave.defaultPrevented).toBe(true);
+
+        // Un'altra pagina: il tab File si smonta, il caricamento no.
+        first.unmount();
+        renderWithProviders(<Harness />, { route: "/clients/3/files" });
+        expect(await screen.findByText(/Caricamento 0\/1/)).toBeInTheDocument();
+
+        const listCalls = api.listCustomerFiles.mock.calls.length;
+        finish([]);
+        await waitFor(() => expect(screen.queryByText(/Caricamento 0\/1/)).not.toBeInTheDocument());
+        // Il tab File aperto adesso ricarica l'elenco.
+        await waitFor(() => expect(api.listCustomerFiles.mock.calls.length).toBeGreaterThan(listCalls));
+
+        const after = new Event("beforeunload", { cancelable: true });
+        window.dispatchEvent(after);
+        expect(after.defaultPrevented).toBe(false);
+        expect(api.uploadCustomerFiles).toHaveBeenCalledTimes(1);
     });
 
     it("con un nome già presente chiede cosa fare, e «Salta» non carica quel file", async () => {

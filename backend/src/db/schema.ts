@@ -750,6 +750,10 @@ export const customerFileTable = pgTable(
             .on(table.customerId, sql`coalesce(${table.folderId}, 0)`, sql`lower(${table.fileName})`)
             .where(sql`${table.deletedAt} IS NULL`),
         index("customer_file_folder_id_idx").on(table.folderId),
+        // La ricerca globale per nome di file, in tutti i clienti (migration 0074).
+        index("customer_file_name_unaccent_trgm_idx")
+            .using("gin", sql`immutable_unaccent(${table.fileName}) gin_trgm_ops`)
+            .where(sql`${table.deletedAt} IS NULL`),
         // La copia sul NAS cerca i file ancora da copiare o da togliere.
         index("customer_file_nas_pending_idx")
             .on(table.id)

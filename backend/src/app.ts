@@ -14,6 +14,7 @@ import cookieParser from "cookie-parser";
 import path from "node:path";
 import customersRouter from "./routes/customers";
 import customerFilesRouter from "./routes/customerFiles";
+import customerFileSearchRouter from "./routes/customerFileSearch";
 import collaboratorsRouter from "./routes/collaborators";
 import techniciansRouter from "./routes/technicians";
 import providersRouter from "./routes/providers";
@@ -124,6 +125,7 @@ app.use("/api", clearInterventionStatsOnWrite);
 app.use("/api/users", requireAdmin, usersRouter);
 // Prima di `customersRouter`, che altrimenti prenderebbe `/:id/...` per sé.
 app.use("/api/customers/:customerId/files", customerFilesRouter);
+app.use("/api/customer-files", customerFileSearchRouter);
 app.use("/api/customers", customersRouter);
 app.use("/api/collaborators", collaboratorsRouter);
 app.use("/api/technicians", techniciansRouter);

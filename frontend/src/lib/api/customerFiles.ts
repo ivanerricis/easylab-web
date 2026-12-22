@@ -60,6 +60,30 @@ export const listCustomerFiles = async (customerId: number, folderId: number | n
 export const listCustomerFolders = async (customerId: number) =>
     (await api.get<CustomerFolderNode[]>(`${base(customerId)}/folders`)).data;
 
+/** Un file trovato dalla ricerca globale, con cliente e cartella per portarci dritti. */
+export type CustomerFileSearchResult = {
+    id: number;
+    fileName: string;
+    customerId: number;
+    customerName: string | null;
+    folderId: number | null;
+    folderName: string | null;
+    uploadedAt: string;
+};
+
+/** I file per nome in tutti i clienti, i più recenti prima: il gruppo «File» della ricerca globale. */
+export const searchCustomerFiles = async ({
+    search,
+    pageSize,
+    signal,
+}: {
+    search: string;
+    pageSize: number;
+    signal?: AbortSignal;
+}) =>
+    (await api.get<{ items: CustomerFileSearchResult[] }>("/customer-files", { params: { search, pageSize }, signal }))
+        .data.items;
+
 export const getCustomerFileCount = async (customerId: number, signal?: AbortSignal) =>
     (await api.get<{ count: number }>(`${base(customerId)}/count`, { signal })).data.count;
 

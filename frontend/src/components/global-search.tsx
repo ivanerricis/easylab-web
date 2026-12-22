@@ -24,6 +24,7 @@ import {
     listInterventions,
     listProviders,
 } from "@/lib/api";
+import { searchCustomerFiles, type CustomerFileSearchResult } from "@/lib/api/customerFiles";
 import { formatContractStatus, formatContractType, formatDeviceNames } from "@/lib/contracts";
 import { isSearchable, parseGlobalQuery } from "@/lib/globalSearchQuery";
 import { entityPaths } from "@/lib/entityPaths";
@@ -36,6 +37,7 @@ import {
     Boxes,
     Bug,
     Building2,
+    File,
     FileSignature,
     HardHat,
     LayoutDashboard,
@@ -66,13 +68,21 @@ type SearchResults = {
     interventions: InterventionRow[];
     contracts: ContractDto[];
     customerDevices: CustomerDeviceDto[];
+    files: CustomerFileSearchResult[];
     providers: ProviderDto[];
 };
 
 type ResultGroup = Exclude<keyof SearchResults, "query">;
 
 /** I gruppi nell'ordine in cui si chiedono; quello a schermo lo decide il JSX più sotto. */
-const resultGroups: ResultGroup[] = ["customers", "interventions", "contracts", "customerDevices", "providers"];
+const resultGroups: ResultGroup[] = [
+    "customers",
+    "interventions",
+    "contracts",
+    "customerDevices",
+    "files",
+    "providers",
+];
 
 /** Quello che serve alle righe: la lista e il dettaglio lo danno con nomi diversi, qui si uniscono. */
 type InterventionRow = Pick<InterventionDto, "id" | "customer" | "type" | "settlement" | "interventionDate">;
@@ -105,7 +115,7 @@ const customerName = (customer: CustomerDto) => formatCustomerName(customer);
 
 /**
  * La ricerca globale: una casella sola per clienti, interventi (laboratorio compreso), contratti,
- * dispositivi dei clienti e fornitori, più le pagine dell'app. Si apre dal pulsante nell'intestazione o con Ctrl+K (⌘K su Mac).
+ * dispositivi dei clienti, file dei clienti e fornitori, più le pagine dell'app. Si apre dal pulsante nell'intestazione o con Ctrl+K (⌘K su Mac).
  *
  * Prima per trovare qualcosa bisognava sapere in quale sezione stava: il cliente si
  * cercava da Clienti, e il numero scritto su una ricevuta non si poteva digitare da nessuna
@@ -185,6 +195,10 @@ const GlobalSearch = () => {
                 ? findById(getContract, (contract) => contract)
                 : listContracts(common).then((page) => page.items),
             customerDevices: everywhere ? listCustomerDevices(common).then((page) => page.items) : undefined,
+            // Per nome di file, in tutti i clienti: la pagina dei file non c'è, quindi niente "Vedi tutti".
+            files: everywhere
+                ? searchCustomerFiles({ search, pageSize: resultsPerGroup, signal: controller.signal })
+                : undefined,
             providers: everywhere ? listProviders(common).then((page) => page.items) : undefined,
         };
         const askedGroups = resultGroups.filter((group) => requests[group] != null);
@@ -213,6 +227,7 @@ const GlobalSearch = () => {
                 interventions: rowsOf<InterventionRow>("interventions"),
                 contracts: rowsOf<ContractDto>("contracts"),
                 customerDevices: rowsOf<CustomerDeviceDto>("customerDevices"),
+                files: rowsOf<CustomerFileSearchResult>("files"),
                 providers: rowsOf<ProviderDto>("providers"),
             });
         });
@@ -261,7 +276,7 @@ const GlobalSearch = () => {
                 size="icon-lg"
                 className="sm:w-auto sm:justify-start sm:gap-2 sm:px-3 sm:text-muted-foreground"
                 onClick={() => setOpen(true)}
-                aria-label="Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine"
+                aria-label="Cerca in clienti, interventi, contratti, dispositivi, file, fornitori e pagine"
                 aria-keyshortcuts={isMacLike ? "Meta+K" : "Control+K"}
             >
                 <Search className="size-5" />
@@ -273,7 +288,7 @@ const GlobalSearch = () => {
                 open={open}
                 onOpenChange={handleOpenChange}
                 title="Ricerca"
-                description="Cerca clienti, interventi, contratti, dispositivi e fornitori, o vai a una pagina."
+                description="Cerca clienti, interventi, contratti, dispositivi, file e fornitori, o vai a una pagina."
                 className="sm:max-w-xl"
             >
                 {/* Il filtro di cmdk resta spento: i risultati li sceglie già il server, e
@@ -454,6 +469,31 @@ const GlobalSearch = () => {
                                         Vedi tutti i dispositivi trovati
                                     </CommandItem>
                                 ) : null}
+                            </CommandGroup>
+                        ) : null}
+
+                        {/* Un file porta al tab File del suo cliente, già nella sua cartella. */}
+                        {currentResults && currentResults.files.length > 0 ? (
+                            <CommandGroup heading="File">
+                                {currentResults.files.map((file) => (
+                                    <CommandItem
+                                        key={file.id}
+                                        value={`customer-file-${file.id}`}
+                                        onSelect={() => go(entityPaths.customerFiles(file.customerId, file.folderId))}
+                                    >
+                                        <File />
+                                        <div className="flex min-w-0 flex-col">
+                                            <span className="truncate">{file.fileName}</span>
+                                            <span className="truncate text-xs text-muted-foreground">
+                                                {file.customerName ?? ""}
+                                                {file.folderName ? ` · ${file.folderName}` : ""}
+                                            </span>
+                                        </div>
+                                        <CommandShortcut className="tracking-normal">
+                                            {formatDate(file.uploadedAt)}
+                                        </CommandShortcut>
+                                    </CommandItem>
+                                ))}
                             </CommandGroup>
                         ) : null}
 

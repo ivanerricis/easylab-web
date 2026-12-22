@@ -51,6 +51,34 @@ type UseResizableColumnsOptions = {
  * mobile, oppure non ancora in pagina: sono i casi in cui congelare le misure vorrebbe dire
  * congelare delle colonne larghe zero.
  */
+/**
+ * Con la tabella a `w-full` le celle misurano frazioni di pixel che sommate fanno esattamente il
+ * contenitore; arrotondate una per una per eccesso (vedi `readWidths`) superavano il contenitore
+ * di 1-3px, e il `min-width` della tabella faceva comparire una barra di scorrimento orizzontale
+ * per niente (scheda cliente a 1024 e 1280px). L'eccedenza si toglie alla colonna più larga, che
+ * qui ha spazio in avanzo: la tabella ci stava già a `max-content`.
+ */
+export const fitWithinContainer = (
+    measured: Record<string, number> | null,
+    containerWidth: number
+): Record<string, number> | null => {
+    if (!measured) {
+        return measured;
+    }
+
+    const excess = Object.values(measured).reduce((total, width) => total + width, 0) - containerWidth;
+
+    if (excess <= 0) {
+        return measured;
+    }
+
+    const [widestKey, widestWidth] = Object.entries(measured).reduce((widest, entry) =>
+        entry[1] > widest[1] ? entry : widest
+    );
+
+    return { ...measured, [widestKey]: widestWidth - excess };
+};
+
 const measureNaturalWidths = (
     table: HTMLTableElement,
     columnKeys: string[],
@@ -102,7 +130,7 @@ const measureNaturalWidths = (
             Object.values(measured).reduce((total, width) => total + width, 0) <= containerWidth
         ) {
             table.style.width = "";
-            return readWidths();
+            return fitWithinContainer(readWidths(), containerWidth);
         }
 
         return measured;

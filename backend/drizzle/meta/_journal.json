@@ -519,6 +519,13 @@
             "when": 1778184428000,
             "tag": "0073_customer_files",
             "breakpoints": true
+        },
+        {
+            "idx": 74,
+            "version": "7",
+            "when": 1778270828000,
+            "tag": "0074_customer_file_name_search",
+            "breakpoints": true
         }
     ]
 }

@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { resolveWidthsToPersist, useResizableColumns } from "./useResizableColumns";
+import { fitWithinContainer, resolveWidthsToPersist, useResizableColumns } from "./useResizableColumns";
 
 describe("resolveWidthsToPersist", () => {
     const columnKeys = ["id", "customer", "device", "actions"];
@@ -116,6 +116,26 @@ beforeEach(() => {
 
 afterEach(() => {
     vi.restoreAllMocks();
+});
+
+describe("fitWithinContainer", () => {
+    it("toglie alla colonna più larga i pixel degli arrotondamenti per eccesso", () => {
+        // Scheda cliente a 1280px: 1050 su 1048 facevano comparire la barra orizzontale.
+        const fitted = fitWithinContainer(
+            { select: 40, name: 335, size: 167, date: 253, user: 163, actions: 92 },
+            1048
+        );
+
+        expect(fitted).toEqual({ select: 40, name: 333, size: 167, date: 253, user: 163, actions: 92 });
+        expect(Object.values(fitted ?? {}).reduce((total, width) => total + width, 0)).toBe(1048);
+    });
+
+    it("lascia stare le larghezze che ci stanno già", () => {
+        const measured = { id: 60, name: 200 };
+
+        expect(fitWithinContainer(measured, 300)).toBe(measured);
+        expect(fitWithinContainer(null, 300)).toBeNull();
+    });
 });
 
 describe("useResizableColumns: misura", () => {

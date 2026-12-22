@@ -3,7 +3,8 @@ import type { PgColumn } from "drizzle-orm/pg-core";
 import { db } from "../index";
 import { customerFileTable, customerFolderTable, customerTable, userTable } from "../schema";
 import { ApiError } from "../../services/apiError";
-import { personDisplayName } from "./personName";
+import { customerName, personDisplayName } from "./personName";
+import { containsTextAccentInsensitive } from "./search";
 
 /**
  * Cartelle e file dei clienti (carta Trello 102). Qui solo il database: il contenuto dei file sta
@@ -532,3 +533,32 @@ export const getNasCopyCounts = async () => {
         pendingBytes: row?.pendingBytes ?? 0,
     };
 };
+
+/**
+ * La ricerca globale per nome di file, in tutti i clienti: i più recenti prima. Un file si trova
+ * per un pezzo del nome, senza maiuscole né accenti, sull'indice trigram della migration 0074.
+ * Con il cliente e la cartella, perché il risultato porta dritto alla cartella giusta.
+ */
+export const searchActiveFiles = async (search: string, limit: number) =>
+    db
+        .select({
+            id: customerFileTable.id,
+            fileName: customerFileTable.fileName,
+            customerId: customerFileTable.customerId,
+            customerName: customerName(),
+            folderId: customerFileTable.folderId,
+            folderName: customerFolderTable.name,
+            uploadedAt: customerFileTable.uploadedAt,
+        })
+        .from(customerFileTable)
+        .innerJoin(customerTable, eq(customerTable.id, customerFileTable.customerId))
+        .leftJoin(
+            customerFolderTable,
+            and(
+                eq(customerFolderTable.id, customerFileTable.folderId),
+                eq(customerFolderTable.customerId, customerFileTable.customerId)
+            )
+        )
+        .where(and(activeFile, containsTextAccentInsensitive(customerFileTable.fileName, `%${search}%`)))
+        .orderBy(sql`${customerFileTable.uploadedAt} DESC`, sql`${customerFileTable.id} DESC`)
+        .limit(limit);

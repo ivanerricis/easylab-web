@@ -49,6 +49,8 @@ import CreateCustomerDeviceDialog, {
     type CustomerDeviceSubmitValues,
 } from "@/components/dialogs/create/createCustomerDeviceDialog";
 import { CustomerDevicesTable, CustomerDevicesTypeFilter } from "./components/customer-devices-section";
+import { CustomerFilesSection } from "./components/customer-files-section";
+import { useCustomerFiles } from "./hooks/useCustomerFiles";
 import { useCustomerDevicesList } from "./hooks/useCustomerDevicesList";
 import { useCustomerDeviceRowActions } from "@/hooks/useCustomerDeviceRowActions";
 
@@ -76,7 +78,9 @@ const CustomerPage = () => {
         ? "contracts"
         : location.pathname.endsWith("/devices")
           ? "devices"
-          : "interventions";
+          : location.pathname.endsWith("/files")
+            ? "files"
+            : "interventions";
 
     const {
         data: customer,
@@ -97,7 +101,9 @@ const CustomerPage = () => {
               ? `Contratti di ${customerName}`
               : activeTab === "devices"
                 ? `Dispositivi di ${customerName}`
-                : customerName
+                : activeTab === "files"
+                  ? `File di ${customerName}`
+                  : customerName
     );
 
     const [isPrintDialogOpen, setIsPrintDialogOpen] = useState(false);
@@ -119,7 +125,10 @@ const CustomerPage = () => {
     // La stampa segue il tab: gli interventi chiedono prima l'intervallo di date, i contratti
     // aprono subito il PDF (tutti i contratti del cliente, senza intervallo).
     const printTitle = activeTab === "contracts" ? "Stampa i contratti del cliente" : "Stampa resoconto interventi";
-    const noPrintHint = "I dispositivi non hanno un resoconto da stampare";
+    const noPrintHint =
+        activeTab === "files"
+            ? "I file non hanno un resoconto da stampare"
+            : "I dispositivi non hanno un resoconto da stampare";
 
     const handlePrint = () => {
         if (activeTab === "contracts") {
@@ -148,6 +157,8 @@ const CustomerPage = () => {
     const { reload: reloadContracts } = contracts;
     const devices = useCustomerDevicesList(customerId);
     const { reload: reloadDevices } = devices;
+    const files = useCustomerFiles(customerId, activeTab === "files");
+    const { reload: reloadFiles } = files;
 
     // I numeri delle tab e della conferma di eliminazione: noti solo a lista caricata e senza errore,
     // e per interventi, contratti e dispositivi solo senza filtro, perché `totalItems` è quello filtrato.
@@ -157,6 +168,7 @@ const CustomerPage = () => {
         interventions: knownCount(lists.interventions, lists.interventions.filter !== "all"),
         contracts: knownCount(contracts, contracts.filter !== "all"),
         devices: knownCount(devices, devices.isFiltered),
+        files: files.count,
     };
 
     // Prima i dati si potevano cambiare solo dall'elenco clienti: dalla scheda bisognava
@@ -183,8 +195,8 @@ const CustomerPage = () => {
     };
 
     const handleRefresh = useCallback(async () => {
-        await Promise.all([reloadCustomer(), reloadInterventions(), reloadContracts(), reloadDevices()]);
-    }, [reloadCustomer, reloadInterventions, reloadContracts, reloadDevices]);
+        await Promise.all([reloadCustomer(), reloadInterventions(), reloadContracts(), reloadDevices(), reloadFiles()]);
+    }, [reloadCustomer, reloadInterventions, reloadContracts, reloadDevices, reloadFiles]);
 
     // Dopo una modifica o un'eliminazione si ricarica tutta la scheda: anche i contatori.
     const { getRowActions: getInterventionActions, dialogs: interventionActionDialogs } = useInterventionRowActions({
@@ -320,7 +332,7 @@ const CustomerPage = () => {
                     pulsante resta al suo posto, spento: se sparisse, Modifica ed Elimina (solo icone su
                     telefono) scivolerebbero di una posizione cambiando tab, e un tocco finirebbe su Elimina.
                     Il `span` serve al suggerimento: un pulsante disabilitato non riceve il passaggio del mouse. */}
-                {activeTab === "devices" ? (
+                {activeTab === "devices" || activeTab === "files" ? (
                     <Tooltip>
                         <TooltipTrigger asChild>
                             <span className="inline-flex" tabIndex={0}>
@@ -438,6 +450,9 @@ const CustomerPage = () => {
                             onEdit={openEditDevice}
                         />
                     ),
+                }}
+                filesTab={{
+                    content: <CustomerFilesSection customerId={customerId} customerName={customerName} files={files} />,
                 }}
             />
         </div>

@@ -13,6 +13,8 @@ import {
 } from "./services/contractInvoiceReminder";
 import { startRentalBillingScheduler, stopRentalBillingScheduler } from "./services/rentalBilling";
 import { pool } from "./db";
+import { listAllFileIds } from "./db/queries/customerFile";
+import { checkCustomerFilesOnStartup } from "./services/customerFiles";
 import { installConsoleFormat } from "./middleware/consoleFormat";
 import { destroyPdfPool } from "./services/pdf/pdfPool";
 
@@ -31,6 +33,9 @@ const server = app.listen(3000, "0.0.0.0", () => {
     startPurchaseCleanupScheduler();
     startRentalBillingScheduler();
     startContractInvoiceReminderScheduler();
+    void checkCustomerFilesOnStartup(listAllFileIds).catch((error: unknown) => {
+        console.error("Controllo dei file dei clienti non riuscito:", error);
+    });
     // Il `.catch` non è decorativo: senza, un errore qui diventa una rejection non
     // gestita e su Node 24 abbatte il processo appena avviato. In produzione il
     // database è già sano (depends_on: service_healthy), ma un intoppo momentaneo non

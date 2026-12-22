@@ -122,6 +122,16 @@ const FK_MESSAGES: Record<string, { onDeleteParent: string; onInvalidReference: 
         onDeleteParent: "Impossibile eliminare il dispositivo: è ancora indicato in uno o più interventi.",
         onInvalidReference: "Il dispositivo selezionato non esiste o non appartiene al cliente dell'intervento.",
     },
+    // Chiavi composte (customer_id, cartella): oltre a una cartella inesistente, scattano su una
+    // cartella di un altro cliente.
+    customer_folder_parent_fk: {
+        onDeleteParent: "La cartella contiene altre cartelle.",
+        onInvalidReference: "La cartella di destinazione non esiste o non è di questo cliente.",
+    },
+    customer_file_folder_fk: {
+        onDeleteParent: "La cartella contiene dei file.",
+        onInvalidReference: "La cartella di destinazione non esiste o non è di questo cliente.",
+    },
     assistance_hours_alert_contract_id_assistance_contract_id_fk: {
         onDeleteParent: "Impossibile eliminare il contratto: ha ancora avvisi di ore collegati.",
         onInvalidReference: "Il contratto di assistenza selezionato non esiste.",
@@ -140,6 +150,8 @@ const UNIQUE_MESSAGES: Record<string, string> = {
     provider_email_unique: "Esiste già un fornitore con questa email.",
     provider_phone_number_unique: "Esiste già un fornitore con questo numero di telefono.",
     customer_device_customer_serial_lower_idx: "Questo cliente ha già un dispositivo con questo numero di serie.",
+    customer_folder_name_idx: "In questa cartella c'è già una cartella con questo nome.",
+    customer_file_name_idx: "In questa cartella c'è già un file con questo nome.",
 };
 
 const GENERIC_UNIQUE_MESSAGE = "Esiste già un elemento con questi dati.";

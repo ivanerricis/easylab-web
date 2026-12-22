@@ -59,6 +59,16 @@ vi.mock("@/lib/api", async () => {
     };
 });
 
+// Il tab File ha il suo test (`customer-files-section.test.tsx`): qui basta il numero sulla tab.
+vi.mock("@/lib/api/customerFiles", async () => {
+    const actual = await vi.importActual<typeof import("@/lib/api/customerFiles")>("@/lib/api/customerFiles");
+    return {
+        ...actual,
+        getCustomerFileCount: vi.fn().mockResolvedValue(0),
+        listCustomerFiles: vi.fn().mockResolvedValue({ path: [], folders: [], files: [] }),
+    };
+});
+
 const openPrintWindow = vi.fn();
 
 vi.mock("@/lib/utils", async () => {

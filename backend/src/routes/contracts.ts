@@ -1,5 +1,6 @@
 import { Router } from "express";
 import multer from "multer";
+import { cleanUploadedFileName } from "../services/uploadedFileName";
 import { z } from "zod";
 import { auditAs, describeSubject, setAuditSubject } from "../middleware/auditContext";
 import {
@@ -94,18 +95,6 @@ const signedContractUpload = multer({
  */
 const isPdf = (content: Buffer) => content.subarray(0, 1024).includes("%PDF-");
 
-/**
- * Il nome con cui mostrare il file: senza percorso e senza caratteri di controllo. Multer legge
- * il nome come latin1, quindi si riconverte in UTF-8 per non rovinare le lettere accentate.
- */
-const cleanUploadedFileName = (originalName: string) => {
-    const decoded = Buffer.from(originalName, "latin1").toString("utf8");
-    const baseName = (decoded.includes("�") ? originalName : decoded).split(/[\\/]/).pop() ?? "";
-    // eslint-disable-next-line no-control-regex
-    const cleaned = baseName.replace(/[\u0000-\u001f\u007f]/g, "").trim();
-
-    return (cleaned || "contratto-firmato.pdf").slice(0, 255);
-};
 const supportTermMessage = "Il pacchetto di assistenza dura sempre 12 mesi";
 const deviceNotOfCustomerMessage = "Uno o più dispositivi non esistono o non sono del cliente del contratto";
 
@@ -554,7 +543,11 @@ contractsRouter.post(
         let saved: Awaited<ReturnType<typeof saveSignedContract>>;
 
         try {
-            saved = await saveSignedContract(id, cleanUploadedFileName(req.file.originalname), req.file.size);
+            saved = await saveSignedContract(
+                id,
+                cleanUploadedFileName(req.file.originalname, "contratto-firmato.pdf"),
+                req.file.size
+            );
         } catch (error) {
             await staged.discard();
             throw error;

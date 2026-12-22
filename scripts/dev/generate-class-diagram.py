@@ -163,7 +163,8 @@ cls("issue", "Issue", C1, 200, [
     "+ created_at: datetime [1]",
     "+ updated_at: datetime",
 ])
-enum("paymethod", "PaymentMethod", C0, 340, ["non_paid", "cash", "card"])
+# Sotto CustomerDeviceType: il suo posto in C0 serve a CustomerFile, e un'enumerazione non ha linee.
+enum("paymethod", "PaymentMethod", CL, 1350, ["non_paid", "cash", "card"])
 # Accanto a Intervention, nel posto di InterventionType: in alto a destra non lo raggiungeva nessuna linea.
 cls("technician", "Technician", C3, 530, [
     "+ id: int PK",
@@ -231,6 +232,30 @@ cls("intervention", "Intervention", C2, 490, [
 enum("inttype", "InterventionType", C3, 740, ["material_delivery", "customer_site", "remote", "lab"])
 enum("intstatus", "InterventionStatus", C4, 900, ["scheduled", "completed"])
 enum("intsettle", "InterventionSettlement", C3, 900, ["{NULL = aperto, sse status = scheduled}", "paid  {payment_method <> non_paid}", "to_invoice", "invoiced  {sse invoice_number e invoice_date}", "not_due  {payment_method = non_paid}", "contract  {sse contract_id; non_paid}"])
+
+# --- File dei clienti (0073) ---
+# In alto a sinistra, libero: CustomerFile in C0 sopra il corridoio di PurchaseItem (y 470),
+# CustomerFolder accanto in CL, sopra PurchaseItem.
+cls("folder", "CustomerFolder", CL, 40, [
+    "+ id: int PK",
+    "+ name: text [1]  {UQ nella cartella madre}",
+    "+ created_at: datetime [1]",
+    "+ customer_id: int FK [1]  {→ Customer; UQ con id}",
+    "+ parent_id: int FK  {stesso cliente; NULL = radice}",
+], color=NEW)
+cls("file", "CustomerFile", C0, 40, [
+    "+ id: int PK",
+    "+ file_name: text [1]  {UQ nella cartella fra i non eliminati}",
+    "+ size_bytes: int [1]  {>= 0 (anche vuoto), al massimo 99 MB}",
+    "+ content_type: text",
+    "+ uploaded_at: datetime [1]",
+    "+ nas_copied_at: datetime  {NULL = non ancora sul NAS}",
+    "+ deleted_at: datetime  {resta 30 giorni per il NAS}",
+    "+ customer_id: int FK [1]",
+    "+ folder_id: int FK  {stesso cliente; NULL = radice}",
+    "+ uploaded_by: int FK  {→ User, SET NULL}",
+    "{il contenuto: data/customer-files/[id]}",
+], color=NEW)
 
 # --- Contratti (nuovo) ---
 cls("provider", "Provider", C0, 800, [
@@ -471,6 +496,13 @@ edge("customer", "left", "custdev", "right", 600, "1", "0..*")
 edge("custdev", "bottom", "contdev", "top", mid("custdev"), "1", "0..*")
 # Dal lato alto di Customer, nel corridoio fra Customer e il corridoio sopra (y 470), fino a PurchaseItem.
 edge("customer", "top", "purchase", "right", C1 + 30, "0..1", "0..*", tgt_at=470, pts=[(C1 + 30, 470)])
+# File dei clienti: da Customer in su fino a CustomerFile, sopra il corridoio di PurchaseItem (y 470).
+edge("customer", "top", "file", "bottom", C1 + 60, "1", "0..*", tgt_at=C0 + 250,
+     pts=[(C1 + 60, 440), (C0 + 250, 440)])
+edge("folder", "right", "file", "left", 100, "0..1", "0..*", style=COMPOSITION)
+# La cartella madre: un anello sotto e a sinistra di CustomerFolder.
+edge("folder", "bottom", "folder", "left", CL + 60, "0..1", "0..*", style=COMPOSITION, tgt_at=110,
+     pts=[(CL + 60, 205), (CL - 25, 205), (CL - 25, 110)])
 edge("contract", "left", "contdev", "right", 1044, "1", "0..*", style=COMPOSITION)
 edge("contract", "left", "signed", "right", 1085, "1", "0..1", style=COMPOSITION)
 edge("assistance", "top", "intervention", "bottom", C2 + 225, "0..1", "0..*", style=GREEN)

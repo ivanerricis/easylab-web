@@ -38,18 +38,33 @@ Cliccando il nome di un cliente (in qualunque elenco) si apre la sua scheda.
 
 ![La scheda di un cliente](img/customer-detail.png)
 
-In alto trovi il **Tipo** (**Azienda** o **Privato**), per le aziende il **Referente**, poi telefono, email, località e **Cliente dal** (la data di creazione). Sotto, tre schede da scegliere, ognuna con accanto il numero di voci che contiene (per interventi e contratti, solo con il filtro su «tutti»):
+In alto trovi il **Tipo** (**Azienda** o **Privato**), per le aziende il **Referente**, poi telefono, email, località e **Cliente dal** (la data di creazione). Sotto, quattro schede da scegliere, ognuna con accanto il numero di voci che contiene (per interventi e contratti, solo con il filtro su «tutti»):
 
 - **Interventi**: tutti i suoi lavori, compresi i dispositivi lasciati in laboratorio (tipo **Laboratorio**), con il filtro per stato;
 - **Contratti**: i suoi contratti di assistenza e di noleggio, con un filtro per stato;
-- **Dispositivi**: i dispositivi del cliente, con **Nome**, **Tipo**, **Marca e modello**, **Numero di serie** e **Note**. Sono quelli che poi scegli come «coperti» in un [contratto](contratti.md). Accanto alle schede scegli il **tipo** da mostrare, sopra l'elenco cerchi per nome, marca e modello o numero di serie. Se il cliente non ne ha, sotto il messaggio c'è **Aggiungi dispositivo** (e, nella scheda Contratti vuota, **Aggiungi contratto**). Le categorie sono **PC Desktop**, **Notebook**, **Server**, **NAS**, **Stampante**, **Fotocopiatrice**, **Firewall** e **Registratore di cassa**. Per vedere i dispositivi di **tutti** i clienti insieme c'è la pagina [Dispositivi](#dispositivi-di-tutti-i-clienti).
+- **Dispositivi**: i dispositivi del cliente, con **Nome**, **Tipo**, **Marca e modello**, **Numero di serie** e **Note**. Sono quelli che poi scegli come «coperti» in un [contratto](contratti.md). Accanto alle schede scegli il **tipo** da mostrare, sopra l'elenco cerchi per nome, marca e modello o numero di serie. Se il cliente non ne ha, sotto il messaggio c'è **Aggiungi dispositivo** (e, nella scheda Contratti vuota, **Aggiungi contratto**). Le categorie sono **PC Desktop**, **Notebook**, **Server**, **NAS**, **Stampante**, **Fotocopiatrice**, **Firewall** e **Registratore di cassa**. Per vedere i dispositivi di **tutti** i clienti insieme c'è la pagina [Dispositivi](#dispositivi-di-tutti-i-clienti);
+- **File**: documenti, foto e cartelle del cliente (vedi [I file del cliente](#i-file-del-cliente)).
 
 I pulsanti in alto:
 
 - **Nuovo** apre un menu per creare un **intervento**, un **contratto** o un **dispositivo** con **quel cliente già selezionato**. Nuovo dispositivo chiede **Nome** e **Tipo** (obbligatori), più **Numero di serie** (si scrive da solo in maiuscolo), **Marca e modello** e **Note**;
 - **Modifica** cambia i suoi dati;
-- **Stampa** crea il **resoconto** del cliente (vedi sotto). Nella scheda **Dispositivi** resta al suo posto ma spento, perché i dispositivi non hanno un resoconto;
-- **Elimina** cancella il cliente. Non si può se ha ancora interventi, contratti, dispositivi o voci in «Da acquistare»: la finestra di conferma dice quanti ne ha, e l'app rifiuta l'eliminazione finché non sono stati eliminati.
+- **Stampa** crea il **resoconto** del cliente (vedi sotto). Nelle schede **Dispositivi** e **File** resta al suo posto ma spento, perché non hanno un resoconto;
+- **Elimina** cancella il cliente. Non si può se ha ancora interventi, contratti, dispositivi, file o voci in «Da acquistare»: la finestra di conferma dice quanti ne ha, e l'app rifiuta l'eliminazione finché non sono stati eliminati.
+
+## I file del cliente
+
+Nella scheda **File** tieni i documenti del cliente: preventivi, foto del sopralluogo, schemi di rete, verbali. Sopra l'elenco, il percorso della cartella in cui sei: clicca **File del cliente** o una cartella del percorso per tornare indietro.
+
+- **Nuova cartella** crea una cartella dove ti trovi. Le cartelle possono stare una dentro l'altra.
+- **Carica** apre un menu: **Carica file** per sceglierne uno o più, **Carica una cartella intera** per caricare una cartella del PC con tutte le sue sottocartelle. Puoi anche **trascinare** file e cartelle sulla pagina. Durante il caricamento una barra mostra l'avanzamento, con **Annulla** per fermarlo.
+- **Nuovo file** crea un file vuoto: **Testo** (.txt) e **Markdown** (.md) si scrivono direttamente nell'app, **Word** (.docx) ed **Excel** (.xlsx) si scaricano e si completano sul PC.
+
+Ogni file può arrivare a **99 MB**: uno più grande viene scartato subito, con il suo nome. Se nella cartella c'è già un file con lo stesso nome, l'app chiede cosa fare: **Sostituisci**, **Tieni tutti e due** (il nuovo diventa «nome (2)»), **Salta questi** o **Annulla il caricamento**.
+
+Con un doppio clic su una riga apri una cartella, modifichi un testo o un Markdown, scarichi gli altri file. Il pulsante **⋯** a fine riga (o il tasto destro) ha anche **Rinomina**, **Sposta** in un'altra cartella ed **Elimina**. Per eliminare devi scrivere ELIMINA: eliminare una cartella elimina tutto quello che contiene. L'eliminazione resta nel registro attività.
+
+Nel Markdown scrivi titoli con `#`, elenchi con `-`, **grassetto** con `**` e tabelle; **Anteprima** mostra come appare. **Ctrl+S** salva.
 
 ## Stampare il resoconto
 

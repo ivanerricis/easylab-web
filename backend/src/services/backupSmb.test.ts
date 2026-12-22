@@ -1,6 +1,7 @@
 import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+    parseSmbEncListing,
     pruneOldSmbBackups,
     smbPathPattern,
     testSmbConnection,
@@ -280,5 +281,22 @@ describe("pruneOldSmbBackups", () => {
         await pruneOldSmbBackups(config("backup"), 14);
 
         expect(commands()).toEqual(['cd "backup"; ls']);
+    });
+});
+
+describe("parseSmbEncListing", () => {
+    it("legge nomi e dimensioni dei soli file <id>.enc, ignorando errori e altre voci", () => {
+        const output = [
+            "  .                                   D        0  Tue Dec 22 10:19:29 2026",
+            "  12.enc                              A     2081  Tue Dec 22 10:19:29 2026",
+            "  db-backup-20261222-105920.tar.gz    A   901234  Tue Dec 22 10:19:29 2026",
+            "NT_STATUS_NO_SUCH_FILE listing \\lab\\customer-files\\13.enc",
+            "  7.enc                               N       32  Mon Dec 21 09:00:00 2026",
+        ].join("\n");
+
+        expect([...parseSmbEncListing(output)]).toEqual([
+            ["12.enc", 2081],
+            ["7.enc", 32],
+        ]);
     });
 });

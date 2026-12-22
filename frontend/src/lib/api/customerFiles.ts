@@ -34,6 +34,8 @@ export type CustomerFolderListing = {
     path: { id: number; name: string }[];
     folders: CustomerFolderDto[];
     files: CustomerFileDto[];
+    /** Se c'è la copia sul NAS: senza, i file stanno solo sul disco del server e il tab lo dice. */
+    nasBackup?: boolean;
 };
 
 export type CustomerFolderNode = { id: number; name: string; parentId: number | null };

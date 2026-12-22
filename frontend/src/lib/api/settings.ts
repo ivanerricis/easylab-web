@@ -164,6 +164,43 @@ export const restoreBackupFromUpload = async (
     return (await api.post<RestoreBackupResult>("/settings/backup/restore/upload", formData)).data;
 };
 
+/** La copia dei file dei clienti sul NAS: vedi services/customerFilesNas.ts nel backend. */
+export type CustomerFilesNasStatusDto = {
+    nasEnabled: boolean;
+    active: number;
+    copied: number;
+    pending: number;
+    activeBytes: number;
+    pendingBytes: number;
+    /** File attivi che non ci sono sul disco del server: si rimettono con il recupero. */
+    missingOnDisk: number;
+    activity: { kind: "sync" | "recover"; startedAt: string; done: number; total: number | null } | null;
+    lastSync: {
+        at: string;
+        status: "success" | "failed";
+        copied: number;
+        missingOnDisk: number;
+        error: string | null;
+    } | null;
+    lastRecover: {
+        at: string;
+        status: "success" | "failed";
+        recovered: number;
+        notOnNas: number;
+        error: string | null;
+    } | null;
+    purgeAfterDays: number;
+};
+
+export const getCustomerFilesNasStatus = async () =>
+    (await api.get<CustomerFilesNasStatusDto>("/settings/backup/customer-files")).data;
+
+export const syncCustomerFilesToNas = async () =>
+    (await api.post<CustomerFilesNasStatusDto>("/settings/backup/customer-files/sync")).data;
+
+export const recoverCustomerFilesFromNas = async () =>
+    (await api.post<CustomerFilesNasStatusDto>("/settings/backup/customer-files/recover")).data;
+
 /** Chiave che cifra l'archivio di backup: va esportata e conservata altrove, perché non
  * viene mai inclusa nell'archivio stesso (vedi backend/src/services/backupKey.ts). Richiede
  * di nuovo la password, come il ripristino: vedi backend/src/routes/settings.ts. */

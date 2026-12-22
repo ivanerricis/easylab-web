@@ -116,6 +116,12 @@ export const settingsSearchEntries = [
     { section: "backup", label: "Copia su NAS", anchor: "search-backup-nas", keywords: "smb cifs rete condivisione" },
     {
         section: "backup",
+        label: "File dei clienti sul NAS",
+        anchor: "search-backup-customer-files",
+        keywords: "documenti allegati copia recupera cifrati",
+    },
+    {
+        section: "backup",
         label: "Chiave di cifratura dei backup",
         anchor: "search-backup-key",
         keywords: "chiave esporta",

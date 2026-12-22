@@ -52,7 +52,7 @@ export const smbPathRequirementsMessage =
  * pattern, ma il percorso arriva anche dalle impostazioni salvate su disco, che un
  * ripristino da archivio può sostituire. Non è un valore di cui fidarsi qui.
  */
-const safeRemotePath = (config: SmbConnectionConfig): string => {
+export const safeRemotePath = (config: SmbConnectionConfig): string => {
     const remotePath = config.path.trim();
 
     if (!smbPathPattern.test(remotePath)) {
@@ -73,7 +73,18 @@ export const composeSmbErrorMessage = (stderr: string, stdout: string, code: num
     return details || `smbclient terminato con codice ${code}`;
 };
 
-const runSmbClient = async (config: SmbConnectionConfig, command: string, timeoutMs: number): Promise<string> => {
+/** Esportata per la copia dei file dei clienti (`customerFilesNas.ts`), che compone i suoi comandi. */
+export const runSmbClient = async (
+    config: SmbConnectionConfig,
+    command: string,
+    timeoutMs: number,
+    /**
+     * Restituisce l'output anche con un codice d'uscita diverso da 0: con più comandi, un `get` di
+     * un file che manca fa uscire con 1 ma gli altri sono andati. Chi la usa controlla da sé cosa
+     * è arrivato. Timeout e smbclient mancante restano errori.
+     */
+    options: { tolerateExitCode?: boolean } = {}
+): Promise<string> => {
     const args = [smbTarget(config), "-U", config.username, "-p", String(config.port)];
 
     if (config.domain) {
@@ -132,6 +143,11 @@ const runSmbClient = async (config: SmbConnectionConfig, command: string, timeou
                 return;
             }
 
+            if (options.tolerateExitCode) {
+                resolve(`${stdout}\n${stderr}`);
+                return;
+            }
+
             reject(new BackupManagerError(composeSmbErrorMessage(stderr, stdout, code), 502));
         });
     });
@@ -143,7 +159,7 @@ const runSmbClient = async (config: SmbConnectionConfig, command: string, timeou
 export const isAlreadyExistsSmbError = (message: string) =>
     message.includes("NT_STATUS_OBJECT_NAME_COLLISION") || message.includes("NT_STATUS_OBJECT_NAME_EXISTS");
 
-const ensureSmbRemoteDir = async (config: SmbConnectionConfig) => {
+export const ensureSmbRemoteDir = async (config: SmbConnectionConfig) => {
     const remotePath = safeRemotePath(config);
 
     if (!remotePath) {
@@ -220,4 +236,24 @@ export const pruneOldSmbBackups = async (config: SmbConnectionConfig, keep: numb
     for (const fileName of filesToDelete) {
         await deleteSmbFile(config, fileName);
     }
+};
+
+/**
+ * Nomi e dimensioni dalle righe di `ls` di smbclient, solo per i nomi `<numero>.enc` della copia
+ * dei file dei clienti:
+ *
+ *     "  12.enc                              A     2081  Tue Dec 22 10:19:29 2026"
+ *
+ * Serve perché, con più comandi in un solo `-c`, smbclient va avanti ed esce con 0 anche se un
+ * `put` fallisce (verificato contro Samba): l'unica prova che un file è arrivato è vederlo
+ * elencato, e con la dimensione giusta.
+ */
+export const parseSmbEncListing = (output: string): Map<string, number> => {
+    const sizes = new Map<string, number>();
+
+    for (const match of output.matchAll(/^\s+(\d+\.enc)\s+[A-Za-z]*\s+(\d+)\s/gm)) {
+        sizes.set(match[1]!, Number(match[2]));
+    }
+
+    return sizes;
 };

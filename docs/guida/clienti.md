@@ -64,6 +64,8 @@ Ogni file può arrivare a **99 MB**: uno più grande viene scartato subito, con 
 
 Con un doppio clic su una riga apri una cartella, modifichi un testo o un Markdown, scarichi gli altri file. Il pulsante **⋯** a fine riga (o il tasto destro) ha anche **Rinomina**, **Sposta** in un'altra cartella ed **Elimina**. Per eliminare devi scrivere ELIMINA: eliminare una cartella elimina tutto quello che contiene. L'eliminazione resta nel registro attività.
 
+I file stanno sul server. Se in Impostazioni → Backup è attiva la copia sul NAS, dopo ogni backup ne va una copia cifrata anche sul NAS; altrimenti sopra l'elenco un avviso giallo ricorda che c'è solo la copia sul server.
+
 Nel Markdown scrivi titoli con `#`, elenchi con `-`, **grassetto** con `**` e tabelle; **Anteprima** mostra come appare. **Ctrl+S** salva.
 
 ## Stampare il resoconto

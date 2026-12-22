@@ -1,6 +1,7 @@
 import "dotenv/config";
 import app from "./app";
-import { startBackupScheduler, stopBackupScheduler } from "./services/backupManager";
+import { setAfterBackupHook, startBackupScheduler, stopBackupScheduler } from "./services/backupManager";
+import { startCustomerFilesNasSync } from "./services/customerFilesNas";
 import { startUpdateScheduler, stopUpdateScheduler } from "./services/updateSchedule";
 import { startDiskSpaceMonitor, stopDiskSpaceMonitor } from "./services/systemStatus";
 import { ensureCatchAllIssue } from "./services/issueCatalog";
@@ -25,6 +26,10 @@ const server = app.listen(3000, "0.0.0.0", () => {
     // processo (`companyManager.applyTimeZone`): va fatto subito, non alla prima richiesta.
     void getCompanySettings().catch((error: unknown) => {
         console.error("Lettura dei dati azienda non riuscita:", error);
+    });
+    // Dopo ogni backup riuscito, i file dei clienti nuovi vanno sul NAS (services/customerFilesNas.ts).
+    setAfterBackupHook(() => {
+        startCustomerFilesNasSync();
     });
     startBackupScheduler();
     startUpdateScheduler();

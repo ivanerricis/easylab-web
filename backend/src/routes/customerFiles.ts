@@ -29,6 +29,7 @@ import {
 import { customerFileMaxBytes } from "../db/schema";
 import { auditAs, describeSubject, setAuditSubject } from "../middleware/auditContext";
 import { ApiError } from "../services/apiError";
+import { isNasEnabled } from "../services/backupManager";
 import {
     customerFilePath,
     customerFilesUploadDir,
@@ -152,7 +153,8 @@ customerFilesRouter.get(
             contents.files.map(async (file) => ({ ...file, missing: (await statCustomerFile(file.id)) === null }))
         );
 
-        res.json({ path: filePath, folders: contents.folders, files });
+        // `nasBackup`: senza copia sul NAS i file stanno solo sul disco del server, e il tab lo dice.
+        res.json({ path: filePath, folders: contents.folders, files, nasBackup: await isNasEnabled() });
     }
 );
 

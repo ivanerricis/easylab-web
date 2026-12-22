@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-22 — Il caricamento dei file continua cambiando pagina](changelog/2026-12.md#2026-12-22-il-caricamento-dei-file-continua-cambiando-pagina)
 - [2026-12-22 — Copia cifrata dei file dei clienti sul NAS](changelog/2026-12.md#2026-12-22-copia-cifrata-dei-file-dei-clienti-sul-nas)
 - [2026-12-22 — File e cartelle per cliente](changelog/2026-12.md#2026-12-22-file-e-cartelle-per-cliente)
 - [2026-12-22 — Laboratorio pagato con prezzo 0 se c'è il compenso del tecnico esterno](changelog/2026-12.md#2026-12-22-laboratorio-pagato-con-prezzo-0-se-ce-il-compenso-del-tecnico-esterno)

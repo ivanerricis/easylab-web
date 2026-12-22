@@ -14,6 +14,18 @@ import {
     type UploadItem,
 } from "@/lib/api/customerFiles";
 import { formatFileSize } from "@/lib/utils";
+import {
+    beginUpload,
+    cancelUpload,
+    endUpload,
+    isUploading,
+    onUploadFinished,
+    updateUpload,
+    useUploadProgress,
+    type UploadProgress,
+} from "./customerFileUploads";
+
+export type { UploadProgress } from "./customerFileUploads";
 
 const folderParam = "cartella";
 
@@ -117,15 +129,6 @@ export const useCustomerFiles = (customerId: number, enabled: boolean) => {
 
 export type CustomerFilesState = ReturnType<typeof useCustomerFiles>;
 
-export type UploadProgress = {
-    totalBytes: number;
-    loadedBytes: number;
-    totalFiles: number;
-    doneFiles: number;
-    /** Il primo file del gruppo in viaggio, per dire a che punto si è. */
-    currentName: string;
-};
-
 type PendingConflict = { items: UploadItem[]; conflictIndexes: number[] };
 
 /**
@@ -134,38 +137,52 @@ type PendingConflict = { items: UploadItem[]; conflictIndexes: number[] };
  * uno dopo l'altro, con l'avanzamento e la possibilità di annullare.
  */
 export const useCustomerFileUpload = (customerId: number, folderId: number | null, onDone: () => Promise<unknown>) => {
-    const [progress, setProgress] = useState<UploadProgress | null>(null);
+    // Il caricamento vive fuori dal componente (customerFileUploads): cambiando pagina continua,
+    // e tornando sul cliente la barra si ritrova a che punto è.
+    const progress = useUploadProgress(customerId);
     const [pendingConflict, setPendingConflict] = useState<PendingConflict | null>(null);
-    const abortRef = useRef<AbortController | null>(null);
+    const onDoneRef = useRef(onDone);
+
+    useEffect(() => {
+        onDoneRef.current = onDone;
+    }, [onDone]);
+
+    // Alla fine ricarica l'elenco del tab File aperto in quel momento, non di quello che l'ha avviato.
+    useEffect(() => onUploadFinished(customerId, () => onDoneRef.current()), [customerId]);
 
     const run = async (items: UploadItem[], conflict?: UploadConflictChoice) => {
-        const controller = new AbortController();
-        abortRef.current = controller;
         const totalBytes = items.reduce((sum, item) => sum + item.file.size, 0);
         let doneBytes = 0;
         let doneFiles = 0;
-
-        setProgress({ totalBytes, loadedBytes: 0, totalFiles: items.length, doneFiles: 0, currentName: "" });
+        const controller = beginUpload(customerId, {
+            totalBytes,
+            loadedBytes: 0,
+            totalFiles: items.length,
+            doneFiles: 0,
+            currentName: "",
+        });
+        const setProgress = (update: (previous: UploadProgress) => UploadProgress) => updateUpload(customerId, update);
 
         try {
             for (const batch of groupIntoBatches(items)) {
                 const batchBytes = batch.reduce((sum, item) => sum + item.file.size, 0);
                 const currentName = batch.length === 1 ? batch[0].path : `${batch[0].path} e altri ${batch.length - 1}`;
 
-                setProgress((previous) => (previous ? { ...previous, currentName } : previous));
+                setProgress((previous) => ({ ...previous, currentName }));
                 await uploadCustomerFiles(customerId, {
                     folderId,
                     items: batch,
                     conflict,
                     signal: controller.signal,
                     onProgress: (loaded) =>
-                        setProgress((previous) =>
-                            previous ? { ...previous, loadedBytes: doneBytes + Math.min(loaded, batchBytes) } : previous
-                        ),
+                        setProgress((previous) => ({
+                            ...previous,
+                            loadedBytes: doneBytes + Math.min(loaded, batchBytes),
+                        })),
                 });
                 doneBytes += batchBytes;
                 doneFiles += batch.length;
-                setProgress((previous) => (previous ? { ...previous, loadedBytes: doneBytes, doneFiles } : previous));
+                setProgress((previous) => ({ ...previous, loadedBytes: doneBytes, doneFiles }));
             }
 
             toast.success(items.length === 1 ? `«${items[0].path}» caricato` : `${items.length} file caricati`);
@@ -181,14 +198,12 @@ export const useCustomerFileUpload = (customerId: number, folderId: number | nul
                 toast.error(`${getApiErrorMessage(error, "Caricamento non riuscito")}${already}`);
             }
         } finally {
-            abortRef.current = null;
-            setProgress(null);
-            await onDone();
+            await endUpload(customerId);
         }
     };
 
     const start = async (rawItems: UploadItem[]) => {
-        if (progress) {
+        if (isUploading(customerId)) {
             toast.error("Un caricamento è già in corso");
             return;
         }
@@ -252,7 +267,7 @@ export const useCustomerFileUpload = (customerId: number, folderId: number | nul
     return {
         progress,
         start,
-        cancel: () => abortRef.current?.abort(),
+        cancel: () => cancelUpload(customerId),
         conflictNames: pendingConflict
             ? pendingConflict.conflictIndexes.map((index) => pendingConflict.items[index].path)
             : [],

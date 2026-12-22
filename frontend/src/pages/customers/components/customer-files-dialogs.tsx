@@ -120,15 +120,15 @@ type MoveDialogProps = {
     title: string;
     /** La cartella in cui sta ora: non si offre come destinazione. */
     currentFolderId: number | null;
-    /** Spostando una cartella: lei e le sue sottocartelle non sono destinazioni possibili. */
-    movingFolderId?: number;
+    /** Spostando cartelle: loro e le loro sottocartelle non sono destinazioni possibili. */
+    movingFolderIds?: number[];
     onMove: (targetFolderId: number | null) => Promise<unknown>;
 };
 
 type FolderRow = { id: number | null; name: string; depth: number };
 
 /** L'albero delle cartelle in righe, con la profondità per il rientro. */
-const flattenFolders = (folders: CustomerFolderNode[], excludeId?: number): FolderRow[] => {
+const flattenFolders = (folders: CustomerFolderNode[], excludeIds: number[] = []): FolderRow[] => {
     const children = new Map<number | null, CustomerFolderNode[]>();
 
     for (const folder of folders) {
@@ -138,7 +138,7 @@ const flattenFolders = (folders: CustomerFolderNode[], excludeId?: number): Fold
     const rows: FolderRow[] = [{ id: null, name: "File del cliente (cartella principale)", depth: 0 }];
     const visit = (parentId: number | null, depth: number) => {
         for (const folder of children.get(parentId) ?? []) {
-            if (folder.id === excludeId) {
+            if (excludeIds.includes(folder.id)) {
                 continue;
             }
 
@@ -158,7 +158,7 @@ export const MoveDialog = ({
     customerId,
     title,
     currentFolderId,
-    movingFolderId,
+    movingFolderIds,
     onMove,
 }: MoveDialogProps) => {
     const [folders, setFolders] = useState<CustomerFolderNode[] | null>(null);
@@ -194,7 +194,7 @@ export const MoveDialog = ({
         };
     }, [open, customerId]);
 
-    const rows = useMemo(() => (folders ? flattenFolders(folders, movingFolderId) : []), [folders, movingFolderId]);
+    const rows = useMemo(() => (folders ? flattenFolders(folders, movingFolderIds) : []), [folders, movingFolderIds]);
 
     const handleConfirm = async () => {
         if (target === undefined || isSaving) {

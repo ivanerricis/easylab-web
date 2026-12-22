@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,7 +9,15 @@ const api = vi.hoisted(() => ({
     deleteCustomerFolder: vi.fn(),
     findUploadConflicts: vi.fn(),
     uploadCustomerFiles: vi.fn(),
+    updateCustomerFile: vi.fn(),
+    updateCustomerFolder: vi.fn(),
 }));
+
+const fileDrop = vi.hoisted(() => ({ collectDroppedFiles: vi.fn() }));
+vi.mock("@/lib/fileDrop", async () => {
+    const actual = await vi.importActual<typeof import("@/lib/fileDrop")>("@/lib/fileDrop");
+    return { ...actual, ...fileDrop };
+});
 
 vi.mock("@/lib/api/customerFiles", async () => {
     const actual = await vi.importActual<typeof import("@/lib/api/customerFiles")>("@/lib/api/customerFiles");
@@ -147,6 +155,109 @@ describe("CustomerFilesSection", () => {
         window.dispatchEvent(after);
         expect(after.defaultPrevented).toBe(false);
         expect(api.uploadCustomerFiles).toHaveBeenCalledTimes(1);
+    });
+
+    /** Un DataTransfer finto: jsdom non ne ha uno. Come nei browser, `types` elenca i tipi scritti. */
+    const fakeDataTransfer = (initial: Record<string, string> = {}, files = false) => {
+        const data = new Map(Object.entries(initial));
+        return {
+            get types() {
+                return [...(files ? ["Files"] : []), ...data.keys()];
+            },
+            setData: (type: string, value: string) => void data.set(type, value),
+            getData: (type: string) => data.get(type) ?? "",
+            dropEffect: "none",
+            effectAllowed: "all",
+        };
+    };
+
+    const tableRow = async (name: string) =>
+        (await screen.findAllByText(name)).map((element) => element.closest("tr")).find(Boolean)!;
+
+    it("Ctrl+clic seleziona più righe; la barra elimina tutto con una conferma e scarica lo ZIP", async () => {
+        api.deleteCustomerFile.mockResolvedValue({ message: "ok" });
+        api.deleteCustomerFolder.mockResolvedValue({ message: "ok" });
+        const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+        renderWithProviders(<Harness />, { route: "/clients/3/files?cartella=5" });
+
+        fireEvent.click(await tableRow("offerta.pdf"), { ctrlKey: true });
+        fireEvent.click(await tableRow("Foto"), { ctrlKey: true });
+
+        const toolbar = await screen.findByRole("toolbar", { name: "Azioni sugli elementi selezionati" });
+        expect(within(toolbar).getByText("2 selezionati")).toBeInTheDocument();
+
+        await userEvent.click(within(toolbar).getByRole("button", { name: "Scarica ZIP" }));
+        const link = click.mock.contexts[0] as HTMLAnchorElement;
+        expect(link.href).toContain("/customers/3/files/zip?files=9&folders=6");
+        click.mockRestore();
+
+        await userEvent.click(within(toolbar).getByRole("button", { name: "Elimina" }));
+        const dialog = await screen.findByRole("dialog");
+        expect(within(dialog).getByText(/Eliminare 2 elementi di Mario Rossi/)).toBeInTheDocument();
+        await userEvent.type(within(dialog).getByLabelText("Digita ELIMINA per confermare"), "ELIMINA");
+        await userEvent.click(within(dialog).getByRole("button", { name: "Elimina" }));
+
+        await waitFor(() => expect(api.deleteCustomerFolder).toHaveBeenCalledWith(3, 6));
+        expect(api.deleteCustomerFile).toHaveBeenCalledWith(3, 9);
+    });
+
+    it("Maiusc+clic seleziona le righe fra l'ultima scelta e quella cliccata", async () => {
+        api.listCustomerFiles.mockResolvedValue({
+            path: [],
+            folders: [{ id: 6, name: "Foto", createdAt: "2026-12-22T08:00:00.000Z", itemCount: 0 }],
+            files: [file, { ...file, id: 10, fileName: "preventivo.pdf" }],
+        });
+        renderWithProviders(<Harness />, { route: "/clients/3/files" });
+
+        fireEvent.click(await tableRow("Foto"), { ctrlKey: true });
+        fireEvent.click(await tableRow("preventivo.pdf"), { shiftKey: true });
+
+        const toolbar = await screen.findByRole("toolbar", { name: "Azioni sugli elementi selezionati" });
+        expect(within(toolbar).getByText("3 selezionati")).toBeInTheDocument();
+    });
+
+    it("trascinare un file su una cartella lo sposta lì", async () => {
+        api.updateCustomerFile.mockResolvedValue({});
+        renderWithProviders(<Harness />, { route: "/clients/3/files?cartella=5" });
+        const fileRow = await tableRow("offerta.pdf");
+        const folderRow = await tableRow("Foto");
+        const dataTransfer = fakeDataTransfer();
+
+        fireEvent.dragStart(fileRow, { dataTransfer });
+        fireEvent.dragOver(folderRow, { dataTransfer });
+        expect(folderRow).toHaveAttribute("data-drop-over");
+        fireEvent.drop(folderRow, { dataTransfer });
+
+        await waitFor(() => expect(api.updateCustomerFile).toHaveBeenCalledWith(3, 9, { folderId: 6 }));
+        expect(folderRow).not.toHaveAttribute("data-drop-over");
+    });
+
+    it("una cartella trascinata non si offre come destinazione di se stessa", async () => {
+        renderWithProviders(<Harness />, { route: "/clients/3/files?cartella=5" });
+        const folderRow = await tableRow("Foto");
+        const dataTransfer = fakeDataTransfer();
+
+        fireEvent.dragStart(folderRow, { dataTransfer });
+        const over = fireEvent.dragOver(folderRow, { dataTransfer });
+
+        // `fireEvent` restituisce false se il gestore ha chiamato preventDefault (= rilascio permesso).
+        expect(over).toBe(true);
+        expect(folderRow).not.toHaveAttribute("data-drop-over");
+    });
+
+    it("file trascinati dal PC su una cartella si caricano dentro quella cartella", async () => {
+        api.findUploadConflicts.mockResolvedValue([]);
+        api.uploadCustomerFiles.mockResolvedValue([]);
+        fileDrop.collectDroppedFiles.mockResolvedValue([{ file: new File(["x"], "a.txt"), path: "a.txt" }]);
+        renderWithProviders(<Harness />, { route: "/clients/3/files?cartella=5" });
+        const folderRow = await tableRow("Foto");
+        const dataTransfer = fakeDataTransfer({}, true);
+
+        fireEvent.dragOver(folderRow, { dataTransfer });
+        fireEvent.drop(folderRow, { dataTransfer });
+
+        await waitFor(() => expect(api.findUploadConflicts).toHaveBeenCalledWith(3, 6, ["a.txt"]));
+        await waitFor(() => expect(api.uploadCustomerFiles.mock.calls[0][1].folderId).toBe(6));
     });
 
     it("con un nome già presente chiede cosa fare, e «Salta» non carica quel file", async () => {

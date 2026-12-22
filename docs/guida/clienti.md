@@ -57,12 +57,14 @@ I pulsanti in alto:
 Nella scheda **File** tieni i documenti del cliente: preventivi, foto del sopralluogo, schemi di rete, verbali. Sopra l'elenco, il percorso della cartella in cui sei: clicca **File del cliente** o una cartella del percorso per tornare indietro.
 
 - **Nuova cartella** crea una cartella dove ti trovi. Le cartelle possono stare una dentro l'altra.
-- **Carica** apre un menu: **Carica file** per sceglierne uno o più, **Carica una cartella intera** per caricare una cartella del PC con tutte le sue sottocartelle. Puoi anche **trascinare** file e cartelle sulla pagina. Durante il caricamento una barra mostra l'avanzamento, con **Annulla** per fermarlo.
+- **Carica** apre un menu: **Carica file** per sceglierne uno o più, **Carica una cartella intera** per caricare una cartella del PC con tutte le sue sottocartelle. Puoi anche **trascinare** file e cartelle sulla pagina: finiscono nella cartella aperta, oppure dentro una cartella dell'elenco o del percorso in alto se li rilasci sopra di lei (si colora). Durante il caricamento una barra mostra l'avanzamento, con **Annulla** per fermarlo.
 - **Nuovo file** crea un file vuoto: **Testo** (.txt) e **Markdown** (.md) si scrivono direttamente nell'app, **Word** (.docx) ed **Excel** (.xlsx) si scaricano e si completano sul PC.
 
 Ogni file può arrivare a **99 MB**: uno più grande viene scartato subito, con il suo nome. Se nella cartella c'è già un file con lo stesso nome, l'app chiede cosa fare: **Sostituisci**, **Tieni tutti e due** (il nuovo diventa «nome (2)»), **Salta questi** o **Annulla il caricamento**.
 
 Con un doppio clic su una riga apri una cartella, modifichi un testo o un Markdown, scarichi gli altri file. Il pulsante **⋯** a fine riga (o il tasto destro) ha anche **Rinomina**, **Sposta** in un'altra cartella ed **Elimina**. Per eliminare devi scrivere ELIMINA: eliminare una cartella elimina tutto quello che contiene. L'eliminazione resta nel registro attività.
+
+Per lavorare su più elementi insieme selezionali con le caselle a inizio riga (quella in testa le seleziona tutte), oppure da computer con **Ctrl+clic** (uno alla volta) e **Maiusc+clic** (tutti quelli fra l'ultimo scelto e quello cliccato). In fondo all'elenco compare una barra con **Scarica ZIP** (un unico file .zip, con le cartelle e tutto il loro contenuto), **Sposta** ed **Elimina** (una sola conferma con ELIMINA). Da computer puoi anche **trascinare** un file o una cartella su un'altra cartella, nell'elenco o nel percorso in alto, per spostarli: se trascini una riga selezionata, si sposta tutta la selezione.
 
 I file stanno sul server. Se in Impostazioni → Backup è attiva la copia sul NAS, dopo ogni backup ne va una copia cifrata anche sul NAS; altrimenti sopra l'elenco un avviso giallo ricorda che c'è solo la copia sul server.
 

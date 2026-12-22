@@ -270,6 +270,47 @@ describe("customer files routes", () => {
         expect(download.status).toBe(404);
     });
 
+    it("lo ZIP della selezione contiene i file scelti e le cartelle con il loro contenuto, ed elenca i mancanti", async () => {
+        const customer = await insertCustomer();
+        await uploadFiles(customer.id, [
+            { path: "Progetto/doc/offerta.pdf", content: "contenuto-offerta" },
+            { path: "Progetto/foto.jpg", content: "contenuto-foto" },
+            { path: "note.txt", content: "contenuto-note" },
+            { path: "altro.txt", content: "contenuto-altro" },
+        ]);
+        const files = await activeFiles();
+        const byName = (name: string) => files.find((file) => file.fileName === name)!;
+        const [progetto] = await db.select().from(customerFolderTable).where(eq(customerFolderTable.name, "Progetto"));
+        await fs.promises.rm(customerFilePath(byName("foto.jpg").id));
+
+        const zip = await request(buildApp())
+            .get(`${base(customer.id)}/zip?files=${byName("note.txt").id}&folders=${progetto.id}`)
+            .buffer(true)
+            .parse((res, callback) => {
+                const chunks: Buffer[] = [];
+                res.on("data", (chunk: Buffer) => chunks.push(chunk));
+                res.on("end", () => callback(null, Buffer.concat(chunks)));
+            });
+
+        expect(zip.status).toBe(200);
+        expect(zip.headers["content-type"]).toBe("application/zip");
+        const body = (zip.body as Buffer).toString("latin1");
+        // Senza compressione nomi e contenuti si leggono nel file così come sono.
+        expect(body.startsWith("PK")).toBe(true);
+        expect(body).toContain("Progetto/doc/offerta.pdf");
+        expect(body).toContain("contenuto-offerta");
+        expect(body).toContain("contenuto-note");
+        expect(body).not.toContain("contenuto-altro");
+        expect(body).toContain("File mancanti.txt");
+        expect(body).toContain("Progetto/foto.jpg");
+
+        const empty = await request(buildApp()).get(`${base(customer.id)}/zip`);
+        expect(empty.status).toBe(400);
+        const otherCustomer = await insertCustomer();
+        const foreign = await request(buildApp()).get(`${base(otherCustomer.id)}/zip?folders=${progetto.id}`);
+        expect(foreign.status).toBe(404);
+    });
+
     it("il cliente con file attivi non si elimina; con soli file eliminati e cartelle vuote sì", async () => {
         const customer = await insertCustomer();
         await uploadFiles(customer.id, [{ path: "Dir/a.txt", content: "x" }]);

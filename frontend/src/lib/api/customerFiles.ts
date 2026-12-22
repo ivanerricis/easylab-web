@@ -166,3 +166,13 @@ export const deleteCustomerFile = async (customerId: number, fileId: number) =>
 /** L'indirizzo di scaricamento: il server risponde sempre come allegato. */
 export const getCustomerFileDownloadUrl = (customerId: number, fileId: number) =>
     api.getUri({ url: `${base(customerId)}/${fileId}/download` });
+
+/** Lo ZIP di file e cartelle scelti (le cartelle con tutto il contenuto). */
+export const getCustomerFilesZipUrl = (customerId: number, fileIds: number[], folderIds: number[]) =>
+    api.getUri({
+        url: `${base(customerId)}/zip`,
+        params: {
+            ...(fileIds.length > 0 ? { files: fileIds.join(",") } : {}),
+            ...(folderIds.length > 0 ? { folders: folderIds.join(",") } : {}),
+        },
+    });

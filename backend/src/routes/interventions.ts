@@ -209,6 +209,13 @@ type InterventionValidationFailure = {
  * tornino a dirsi cose diverse. Si ferma alla prima regola violata (come faceva già la PUT):
  * chi chiama la richiama dopo aver corretto, come per qualunque altro controllo del server.
  */
+/** Un laboratorio con un tecnico esterno pagato (compenso maggiore di 0): il prezzo può essere 0. */
+const labTechnicianIsPaid = (row: InterventionValidationRow) =>
+    row.type === "lab" && row.technicianId != null && (row.technicianPrice ?? 0) > 0;
+
+const priceWithTechnicianMessage =
+    "Se il pagamento è in contanti o con carta, indica il prezzo (anche 0, se si incassa solo il lavoro tecnico)";
+
 const validateInterventionRow = (row: InterventionValidationRow): InterventionValidationFailure | null => {
     if (!row.interventionDate) {
         return { field: "interventionDate", message: "La data dell'intervento è obbligatoria" };
@@ -237,16 +244,23 @@ const validateInterventionRow = (row: InterventionValidationRow): InterventionVa
         return { field: "paymentMethod", message: "Indica se è stato pagato in contanti o con carta" };
     }
 
-    // Il prezzo conta solo quando si è incassato sul posto: lì è obbligatorio, come nei report.
+    // Il prezzo conta solo quando si è incassato sul posto: lì è obbligatorio, come nei report. In un
+    // laboratorio fatto da un tecnico esterno con il suo compenso, il prezzo dell'intervento può
+    // essere 0: si incassa solo il lavoro tecnico (la cassa somma i due, `cashAmountOf`).
     if (
         (settlement === "paid" || settlement === "to_invoice" || settlement === "invoiced") &&
-        (row.paymentMethod === "cash" || row.paymentMethod === "card") &&
-        !(row.price != null && row.price > 0)
+        (row.paymentMethod === "cash" || row.paymentMethod === "card")
     ) {
-        return {
-            field: "price",
-            message: "Se il pagamento è in contanti o con carta, il prezzo deve essere maggiore di 0",
-        };
+        if (labTechnicianIsPaid(row)) {
+            if (row.price == null || row.price < 0) {
+                return { field: "price", message: priceWithTechnicianMessage };
+            }
+        } else if (!(row.price != null && row.price > 0)) {
+            return {
+                field: "price",
+                message: "Se il pagamento è in contanti o con carta, il prezzo deve essere maggiore di 0",
+            };
+        }
     }
 
     if (settlement === "invoiced" && !row.invoiceNumber) {

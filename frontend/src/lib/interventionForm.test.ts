@@ -311,6 +311,45 @@ describe("intervento in laboratorio", () => {
         expect(validateInterventionForm(closed)).toEqual({ collaboratorId: "Seleziona un collaboratore" });
     });
 
+    describe("prezzo 0 con un tecnico esterno pagato", () => {
+        const paid = { ...lab, state: "paid" as const, paymentMethod: "cash" as const, collaboratorId: "40" };
+        const zeroMessage = "Se il pagamento è in contanti o con carta, il prezzo deve essere maggiore di 0";
+
+        it("accetta prezzo 0 quando il lavoro tecnico ha un compenso", () => {
+            expect(validateInterventionForm({ ...paid, technicianId: "5", technicianPrice: "40", price: "0" })).toEqual(
+                {}
+            );
+        });
+
+        it("vuole comunque un prezzo, anche 0", () => {
+            expect(validateInterventionForm({ ...paid, technicianId: "5", technicianPrice: "40", price: "" })).toEqual({
+                price: "Se il pagamento è in contanti o con carta, indica il prezzo (anche 0, se si incassa solo il lavoro tecnico)",
+            });
+        });
+
+        it("senza tecnico, o con compenso vuoto o 0, il prezzo deve restare maggiore di 0", () => {
+            expect(validateInterventionForm({ ...paid, price: "0" })).toEqual({ price: zeroMessage });
+            expect(validateInterventionForm({ ...paid, technicianId: "5", technicianPrice: "", price: "0" })).toEqual({
+                price: zeroMessage,
+            });
+            expect(validateInterventionForm({ ...paid, technicianId: "5", technicianPrice: "0", price: "0" })).toEqual({
+                price: zeroMessage,
+            });
+        });
+
+        it("vale solo per il laboratorio", () => {
+            expect(
+                validateInterventionForm({
+                    ...paid,
+                    type: "customer_site" as const,
+                    technicianId: "5",
+                    technicianPrice: "40",
+                    price: "0",
+                })
+            ).toHaveProperty("price", zeroMessage);
+        });
+    });
+
     it("dà gli errori di dispositivo, difetto e delle due risposte Sì/No", () => {
         expect(
             validateInterventionForm({

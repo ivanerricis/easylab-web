@@ -27,6 +27,12 @@ export type UpdateStatusDto = {
     remoteCommit: string | null;
     /** Il tag di rilascio da installare; `null` se non c'è un aggiornamento. */
     remoteVersion: string | null;
+    /**
+     * Le note di rilascio (Markdown) della versione installata e di quella disponibile. Assenti con
+     * gli script di aggiornamento di prima della v1.25.0, `null` se il tag non le ha.
+     */
+    currentNotes?: string | null;
+    remoteNotes?: string | null;
     updateAvailable: boolean;
     lastCheckedAt: string | null;
     lastUpdateAt: string | null;
@@ -48,6 +54,8 @@ export type UpdateInfoDto = Pick<
     | "state"
     | "currentVersion"
     | "remoteVersion"
+    | "currentNotes"
+    | "remoteNotes"
     | "updateAvailable"
     | "lastCheckedAt"
     | "lastUpdateAt"

@@ -62,10 +62,13 @@ expect "main avanti ma niente offerto" "false" "$(status .updateAvailable)"
 expect "remoteVersion vuota" "null" "$(status .remoteVersion)"
 
 echo "C) tag firmato v1.1.0: ora c'è un aggiornamento"
-cd $T/dev; echo v3 >app.txt; git commit -qam "feature"; sign $T/key.pub v1.1.0; git push -q origin main --tags 2>/dev/null
+cd $T/dev; echo v3 >app.txt; mkdir -p .github/release-notes; printf '## Novità\n\n- Cosa porta la 1.1\n' >.github/release-notes/v1.1.0.md
+git add -A; git commit -qm "feature"; sign $T/key.pub v1.1.0; git push -q origin main --tags 2>/dev/null
 run check-updates.sh >/dev/null
 expect "disponibile" "true" "$(status .updateAvailable)"
 expect "offre v1.1.0" "v1.1.0" "$(status .remoteVersion)"
+expect "note della versione offerta, lette dal tag" "- Cosa porta la 1.1" "$(status .remoteNotes | tail -n 1)"
+expect "v1.0.0 non ha note" "null" "$(status .currentNotes)"
 
 echo "D) tag con la chiave sbagliata e tag non firmato: ignorati"
 cd $T/dev; echo v4 >app.txt; git commit -qam "more"; sign $T/evil.pub v9.0.0; git tag -a v8.0.0 -m unsigned; git push -q origin main --tags 2>/dev/null
@@ -80,6 +83,8 @@ expect "non sul commit di main" "false" "$([ "$(git -C $SRV rev-parse HEAD)" = "
 expect "stato success" "success" "$(status .lastUpdateStatus)"
 expect "versione installata aggiornata" "v1.1.0" "$(status .currentVersion)"
 expect "niente più aggiornamenti" "false" "$(status .updateAvailable)"
+expect "note della versione appena installata" "- Cosa porta la 1.1" "$(status .currentNotes | tail -n 1)"
+expect "niente note di un aggiornamento offerto" "null" "$(status .remoteNotes)"
 status .log | grep -q "docker compose up --build" && ok "ha ricostruito i container" || ko "ricostruzione" "si" "no"
 [ "$before" != "$(git -C $SRV rev-parse HEAD)" ] && ok "il codice è cambiato" || ko "codice cambiato" "si" "no"
 
@@ -96,6 +101,7 @@ echo "$(status .lastError)" | grep -q "più vecchia" && ok "messaggio chiaro" ||
 run check-updates.sh >/dev/null
 expect "non propone di tornare indietro" "false" "$(status .updateAvailable)"
 expect "versione mostrata con i commit in più" "v1.1.0 + 1 commit" "$(status .currentVersion)"
+expect "con i commit in più, le note dell'ultimo tag" "- Cosa porta la 1.1" "$(status .currentNotes | tail -n 1)"
 
 echo "H) nessun tag firmato valido"
 cd $T; rm -rf noserver origin2.git; git clone -q --bare origin.git origin2.git 2>/dev/null

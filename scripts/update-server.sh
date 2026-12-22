@@ -36,15 +36,21 @@ write_status() {
     # vuoto) fuori dai passaggi intermedi: la riga sotto tiene quella già scritta, così il
     # fallimento finale non la cancella e il frontend può ancora dire dove si è fermato.
     local phase="${4:-}"
-    local now current_commit version_label log_tail
+    local now current_commit version_label log_tail current_notes
 
     now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     current_commit="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
     version_label="$(current_version 2>/dev/null || echo "$current_commit")"
     log_tail="$(tail -c 4000 "$LOG_FILE" 2>/dev/null || true)"
+    # Read only after a successful apply: the notes of the release just installed (see release_notes).
+    current_notes=""
+    if [ "$last_status" = "success" ]; then
+        current_notes="$(release_notes "$(latest_signed_release_tag "$REPO_ROOT/ops/allowed_signers" HEAD || true)")"
+    fi
 
     update_status \
         --arg state "$state" \
+        --arg currentNotes "$current_notes" \
         --arg phase "$phase" \
         --arg currentCommit "$current_commit" \
         --arg currentVersion "$version_label" \
@@ -67,7 +73,7 @@ write_status() {
         # next timer run.
         # The build progress only means something while the build runs.
         + (if ($phase != "" and $phase != "build") or $lastUpdateStatus == "success" then { build: null } else {} end)
-        + (if $lastUpdateStatus == "success" then { remoteCommit: $currentCommit, remoteVersion: null, updateAvailable: false } else {} end)'
+        + (if $lastUpdateStatus == "success" then { remoteCommit: $currentCommit, remoteVersion: null, remoteNotes: null, updateAvailable: false, currentNotes: (if $currentNotes == "" then null else $currentNotes end) } else {} end)'
 }
 
 # `docker compose up --build` takes minutes and write_status only runs between phases, so while it

@@ -1,4 +1,4 @@
-import { startTransition, useEffect, useRef, useState } from "react";
+import { lazy, startTransition, Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,6 +32,9 @@ import { cn, formatDateTime } from "@/lib/utils";
 import { updateBusyState, updatePhaseSteps, updateSubtitle } from "@/lib/updatePhases";
 import { formatScheduledMoment } from "@/lib/updateSchedule";
 import { CalendarClock, CheckCircle2, CircleDashed, Download, RefreshCw } from "lucide-react";
+
+// Caricato solo se ci sono note da mostrare: la libreria Markdown non pesa sul resto delle impostazioni.
+const MarkdownText = lazy(() => import("@/components/markdown-text"));
 
 const outcomeLabels = {
     success: "completato",
@@ -70,28 +73,31 @@ const UpdateSettingsPanel = ({ readOnly = false }: { readOnly?: boolean }) => {
         };
     }, []);
 
-    const loadStatus = async () => {
-        setIsLoading(true);
-
-        try {
-            const result = readOnly ? await getUpdateInfo() : await getUpdateStatus();
-            if (!cancelledRef.current) {
-                setStatus(result);
-            }
-        } catch (error) {
-            toast.error(getApiErrorMessage(error, "Impossibile caricare lo stato dell'aggiornamento"));
-        } finally {
-            if (!cancelledRef.current) {
-                setIsLoading(false);
-            }
-        }
-    };
-
+    // Lo stato si carica all'apertura del pannello, e di nuovo solo se cambia `readOnly` (cambia la
+    // rotta chiesta). La funzione sta dentro l'effetto: definita fuori era una dipendenza nuova a ogni
+    // render, e l'elenco vuoto faceva l'unico avviso del lint nella CI (`react-hooks/exhaustive-deps`).
     useEffect(() => {
+        const loadStatus = async () => {
+            setIsLoading(true);
+
+            try {
+                const result = readOnly ? await getUpdateInfo() : await getUpdateStatus();
+                if (!cancelledRef.current) {
+                    setStatus(result);
+                }
+            } catch (error) {
+                toast.error(getApiErrorMessage(error, "Impossibile caricare lo stato dell'aggiornamento"));
+            } finally {
+                if (!cancelledRef.current) {
+                    setIsLoading(false);
+                }
+            }
+        };
+
         startTransition(() => {
             void loadStatus();
         });
-    }, []);
+    }, [readOnly]);
 
     const handleCheck = async () => {
         if (isChecking || isUpdating) {
@@ -434,6 +440,8 @@ La versione installata prima resta attiva.`
                 )}
             </SettingsCard>
 
+            <ReleaseNotesCard status={status} />
+
             <CustomDialog
                 open={isConfirmOpen}
                 onOpenChange={setIsConfirmOpen}
@@ -499,6 +507,46 @@ La versione installata prima resta attiva.`
                 onConfirm={() => void handleCancelSchedule()}
             />
         </SettingsSection>
+    );
+};
+
+/**
+ * Cosa porta l'aggiornamento disponibile (prima di installarlo) e cosa ha portato la versione
+ * installata: le note di rilascio, le stesse della pagina della release su GitHub, che lo script del
+ * server legge dal tag firmato. Niente riquadro se non ce ne sono (server di sviluppo, release senza
+ * note, script di aggiornamento di prima della v1.25.0 fino al primo controllo dopo l'aggiornamento).
+ */
+const ReleaseNotesCard = ({ status }: { status: (UpdateInfoDto & Partial<UpdateStatusDto>) | null }) => {
+    const remoteNotes = status?.updateAvailable ? status.remoteNotes : null;
+    const currentNotes = status?.currentNotes;
+
+    if (!remoteNotes && !currentNotes) {
+        return null;
+    }
+
+    // "v1.24.0 + 3 commit": le note sono quelle del tag.
+    const installedTag = status?.currentVersion?.split(" ")[0] ?? "";
+    const sections = [
+        remoteNotes
+            ? { title: `Cosa porta la ${status?.remoteVersion ?? "nuova versione"}`, notes: remoteNotes }
+            : null,
+        currentNotes ? { title: `Cosa c'è nella ${installedTag} (installata)`, notes: currentNotes } : null,
+    ].filter((section) => section !== null);
+
+    return (
+        <SettingsCard id="search-release-notes" title="Note di rilascio">
+            <Suspense fallback={<SettingsLoadingBox label="Caricamento note..." />}>
+                {sections.map((section, index) => (
+                    <section key={section.title} className={cn("text-sm break-words", index > 0 && "border-t pt-3")}>
+                        <h3 className="mb-1 font-semibold">{section.title}</h3>
+                        {/* I titoli delle note ("## Novità") sotto il titolo della sezione, non sopra. */}
+                        <div className="[&_h1]:text-base [&_h2]:mt-3 [&_h2]:text-sm [&_h2]:text-muted-foreground [&_h3]:text-sm">
+                            <MarkdownText>{section.notes}</MarkdownText>
+                        </div>
+                    </section>
+                ))}
+            </Suspense>
+        </SettingsCard>
     );
 };
 

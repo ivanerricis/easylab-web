@@ -36,6 +36,8 @@ const storedStatus = (overrides: Partial<UpdateStatus> = {}): UpdateStatus => ({
     currentVersion: "v1.0.0",
     remoteCommit: "abc123",
     remoteVersion: null,
+    currentNotes: null,
+    remoteNotes: null,
     updateAvailable: false,
     lastCheckedAt: "2026-09-10T08:00:00Z",
     lastUpdateAt: null,
@@ -114,6 +116,17 @@ describe("getUpdateStatus", () => {
 
         expect(status.currentVersion).toBeNull();
         expect(status.remoteVersion).toBeNull();
+    });
+
+    it("legge le note di rilascio, e le lascia a null se mancano o non sono testo", async () => {
+        readFile.mockResolvedValue(
+            JSON.stringify({ ...storedStatus({ currentNotes: "## Novità\n\n- Ricerca dei file" }), remoteNotes: 5 })
+        );
+
+        const status = await getUpdateStatus();
+
+        expect(status.currentNotes).toBe("## Novità\n\n- Ricerca dei file");
+        expect(status.remoteNotes).toBeNull();
     });
 
     it("scarta un lastUpdateStatus non tra i valori ammessi", async () => {

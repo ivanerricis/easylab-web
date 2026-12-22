@@ -21,6 +21,7 @@ import {
     isBackupFileName,
     listBackupDumps,
     pruneOldBackups,
+    selectBackupsToDelete,
     toAbsoluteOutputDir,
 } from "./backupFiles";
 
@@ -181,5 +182,46 @@ describe("pruneOldBackups", () => {
         fsPromisesMock.unlink.mockRejectedValueOnce(new Error("EPERM"));
 
         await expect(pruneOldBackups("backups", 1)).resolves.toBeUndefined();
+    });
+});
+
+describe("selectBackupsToDelete", () => {
+    const now = new Date(2026, 6, 10, 12, 0, 0);
+    const name = (day: number, hours: number) =>
+        `db-backup-202607${String(day).padStart(2, "0")}-${String(hours).padStart(2, "0")}0000.tar.gz`;
+
+    it("con un backup al giorno tiene gli ultimi N, come prima", () => {
+        const files = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((day) => name(day, 2));
+
+        expect(selectBackupsToDelete(files, 7, now)).toEqual([name(1, 2), name(2, 2), name(3, 2)]);
+    });
+
+    it("tiene tutte le copie delle ultime 48 ore e, prima, l'ultima di ogni giorno", () => {
+        const hourly = (day: number) => [8, 10, 12, 14, 16, 18, 20].map((hours) => name(day, hours));
+        // Dal 4 al 10 luglio, adesso il 10 alle 12: le ultime 48 ore partono dall'8 alle 12.
+        const files = [4, 5, 6, 7, 8, 9].flatMap(hourly).concat([name(10, 8), name(10, 10), name(10, 12)]);
+
+        const deleted = selectBackupsToDelete(files, 14, now);
+
+        // L'8 luglio restano le copie dopo le 12 e quella delle 20 (l'ultima del giorno).
+        expect(deleted).toEqual([
+            ...[4, 5, 6, 7].flatMap((day) => hourly(day).slice(0, -1)),
+            name(8, 8),
+            name(8, 10),
+            name(8, 12),
+        ]);
+    });
+
+    it("conta i giorni, non i file, per lo storico giornaliero", () => {
+        const files = [5, 6, 7].flatMap((day) => [name(day, 8), name(day, 20)]);
+
+        // Tutti più vecchi di 48 ore rispetto al 10: restano solo gli ultimi 2 giorni, uno a giorno.
+        expect(selectBackupsToDelete(files, 2, now)).toEqual([name(5, 8), name(5, 20), name(6, 8), name(7, 8)]);
+    });
+
+    it("tiene il formato storico .sql con la stessa regola", () => {
+        const files = ["db-dump-20260701-020000.sql", name(2, 2), name(3, 2)];
+
+        expect(selectBackupsToDelete(files, 2, now)).toEqual(["db-dump-20260701-020000.sql"]);
     });
 });

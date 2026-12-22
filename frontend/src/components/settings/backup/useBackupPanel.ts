@@ -62,6 +62,10 @@ export type PendingRestore = { type: "existing"; fileName: string } | { type: "u
 const validatedFields = [
     "frequencyDays",
     "runAt",
+    "weekdays",
+    "intervalHours",
+    "windowStart",
+    "windowEnd",
     "maxBackupsToKeep",
     "notifyEmailOnFailure",
     "smbHost",
@@ -78,8 +82,13 @@ const smbFields: BackupField[] = ["smbHost", "smbShare", "smbPort", "smbUsername
 
 const defaultForm: BackupSettingsInput = {
     autoEnabled: false,
+    scheduleMode: "days",
     frequencyDays: 1,
     runAt: "02:00",
+    weekdays: [1, 2, 3, 4, 5, 6],
+    intervalHours: 2,
+    windowStart: "08:00",
+    windowEnd: "20:00",
     maxBackupsToKeep: 14,
     notifyEmailOnFailure: false,
     smbEnabled: false,
@@ -110,8 +119,13 @@ const defaultOutputDir = "backups";
  */
 const toFormValues = (settings: BackupSettingsDto): BackupSettingsInput => ({
     autoEnabled: settings.autoEnabled,
+    scheduleMode: settings.scheduleMode,
     frequencyDays: settings.frequencyDays,
     runAt: settings.runAt,
+    weekdays: settings.weekdays,
+    intervalHours: settings.intervalHours,
+    windowStart: settings.windowStart,
+    windowEnd: settings.windowEnd,
     maxBackupsToKeep: settings.maxBackupsToKeep,
     notifyEmailOnFailure: settings.notifyEmailOnFailure,
     smbEnabled: settings.smbEnabled,
@@ -149,15 +163,39 @@ const smbRequiredErrors = (values: BackupSettingsInput, prefix: string): BackupF
  * finché non lo si corregge e dice *quale* campo è il problema, mentre un toast spariva dopo
  * pochi secondi senza dirlo. I toast restano per il server.
  */
+const timePattern = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
 const validateBackupForm = (values: BackupSettingsInput, settings: BackupSettingsDto | null): BackupFieldErrors => {
     const nextErrors: BackupFieldErrors = {};
 
-    if (!Number.isInteger(values.frequencyDays) || values.frequencyDays <= 0) {
-        nextErrors.frequencyDays = "La frequenza deve essere un numero intero positivo";
-    }
+    // Si controlla solo la modalità scelta: i campi dell'altra restano salvati ma non contano.
+    if (values.scheduleMode === "days") {
+        if (!Number.isInteger(values.frequencyDays) || values.frequencyDays <= 0) {
+            nextErrors.frequencyDays = "La frequenza deve essere un numero intero positivo";
+        }
 
-    if (!/^([01]\d|2[0-3]):([0-5]\d)$/.test(values.runAt)) {
-        nextErrors.runAt = "L'orario deve essere nel formato HH:mm";
+        if (!timePattern.test(values.runAt)) {
+            nextErrors.runAt = "L'orario deve essere nel formato HH:mm";
+        }
+    } else {
+        if (values.weekdays.length === 0) {
+            nextErrors.weekdays = "Scegli almeno un giorno";
+        }
+
+        if (!Number.isInteger(values.intervalHours) || values.intervalHours < 1 || values.intervalHours > 12) {
+            nextErrors.intervalHours = "Scegli un intervallo tra 1 e 12 ore";
+        }
+
+        if (!timePattern.test(values.windowStart)) {
+            nextErrors.windowStart = "L'orario deve essere nel formato HH:mm";
+        }
+
+        if (!timePattern.test(values.windowEnd)) {
+            nextErrors.windowEnd = "L'orario deve essere nel formato HH:mm";
+        } else if (timePattern.test(values.windowStart) && values.windowEnd <= values.windowStart) {
+            // "HH:mm" con lo zero davanti si confronta bene anche come testo.
+            nextErrors.windowEnd = "Deve venire dopo l'orario di inizio";
+        }
     }
 
     if (!Number.isInteger(values.maxBackupsToKeep) || values.maxBackupsToKeep <= 0) {

@@ -18,6 +18,7 @@ import {
     loadState,
     moveNextRunToNewTimeZone,
     persistState,
+    sanitizeState,
     setNextRunIfNeeded,
     toPublicState,
     type BackupSettingsState,
@@ -54,8 +55,13 @@ export const getBackupSettings = async () => {
 type BackupSettingsInput = Pick<
     BackupSettingsState,
     | "autoEnabled"
+    | "scheduleMode"
     | "frequencyDays"
     | "runAt"
+    | "weekdays"
+    | "intervalHours"
+    | "windowStart"
+    | "windowEnd"
     | "maxBackupsToKeep"
     | "notifyEmailOnFailure"
     | "smbEnabled"
@@ -74,11 +80,16 @@ export const updateBackupSettings = async (input: BackupSettingsInput) => {
     // prima) rendeva visibile allo scheduler un salvataggio ancora da validare, anche se le
     // verifiche qui sotto lo rifiutavano con un 400 (stesso bug corretto in
     // `updateEmailSettings` il 2026-09-18).
-    const next: BackupSettingsState = {
+    const next: BackupSettingsState = sanitizeState({
         ...current,
         autoEnabled: input.autoEnabled,
+        scheduleMode: input.scheduleMode,
         frequencyDays: input.frequencyDays,
         runAt: input.runAt,
+        weekdays: input.weekdays,
+        intervalHours: input.intervalHours,
+        windowStart: input.windowStart,
+        windowEnd: input.windowEnd,
         outputDir: getConfiguredOutputDir(),
         maxBackupsToKeep: input.maxBackupsToKeep,
         notifyEmailOnFailure: input.notifyEmailOnFailure,
@@ -90,7 +101,7 @@ export const updateBackupSettings = async (input: BackupSettingsInput) => {
         smbPort: input.smbPort,
         smbUsername: input.smbUsername.trim(),
         smbPasswordEncrypted: input.smbPassword ? await encryptSecret(input.smbPassword) : current.smbPasswordEncrypted,
-    };
+    });
 
     if (next.smbEnabled && (!next.smbHost || !next.smbShare || !next.smbUsername)) {
         throw new BackupManagerError("Per abilitare la destinazione NAS specifica host, condivisione e utente", 400);
@@ -135,18 +146,50 @@ const sendBackupFailureEmail = async (title: string, message: string) => {
     }
 };
 
+/**
+ * Segna l'email per questo errore come inviata e dice se va inviata adesso: solo la prima volta,
+ * finché il problema non si risolve (`clearFailureAlert`). Sincrona e prima di ogni `await`, così
+ * il segno finisce nello stato che `runBackupNow` salva.
+ */
+const markFailureAlert = (state: BackupSettingsState, dedupeKey: string) => {
+    if (state.alertedFailures.includes(dedupeKey)) {
+        return false;
+    }
+
+    state.alertedFailures = [...state.alertedFailures, dedupeKey];
+    return true;
+};
+
+/**
+ * Il problema per cui era partita l'email si è risolto: lo si dice con un'altra email, altrimenti
+ * dopo il primo avviso non si saprebbe mai se il backup ha ripreso a funzionare.
+ */
+const clearFailureAlert = (state: BackupSettingsState, dedupeKey: string, title: string) => {
+    if (!state.alertedFailures.includes(dedupeKey)) {
+        return;
+    }
+
+    state.alertedFailures = state.alertedFailures.filter((key) => key !== dedupeKey);
+
+    if (state.notifyEmailOnFailure) {
+        void sendBackupFailureEmail(title, "Il problema segnalato in precedenza si è risolto.");
+    }
+};
+
 // Un'esecuzione manuale ha gia' mostrato l'errore a chi l'ha lanciata; quella automatica
 // gira di notte e senza notifica non la vedrebbe nessuno.
 const notifyAutoBackupFailure = async (
     origin: "manual" | "auto",
+    state: BackupSettingsState,
     dedupeKey: string,
     title: string,
-    message: string,
-    notifyEmailOnFailure: boolean
+    message: string
 ) => {
     if (origin !== "auto") {
         return;
     }
+
+    const sendEmail = state.notifyEmailOnFailure && markFailureAlert(state, dedupeKey);
 
     await recordNotification({
         dedupeKey,
@@ -161,7 +204,7 @@ const notifyAutoBackupFailure = async (
     // qui significava tenere il lock — quindi bloccare qualunque altro dump o ripristino — per
     // tutta la sua durata. `sendBackupFailureEmail` ha già il proprio try/catch, quindi un
     // eventuale errore non genera una promise rifiutata senza gestore.
-    if (notifyEmailOnFailure) {
+    if (sendEmail) {
         void sendBackupFailureEmail(title, message);
     }
 };
@@ -218,9 +261,15 @@ export const runBackupNow = async (origin: "manual" | "auto", onPhase?: (phase: 
                 state.smbLastRunAt = now.toISOString();
                 state.smbLastStatus = "success";
                 state.smbLastError = null;
+                clearFailureAlert(state, "backup:auto-nas-failed", "Copia del backup su NAS di nuovo riuscita");
 
                 try {
                     await pruneOldSmbBackups(smbConfig, state.maxBackupsToKeep);
+                    clearFailureAlert(
+                        state,
+                        "backup:auto-nas-prune-failed",
+                        "Pulizia dei vecchi backup sul NAS di nuovo riuscita"
+                    );
                 } catch (pruneError) {
                     const pruneMessage =
                         pruneError instanceof Error
@@ -230,10 +279,10 @@ export const runBackupNow = async (origin: "manual" | "auto", onPhase?: (phase: 
 
                     await notifyAutoBackupFailure(
                         origin,
+                        state,
                         "backup:auto-nas-prune-failed",
                         "Pulizia dei vecchi backup sul NAS non riuscita",
-                        pruneMessage,
-                        state.notifyEmailOnFailure
+                        pruneMessage
                     );
                 }
             } catch (smbError) {
@@ -245,16 +294,17 @@ export const runBackupNow = async (origin: "manual" | "auto", onPhase?: (phase: 
 
                 await notifyAutoBackupFailure(
                     origin,
+                    state,
                     "backup:auto-nas-failed",
                     "Copia del backup su NAS non riuscita",
-                    smbMessage,
-                    state.notifyEmailOnFailure
+                    smbMessage
                 );
             }
         }
 
         onPhase?.("cleanup");
         await pruneOldBackups(getConfiguredOutputDir(), state.maxBackupsToKeep);
+        clearFailureAlert(state, "backup:auto-failed", "Backup automatico di nuovo riuscito");
 
         // Dopo la pulizia e non prima: se questa fallisce, il catch registra l'esecuzione come
         // fallita, e un successo già registrato avrebbe lasciato due voci per un backup solo.
@@ -280,15 +330,11 @@ export const runBackupNow = async (origin: "manual" | "auto", onPhase?: (phase: 
         state.lastError = message;
         recordRun(state, { at: now.toISOString(), status: "failed", origin, nas: null });
         setNextRunIfNeeded(state, now);
+        // Prima del salvataggio: il segno dell'email inviata deve finire nel file, altrimenti al
+        // riavvio del backend l'email ripartirebbe al primo errore successivo. `recordNotification`
+        // non lancia (registra l'errore e basta), quindi il salvataggio non viene saltato.
+        await notifyAutoBackupFailure(origin, state, "backup:auto-failed", "Backup automatico non riuscito", message);
         await persistState(state);
-
-        await notifyAutoBackupFailure(
-            origin,
-            "backup:auto-failed",
-            "Backup automatico non riuscito",
-            message,
-            state.notifyEmailOnFailure
-        );
 
         throw error;
     } finally {

@@ -124,6 +124,47 @@ export const getBackupDumpPath = async (fileName: string) => {
     return filePath;
 };
 
+/** Quante ore di backup tenere tutti, prima di passare a uno al giorno. */
+export const keepAllBackupsHours = 48;
+
+// Il timestamp del nome è nell'ora locale del laboratorio (`getDayTimestamp`).
+const parseBackupTimestamp = (fileName: string) => {
+    const match = getBackupSortKey(fileName).match(/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})$/);
+
+    if (!match) {
+        return null;
+    }
+
+    const [, year, month, day, hours, minutes, seconds] = match.map(Number);
+    return new Date(year, month - 1, day, hours, minutes, seconds);
+};
+
+/**
+ * I backup da cancellare, con la stessa regola sul server e sul NAS: si tengono tutti quelli
+ * delle ultime `keepAllBackupsHours` ore e, per i `keepDays` giorni più recenti che hanno un
+ * backup, l'ultimo di ogni giorno. Con un backup al giorno il risultato è quello di prima (gli
+ * ultimi `keepDays` file); con i backup a ore le copie orarie restano due giorni senza mangiarsi
+ * lo storico giornaliero.
+ */
+export const selectBackupsToDelete = (fileNames: string[], keepDays: number, now: Date = new Date()) => {
+    const sorted = sortBackupFileNamesByAge(fileNames);
+    const keepAllSince = now.getTime() - keepAllBackupsHours * 60 * 60 * 1000;
+    const latestPerDay = new Map<string, string>();
+
+    for (const fileName of sorted) {
+        // Ordinati dal più vecchio: l'ultimo scritto per un giorno è il più recente di quel giorno.
+        latestPerDay.set(getBackupSortKey(fileName).slice(0, 8), fileName);
+    }
+
+    const keptDaily = new Set([...latestPerDay.values()].slice(-keepDays));
+
+    return sorted.filter((fileName) => {
+        const takenAt = parseBackupTimestamp(fileName);
+        const isRecent = takenAt !== null && takenAt.getTime() > keepAllSince;
+        return !isRecent && !keptDaily.has(fileName);
+    });
+};
+
 export const pruneOldBackups = async (outputDir: string, keep: number) => {
     const absoluteOutputDir = toAbsoluteOutputDir(outputDir);
 
@@ -135,8 +176,7 @@ export const pruneOldBackups = async (outputDir: string, keep: number) => {
         return;
     }
 
-    const dumpFiles = sortBackupFileNamesByAge(entries.filter(isBackupFileName));
-    const filesToDelete = dumpFiles.slice(0, Math.max(0, dumpFiles.length - keep));
+    const filesToDelete = selectBackupsToDelete(entries.filter(isBackupFileName), keep);
 
     await Promise.all(
         filesToDelete.map((name) => fs.promises.unlink(path.join(absoluteOutputDir, name)).catch(() => {}))

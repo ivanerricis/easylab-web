@@ -139,7 +139,11 @@ In fondo tre dati: **Prossimo automatico** (o «Spento»), **Copia sul NAS** (l'
 
 Le opzioni sono **interruttori**. I campi che dipendono da un interruttore restano sempre al loro posto, in grigio e non modificabili finché è spento, così la pagina non si sposta.
 
-- **Pianificazione**: accendi **Backup automatico**, poi scegli **Ogni quanti giorni** e l'**Orario** (a mezz'ore), e quanti backup tenere in **Numero di backup da mantenere** (i più vecchi vengono eliminati da soli a ogni nuovo backup). **Email se il backup automatico non riesce** manda un avviso all'email dell'azienda: serve aver configurato l'[email](#email). La **Cartella dump sul server** si legge ma non si cambia da qui.
+- **Pianificazione**: accendi **Backup automatico** e scegli la **Frequenza**:
+    - **A giorni**: **Ogni quanti giorni** e l'**Orario** (a mezz'ore), come un backup notturno.
+    - **A ore**: i **Giorni** della settimana, **Ogni quante ore** e la fascia **Dalle**/**Alle**. Sotto compaiono gli orari che ne escono (per esempio ogni 2 ore dalle 8 alle 20: alle 08:00, 10:00, … 20:00). Così, se il server si rompe, si perde al massimo il lavoro delle ultime ore invece di quello di una giornata. Il backup dura pochi secondi e intanto l'app si usa normalmente.
+
+    In **Giorni di backup da mantenere** scegli quanto storico tenere: si tengono tutti i backup delle ultime 48 ore e, prima, l'ultimo di ogni giorno fino a quel numero di giorni; i più vecchi vengono eliminati da soli a ogni nuovo backup, sul server e sul NAS. **Email se il backup automatico non riesce** manda un avviso all'email dell'azienda: serve aver configurato l'[email](#email). La **Cartella dump sul server** si legge ma non si cambia da qui.
 - **Destinazione di rete (NAS)**: facoltativa. Accendi **Copia ogni backup su un NAS (SMB/CIFS)** e compila **Host / IP del NAS**, **Nome condivisione**, **Sottocartella**, **Porta**, **Dominio/Workgroup**, **Utente** e **Password**.
 - **Chiave di cifratura**: i backup sono cifrati. Premi **Mostra ed esporta la chiave**, conferma con la tua password e **conservala altrove** (per esempio in un gestore di password): senza, un backup può diventare illeggibile se si perde anche il server.
 

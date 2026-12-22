@@ -50,6 +50,11 @@ const settings = {
     autoEnabled: true,
     frequencyDays: 1,
     runAt: "21:00",
+    scheduleMode: "days" as const,
+    weekdays: [1, 2, 3, 4, 5, 6],
+    intervalHours: 2,
+    windowStart: "08:00",
+    windowEnd: "20:00",
     outputDir: "backups",
     maxBackupsToKeep: 14,
     nextRunAt: null,
@@ -316,7 +321,7 @@ describe("BackupSettingsPanel: campi della pianificazione e del NAS", () => {
         fireEvent.blur(screen.getByLabelText("Orario"));
         await userEvent.click(screen.getByLabelText("Backup automatico"));
         expect(screen.getByLabelText("Ogni quanti giorni")).toBeDisabled();
-        change("Numero di backup da mantenere", "7");
+        change("Giorni di backup da mantenere", "7");
         await fillNasFields();
         await userEvent.click(screen.getByRole("button", { name: "Salva" }));
 
@@ -335,6 +340,36 @@ describe("BackupSettingsPanel: campi della pianificazione e del NAS", () => {
                     smbDomain: "UFFICIO",
                     smbUsername: "utente-nas",
                     smbPassword: "segreta",
+                })
+            );
+        });
+    });
+
+    it("a ore si scelgono giorni, intervallo e fascia, e si vedono gli orari che ne escono", async () => {
+        api.updateBackupSettings.mockResolvedValue({ ...settings, restoreSecretsToReconfigure: [] });
+        await renderPanel();
+
+        await userEvent.click(screen.getByRole("radio", { name: "A ore" }));
+        expect(screen.queryByLabelText("Ogni quanti giorni")).not.toBeInTheDocument();
+
+        // Lunedì-sabato di partenza: si toglie il sabato e si aggiunge la domenica.
+        await userEvent.click(screen.getByRole("button", { name: "Sabato" }));
+        await userEvent.click(screen.getByRole("button", { name: "Domenica" }));
+        expect(screen.getByRole("button", { name: "Sabato" })).toHaveAttribute("aria-pressed", "false");
+
+        change("Ogni quante ore", "3");
+        expect(screen.getByText("5 backup al giorno, alle 08:00, 11:00, 14:00, 17:00, 20:00.")).toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+
+        await waitFor(() => {
+            expect(api.updateBackupSettings).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    scheduleMode: "hours",
+                    weekdays: [0, 1, 2, 3, 4, 5],
+                    intervalHours: 3,
+                    windowStart: "08:00",
+                    windowEnd: "20:00",
                 })
             );
         });

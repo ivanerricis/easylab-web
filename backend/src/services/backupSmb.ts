@@ -4,7 +4,7 @@
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { BackupManagerError } from "./backupError";
-import { backupFileNameScanPattern, sortBackupFileNamesByAge } from "./backupFiles";
+import { backupFileNameScanPattern, selectBackupsToDelete } from "./backupFiles";
 
 export const defaultSmbPort = 445;
 const smbTestTimeoutMs = 15_000;
@@ -207,10 +207,8 @@ const deleteSmbFile = async (config: SmbConnectionConfig, fileName: string) => {
 
 // Stessa logica di pruneOldBackups (backupFiles.ts), applicata ai nomi elencati sul
 // NAS invece che alla cartella locale.
-export const computeSmbFilesToDelete = (fileNames: string[], keep: number): string[] => {
-    const sorted = sortBackupFileNamesByAge(fileNames);
-    return sorted.slice(0, Math.max(0, sorted.length - keep));
-};
+export const computeSmbFilesToDelete = (fileNames: string[], keep: number, now: Date = new Date()): string[] =>
+    selectBackupsToDelete(fileNames, keep, now);
 
 // Cancellazioni in sequenza, non in parallelo: ogni chiamata apre una propria sessione
 // smbclient e il NAS resta comunque il collo di bottiglia; in pratica c'e al massimo un

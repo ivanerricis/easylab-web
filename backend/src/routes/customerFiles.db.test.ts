@@ -116,6 +116,8 @@ describe("customer files routes", () => {
         expect(download.headers["content-type"]).toBe("application/octet-stream");
         expect(download.headers["content-disposition"]).toContain("attachment");
         expect(download.headers["x-content-type-options"]).toBe("nosniff");
+        // Niente compressione al volo: vedi `no-transform` nella rotta.
+        expect(download.headers["cache-control"]).toContain("no-transform");
 
         const root = await request(buildApp()).get(base(customer.id));
         expect(root.body.folders).toEqual([expect.objectContaining({ name: "Progetto", itemCount: 2 })]);

@@ -460,9 +460,13 @@ customerFilesRouter.get("/:fileId/download", validate({ params: fileParamsSchema
     // interpretato dal browser dentro l'app.
     res.attachment(file.fileName);
     res.setHeader("Content-Type", "application/octet-stream");
+    // Anche nginx lo aggiunge (`security-headers.conf`); qui vale pure senza il proxy.
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Content-Length", String(size));
-    res.setHeader("Cache-Control", "private, no-store");
+    // `no-transform`: senza, `compression()` passava in brotli anche 90 MB di foto e archivi già
+    // compressi — CPU del server per niente — e toglieva la `Content-Length`, quindi il browser non
+    // sapeva quanto mancava.
+    res.setHeader("Cache-Control", "private, no-store, no-transform");
 
     const stream = fs.createReadStream(customerFilePath(file.id));
     stream.on("error", (error) => res.destroy(error));

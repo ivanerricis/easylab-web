@@ -147,6 +147,17 @@ export const listAllFolders = (customerId: number) =>
         .where(eq(customerFolderTable.customerId, customerId))
         .orderBy(asc(sql`lower(${customerFolderTable.name})`));
 
+/** Tutti i file attivi del cliente, per preparare uno ZIP della selezione. */
+export const listActiveFilesForZip = (customerId: number) =>
+    db
+        .select({
+            id: customerFileTable.id,
+            folderId: customerFileTable.folderId,
+            fileName: customerFileTable.fileName,
+        })
+        .from(customerFileTable)
+        .where(and(eq(customerFileTable.customerId, customerId), activeFile));
+
 export const countActiveFiles = async (customerId: number, executor: Executor = db) => {
     const [row] = await executor
         .select({ count: count() })

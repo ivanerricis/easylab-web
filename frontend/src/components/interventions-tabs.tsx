@@ -8,7 +8,7 @@ import { interventionLegend } from "@/lib/statusLegends";
 import { getInterventionRowColor } from "@/lib/interventions";
 import { allInterventionStates, interventionStateLabels } from "@/lib/interventionStates";
 import type { InterventionDto } from "@/types/dtos";
-import { ListFilter } from "lucide-react";
+import { FileSignature, Folder, HardHat, ListFilter, MonitorSmartphone, type LucideIcon } from "lucide-react";
 import type { RowAction } from "@/components/row-actions";
 import { useMemo, type ReactNode } from "react";
 
@@ -57,6 +57,22 @@ const TabCount = ({ value }: { value: number | undefined }) =>
         </span>
     );
 
+/**
+ * L'etichetta di una tab. Con più tab, sul telefono restano l'icona (la stessa del menu laterale)
+ * e il numero: con i nomi interi e numeri a tre cifre la riga chiedeva ~400px su 351 e «File»
+ * usciva dallo schermo. Il nome resta per i lettori di schermo e nel `title` della tab. Così ci
+ * stanno numeri fino a 5 cifre a 375px e fino a 4 a 320px (misurato).
+ */
+const TabLabel = ({ icon: Icon, label, compact }: { icon: LucideIcon; label: string; compact: boolean }) =>
+    compact ? (
+        <>
+            <Icon aria-hidden="true" className="size-4 shrink-0 sm:hidden" />
+            <span className="max-sm:sr-only">{label}</span>
+        </>
+    ) : (
+        label
+    );
+
 /** Lo stesso filtro "Stato" dell'elenco interventi (0054), nelle schede di cliente e collaboratore. */
 const interventionStateOptions = allInterventionStates.map((state) => ({
     value: state,
@@ -83,6 +99,8 @@ const InterventionsTabs = ({
     counts,
 }: InterventionsTabsProps) => {
     const { interventions } = lists;
+    // Una tab sola (scheda del collaboratore) ci sta sempre: il nome resta scritto.
+    const compact = contractsTab != null || devicesTab != null || filesTab != null;
     // Memorizzate: un array nuovo a ogni render farebbe ridisegnare tutte le righe (`memo`).
     const hasInterventionActions = getInterventionActions != null;
     const interventionTableColumns = useMemo(
@@ -102,29 +120,40 @@ const InterventionsTabs = ({
                 numeri accanto alle tab, il filtro non ci stava più e veniva schiacciato a 20px; ora
                 va a capo sotto le tab, allineato a destra. */}
             <div className="flex flex-wrap items-center justify-between gap-2">
-                {/* Sul telefono colonne larghe quanto il loro testo e non tutte uguali: con quattro tab
-                    (anche «File») le colonne pari chiedevano ~420px su 351 e le etichette si
-                    accavallavano. Se ancora non bastasse, la riga scorre invece di schiacciarsi. */}
-                <TabsList className="max-sm:max-w-full max-sm:auto-cols-auto max-sm:overflow-x-auto">
-                    <TabsTrigger value="interventions" className="px-1 sm:px-3">
-                        Interventi
+                {/* Sul telefono colonne larghe quanto il loro contenuto e non tutte uguali, con icona e
+                    numero al posto del nome (vedi `TabLabel`). Se ancora non bastasse, la riga scorre
+                    invece di schiacciarsi. */}
+                <TabsList
+                    className={
+                        compact
+                            ? // A tutta riga, colonne uguali: con le icone ci stanno, e si toccano meglio.
+                              "max-sm:w-full max-sm:auto-cols-fr max-sm:overflow-x-auto"
+                            : "max-sm:max-w-full max-sm:auto-cols-auto max-sm:overflow-x-auto"
+                    }
+                >
+                    <TabsTrigger
+                        value="interventions"
+                        className="px-1 sm:px-3"
+                        title={compact ? "Interventi" : undefined}
+                    >
+                        <TabLabel icon={HardHat} label="Interventi" compact={compact} />
                         <TabCount value={counts?.interventions} />
                     </TabsTrigger>
                     {contractsTab ? (
-                        <TabsTrigger value="contracts" className="px-1 sm:px-3">
-                            Contratti
+                        <TabsTrigger value="contracts" className="px-1 sm:px-3" title="Contratti">
+                            <TabLabel icon={FileSignature} label="Contratti" compact={compact} />
                             <TabCount value={counts?.contracts} />
                         </TabsTrigger>
                     ) : null}
                     {devicesTab ? (
-                        <TabsTrigger value="devices" className="px-1 sm:px-3">
-                            Dispositivi
+                        <TabsTrigger value="devices" className="px-1 sm:px-3" title="Dispositivi">
+                            <TabLabel icon={MonitorSmartphone} label="Dispositivi" compact={compact} />
                             <TabCount value={counts?.devices} />
                         </TabsTrigger>
                     ) : null}
                     {filesTab ? (
-                        <TabsTrigger value="files" className="px-1 sm:px-3">
-                            File
+                        <TabsTrigger value="files" className="px-1 sm:px-3" title="File">
+                            <TabLabel icon={Folder} label="File" compact={compact} />
                             <TabCount value={counts?.files} />
                         </TabsTrigger>
                     ) : null}

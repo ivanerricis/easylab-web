@@ -129,7 +129,7 @@ export const useCustomerFiles = (customerId: number, enabled: boolean) => {
 
 export type CustomerFilesState = ReturnType<typeof useCustomerFiles>;
 
-type PendingConflict = { items: UploadItem[]; conflictIndexes: number[] };
+type PendingConflict = { items: UploadItem[]; conflictIndexes: number[]; targetFolderId: number | null };
 
 /**
  * Il caricamento: scarta subito i file oltre 99 MB, chiede una volta cosa fare dei nomi già
@@ -150,7 +150,7 @@ export const useCustomerFileUpload = (customerId: number, folderId: number | nul
     // Alla fine ricarica l'elenco del tab File aperto in quel momento, non di quello che l'ha avviato.
     useEffect(() => onUploadFinished(customerId, () => onDoneRef.current()), [customerId]);
 
-    const run = async (items: UploadItem[], conflict?: UploadConflictChoice) => {
+    const run = async (items: UploadItem[], targetFolderId: number | null, conflict?: UploadConflictChoice) => {
         const totalBytes = items.reduce((sum, item) => sum + item.file.size, 0);
         let doneBytes = 0;
         let doneFiles = 0;
@@ -170,7 +170,7 @@ export const useCustomerFileUpload = (customerId: number, folderId: number | nul
 
                 setProgress((previous) => ({ ...previous, currentName }));
                 await uploadCustomerFiles(customerId, {
-                    folderId,
+                    folderId: targetFolderId,
                     items: batch,
                     conflict,
                     signal: controller.signal,
@@ -202,7 +202,8 @@ export const useCustomerFileUpload = (customerId: number, folderId: number | nul
         }
     };
 
-    const start = async (rawItems: UploadItem[]) => {
+    /** `targetFolderId`: di serie la cartella aperta; un'altra se i file sono rilasciati su una cartella. */
+    const start = async (rawItems: UploadItem[], targetFolderId: number | null = folderId) => {
         if (isUploading(customerId)) {
             toast.error("Un caricamento è già in corso");
             return;
@@ -227,12 +228,12 @@ export const useCustomerFileUpload = (customerId: number, folderId: number | nul
         try {
             const conflictIndexes = await findUploadConflicts(
                 customerId,
-                folderId,
+                targetFolderId,
                 items.map((item) => item.path)
             );
 
             if (conflictIndexes.length > 0) {
-                setPendingConflict({ items, conflictIndexes });
+                setPendingConflict({ items, conflictIndexes, targetFolderId });
                 return;
             }
         } catch (error) {
@@ -240,7 +241,7 @@ export const useCustomerFileUpload = (customerId: number, folderId: number | nul
             return;
         }
 
-        await run(items);
+        await run(items, targetFolderId);
     };
 
     const resolveConflict = (choice: UploadConflictChoice | "skip" | "cancel") => {
@@ -256,12 +257,12 @@ export const useCustomerFileUpload = (customerId: number, folderId: number | nul
             const rest = pending.items.filter((_, index) => !skipped.has(index));
 
             if (rest.length > 0) {
-                void run(rest);
+                void run(rest, pending.targetFolderId);
             }
             return;
         }
 
-        void run(pending.items, choice);
+        void run(pending.items, pending.targetFolderId, choice);
     };
 
     return {

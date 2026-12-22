@@ -96,6 +96,14 @@ type EntityTableProps<TRow> = {
      */
     getRowActions?: (row: TRow) => RowAction[];
     /**
+     * Eventi di trascinamento della riga di tabella (non delle card del telefono): `draggable`,
+     * `onDragStart`, `onDragOver`, `onDrop`… Facoltativo, oggi lo usa solo il tab File del cliente.
+     * Come `getRowActions`, resta fuori dal confronto del `memo`: la riga tiene gli eventi del
+     * suo ultimo render, quindi devono dipendere solo dalla riga (o dallo stato che arriva con
+     * righe nuove).
+     */
+    getRowProps?: (row: TRow) => React.HTMLAttributes<HTMLTableRowElement> | undefined;
+    /**
      * Colora la riga in base allo stato (`data-status-color`, interpretato da index.css
      * insieme all'intensità scelta in Impostazioni > Tema). Quando è presente, la cella
      * delle azioni torna ai colori neutri per non tingere le icone dei pulsanti.
@@ -223,6 +231,7 @@ type EntityTableRowProps<TRow> = {
     getRowStatusColor?: (row: TRow) => string;
     onRowOpen?: (row: TRow) => void;
     getRowActions?: (row: TRow) => RowAction[];
+    getRowProps?: (row: TRow) => React.HTMLAttributes<HTMLTableRowElement> | undefined;
     /** La colonna Azioni è nascosta: al posto dei pulsanti c'è il solo ⋯ col menu di riga. */
     compactActions?: boolean;
     /** `undefined` = tabella senza selezione. Entra nel confronto del `memo`: cambia la casella. */
@@ -310,6 +319,7 @@ const EntityTableRowImpl = <TRow,>({
     getRowStatusColor,
     onRowOpen,
     getRowActions,
+    getRowProps,
     compactActions,
     isSelected,
     onToggleSelected,
@@ -402,6 +412,7 @@ const EntityTableRowImpl = <TRow,>({
 
     return (
         <TableRow
+            {...getRowProps?.(row)}
             data-status-color={statusColor}
             // Il menu col tasto destro (`EntityTable`) risale alla riga da questo attributo.
             data-row-key={getRowActions || onRowOpen ? String(rowKey) : undefined}
@@ -624,6 +635,7 @@ const EntityTable = <TRow,>({
     loadError,
     onRetry,
     getRowActions,
+    getRowProps,
     getRowStatusColor,
     onRowOpen,
     isInitialLoading = false,
@@ -1095,6 +1107,7 @@ const EntityTable = <TRow,>({
                                             getRowStatusColor={getRowStatusColor}
                                             onRowOpen={onRowOpen}
                                             getRowActions={getRowActions}
+                                            getRowProps={getRowProps}
                                             compactActions={compactActions}
                                             isSelected={hasSelection ? selectedKeys.has(rowKey) : undefined}
                                             onToggleSelected={toggleRowSelected}

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import express, { Router, type Request, type Response } from "express";
 import multer from "multer";
+import yazl from "yazl";
 import { z } from "zod";
 import { db } from "../db";
 import {
@@ -19,6 +20,7 @@ import {
     getFolder,
     getFolderPath,
     insertFile,
+    listActiveFilesForZip,
     listAllFolders,
     listFolderContents,
     nextFreeFileName,
@@ -39,6 +41,7 @@ import {
     statCustomerFile,
     writeCustomerFile,
 } from "../services/customerFiles";
+import { planCustomerFilesZip } from "../services/customerFilesZip";
 import { cleanNameSegment, cleanUploadedFileName } from "../services/uploadedFileName";
 import { validate } from "./validation";
 
@@ -449,6 +452,79 @@ const requireFile = async (req: Request) => {
 
 const missingFileMessage =
     "Il file non è disponibile sul server (per esempio dopo il ripristino di un backup): va recuperato dal NAS.";
+
+/** "1,2,3" → [1, 2, 3]; vuoto → []. Al massimo 1000 id per tipo, come tetto a una richiesta. */
+const idListSchema = z
+    .string()
+    .optional()
+    .transform((value) => (value ? value.split(",") : []))
+    .pipe(z.array(z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().positive())).max(1000));
+
+const zipQuerySchema = z
+    .object({ files: idListSchema, folders: idListSchema })
+    .refine((query) => query.files.length + query.folders.length > 0, { message: "Niente da scaricare" });
+
+/**
+ * Uno ZIP dei file e delle cartelle scelti (con tutto il contenuto delle cartelle). Si crea in
+ * streaming, senza compressione: foto, PDF e documenti sono già compressi, e ricomprimerli costava
+ * solo CPU del server. I file che mancano sul disco finiscono elencati in "File mancanti.txt".
+ */
+customerFilesRouter.get(
+    "/zip",
+    validate({ params: customerParamsSchema, query: zipQuerySchema }),
+    async (req, res: Response) => {
+        const customerLabel = await requireCustomer(req);
+        const { customerId } = paramsOf(req);
+        const { files: fileIds, folders: folderIds } = req.query as unknown as { files: number[]; folders: number[] };
+        const [folders, files] = await Promise.all([listAllFolders(customerId), listActiveFilesForZip(customerId)]);
+        const plan = planCustomerFilesZip(folders, files, fileIds, folderIds);
+
+        if (plan.files.length === 0 && plan.emptyFolders.length === 0) {
+            throw new ApiError(fileNotFoundMessage, 404);
+        }
+
+        const sizes = await Promise.all(plan.files.map((entry) => statCustomerFile(entry.fileId)));
+        const present = plan.files.filter((_, index) => sizes[index] !== null);
+        const missing = plan.files.filter((_, index) => sizes[index] === null);
+        const onlyFolder =
+            fileIds.length === 0 && folderIds.length === 1
+                ? folders.find((folder) => folder.id === folderIds[0])
+                : undefined;
+
+        const zip = new yazl.ZipFile();
+
+        for (const entry of present) {
+            zip.addReadStreamLazy(entry.path, { compress: false }, (callback) =>
+                callback(null, fs.createReadStream(customerFilePath(entry.fileId)))
+            );
+        }
+
+        for (const folderPath of plan.emptyFolders) {
+            zip.addEmptyDirectory(folderPath);
+        }
+
+        if (missing.length > 0) {
+            zip.addBuffer(
+                Buffer.from(
+                    `Questi file non sono disponibili sul server e vanno recuperati dal NAS (Impostazioni → Backup):\r\n\r\n${missing
+                        .map((entry) => entry.path)
+                        .join("\r\n")}\r\n`,
+                    "utf8"
+                ),
+                "File mancanti.txt",
+                { compress: false }
+            );
+        }
+
+        zip.end();
+        res.attachment(`${onlyFolder?.name ?? `File di ${customerLabel}`}.zip`);
+        res.setHeader("Content-Type", "application/zip");
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        res.setHeader("Cache-Control", "private, no-store, no-transform");
+        zip.outputStream.on("error", (error) => res.destroy(error));
+        zip.outputStream.pipe(res);
+    }
+);
 
 customerFilesRouter.get("/:fileId/download", validate({ params: fileParamsSchema }), async (req, res: Response) => {
     const file = await requireFile(req);

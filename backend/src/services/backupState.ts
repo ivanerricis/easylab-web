@@ -25,13 +25,27 @@ export type BackupRunRecord = {
     nas: "success" | "failed" | null;
 };
 
-/** Quante esecuzioni tenere: 30 giorni con un backup automatico al giorno e un po' di manuali. */
-export const maxRunHistory = 60;
+/**
+ * Quanti giorni di esecuzioni tenere: la striscia delle impostazioni ne mostra 30. Il conto è a
+ * giorni e non a esecuzioni, perché con i backup a ore 60 voci coprivano due giorni e mezzo.
+ */
+export const runHistoryDays = 31;
+/** Tetto di sicurezza al file: 30 giorni di backup ogni ora, più qualche manuale. */
+export const maxRunHistory = 800;
+
+export type BackupScheduleMode = "days" | "hours";
 
 export type BackupSettingsState = {
     autoEnabled: boolean;
+    /** "days": ogni `frequencyDays` giorni alle `runAt`. "hours": nei `weekdays`, ogni `intervalHours` ore da `windowStart` a `windowEnd`. */
+    scheduleMode: BackupScheduleMode;
     frequencyDays: number;
     runAt: string;
+    /** Giorni della settimana come `Date.getDay()`: 0 domenica, 1 lunedì, ... 6 sabato. */
+    weekdays: number[];
+    intervalHours: number;
+    windowStart: string;
+    windowEnd: string;
     outputDir: string;
     maxBackupsToKeep: number;
     nextRunAt: string | null;
@@ -43,6 +57,12 @@ export type BackupSettingsState = {
     lastDumpPath: string | null;
     /** Avvisa via email (oltre alla notifica in app) quando un backup automatico fallisce. */
     notifyEmailOnFailure: boolean;
+    /**
+     * Gli errori per cui è già partita l'email (chiavi come "backup:auto-failed"): la successiva
+     * parte solo quando il problema si risolve. Con i backup a ore un NAS spento avrebbe mandato
+     * un'email ogni ora.
+     */
+    alertedFailures: string[];
     smbEnabled: boolean;
     smbHost: string;
     smbShare: string;
@@ -64,8 +84,13 @@ export type BackupSettingsState = {
 
 export const defaultState: BackupSettingsState = {
     autoEnabled: false,
+    scheduleMode: "days",
     frequencyDays: 1,
     runAt: "02:00",
+    weekdays: [1, 2, 3, 4, 5, 6],
+    intervalHours: 2,
+    windowStart: "08:00",
+    windowEnd: "20:00",
     outputDir: defaultOutputDir,
     maxBackupsToKeep: defaultMaxBackupsToKeep,
     nextRunAt: null,
@@ -75,6 +100,7 @@ export const defaultState: BackupSettingsState = {
     lastError: null,
     lastDumpPath: null,
     notifyEmailOnFailure: false,
+    alertedFailures: [],
     smbEnabled: false,
     smbHost: "",
     smbShare: "",
@@ -98,7 +124,7 @@ const sanitizeRunHistory = (input: unknown): BackupRunRecord[] => {
         return [];
     }
 
-    return input
+    const runs = input
         .filter(
             (entry): entry is BackupRunRecord =>
                 typeof entry === "object" &&
@@ -109,13 +135,28 @@ const sanitizeRunHistory = (input: unknown): BackupRunRecord[] => {
                 (entry.origin === "manual" || entry.origin === "auto") &&
                 (entry.nas === "success" || entry.nas === "failed" || entry.nas === null)
         )
-        .map(({ at, status, origin, nas }) => ({ at, status, origin, nas }))
-        .slice(-maxRunHistory);
+        .map(({ at, status, origin, nas }) => ({ at, status, origin, nas }));
+
+    return trimRunHistory(runs);
 };
 
-/** Aggiunge un'esecuzione allo storico, scartando le più vecchie oltre `maxRunHistory`. */
+// Tiene i `runHistoryDays` giorni prima dell'esecuzione più recente (non di "adesso": il risultato
+// non dipende da quando si legge il file), con `maxRunHistory` come tetto.
+const trimRunHistory = (runs: BackupRunRecord[]) => {
+    const last = runs.at(-1);
+
+    if (!last) {
+        return runs;
+    }
+
+    const oldestKept = new Date(last.at).getTime() - runHistoryDays * 24 * 60 * 60 * 1000;
+
+    return runs.filter((run) => new Date(run.at).getTime() > oldestKept).slice(-maxRunHistory);
+};
+
+/** Aggiunge un'esecuzione allo storico, scartando quelle più vecchie di `runHistoryDays` giorni. */
 export const recordRun = (state: BackupSettingsState, run: BackupRunRecord) => {
-    state.runHistory = [...state.runHistory, run].slice(-maxRunHistory);
+    state.runHistory = trimRunHistory([...state.runHistory, run]);
 };
 
 const timePattern = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -133,7 +174,65 @@ const parseRunTime = (runAt: string) => {
     };
 };
 
-const computeNextRunAt = (referenceDate: Date, frequencyDays: number, runAt: string) => {
+const toMinutes = (time: string) => {
+    const { hours, minutes } = parseRunTime(time);
+    return hours * 60 + minutes;
+};
+
+type ScheduleFields = Pick<
+    BackupSettingsState,
+    "scheduleMode" | "frequencyDays" | "runAt" | "weekdays" | "intervalHours" | "windowStart" | "windowEnd"
+>;
+
+/**
+ * Gli orari di un giorno con la pianificazione a ore: da `windowStart` ogni `intervalHours` ore,
+ * fino a `windowEnd` compreso. Ogni giorno riparte da `windowStart`, così gli orari non scivolano.
+ */
+export const listHourlyRunTimes = (schedule: Pick<ScheduleFields, "intervalHours" | "windowStart" | "windowEnd">) => {
+    const start = toMinutes(schedule.windowStart);
+    const end = toMinutes(schedule.windowEnd);
+    const times: number[] = [];
+
+    for (let minute = start; minute <= end; minute += schedule.intervalHours * 60) {
+        times.push(minute);
+    }
+
+    return times;
+};
+
+// Il primo orario dopo `referenceDate` nei giorni scelti. L'orario si compone con l'ora locale di
+// `Date` (cioè `TZ`), come per la pianificazione a giorni: un cambio dell'ora legale non sposta gli
+// orari. Una settimana e un giorno bastano a trovarne uno, se almeno un giorno è scelto.
+const computeNextHourlyRunAt = (referenceDate: Date, schedule: ScheduleFields) => {
+    const times = listHourlyRunTimes(schedule);
+
+    for (let offset = 0; offset <= 7; offset++) {
+        const day = new Date(referenceDate);
+        day.setHours(0, 0, 0, 0);
+        day.setDate(day.getDate() + offset);
+
+        if (!schedule.weekdays.includes(day.getDay())) {
+            continue;
+        }
+
+        for (const minute of times) {
+            const candidate = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, minute, 0, 0);
+
+            if (candidate.getTime() > referenceDate.getTime()) {
+                return candidate.toISOString();
+            }
+        }
+    }
+
+    return null;
+};
+
+const computeNextRunAt = (referenceDate: Date, schedule: ScheduleFields) => {
+    if (schedule.scheduleMode === "hours") {
+        return computeNextHourlyRunAt(referenceDate, schedule);
+    }
+
+    const { frequencyDays, runAt } = schedule;
     const { hours, minutes } = parseRunTime(runAt);
     const candidate = new Date(referenceDate);
     candidate.setSeconds(0, 0);
@@ -154,7 +253,9 @@ const computeNextRunAt = (referenceDate: Date, frequencyDays: number, runAt: str
  * l'orario si compone con l'ora locale di `Date`, come in `computeNextRunAt`.
  */
 export const moveNextRunToNewTimeZone = (state: BackupSettingsState, previousTimeZone: string, now: Date) => {
-    if (!state.autoEnabled || !state.nextRunAt) {
+    // A ore il prossimo backup è al massimo poche ore più in là: ricalcolarlo da adesso non ne
+    // salta nessuno di importante.
+    if (!state.autoEnabled || !state.nextRunAt || state.scheduleMode === "hours") {
         setNextRunIfNeeded(state, now);
         return;
     }
@@ -189,7 +290,7 @@ export const moveNextRunToNewTimeZone = (state: BackupSettingsState, previousTim
 
 export const setNextRunIfNeeded = (state: BackupSettingsState, reference: Date) => {
     if (state.autoEnabled) {
-        state.nextRunAt = computeNextRunAt(reference, state.frequencyDays, state.runAt);
+        state.nextRunAt = computeNextRunAt(reference, state);
         return;
     }
 
@@ -206,6 +307,29 @@ export const sanitizeState = (input: Partial<BackupSettingsState>): BackupSettin
         throw new BackupManagerError("La frequenza deve essere tra 1 e 365 giorni", 400);
     }
 
+    // I file scritti prima della pianificazione a ore non hanno questi campi: valgono i predefiniti,
+    // con la modalità "days", cioè la pianificazione di prima. Vale anche per gli archivi vecchi
+    // ripristinati, che portano con sé il loro backup-settings.json.
+    const scheduleMode: BackupScheduleMode = input.scheduleMode === "hours" ? "hours" : "days";
+    const weekdays = Array.isArray(input.weekdays)
+        ? [...new Set(input.weekdays.map(Number))].sort((a, b) => a - b)
+        : defaultState.weekdays;
+    const intervalHours = Number(input.intervalHours ?? defaultState.intervalHours);
+    const windowStart = typeof input.windowStart === "string" ? input.windowStart : defaultState.windowStart;
+    const windowEnd = typeof input.windowEnd === "string" ? input.windowEnd : defaultState.windowEnd;
+
+    if (weekdays.length === 0 || weekdays.some((day) => !Number.isInteger(day) || day < 0 || day > 6)) {
+        throw new BackupManagerError("Scegli almeno un giorno della settimana", 400);
+    }
+
+    if (!Number.isInteger(intervalHours) || intervalHours < 1 || intervalHours > 12) {
+        throw new BackupManagerError("L'intervallo deve essere tra 1 e 12 ore", 400);
+    }
+
+    if (toMinutes(windowStart) >= toMinutes(windowEnd)) {
+        throw new BackupManagerError("L'orario di fine deve venire dopo quello di inizio", 400);
+    }
+
     if (!Number.isInteger(maxBackupsToKeep) || maxBackupsToKeep <= 0 || maxBackupsToKeep > 365) {
         throw new BackupManagerError("Il numero di backup da mantenere deve essere tra 1 e 365", 400);
     }
@@ -218,8 +342,13 @@ export const sanitizeState = (input: Partial<BackupSettingsState>): BackupSettin
 
     return {
         autoEnabled: Boolean(input.autoEnabled ?? defaultState.autoEnabled),
+        scheduleMode,
         frequencyDays,
         runAt,
+        weekdays,
+        intervalHours,
+        windowStart,
+        windowEnd,
         outputDir: getConfiguredOutputDir(),
         maxBackupsToKeep,
         nextRunAt: typeof input.nextRunAt === "string" ? input.nextRunAt : null,
@@ -232,6 +361,9 @@ export const sanitizeState = (input: Partial<BackupSettingsState>): BackupSettin
         lastError: typeof input.lastError === "string" ? input.lastError : null,
         lastDumpPath: typeof input.lastDumpPath === "string" ? input.lastDumpPath : null,
         notifyEmailOnFailure: Boolean(input.notifyEmailOnFailure ?? defaultState.notifyEmailOnFailure),
+        alertedFailures: Array.isArray(input.alertedFailures)
+            ? input.alertedFailures.filter((key): key is string => typeof key === "string")
+            : [],
         smbEnabled: Boolean(input.smbEnabled ?? defaultState.smbEnabled),
         smbHost: typeof input.smbHost === "string" ? input.smbHost.trim() : defaultState.smbHost,
         smbShare: typeof input.smbShare === "string" ? input.smbShare.trim() : defaultState.smbShare,

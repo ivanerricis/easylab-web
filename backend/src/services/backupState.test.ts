@@ -86,7 +86,7 @@ describe("sanitizeState", () => {
         expect(result.lastRunStatus).toBe("idle");
     });
 
-    it("tiene dello storico solo le voci valide, al massimo le ultime 60", () => {
+    it("tiene dello storico solo le voci valide, degli ultimi 31 giorni", () => {
         const valid = { at: "2026-12-01T02:00:00.000Z", status: "success", origin: "auto", nas: null };
         const runHistory = [
             { at: "non una data", status: "success", origin: "auto", nas: null },
@@ -100,17 +100,49 @@ describe("sanitizeState", () => {
         // Cast deliberato: simula un file di stato scritto a mano o corrotto.
         const result = sanitizeState({ runHistory } as unknown as Partial<BackupSettingsState>);
 
-        expect(result.runHistory).toHaveLength(60);
+        // Dal 9 dicembre (70 ottobre) indietro di 31 giorni: dal 9 novembre escluso, quindi 31 voci.
+        expect(result.runHistory).toHaveLength(31);
         expect(result.runHistory.at(-1)?.at).toBe(new Date(Date.UTC(2026, 9, 70)).toISOString());
     });
 
     it("senza storico nel file (versioni precedenti) parte da uno storico vuoto", () => {
         expect(sanitizeState({}).runHistory).toEqual([]);
     });
+
+    it("un file senza i campi della pianificazione a ore resta alla pianificazione a giorni", () => {
+        const result = sanitizeState({ frequencyDays: 3, runAt: "01:30" });
+
+        expect(result).toMatchObject({
+            scheduleMode: "days",
+            frequencyDays: 3,
+            runAt: "01:30",
+            weekdays: [1, 2, 3, 4, 5, 6],
+            intervalHours: 2,
+            windowStart: "08:00",
+            windowEnd: "20:00",
+            alertedFailures: [],
+        });
+    });
+
+    it("ordina i giorni della settimana e toglie i doppioni", () => {
+        expect(sanitizeState({ weekdays: [5, 1, 5, 0] }).weekdays).toEqual([0, 1, 5]);
+    });
+
+    it.each([
+        [{ weekdays: [] }, "Scegli almeno un giorno della settimana"],
+        [{ weekdays: [7] }, "Scegli almeno un giorno della settimana"],
+        [{ intervalHours: 0 }, "L'intervallo deve essere tra 1 e 12 ore"],
+        [{ intervalHours: 13 }, "L'intervallo deve essere tra 1 e 12 ore"],
+        [{ windowStart: "20:00", windowEnd: "08:00" }, "L'orario di fine deve venire dopo quello di inizio"],
+        [{ windowStart: "08:00", windowEnd: "08:00" }, "L'orario di fine deve venire dopo quello di inizio"],
+        [{ windowStart: "8", windowEnd: "20:00" }, "Formato orario non valido. Usa HH:mm"],
+    ])("rifiuta una pianificazione a ore non valida (%o)", (input, message) => {
+        expect(() => sanitizeState(input)).toThrow(message);
+    });
 });
 
 describe("recordRun", () => {
-    it("aggiunge in fondo e scarta le esecuzioni più vecchie oltre il limite", () => {
+    it("aggiunge in fondo e scarta le esecuzioni più vecchie di 31 giorni", () => {
         const state = sanitizeState({});
         for (let i = 0; i < 61; i++) {
             recordRun(state, {
@@ -121,8 +153,24 @@ describe("recordRun", () => {
             });
         }
 
-        expect(state.runHistory).toHaveLength(60);
-        expect(state.runHistory[0].at).toBe(new Date(Date.UTC(2026, 0, 2)).toISOString());
+        // Ultima il 2 marzo (61 gennaio): restano dal 31 gennaio in poi.
+        expect(state.runHistory).toHaveLength(31);
+        expect(state.runHistory[0].at).toBe(new Date(Date.UTC(2026, 0, 31)).toISOString());
+    });
+
+    it("con i backup a ore tiene comunque 30 giorni di storico", () => {
+        const state = sanitizeState({});
+        // 30 giorni, 7 backup al giorno.
+        for (let i = 0; i < 30 * 7; i++) {
+            recordRun(state, {
+                at: new Date(Date.UTC(2026, 0, 1, 8 + (i % 7) * 2) + Math.floor(i / 7) * 86_400_000).toISOString(),
+                status: "success",
+                origin: "auto",
+                nas: null,
+            });
+        }
+
+        expect(state.runHistory).toHaveLength(30 * 7);
     });
 });
 
@@ -152,6 +200,63 @@ describe("setNextRunIfNeeded", () => {
 
         const next = new Date(state.nextRunAt as string);
         expect(next.getDate()).toBe(4);
+    });
+});
+
+describe("setNextRunIfNeeded a ore", () => {
+    const hourly = {
+        ...defaultState,
+        autoEnabled: true,
+        scheduleMode: "hours" as const,
+        weekdays: [1, 2, 3, 4, 5],
+        intervalHours: 3,
+        windowStart: "08:00",
+        windowEnd: "18:00",
+    };
+
+    const nextAfter = (reference: Date, overrides: Partial<BackupSettingsState> = {}) => {
+        const state = { ...hourly, ...overrides };
+        setNextRunIfNeeded(state, reference);
+        return state.nextRunAt === null ? null : new Date(state.nextRunAt);
+    };
+
+    it("prende il prossimo orario della fascia nello stesso giorno", () => {
+        // Mercoledì 7 gennaio 2026, 09:10: dopo le 08:00 viene le 11:00.
+        const next = nextAfter(new Date(2026, 0, 7, 9, 10));
+        expect(next).toEqual(new Date(2026, 0, 7, 11, 0));
+    });
+
+    it("un orario esattamente uguale a adesso passa al successivo", () => {
+        const next = nextAfter(new Date(2026, 0, 7, 11, 0));
+        expect(next).toEqual(new Date(2026, 0, 7, 14, 0));
+    });
+
+    it("non va oltre la fine della fascia e riparte dall'inizio il giorno dopo", () => {
+        // 08, 11, 14, 17: le 20 sarebbero fuori fascia.
+        const next = nextAfter(new Date(2026, 0, 7, 17, 30));
+        expect(next).toEqual(new Date(2026, 0, 8, 8, 0));
+    });
+
+    it("include la fine della fascia quando ci cade sopra", () => {
+        const next = nextAfter(new Date(2026, 0, 7, 17, 30), { intervalHours: 2, windowEnd: "18:00" });
+        expect(next).toEqual(new Date(2026, 0, 7, 18, 0));
+    });
+
+    it("salta i giorni non scelti", () => {
+        // Venerdì 9 gennaio sera: sabato e domenica sono esclusi, quindi lunedì 12 alle 08:00.
+        const next = nextAfter(new Date(2026, 0, 9, 19, 0));
+        expect(next).toEqual(new Date(2026, 0, 12, 8, 0));
+    });
+
+    it("con un solo giorno scelto ritrova lo stesso giorno la settimana dopo", () => {
+        // Mercoledì sera, solo mercoledì: il mercoledì successivo.
+        const next = nextAfter(new Date(2026, 0, 7, 19, 0), { weekdays: [3] });
+        expect(next).toEqual(new Date(2026, 0, 14, 8, 0));
+    });
+
+    it("la frequenza in giorni non conta nella modalità a ore", () => {
+        const next = nextAfter(new Date(2026, 0, 7, 9, 10), { frequencyDays: 7 });
+        expect(next).toEqual(new Date(2026, 0, 7, 11, 0));
     });
 });
 

@@ -55,6 +55,11 @@ const settings = {
     autoEnabled: true,
     frequencyDays: 1,
     runAt: "21:00",
+    scheduleMode: "days" as const,
+    weekdays: [1, 2, 3, 4, 5, 6],
+    intervalHours: 2,
+    windowStart: "08:00",
+    windowEnd: "20:00",
     outputDir: "backups",
     maxBackupsToKeep: 14,
     nextRunAt: "2026-09-11T19:00:00.000Z",
@@ -166,6 +171,20 @@ describe("useBackupPanel: salvataggio", () => {
         [{ frequencyDays: 1.5 }, { frequencyDays: "La frequenza deve essere un numero intero positivo" }],
         [{ runAt: "24:00" }, { runAt: "L'orario deve essere nel formato HH:mm" }],
         [{ runAt: "9:00" }, { runAt: "L'orario deve essere nel formato HH:mm" }],
+        // In modalità a ore si controllano i campi delle ore.
+        [{ scheduleMode: "hours" as const, weekdays: [] }, { weekdays: "Scegli almeno un giorno" }],
+        [
+            { scheduleMode: "hours" as const, intervalHours: 13 },
+            { intervalHours: "Scegli un intervallo tra 1 e 12 ore" },
+        ],
+        [
+            { scheduleMode: "hours" as const, windowStart: "18:00", windowEnd: "08:00" },
+            { windowEnd: "Deve venire dopo l'orario di inizio" },
+        ],
+        [
+            { scheduleMode: "hours" as const, windowStart: "8" },
+            { windowStart: "L'orario deve essere nel formato HH:mm" },
+        ],
         [
             { maxBackupsToKeep: 0 },
             { maxBackupsToKeep: "Il numero di backup da mantenere deve essere un numero intero positivo" },

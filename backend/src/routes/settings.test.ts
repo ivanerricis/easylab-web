@@ -276,20 +276,27 @@ describe("settings router: cartella remota SMB", () => {
     });
 
     it("rifiuta lo stesso percorso anche quando viene salvato nelle impostazioni", async () => {
-        const response = await request(buildApp(true)).put("/api/settings/backup").send({
-            autoEnabled: true,
-            frequencyDays: 1,
-            runAt: "02:00",
-            maxBackupsToKeep: 14,
-            notifyEmailOnFailure: false,
-            smbEnabled: true,
-            smbHost: "nas.local",
-            smbShare: "backup",
-            smbPath: 'x"; put /app/data/secret.key rubata; echo "',
-            smbDomain: "",
-            smbPort: 445,
-            smbUsername: "easylab",
-        });
+        const response = await request(buildApp(true))
+            .put("/api/settings/backup")
+            .send({
+                autoEnabled: true,
+                frequencyDays: 1,
+                runAt: "02:00",
+                scheduleMode: "days",
+                weekdays: [1, 2, 3, 4, 5, 6],
+                intervalHours: 2,
+                windowStart: "08:00",
+                windowEnd: "20:00",
+                maxBackupsToKeep: 14,
+                notifyEmailOnFailure: false,
+                smbEnabled: true,
+                smbHost: "nas.local",
+                smbShare: "backup",
+                smbPath: 'x"; put /app/data/secret.key rubata; echo "',
+                smbDomain: "",
+                smbPort: 445,
+                smbUsername: "easylab",
+            });
 
         expect(response.status).toBe(400);
         expect(updateBackupSettings).not.toHaveBeenCalled();

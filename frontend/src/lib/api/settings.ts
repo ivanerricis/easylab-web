@@ -9,10 +9,19 @@ export type BackupRunRecordDto = {
     nas: "success" | "failed" | null;
 };
 
+/** "days": ogni N giorni a un orario. "hours": nei giorni scelti, ogni N ore in una fascia. */
+export type BackupScheduleMode = "days" | "hours";
+
 export type BackupSettingsDto = {
     autoEnabled: boolean;
+    scheduleMode: BackupScheduleMode;
     frequencyDays: number;
     runAt: string;
+    /** Giorni della settimana come `Date.getDay()`: 0 domenica, 1 lunedì, ... 6 sabato. */
+    weekdays: number[];
+    intervalHours: number;
+    windowStart: string;
+    windowEnd: string;
     outputDir: string;
     maxBackupsToKeep: number;
     nextRunAt: string | null;
@@ -50,8 +59,13 @@ export type BackupSettingsDto = {
 export type BackupSettingsInput = Pick<
     BackupSettingsDto,
     | "autoEnabled"
+    | "scheduleMode"
     | "frequencyDays"
     | "runAt"
+    | "weekdays"
+    | "intervalHours"
+    | "windowStart"
+    | "windowEnd"
     | "maxBackupsToKeep"
     | "notifyEmailOnFailure"
     | "smbEnabled"

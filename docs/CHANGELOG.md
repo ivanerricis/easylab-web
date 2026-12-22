@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-22 — Backup a ore nei giorni scelti, conservazione a due livelli](changelog/2026-12.md#2026-12-22-backup-a-ore-nei-giorni-scelti-conservazione-a-due-livelli)
 - [2026-12-16 — Test delle Impostazioni: timer che sopravvive all'ambiente](changelog/2026-12.md#2026-12-16-test-delle-impostazioni-timer-che-sopravvive-allambiente)
 - [2026-12-16 — Accesso dalla rete dell'ufficio in HTTPS](changelog/2026-12.md#2026-12-16-accesso-dalla-rete-dellufficio-in-https)
 - [2026-12-16 — Scorrimento con «Tutte» che si fermava, stampa contratti unica, telefoni cliccabili](changelog/2026-12.md#2026-12-16-scorrimento-con-tutte-che-si-fermava-stampa-contratti-unica-telefoni-cliccabili)

@@ -285,6 +285,11 @@ describe("updateBackupSettings", () => {
         autoEnabled: false,
         frequencyDays: 1,
         runAt: "02:00",
+        scheduleMode: "days" as const,
+        weekdays: [1, 2, 3, 4, 5, 6],
+        intervalHours: 2,
+        windowStart: "08:00",
+        windowEnd: "20:00",
         maxBackupsToKeep: 7,
         notifyEmailOnFailure: false,
         smbEnabled: false,
@@ -541,6 +546,47 @@ describe("runBackupNow", () => {
             await expect(runBackupNow("manual")).resolves.toMatchObject({ lastRunStatus: "success" });
 
             resolveEmail();
+        });
+
+        /** Con i backup a ore un problema che dura avrebbe mandato un'email ogni ora. */
+        it("manda l'email solo al primo errore, finché il backup non torna a funzionare", async () => {
+            isEmailConfigured.mockResolvedValue(true);
+
+            await expect(runBackupNow("auto")).rejects.toThrow("disco pieno");
+            await expect(runBackupNow("auto")).rejects.toThrow("disco pieno");
+
+            expect(sendEmail).toHaveBeenCalledTimes(1);
+            expect(recordNotification).toHaveBeenCalledTimes(2);
+            expect(state.alertedFailures).toEqual(["backup:auto-failed"]);
+            expect(persistState).toHaveBeenLastCalledWith(
+                expect.objectContaining({ alertedFailures: ["backup:auto-failed"] })
+            );
+        });
+
+        it("quando il backup torna a funzionare lo dice con un'altra email, e il prossimo errore riavvisa", async () => {
+            isEmailConfigured.mockResolvedValue(true);
+
+            await expect(runBackupNow("auto")).rejects.toThrow("disco pieno");
+            createBackupArchive.mockResolvedValueOnce(undefined);
+            await expect(runBackupNow("auto")).resolves.toMatchObject({ lastRunStatus: "success" });
+
+            expect(sendEmail).toHaveBeenCalledTimes(2);
+            expect(sendEmail).toHaveBeenLastCalledWith(
+                expect.objectContaining({ subject: "Backup automatico di nuovo riuscito - Laboratorio" })
+            );
+            expect(state.alertedFailures).toEqual([]);
+
+            await expect(runBackupNow("auto")).rejects.toThrow("disco pieno");
+            expect(sendEmail).toHaveBeenCalledTimes(3);
+        });
+
+        it("senza un errore avvisato prima, un backup riuscito non manda email", async () => {
+            isEmailConfigured.mockResolvedValue(true);
+            createBackupArchive.mockResolvedValueOnce(undefined);
+
+            await expect(runBackupNow("auto")).resolves.toMatchObject({ lastRunStatus: "success" });
+
+            expect(sendEmail).not.toHaveBeenCalled();
         });
     });
 

@@ -216,6 +216,69 @@ export type BackupPhase = "export" | "archive" | "smb" | "cleanup";
 const smbStatusOf = (state: { smbLastStatus: "idle" | "success" | "failed" }) =>
     state.smbLastStatus === "idle" ? null : state.smbLastStatus;
 
+/** Se la copia sul NAS è attiva, senza decifrare la password (per l'avviso nel tab File). */
+export const isNasEnabled = async () => {
+    const state = await loadState();
+    return state.smbEnabled && Boolean(state.smbPasswordEncrypted);
+};
+
+/** La connessione al NAS delle impostazioni, o null se la copia sul NAS è spenta. */
+export const getNasConfig = async (): Promise<SmbConnectionConfig | null> => {
+    const state = await loadState();
+
+    if (!state.smbEnabled || !state.smbPasswordEncrypted) {
+        return null;
+    }
+
+    return {
+        host: state.smbHost,
+        share: state.smbShare,
+        path: state.smbPath,
+        domain: state.smbDomain,
+        port: state.smbPort,
+        username: state.smbUsername,
+        password: await decryptSecret(state.smbPasswordEncrypted),
+    };
+};
+
+/**
+ * Un problema di un lavoro collegato al backup (la copia dei file dei clienti sul NAS): notifica
+ * in app e, se attiva, l'email, una volta sola finché non si risolve, come per i backup.
+ */
+export const reportBackupProblem = async (dedupeKey: string, title: string, message: string) => {
+    const state = await loadState();
+    const sendEmail = state.notifyEmailOnFailure && markFailureAlert(state, dedupeKey);
+
+    await recordNotification({ dedupeKey, title, message, link: "/settings?section=backup", severity: "warning" });
+
+    if (sendEmail) {
+        await persistState(state);
+        void sendBackupFailureEmail(title, message);
+    }
+};
+
+export const resolveBackupProblem = async (dedupeKey: string, title: string) => {
+    const state = await loadState();
+
+    if (!state.alertedFailures.includes(dedupeKey)) {
+        return;
+    }
+
+    clearFailureAlert(state, dedupeKey, title);
+    await persistState(state);
+};
+
+/**
+ * Lavoro da far partire dopo ogni backup riuscito, fuori dal lock del dump: la copia dei file dei
+ * clienti sul NAS. Registrato da `index.ts` e non importato qui, per non legare il backup a quel
+ * modulo (che a sua volta usa questo).
+ */
+let afterBackupHook: (() => void) | null = null;
+
+export const setAfterBackupHook = (hook: (() => void) | null) => {
+    afterBackupHook = hook;
+};
+
 export const runBackupNow = async (origin: "manual" | "auto", onPhase?: (phase: BackupPhase) => void) => {
     const state = await loadState();
 
@@ -227,6 +290,7 @@ export const runBackupNow = async (origin: "manual" | "auto", onPhase?: (phase: 
 
     beginDump();
     const now = new Date();
+    let succeeded = false;
 
     try {
         const outputPath = buildArchiveFilePath(getConfiguredOutputDir(), now);
@@ -317,6 +381,7 @@ export const runBackupNow = async (origin: "manual" | "auto", onPhase?: (phase: 
 
         setNextRunIfNeeded(state, now);
         await persistState(state);
+        succeeded = true;
 
         return {
             ...(await toPublicState(state)),
@@ -339,6 +404,12 @@ export const runBackupNow = async (origin: "manual" | "auto", onPhase?: (phase: 
         throw error;
     } finally {
         endDump();
+
+        // Dopo `endDump`: la prima copia di molti GB può durare ore e non deve bloccare un altro
+        // backup o un ripristino. Il lavoro gestisce da sé errori e notifiche.
+        if (succeeded) {
+            afterBackupHook?.();
+        }
     }
 };
 

@@ -20,6 +20,11 @@ import {
 } from "../services/backupManager";
 import { maxPageSize } from "../db/queries/pagination";
 import { getBackupRun, startBackupRun } from "../services/backupRun";
+import {
+    getCustomerFilesNasStatus,
+    startCustomerFilesNasSync,
+    startCustomerFilesRecovery,
+} from "../services/customerFilesNas";
 import { smbPathPattern, smbPathRequirementsMessage } from "../services/backupSmb";
 import { canonicalTimeZone, getCompanySettings, updateCompanySettings } from "../services/companyManager";
 import { getEmailSettings, testEmailConnection, updateEmailSettings } from "../services/emailManager";
@@ -396,6 +401,41 @@ settingsRouter.post("/backup/run", async (_req, res) => {
 settingsRouter.get("/backup/run", (_req, res) => {
     res.json({ run: getBackupRun() });
 });
+
+// File dei clienti sul NAS (services/customerFilesNas.ts): lo stato per il pannello, la copia a
+// mano (di solito parte da sola dopo ogni backup) e il recupero dei file che mancano sul disco.
+settingsRouter.get("/backup/customer-files", async (_req, res) => {
+    res.json(await getCustomerFilesNasStatus());
+});
+
+settingsRouter.post(
+    "/backup/customer-files/sync",
+    auditAs("avviata copia dei file dei clienti sul NAS"),
+    async (_req, res) => {
+        const status = await getCustomerFilesNasStatus();
+
+        if (!status.nasEnabled) {
+            res.status(400).json({ message: "La copia sul NAS non è attiva" });
+            return;
+        }
+
+        if (!startCustomerFilesNasSync({ forcePurge: true })) {
+            res.status(409).json({ message: "È già in corso una copia o un recupero dei file dei clienti" });
+            return;
+        }
+
+        res.status(202).json(await getCustomerFilesNasStatus());
+    }
+);
+
+settingsRouter.post(
+    "/backup/customer-files/recover",
+    auditAs("avviato recupero dei file dei clienti dal NAS"),
+    async (_req, res) => {
+        await startCustomerFilesRecovery();
+        res.status(202).json(await getCustomerFilesNasStatus());
+    }
+);
 
 settingsRouter.post("/backup/smb/test", validate({ body: smbTestSchema }), async (req, res) => {
     await testSmbConnection(req.body);

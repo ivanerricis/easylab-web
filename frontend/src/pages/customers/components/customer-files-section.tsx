@@ -532,6 +532,15 @@ export const CustomerFilesSection = ({ customerId, customerName, files }: Custom
                 </div>
             </div>
 
+            {listing?.nasBackup === false ? (
+                // Una riga e non un riquadro: chi carica non può farci niente se non è admin, ma deve
+                // sapere che oggi non c'è una seconda copia.
+                <p className="shrink-0 rounded-md border border-status-yellow/40 bg-status-yellow/10 px-3 py-2 text-sm">
+                    La copia dei file sul NAS non è attiva: i file stanno solo sul server. Si attiva in Impostazioni →
+                    Backup.
+                </p>
+            ) : null}
+
             {progress ? (
                 <div className="flex shrink-0 items-center gap-3 rounded-md border bg-muted/50 p-2 text-sm">
                     <div className="min-w-0 flex-1">

@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, eq, gt, inArray, isNotNull, isNull, lt, sql, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { db } from "../index";
 import { customerFileTable, customerFolderTable, customerTable, userTable } from "../schema";
@@ -416,3 +416,108 @@ export const findUploadConflicts = async (customerId: number, folderId: number |
 /** Tutti gli id con una riga, anche eliminati: i file su disco senza riga sono orfani. */
 export const listAllFileIds = async () =>
     (await db.select({ id: customerFileTable.id }).from(customerFileTable)).map((row) => row.id);
+
+// --- Copia sul NAS (services/customerFilesNas.ts) ---
+
+/** I file da copiare sul NAS, in ordine di id e a blocchi: `afterId` è l'ultimo del blocco prima. */
+export const listFilesPendingNasCopy = (afterId: number, limit: number) =>
+    db
+        .select({ id: customerFileTable.id, sizeBytes: customerFileTable.sizeBytes })
+        .from(customerFileTable)
+        .where(and(isNull(customerFileTable.nasCopiedAt), activeFile, gt(customerFileTable.id, afterId)))
+        .orderBy(asc(customerFileTable.id))
+        .limit(limit);
+
+export const markFilesCopiedToNas = async (fileIds: number[], copiedAt: Date) => {
+    if (fileIds.length === 0) {
+        return;
+    }
+
+    await db.update(customerFileTable).set({ nasCopiedAt: copiedAt }).where(inArray(customerFileTable.id, fileIds));
+};
+
+/** I file eliminati prima di `before`: le loro righe (e copie sul NAS) si possono togliere. */
+export const listFilesDeletedBefore = (before: Date) =>
+    db
+        .select({ id: customerFileTable.id, nasCopiedAt: customerFileTable.nasCopiedAt })
+        .from(customerFileTable)
+        .where(and(isNotNull(customerFileTable.deletedAt), lt(customerFileTable.deletedAt, before)))
+        .orderBy(asc(customerFileTable.id));
+
+/** Solo righe già eliminate: un file attivo non si toglie mai da qui. */
+export const purgeDeletedFileRows = async (fileIds: number[]) => {
+    if (fileIds.length === 0) {
+        return;
+    }
+
+    await db
+        .delete(customerFileTable)
+        .where(and(inArray(customerFileTable.id, fileIds), isNotNull(customerFileTable.deletedAt)));
+};
+
+/** Gli id, fra quelli dati, che hanno ancora una riga (attiva o eliminata). */
+export const existingFileIds = async (fileIds: number[]) => {
+    if (fileIds.length === 0) {
+        return new Set<number>();
+    }
+
+    const rows = await db
+        .select({ id: customerFileTable.id })
+        .from(customerFileTable)
+        .where(inArray(customerFileTable.id, fileIds));
+
+    return new Set(rows.map((row) => row.id));
+};
+
+/**
+ * L'ultimo id dato dalla sequenza dei file, non il massimo delle righe: togliere le righe con l'id
+ * più alto (pulizia, cliente eliminato) abbassa il massimo, la sequenza no. Torna indietro solo
+ * con il ripristino di un backup più vecchio (pg_dump salva anche la sequenza): proprio il caso in
+ * cui le copie con id più alti appartengono a file caricati dopo, da non toccare.
+ */
+export const getLastIssuedFileId = async () => {
+    const result = await db.execute<{ value: string | number | null }>(
+        sql`select case when is_called then last_value else 0 end as value from customer_file_id_seq`
+    );
+    return Number(result.rows[0]?.value ?? 0);
+};
+
+/** Tutti i file attivi, per il recupero dal NAS dei contenuti che mancano sul disco. */
+export const listActiveFilesForRecovery = () =>
+    db
+        .select({
+            id: customerFileTable.id,
+            sizeBytes: customerFileTable.sizeBytes,
+            nasCopiedAt: customerFileTable.nasCopiedAt,
+        })
+        .from(customerFileTable)
+        .where(activeFile)
+        .orderBy(asc(customerFileTable.id));
+
+/** I numeri del riquadro nel pannello Backup. */
+export const getNasCopyCounts = async () => {
+    const [row] = await db
+        .select({
+            active: sql<number>`count(*) filter (where ${customerFileTable.deletedAt} is null)`.mapWith(Number),
+            copied: sql<number>`count(*) filter (where ${customerFileTable.deletedAt} is null and ${customerFileTable.nasCopiedAt} is not null)`.mapWith(
+                Number
+            ),
+            activeBytes:
+                sql<number>`coalesce(sum(${customerFileTable.sizeBytes}) filter (where ${customerFileTable.deletedAt} is null), 0)`.mapWith(
+                    Number
+                ),
+            pendingBytes:
+                sql<number>`coalesce(sum(${customerFileTable.sizeBytes}) filter (where ${customerFileTable.deletedAt} is null and ${customerFileTable.nasCopiedAt} is null), 0)`.mapWith(
+                    Number
+                ),
+        })
+        .from(customerFileTable);
+
+    return {
+        active: row?.active ?? 0,
+        copied: row?.copied ?? 0,
+        pending: (row?.active ?? 0) - (row?.copied ?? 0),
+        activeBytes: row?.activeBytes ?? 0,
+        pendingBytes: row?.pendingBytes ?? 0,
+    };
+};

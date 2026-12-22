@@ -26,6 +26,34 @@ Ogni backup produce un archivio `db-backup-YYYYMMDD-HHMMSS.tar.gz`, **cifrato** 
 
 > I backup nel formato storico `db-dump-YYYYMMDD-HHMMSS.sql` (solo database, mai cifrato) restano elencabili, scaricabili e ripristinabili.
 
+## I file dei clienti
+
+I file caricati nel tab **File** dei clienti stanno sul server in `data/customer-files/<id>` (il volume `backend_data`), e **non** sono negli archivi `db-backup-*`: ogni archivio conservato ne avrebbe una copia completa, e qualche GB di foto si moltiplicherebbe per ogni giorno tenuto. Nel database (quindi in `dump.sql`) ci sono solo nome, cartella, dimensione e chi li ha caricati.
+
+Con il NAS attivo vanno **a parte sul NAS**, nella stessa cartella dei backup:
+
+```
+<condivisione>/<cartella remota>/
+    db-backup-20261222-030000.tar.gz
+    customer-files/
+        1.enc
+        2.enc
+        ...
+```
+
+- **Un file cifrato per ogni file**, con la stessa chiave e lo stesso formato degli archivi (`data/backup.key`, AES-256-GCM, 32 byte in più). Il nome è solo l'id: nomi e clienti stanno nel database.
+- **Solo i nuovi**, dopo ogni backup riuscito: un file già copiato non si ricopia mai (sostituirlo o salvare un testo crea un id nuovo). Il pulsante **Copia ora** in Impostazioni → Backup la fa partire subito.
+- **Eliminati**: spariscono subito dal server e dall'app, ma la copia resta sul NAS per **30 giorni**, poi si toglie (una volta al giorno, e a ogni **Copia ora**). Si tolgono anche le copie dei file di un cliente eliminato.
+- **Errori**: notifica in app e, se attiva, l'email una volta per problema, come per i backup. La riga «Ultima copia» del pannello dice com'è andata.
+- **Senza NAS** i file esistono solo sul disco del server: il pannello Backup e il tab File lo dicono.
+
+**Ripristino del database.** Non tocca i file su disco. Se il backup ripristinato è più vecchio dei file:
+
+- i file caricati dopo restano sul disco e sul NAS, senza riga: non si cancellano mai da soli, perché ripristinando poi un backup più recente tornerebbero a servire (il log all'avvio li elenca);
+- un file che il backup dà come presente ma che non c'è più sul disco appare come non disponibile: **Recupera dal NAS** lo rimette, se la copia c'è ancora (cioè se non è stato eliminato da più di 30 giorni).
+
+**Recupero.** In Impostazioni → Backup → **File dei clienti sul NAS**, **Recupera dal NAS** scarica e decifra i file che mancano sul disco e li rimette al loro posto, controllando la dimensione. Non tocca quelli che ci sono già.
+
 ## Restore database
 
 Il ripristino è disponibile da Impostazioni > Backup (solo per utenti amministratore): si può scegliere un backup già presente sul server oppure caricarne uno da file, con l'opzione per svuotare prima lo schema `public`. Richiede di digitare `RESTORE` e **la propria password** per confermare, essendo un'operazione irreversibile (la password la chiede il server: una sessione rubata, o una pagina di un altro sito che la sfrutta, non basta a sostituire il database). Un archivio cifrato con la chiave di *questo* server viene decifrato da solo; se invece proviene da un altro server (vedi [Migrazione su un nuovo server](#migrazione-su-un-nuovo-server)), il dialogo di conferma ha un campo facoltativo per incollare la chiave esportata da lì.
@@ -90,6 +118,8 @@ L'avviso sparisce da solo quando entrambe tornano leggibili.
 
 Per la stessa ragione — `data/secret.key` non è nel backup — chi aveva la **verifica in due passaggi** attiva se la ritrova disattivata (con il ripristino dall'interfaccia; da terminale vedi [la differenza](#restore-database)): l'app lo rileva alla fine del ripristino, lo scrive nel messaggio di esito e in una notifica, e da lì si entra con la sola password invece di restare bloccati fuori. Va riattivata da Impostazioni > Sicurezza. Succede solo durante un ripristino, che è un'operazione avviata da un amministratore: se il segreto di un utente smette di decifrarsi in un altro momento, la 2FA resta attiva e si entra con un codice di recupero (vedi [Sicurezza account e accesso](OPERATIONS.md)).
 
-**8. Verifica**: logo presente nei PDF, test connessione email, test connessione NAS, e prossima esecuzione del backup automatico valorizzata.
+**8. Recupera i file dei clienti.** Non sono nell'archivio (vedi [I file dei clienti](#i-file-dei-clienti)). Dopo aver reinserito la password del NAS, in Impostazioni → Backup → **File dei clienti sul NAS** il riquadro dice quanti mancano sul disco: premi **Recupera dal NAS**. Servono la stessa chiave di backup del passo 1 (ora è quella del server) e il NAS con la cartella `customer-files`.
+
+**9. Verifica**: logo presente nei PDF, test connessione email, test connessione NAS, nessun file dei clienti mancante, e prossima esecuzione del backup automatico valorizzata.
 
 > Tutto il resto della configurazione — dati azienda, server SMTP, porta, utente, mittente, indirizzo NAS, condivisione, percorso, dominio, pianificazione, logo — viene ripristinato dall'archivio, sia dall'interfaccia sia da terminale: le due password (e la 2FA da riattivare) sono l'unico intervento manuale.

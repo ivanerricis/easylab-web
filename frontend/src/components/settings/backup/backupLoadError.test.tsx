@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({
     getBackupSettings: vi.fn(),
     listBackupDumps: vi.fn(),
+    getCustomerFilesNasStatus: vi.fn(),
 }));
 
 vi.mock("@/lib/api", async () => {
@@ -61,6 +62,21 @@ const settings = {
     restoreSecretsToReconfigure: [],
 };
 
+/** La card dei file dei clienti ha la sua lettura: qui riesce, il test riguarda le impostazioni. */
+const nasStatus = {
+    nasEnabled: false,
+    active: 0,
+    copied: 0,
+    pending: 0,
+    activeBytes: 0,
+    pendingBytes: 0,
+    missingOnDisk: 0,
+    activity: null,
+    lastSync: null,
+    lastRecover: null,
+    purgeAfterDays: 30,
+};
+
 const renderPanel = () =>
     renderWithProviders(
         <AuthProviderContext.Provider value={{ ...initialAuthProviderState, isLoading: false }}>
@@ -71,6 +87,7 @@ const renderPanel = () =>
 beforeEach(() => {
     vi.clearAllMocks();
     api.listBackupDumps.mockResolvedValue([]);
+    api.getCustomerFilesNasStatus.mockResolvedValue(nasStatus);
 });
 
 describe("BackupSettingsPanel: lettura delle impostazioni fallita", () => {

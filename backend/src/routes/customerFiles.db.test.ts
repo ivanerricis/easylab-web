@@ -12,6 +12,7 @@ import { insertCustomer, insertUser } from "../test/db/fixtures";
 import { errorHandler } from "../middleware/errorHandler";
 import { customerFilePath } from "../services/customerFiles";
 import customerFilesRouter, { parseRelativePath } from "./customerFiles";
+import customerFileSearchRouter from "./customerFileSearch";
 
 /**
  * Le rotte dei file dei clienti su un Postgres vero e con file veri, in una cartella temporanea
@@ -28,6 +29,7 @@ const buildApp = () => {
         next();
     });
     app.use("/api/customers/:customerId/files", customerFilesRouter);
+    app.use("/api/customer-files", customerFileSearchRouter);
     app.use(errorHandler);
     return app;
 };
@@ -179,6 +181,39 @@ describe("customer files routes", () => {
                     .send({ fileName: "rubato.txt" })
             ).status
         ).toBe(404);
+    });
+
+    it("la ricerca globale trova i file per nome in tutti i clienti, senza accenti né eliminati", async () => {
+        const first = await insertCustomer({ firstName: "Anna", lastName: "Romano" });
+        const second = await insertCustomer({ kind: "company", companyName: "Rossi Srl", firstName: null });
+        await uploadFiles(first.id, [{ path: "Preventivi/Fàttura 12.pdf", content: "x" }]);
+        await uploadFiles(second.id, [
+            { path: "fattura-marzo.txt", content: "y" },
+            { path: "contratto.txt", content: "z" },
+        ]);
+        const gone = (await activeFiles()).find((file) => file.fileName === "contratto.txt");
+        await request(buildApp()).delete(`${base(second.id)}/${gone?.id}`);
+        await uploadFiles(second.id, [{ path: "vecchia fattura.txt", content: "w" }]);
+        await request(buildApp()).delete(
+            `${base(second.id)}/${(await activeFiles()).find((file) => file.fileName === "vecchia fattura.txt")?.id}`
+        );
+
+        const response = await request(buildApp()).get("/api/customer-files?search=FATTURA");
+
+        expect(response.status).toBe(200);
+        expect(
+            (response.body.items as { fileName: string; customerName: string; folderName: string | null }[])
+                .map((item) => [item.fileName, item.customerName, item.folderName])
+                .sort()
+        ).toEqual([
+            ["Fàttura 12.pdf", "Anna Romano", "Preventivi"],
+            ["fattura-marzo.txt", "Rossi Srl", null],
+        ]);
+        expect((await request(buildApp()).get("/api/customer-files?search=contratto")).body.items).toEqual([]);
+        expect((await request(buildApp()).get("/api/customer-files?search=f")).body.items).toEqual([]);
+        expect(
+            (await request(buildApp()).get("/api/customer-files?search=fattura&pageSize=1")).body.items
+        ).toHaveLength(1);
     });
 
     it("eliminare una cartella annidata nasconde i file ma ne tiene le righe per il NAS", async () => {

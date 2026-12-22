@@ -20,6 +20,10 @@ vi.mock("@/lib/api", async () => {
 
 const toastError = vi.fn();
 
+const searchCustomerFiles = vi.hoisted(() => vi.fn());
+
+vi.mock("@/lib/api/customerFiles", () => ({ searchCustomerFiles }));
+
 vi.mock("sonner", () => ({ toast: { error: (...args: unknown[]) => toastError(...args) } }));
 
 import GlobalSearch from "./global-search";
@@ -109,6 +113,7 @@ beforeEach(() => {
     // Vuoti di serie: i gruppi nuovi non devono cambiare quello che provano gli altri test.
     api.listCustomerDevices.mockResolvedValue(page([]));
     api.listProviders.mockResolvedValue(page([]));
+    searchCustomerFiles.mockResolvedValue([]);
 });
 
 describe("GlobalSearch", () => {
@@ -128,7 +133,7 @@ describe("GlobalSearch", () => {
 
         await userEvent.click(
             screen.getByRole("button", {
-                name: "Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine",
+                name: "Cerca in clienti, interventi, contratti, dispositivi, file, fornitori e pagine",
             })
         );
         expect(dialog()).toBeInTheDocument();
@@ -138,7 +143,7 @@ describe("GlobalSearch", () => {
         renderSearch();
         await userEvent.click(
             screen.getByRole("button", {
-                name: "Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine",
+                name: "Cerca in clienti, interventi, contratti, dispositivi, file, fornitori e pagine",
             })
         );
 
@@ -163,7 +168,7 @@ describe("GlobalSearch", () => {
         renderSearch();
         await userEvent.click(
             screen.getByRole("button", {
-                name: "Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine",
+                name: "Cerca in clienti, interventi, contratti, dispositivi, file, fornitori e pagine",
             })
         );
 
@@ -183,7 +188,7 @@ describe("GlobalSearch", () => {
         renderSearch();
         await userEvent.click(
             screen.getByRole("button", {
-                name: "Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine",
+                name: "Cerca in clienti, interventi, contratti, dispositivi, file, fornitori e pagine",
             })
         );
 
@@ -206,7 +211,7 @@ describe("GlobalSearch", () => {
         renderSearch();
         await userEvent.click(
             screen.getByRole("button", {
-                name: "Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine",
+                name: "Cerca in clienti, interventi, contratti, dispositivi, file, fornitori e pagine",
             })
         );
 
@@ -225,7 +230,7 @@ describe("GlobalSearch", () => {
             renderSearch();
             await userEvent.click(
                 screen.getByRole("button", {
-                    name: "Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine",
+                    name: "Cerca in clienti, interventi, contratti, dispositivi, file, fornitori e pagine",
                 })
             );
             await userEvent.type(input(), text);
@@ -243,6 +248,7 @@ describe("GlobalSearch", () => {
             expect(api.listContracts).not.toHaveBeenCalled();
             expect(api.listCustomerDevices).not.toHaveBeenCalled();
             expect(api.listProviders).not.toHaveBeenCalled();
+            expect(searchCustomerFiles).not.toHaveBeenCalled();
             expect(within(dialog()).queryByRole("option", { name: /Vedi tutti/ })).not.toBeInTheDocument();
             expect(within(dialog()).queryByRole("option", { name: /Dashboard/ })).not.toBeInTheDocument();
             expect(within(dialog()).queryByText("Clienti")).not.toBeInTheDocument();
@@ -319,7 +325,7 @@ describe("GlobalSearch", () => {
         renderSearch();
         await userEvent.click(
             screen.getByRole("button", {
-                name: "Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine",
+                name: "Cerca in clienti, interventi, contratti, dispositivi, file, fornitori e pagine",
             })
         );
 
@@ -330,7 +336,7 @@ describe("GlobalSearch", () => {
         renderSearch();
         await userEvent.click(
             screen.getByRole("button", {
-                name: "Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine",
+                name: "Cerca in clienti, interventi, contratti, dispositivi, file, fornitori e pagine",
             })
         );
 
@@ -343,12 +349,44 @@ describe("GlobalSearch", () => {
         expect(api.listCustomers).not.toHaveBeenCalled();
     });
 
+    it("trova i file per nome con cliente e cartella, e apre il tab File già nella cartella", async () => {
+        searchCustomerFiles.mockResolvedValue([
+            {
+                id: 7,
+                fileName: "Fattura 12.pdf",
+                customerId: 3,
+                customerName: "Mario Rossi",
+                folderId: 9,
+                folderName: "Preventivi",
+                uploadedAt: "2026-12-22T10:00:00.000Z",
+            },
+        ]);
+        renderSearch();
+        await userEvent.click(
+            screen.getByRole("button", {
+                name: "Cerca in clienti, interventi, contratti, dispositivi, file, fornitori e pagine",
+            })
+        );
+
+        await userEvent.type(input(), "fattura");
+
+        const option = await within(dialog()).findByRole("option", {
+            name: /Fattura 12\.pdf.*Mario Rossi · Preventivi/,
+        });
+        expect(searchCustomerFiles).toHaveBeenCalledWith(expect.objectContaining({ search: "fattura", pageSize: 5 }));
+        // La pagina dei file non c'è: niente "Vedi tutti" per questo gruppo.
+        expect(within(dialog()).queryByRole("option", { name: /Vedi tutti i file/ })).not.toBeInTheDocument();
+
+        await userEvent.click(option);
+        expect(currentLocation()).toEqual({ pathname: "/clients/3/files", params: { cartella: "9" } });
+    });
+
     it("mostra i dispositivi con cliente, categoria, modello e seriale, e apre la scheda del cliente", async () => {
         api.listCustomerDevices.mockResolvedValue(page([customerDevice]));
         renderSearch();
         await userEvent.click(
             screen.getByRole("button", {
-                name: "Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine",
+                name: "Cerca in clienti, interventi, contratti, dispositivi, file, fornitori e pagine",
             })
         );
 
@@ -366,7 +404,7 @@ describe("GlobalSearch", () => {
 
         await userEvent.click(
             screen.getByRole("button", {
-                name: "Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine",
+                name: "Cerca in clienti, interventi, contratti, dispositivi, file, fornitori e pagine",
             })
         );
         await userEvent.type(input(), "stampante");
@@ -380,7 +418,7 @@ describe("GlobalSearch", () => {
         renderSearch();
         await userEvent.click(
             screen.getByRole("button", {
-                name: "Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine",
+                name: "Cerca in clienti, interventi, contratti, dispositivi, file, fornitori e pagine",
             })
         );
 
@@ -399,7 +437,7 @@ describe("GlobalSearch", () => {
         renderSearch();
         await userEvent.click(
             screen.getByRole("button", {
-                name: "Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine",
+                name: "Cerca in clienti, interventi, contratti, dispositivi, file, fornitori e pagine",
             })
         );
 
@@ -417,7 +455,7 @@ describe("GlobalSearch", () => {
         renderSearch();
         await userEvent.click(
             screen.getByRole("button", {
-                name: "Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine",
+                name: "Cerca in clienti, interventi, contratti, dispositivi, file, fornitori e pagine",
             })
         );
 
@@ -433,7 +471,7 @@ describe("GlobalSearch", () => {
         renderSearch();
         await userEvent.click(
             screen.getByRole("button", {
-                name: "Cerca in clienti, interventi, contratti, dispositivi, fornitori e pagine",
+                name: "Cerca in clienti, interventi, contratti, dispositivi, file, fornitori e pagine",
             })
         );
 
@@ -445,6 +483,7 @@ describe("GlobalSearch", () => {
         api.listInterventions.mockRejectedValue(new Error("Timeout"));
         api.listCustomerDevices.mockRejectedValue(new Error("Timeout"));
         api.listProviders.mockRejectedValue(new Error("Timeout"));
+        searchCustomerFiles.mockRejectedValue(new Error("Timeout"));
         await userEvent.type(input(), "x");
 
         await waitFor(() => {

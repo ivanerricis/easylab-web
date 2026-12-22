@@ -17,7 +17,7 @@ La sessione dura 7 giorni senza usare l'app. Rientra normalmente.
 Per chiuderlo serve il **Collaboratore** (da aperto si può lasciare vuoto): aprilo con **Modifica**, scegli chi l'ha seguito e riprova.
 
 **Non riesco a segnare «Contanti» o «Carta».**
-Il **prezzo** deve essere maggiore di zero. Scrivi il **Prezzo interno** e riprova.
+Il **prezzo** deve essere maggiore di zero. Scrivi il **Prezzo interno** e riprova. In un intervento in laboratorio con un **tecnico esterno** e il suo **Prezzo lavoro tecnico** il prezzo interno può essere 0, ma va scritto.
 
 **Non riesco a chiudere un intervento (Pagato, Da fatturare, Fatturato…).**
 Servono la descrizione di cosa è stato fatto (**Assistenza effettuata** o i materiali consegnati) e, per gli interventi in sede, in laboratorio o da remoto, **Ora inizio** e **Ora fine**. Un intervento **Aperto** si salva anche senza.

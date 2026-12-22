@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-22 — Laboratorio pagato con prezzo 0 se c'è il compenso del tecnico esterno](changelog/2026-12.md#2026-12-22-laboratorio-pagato-con-prezzo-0-se-ce-il-compenso-del-tecnico-esterno)
 - [2026-12-22 — Backup a ore nei giorni scelti, conservazione a due livelli](changelog/2026-12.md#2026-12-22-backup-a-ore-nei-giorni-scelti-conservazione-a-due-livelli)
 - [2026-12-16 — Test delle Impostazioni: timer che sopravvive all'ambiente](changelog/2026-12.md#2026-12-16-test-delle-impostazioni-timer-che-sopravvive-allambiente)
 - [2026-12-16 — Accesso dalla rete dell'ufficio in HTTPS](changelog/2026-12.md#2026-12-16-accesso-dalla-rete-dellufficio-in-https)

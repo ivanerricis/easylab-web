@@ -1651,6 +1651,51 @@ describe("interventions router", () => {
             expect(response.body.field).toBe("technicianPrice");
         });
 
+        describe("prezzo 0 con un tecnico esterno pagato", () => {
+            const paidLab = { ...labBody, collaboratorId: 1, settlement: "paid", paymentMethod: "cash" };
+
+            it("accetta prezzo 0 quando il lavoro tecnico ha un compenso", async () => {
+                vi.mocked(createIntervention).mockResolvedValue([{ ...storedIntervention, type: "lab" }] as never);
+
+                const response = await request(buildApp())
+                    .post("/api/interventions")
+                    .send({ ...paidLab, technicianId: 5, technicianPrice: 40, price: 0 });
+
+                expect(response.status).toBe(201);
+                expect(createIntervention).toHaveBeenCalledWith(
+                    expect.objectContaining({ price: 0, technicianId: 5, technicianPrice: 40 }),
+                    7
+                );
+            });
+
+            it("vuole comunque un prezzo, anche 0", async () => {
+                const response = await request(buildApp())
+                    .post("/api/interventions")
+                    .send({ ...paidLab, technicianId: 5, technicianPrice: 40 });
+
+                expect(response.status).toBe(400);
+                expect(response.body).toEqual({
+                    field: "price",
+                    message:
+                        "Se il pagamento è in contanti o con carta, indica il prezzo (anche 0, se si incassa solo il lavoro tecnico)",
+                });
+            });
+
+            it.each([
+                ["senza compenso", { technicianId: 5, technicianPrice: null }],
+                ["con compenso 0", { technicianId: 5, technicianPrice: 0 }],
+            ])("con il tecnico %s il prezzo deve restare maggiore di 0", async (_label, technician) => {
+                const response = await request(buildApp())
+                    .post("/api/interventions")
+                    .send({ ...paidLab, ...technician, price: 0 });
+
+                expect(response.status).toBe(400);
+                expect(response.body.message).toBe(
+                    "Se il pagamento è in contanti o con carta, il prezzo deve essere maggiore di 0"
+                );
+            });
+        });
+
         it("non dovuto azzera il prezzo, da fatturare lo tiene anche senza pagamento", async () => {
             vi.mocked(createIntervention).mockResolvedValue([{ ...storedIntervention, type: "lab" }] as never);
 

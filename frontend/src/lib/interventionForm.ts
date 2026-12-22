@@ -79,6 +79,24 @@ export type InterventionFieldErrors = SettlementFieldErrors &
 export const isLabIntervention = (type: InterventionType) => type === "lab";
 
 /**
+ * Un laboratorio con un tecnico esterno e un compenso maggiore di 0: il prezzo dell'intervento può
+ * essere 0, perché si incassa solo il lavoro tecnico. Stessa regola del server (`labTechnicianIsPaid`).
+ */
+export const labTechnicianIsPaid = (
+    values: Pick<InterventionFormState, "type" | "technicianId" | "technicianPrice">
+) => {
+    const technicianPrice = parseEuroAmount(values.technicianPrice);
+
+    return (
+        isLabIntervention(values.type) &&
+        values.technicianId !== "" &&
+        technicianPrice != null &&
+        Number.isFinite(technicianPrice) &&
+        technicianPrice > 0
+    );
+};
+
+/**
  * Il collaboratore è facoltativo finché il laboratorio è aperto (si accetta prima di sapere chi ci lavora)
  * e obbligatorio dalla chiusura; per gli altri tipi lo è sempre.
  */
@@ -319,7 +337,7 @@ export const validateInterventionForm = (values: InterventionFormState): Interve
     }
 
     // Come il server (`validateInterventionRow`): le regole dello stato sono le stesse per ogni tipo di intervento.
-    Object.assign(errors, validateSettlementFields(values));
+    Object.assign(errors, validateSettlementFields(values, { allowZeroPrice: labTechnicianIsPaid(values) }));
 
     const validationError = getInterventionValidationError(values);
 

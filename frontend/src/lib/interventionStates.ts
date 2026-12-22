@@ -110,7 +110,15 @@ export type SettlementFieldErrors = Partial<
  * del server): un pagato chiede contanti o carta, con contanti o carta il prezzo è maggiore di zero,
  * un fatturato ha numero e data. Il prezzo di uno stato senza prezzo non si controlla: il server lo toglie.
  */
-export const validateSettlementFields = (values: SettlementFormValues): SettlementFieldErrors => {
+export const validateSettlementFields = (
+    values: SettlementFormValues,
+    {
+        allowZeroPrice = false,
+    }: {
+        /** Un laboratorio con un tecnico esterno pagato: si può incassare solo il lavoro tecnico (come il server). */
+        allowZeroPrice?: boolean;
+    } = {}
+): SettlementFieldErrors => {
     const errors: SettlementFieldErrors = {};
     const { state, paymentMethod } = values;
 
@@ -125,8 +133,10 @@ export const validateSettlementFields = (values: SettlementFormValues): Settleme
         // vuoto e si salvava come nessun prezzo, senza che nessuno se ne accorgesse.
         if (price != null && !Number.isFinite(price)) {
             errors.price = invalidEuroAmountMessage;
-        } else if (price == null || price <= 0) {
-            errors.price = "Se il pagamento è in contanti o con carta, il prezzo deve essere maggiore di 0";
+        } else if (allowZeroPrice ? price == null || price < 0 : price == null || price <= 0) {
+            errors.price = allowZeroPrice
+                ? "Se il pagamento è in contanti o con carta, indica il prezzo (anche 0, se si incassa solo il lavoro tecnico)"
+                : "Se il pagamento è in contanti o con carta, il prezzo deve essere maggiore di 0";
         }
     }
 

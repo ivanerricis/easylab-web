@@ -68,7 +68,7 @@ Un lavoro è **chiuso** quando il suo stato non è più **Aperto**.
 
 !!! warning "Regole da conoscere"
     - Per scegliere uno stato diverso da **Aperto** serve indicare il **Collaboratore** che ha seguito il lavoro.
-    - Se segni il pagamento in **Contanti** o con **Carta**, il **prezzo** deve essere maggiore di zero.
+    - Se segni il pagamento in **Contanti** o con **Carta**, il **prezzo** deve essere maggiore di zero. Fa eccezione il lavoro affidato a un **tecnico esterno** con il suo **Prezzo lavoro tecnico** maggiore di zero: lì il prezzo interno può essere 0, perché si incassa solo il lavoro tecnico (in [Cassa](cassa.md) entra quello).
     - Per chiudere non serve la descrizione di cosa hai fatto, e non ci sono orari da scrivere.
     - Il **cliente** di un intervento esistente non si cambia (il campo è bloccato). Se hai sbagliato cliente, elimina l'intervento e creane uno nuovo.
 

@@ -11,6 +11,7 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
 ## Indice
 
 **Interfaccia**
+- [Dopo i file dei clienti](#dopo-i-file-dei-clienti): ricerca per nome file, copie sul NAS di un cliente eliminato, tabella che sborda di 1-3 px.
 - [Dopo la fusione dei report negli interventi in laboratorio](#dopo-la-fusione-dei-report-negli-interventi-in-laboratorio): rifare gli screenshot della guida, preferenze di colonne orfane.
 - [Fatture come oggetto a sé](#fatture-come-oggetto-a-se): tabella delle fatture e pagina «Fatture», dopo il numero condiviso del 2026-12-03.
 - Rimandati dal PDF dei contratti (CHANGELOG del 2026-11-03):
@@ -328,6 +329,14 @@ scelta.*
 - **Tabella `invoice`** (numero, data, cliente, note) con `intervention.invoice_id`. La migrazione crea una fattura per ogni gruppo di interventi con lo stesso numero e lo stesso anno: il controllo del 2026-12-03 garantisce che ogni gruppo ha un cliente e una data soli.
 - **Pagina «Fatture»**: elenco con numero, data, cliente, numero di interventi e totale; dalla fattura si collegano e scollegano gli interventi.
 - Da decidere: cosa succede a stampa e CSV degli interventi. (I report non esistono più: i lavori in laboratorio sono interventi e stanno già sulle fatture condivise.)
+
+## Dopo i file dei clienti
+
+*Il tab File della scheda cliente è nel CHANGELOG del 2026-12-22 (carta Trello 102). La copia cifrata sul NAS è la PR successiva, non un rimando.*
+
+- **Ricerca globale per nome di file.** Oggi i file si trovano solo aprendo la scheda del cliente. Strada: un gruppo «File» nella ricerca globale, sul nome (`lower(file_name)` ha già un indice parziale per cliente e cartella, ma per cercare in tutti i clienti servirebbe un indice trigram).
+- **Copie sul NAS dei file di un cliente eliminato.** Un cliente si elimina solo senza file attivi, e con lui spariscono anche le righe dei file già eliminati: le loro copie sul NAS, se ancora nei 30 giorni, restano lì per sempre. Strada: nella PR del NAS, togliere le copie prima delle righe, oppure tenere le righe finché la pulizia non le ha tolte.
+- **Tabelle della scheda cliente che sbordano di 1-3 px.** A 1024 e 1280 px la tabella è larga 1-3 px più del suo contenitore e compare una barra di scorrimento orizzontale. Succede anche nel tab Interventi, quindi c'era già prima del tab File: è nella misura delle colonne di `entity-table.tsx` (`min-width` della tabella).
 
 ## Rimandati dall'audit del codice del 2026-12-02
 

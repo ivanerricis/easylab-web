@@ -11,6 +11,15 @@ describe("customerDeleteDescription", () => {
         );
     });
 
+    it("conta anche i file, quando il numero è noto", () => {
+        expect(
+            customerDeleteDescription("Mario Rossi", { interventions: 0, contracts: 0, devices: 1, files: 4 })
+        ).toContain("Ha collegati 1 dispositivo e 4 file");
+        expect(customerDeleteDescription("Mario Rossi", { interventions: 0, contracts: 0, devices: 0 })).not.toContain(
+            "file"
+        );
+    });
+
     it("senza nulla di collegato è la domanda semplice", () => {
         expect(customerDeleteDescription("Mario Rossi", { interventions: 0, contracts: 0, devices: 0 })).toBe(
             "Sei sicuro di voler eliminare il cliente Mario Rossi?"

@@ -3,6 +3,8 @@ export type CustomerLinkCounts = {
     interventions?: number;
     contracts?: number;
     devices?: number;
+    /** I file del cliente (tab File): facoltativo, se non è noto non entra nell'elenco. */
+    files?: number;
 };
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
@@ -16,16 +18,17 @@ const plural = (count: number, one: string, many: string) => `${count} ${count =
  */
 export const customerDeleteDescription = (customerName: string, counts?: CustomerLinkCounts) => {
     const question = `Sei sicuro di voler eliminare il cliente ${customerName}?`;
-    const { interventions, contracts, devices } = counts ?? {};
+    const { interventions, contracts, devices, files } = counts ?? {};
 
     if (interventions == null || contracts == null || devices == null) {
-        return `${question} Se ha interventi, contratti o dispositivi collegati l'eliminazione viene rifiutata: vanno eliminati prima.`;
+        return `${question} Se ha interventi, contratti, dispositivi o file collegati l'eliminazione viene rifiutata: vanno eliminati prima.`;
     }
 
     const parts = [
         interventions > 0 ? plural(interventions, "intervento", "interventi") : null,
         contracts > 0 ? plural(contracts, "contratto", "contratti") : null,
         devices > 0 ? plural(devices, "dispositivo", "dispositivi") : null,
+        files != null && files > 0 ? plural(files, "file", "file") : null,
     ].filter((part): part is string => part != null);
 
     if (parts.length === 0) {

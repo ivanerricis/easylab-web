@@ -1,8 +1,10 @@
-import { and, asc, count, desc, eq, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { db } from "../index";
 import {
     contractTable,
     customerDeviceTable,
+    customerFileTable,
+    customerFolderTable,
     customerTable,
     interventionTable,
     purchaseItemTable,
@@ -134,6 +136,16 @@ export const deleteCustomerById = (id: number) =>
             countLabel(await countOf(contractTable), "contratto", "contratti"),
             countLabel(await countOf(customerDeviceTable), "dispositivo", "dispositivi"),
             countLabel(await countOf(purchaseItemTable), "voce in «Da acquistare»", "voci in «Da acquistare»"),
+            countLabel(
+                (
+                    await tx
+                        .select({ count: count() })
+                        .from(customerFileTable)
+                        .where(and(eq(customerFileTable.customerId, id), isNull(customerFileTable.deletedAt)))
+                )[0]?.count ?? 0,
+                "file",
+                "file"
+            ),
         ].filter((label) => !label.startsWith("0 "));
 
         if (linked.length > 0) {
@@ -143,6 +155,12 @@ export const deleteCustomerById = (id: number) =>
                 400
             );
         }
+
+        // Restano solo cartelle vuote e righe di file già eliminati: spariscono con il cliente. La
+        // copia sul NAS di quei file eliminati resta (senza riga non la toglie più nessuno): è
+        // cifrata, e il caso è raro (vedi BACKLOG).
+        await tx.delete(customerFileTable).where(eq(customerFileTable.customerId, id));
+        await tx.delete(customerFolderTable).where(eq(customerFolderTable.customerId, id));
 
         return tx.delete(customerTable).where(eq(customerTable.id, id)).returning();
     });

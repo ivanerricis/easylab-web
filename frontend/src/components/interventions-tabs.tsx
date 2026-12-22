@@ -12,7 +12,7 @@ import { ListFilter } from "lucide-react";
 import type { RowAction } from "@/components/row-actions";
 import { useMemo, type ReactNode } from "react";
 
-export type InterventionsTab = "interventions" | "contracts" | "devices";
+export type InterventionsTab = "interventions" | "contracts" | "devices" | "files";
 
 type InterventionsTabsProps = {
     activeTab: InterventionsTab;
@@ -36,6 +36,8 @@ type InterventionsTabsProps = {
     contractsTab?: { filter: ReactNode; content: ReactNode };
     /** La terza tab, solo nella scheda del cliente: i suoi dispositivi, senza filtro. */
     devicesTab?: { filter?: ReactNode; content: ReactNode };
+    /** La quarta tab, solo nella scheda del cliente: i suoi file e cartelle, senza filtro. */
+    filesTab?: { content: ReactNode };
     /**
      * Quanti elementi ha ogni tab, scritti accanto all'etichetta. Una chiave assente o `undefined`
      * (lista non ancora caricata, o filtrata: il totale non sarebbe quello vero) non mostra niente.
@@ -47,7 +49,9 @@ type InterventionsTabsProps = {
 /** Il numero accanto all'etichetta, in un badge col colore del testo: grigio attenuato era illeggibile sulla tab attiva (blu). */
 const TabCount = ({ value }: { value: number | undefined }) =>
     value == null ? null : (
-        <span className="ml-1.5 rounded-full bg-current/15 px-1.5 py-px text-xs font-medium tabular-nums">
+        // Niente `ml-*`: la tab ha già il suo `gap-1.5`, e i due spazi sommati costavano 24px
+        // alla riga del telefono.
+        <span className="rounded-full bg-current/15 px-1 py-px text-xs font-medium tabular-nums sm:px-1.5">
             <span className="sr-only">:</span>
             {` ${value}`}
         </span>
@@ -75,6 +79,7 @@ const InterventionsTabs = ({
     getInterventionActions,
     contractsTab,
     devicesTab,
+    filesTab,
     counts,
 }: InterventionsTabsProps) => {
     const { interventions } = lists;
@@ -97,26 +102,35 @@ const InterventionsTabs = ({
                 numeri accanto alle tab, il filtro non ci stava più e veniva schiacciato a 20px; ora
                 va a capo sotto le tab, allineato a destra. */}
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <TabsList>
-                    <TabsTrigger value="interventions" className="px-2 sm:px-3">
+                {/* Sul telefono colonne larghe quanto il loro testo e non tutte uguali: con quattro tab
+                    (anche «File») le colonne pari chiedevano ~420px su 351 e le etichette si
+                    accavallavano. Se ancora non bastasse, la riga scorre invece di schiacciarsi. */}
+                <TabsList className="max-sm:max-w-full max-sm:auto-cols-auto max-sm:overflow-x-auto">
+                    <TabsTrigger value="interventions" className="px-1 sm:px-3">
                         Interventi
                         <TabCount value={counts?.interventions} />
                     </TabsTrigger>
                     {contractsTab ? (
-                        <TabsTrigger value="contracts" className="px-2 sm:px-3">
+                        <TabsTrigger value="contracts" className="px-1 sm:px-3">
                             Contratti
                             <TabCount value={counts?.contracts} />
                         </TabsTrigger>
                     ) : null}
                     {devicesTab ? (
-                        <TabsTrigger value="devices" className="px-2 sm:px-3">
+                        <TabsTrigger value="devices" className="px-1 sm:px-3">
                             Dispositivi
                             <TabCount value={counts?.devices} />
                         </TabsTrigger>
                     ) : null}
+                    {filesTab ? (
+                        <TabsTrigger value="files" className="px-1 sm:px-3">
+                            File
+                            <TabCount value={counts?.files} />
+                        </TabsTrigger>
+                    ) : null}
                 </TabsList>
                 <div className="ml-auto">
-                    {activeTab === "devices" ? (
+                    {activeTab === "files" ? null : activeTab === "devices" ? (
                         (devicesTab?.filter ?? null)
                     ) : activeTab === "contracts" && contractsTab ? (
                         contractsTab.filter
@@ -174,6 +188,12 @@ const InterventionsTabs = ({
             {devicesTab ? (
                 <TabsContent value="devices" aria-label={`Dispositivi del ${ownerNoun}`} className="min-h-0 flex-1">
                     {devicesTab.content}
+                </TabsContent>
+            ) : null}
+
+            {filesTab ? (
+                <TabsContent value="files" aria-label={`File del ${ownerNoun}`} className="min-h-0 flex-1">
+                    {filesTab.content}
                 </TabsContent>
             ) : null}
         </Tabs>

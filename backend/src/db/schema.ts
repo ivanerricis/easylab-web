@@ -678,6 +678,85 @@ export const signedContractTable = pgTable(
     (table) => [check("signed_contract_size_bytes_check", sql`${table.sizeBytes} > 0`)]
 );
 
+/** Dimensione massima di un file del cliente: sotto il limite di 100 MB per richiesta di Cloudflare. */
+export const customerFileMaxBytes = 99 * 1024 * 1024;
+
+/**
+ * Le cartelle dei file di un cliente (carta Trello 102). `parent_id` null è la radice. La chiave
+ * esterna composta su (`customer_id`, `parent_id`) impedisce, già nel database, una cartella dentro
+ * quella di un altro cliente; quella su `customer_id, id` le serve da destinazione.
+ */
+export const customerFolderTable = pgTable(
+    "customer_folder",
+    {
+        id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+        customerId: integer("customer_id")
+            .notNull()
+            .references(() => customerTable.id),
+        parentId: integer("parent_id"),
+        name: varchar("name", { length: 255 }).notNull(),
+        createdAt: timestamp("created_at").defaultNow().notNull(),
+    },
+    (table) => [
+        unique("customer_folder_customer_id_id_unique").on(table.customerId, table.id),
+        foreignKey({
+            name: "customer_folder_parent_fk",
+            columns: [table.customerId, table.parentId],
+            foreignColumns: [table.customerId, table.id],
+        }).onDelete("cascade"),
+        // Due cartelle con lo stesso nome nello stesso posto no; la radice ha `parent_id` null.
+        uniqueIndex("customer_folder_name_idx").on(
+            table.customerId,
+            sql`coalesce(${table.parentId}, 0)`,
+            sql`lower(${table.name})`
+        ),
+        index("customer_folder_parent_id_idx").on(table.parentId),
+    ]
+);
+
+/**
+ * I file di un cliente. Come per i contratti firmati, qui ci sono solo i dati: il contenuto sta in
+ * `data/customer-files/<id>` (`services/customerFiles.ts`). Un id non cambia mai contenuto
+ * ("Sostituisci" crea un file nuovo), così la copia cifrata sul NAS (`nas_copied_at`) non va mai
+ * rifatta. Eliminato, il file prende `deleted_at` e sparisce dall'app; la riga resta 30 giorni,
+ * il tempo di togliere la sua copia dal NAS.
+ */
+export const customerFileTable = pgTable(
+    "customer_file",
+    {
+        id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+        customerId: integer("customer_id")
+            .notNull()
+            .references(() => customerTable.id),
+        folderId: integer("folder_id"),
+        /** Il nome come l'ha caricato l'utente, solo per mostrarlo e per lo scaricamento. */
+        fileName: varchar("file_name", { length: 255 }).notNull(),
+        sizeBytes: integer("size_bytes").notNull(),
+        contentType: varchar("content_type", { length: 255 }),
+        uploadedBy: integer("uploaded_by").references(() => userTable.id, { onDelete: "set null" }),
+        uploadedAt: timestamp("uploaded_at").defaultNow().notNull(),
+        nasCopiedAt: timestamp("nas_copied_at"),
+        deletedAt: timestamp("deleted_at"),
+    },
+    (table) => [
+        foreignKey({
+            name: "customer_file_folder_fk",
+            columns: [table.customerId, table.folderId],
+            foreignColumns: [customerFolderTable.customerId, customerFolderTable.id],
+        }).onDelete("cascade"),
+        check("customer_file_size_bytes_check", sql`${table.sizeBytes} >= 0`),
+        // Lo stesso nome nella stessa cartella solo fra i file eliminati.
+        uniqueIndex("customer_file_name_idx")
+            .on(table.customerId, sql`coalesce(${table.folderId}, 0)`, sql`lower(${table.fileName})`)
+            .where(sql`${table.deletedAt} IS NULL`),
+        index("customer_file_folder_id_idx").on(table.folderId),
+        // La copia sul NAS cerca i file ancora da copiare o da togliere.
+        index("customer_file_nas_pending_idx")
+            .on(table.id)
+            .where(sql`${table.nasCopiedAt} IS NULL AND ${table.deletedAt} IS NULL`),
+    ]
+);
+
 /**
  * Gli avvisi di ore già inviati, uno per contratto, mese e tipo: la chiave primaria è anche
  * ciò che impedisce di mandare due volte la stessa email.

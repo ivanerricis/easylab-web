@@ -1,0 +1,262 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
+import { getApiErrorMessage, getApiErrorStatus } from "@/lib/api";
+import {
+    customerFileMaxBytes,
+    findUploadConflicts,
+    getCustomerFileCount,
+    groupIntoBatches,
+    listCustomerFiles,
+    uploadCustomerFiles,
+    type CustomerFolderListing,
+    type UploadConflictChoice,
+    type UploadItem,
+} from "@/lib/api/customerFiles";
+import { formatFileSize } from "@/lib/utils";
+
+const folderParam = "cartella";
+
+/**
+ * Il contenuto della cartella aperta nel tab File del cliente. La cartella sta nell'indirizzo
+ * (`?cartella=12`): ricaricare la pagina non riporta alla radice, e "Indietro" risale di una
+ * cartella. Il numero dei file (per la tab) si carica sempre, il contenuto solo con il tab aperto.
+ */
+export const useCustomerFiles = (customerId: number, enabled: boolean) => {
+    const [searchParams, setSearchParams] = useSearchParams();
+    const rawFolder = Number(searchParams.get(folderParam));
+    const folderId = Number.isInteger(rawFolder) && rawFolder > 0 ? rawFolder : null;
+
+    const [listing, setListing] = useState<CustomerFolderListing | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    const [isLoading, setIsLoading] = useState(false);
+    const [count, setCount] = useState<number | undefined>(undefined);
+    const requestRef = useRef(0);
+
+    const openFolder = useCallback(
+        (id: number | null, options: { replace?: boolean } = {}) => {
+            setSearchParams(
+                (previous) => {
+                    const next = new URLSearchParams(previous);
+
+                    if (id === null) {
+                        next.delete(folderParam);
+                    } else {
+                        next.set(folderParam, String(id));
+                    }
+
+                    return next;
+                },
+                { replace: options.replace }
+            );
+        },
+        [setSearchParams]
+    );
+
+    const reload = useCallback(async () => {
+        const request = ++requestRef.current;
+        setIsLoading(true);
+
+        try {
+            const result = await listCustomerFiles(customerId, folderId);
+
+            if (request === requestRef.current) {
+                setListing(result);
+                setError(null);
+            }
+        } catch (caught) {
+            if (request !== requestRef.current) {
+                return;
+            }
+
+            // La cartella dell'indirizzo non c'è più (eliminata da un collega): si torna alla radice.
+            if (folderId !== null && getApiErrorStatus(caught) === 404) {
+                toast.error("La cartella non esiste più");
+                openFolder(null, { replace: true });
+                return;
+            }
+
+            setError(getApiErrorMessage(caught, "Impossibile caricare i file del cliente"));
+        } finally {
+            if (request === requestRef.current) {
+                setIsLoading(false);
+            }
+        }
+    }, [customerId, folderId, openFolder]);
+
+    const reloadCount = useCallback(async () => {
+        try {
+            setCount(await getCustomerFileCount(customerId));
+        } catch {
+            // Il numero sulla tab è un di più: senza, la tab resta senza numero.
+            setCount(undefined);
+        }
+    }, [customerId]);
+
+    // Dentro una funzione asincrona, come in `useEntityDetail`: lo stato cambia a richiesta avviata.
+    useEffect(() => {
+        if (enabled) {
+            void (async () => {
+                await reload();
+            })();
+        }
+    }, [enabled, reload]);
+
+    useEffect(() => {
+        void (async () => {
+            await reloadCount();
+        })();
+    }, [reloadCount]);
+
+    const reloadAll = useCallback(async () => {
+        await Promise.all([reload(), reloadCount()]);
+    }, [reload, reloadCount]);
+
+    return { folderId, listing, error, isLoading, count, openFolder, reload: reloadAll };
+};
+
+export type CustomerFilesState = ReturnType<typeof useCustomerFiles>;
+
+export type UploadProgress = {
+    totalBytes: number;
+    loadedBytes: number;
+    totalFiles: number;
+    doneFiles: number;
+    /** Il primo file del gruppo in viaggio, per dire a che punto si è. */
+    currentName: string;
+};
+
+type PendingConflict = { items: UploadItem[]; conflictIndexes: number[] };
+
+/**
+ * Il caricamento: scarta subito i file oltre 99 MB, chiede una volta cosa fare dei nomi già
+ * presenti, poi manda i file a gruppi (al massimo 95 MB per richiesta, il limite di Cloudflare)
+ * uno dopo l'altro, con l'avanzamento e la possibilità di annullare.
+ */
+export const useCustomerFileUpload = (customerId: number, folderId: number | null, onDone: () => Promise<unknown>) => {
+    const [progress, setProgress] = useState<UploadProgress | null>(null);
+    const [pendingConflict, setPendingConflict] = useState<PendingConflict | null>(null);
+    const abortRef = useRef<AbortController | null>(null);
+
+    const run = async (items: UploadItem[], conflict?: UploadConflictChoice) => {
+        const controller = new AbortController();
+        abortRef.current = controller;
+        const totalBytes = items.reduce((sum, item) => sum + item.file.size, 0);
+        let doneBytes = 0;
+        let doneFiles = 0;
+
+        setProgress({ totalBytes, loadedBytes: 0, totalFiles: items.length, doneFiles: 0, currentName: "" });
+
+        try {
+            for (const batch of groupIntoBatches(items)) {
+                const batchBytes = batch.reduce((sum, item) => sum + item.file.size, 0);
+                const currentName = batch.length === 1 ? batch[0].path : `${batch[0].path} e altri ${batch.length - 1}`;
+
+                setProgress((previous) => (previous ? { ...previous, currentName } : previous));
+                await uploadCustomerFiles(customerId, {
+                    folderId,
+                    items: batch,
+                    conflict,
+                    signal: controller.signal,
+                    onProgress: (loaded) =>
+                        setProgress((previous) =>
+                            previous ? { ...previous, loadedBytes: doneBytes + Math.min(loaded, batchBytes) } : previous
+                        ),
+                });
+                doneBytes += batchBytes;
+                doneFiles += batch.length;
+                setProgress((previous) => (previous ? { ...previous, loadedBytes: doneBytes, doneFiles } : previous));
+            }
+
+            toast.success(items.length === 1 ? `«${items[0].path}» caricato` : `${items.length} file caricati`);
+        } catch (error) {
+            if (controller.signal.aborted) {
+                toast.info(
+                    doneFiles > 0
+                        ? `Caricamento annullato: ${doneFiles} file erano già caricati`
+                        : "Caricamento annullato"
+                );
+            } else {
+                const already = doneFiles > 0 ? ` (${doneFiles} file caricati prima dell'errore)` : "";
+                toast.error(`${getApiErrorMessage(error, "Caricamento non riuscito")}${already}`);
+            }
+        } finally {
+            abortRef.current = null;
+            setProgress(null);
+            await onDone();
+        }
+    };
+
+    const start = async (rawItems: UploadItem[]) => {
+        if (progress) {
+            toast.error("Un caricamento è già in corso");
+            return;
+        }
+
+        const tooBig = rawItems.filter((item) => item.file.size > customerFileMaxBytes);
+        const items = rawItems.filter((item) => item.file.size <= customerFileMaxBytes);
+
+        if (tooBig.length > 0) {
+            toast.error(
+                `${tooBig.length === 1 ? "Un file supera" : `${tooBig.length} file superano`} il limite di ${formatFileSize(customerFileMaxBytes)} e non ${tooBig.length === 1 ? "verrà caricato" : "verranno caricati"}: ${tooBig
+                    .slice(0, 3)
+                    .map((item) => item.path)
+                    .join(", ")}${tooBig.length > 3 ? ", …" : ""}`
+            );
+        }
+
+        if (items.length === 0) {
+            return;
+        }
+
+        try {
+            const conflictIndexes = await findUploadConflicts(
+                customerId,
+                folderId,
+                items.map((item) => item.path)
+            );
+
+            if (conflictIndexes.length > 0) {
+                setPendingConflict({ items, conflictIndexes });
+                return;
+            }
+        } catch (error) {
+            toast.error(getApiErrorMessage(error, "Caricamento non riuscito"));
+            return;
+        }
+
+        await run(items);
+    };
+
+    const resolveConflict = (choice: UploadConflictChoice | "skip" | "cancel") => {
+        const pending = pendingConflict;
+        setPendingConflict(null);
+
+        if (!pending || choice === "cancel") {
+            return;
+        }
+
+        if (choice === "skip") {
+            const skipped = new Set(pending.conflictIndexes);
+            const rest = pending.items.filter((_, index) => !skipped.has(index));
+
+            if (rest.length > 0) {
+                void run(rest);
+            }
+            return;
+        }
+
+        void run(pending.items, choice);
+    };
+
+    return {
+        progress,
+        start,
+        cancel: () => abortRef.current?.abort(),
+        conflictNames: pendingConflict
+            ? pendingConflict.conflictIndexes.map((index) => pendingConflict.items[index].path)
+            : [],
+        isConflictOpen: pendingConflict !== null,
+        resolveConflict,
+    };
+};

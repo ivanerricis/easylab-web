@@ -214,7 +214,7 @@ let runningArchives = 0;
 // dall'aggiornamento in un container a parte), che il contatore qui sopra non vede: si tocca solo
 // ciò che non cambia da molto più di quanto possa durare un backup. Il margine è largo perché la
 // data di una cartella non si muove mentre un file al suo interno cresce.
-const leftoverAgeMs = 24 * 60 * 60 * 1000;
+export const leftoverAgeMs = 24 * 60 * 60 * 1000;
 
 // Residui di un arresto a metà backup: le cartelle di staging contengono il dump in chiaro.
 const removeLeftovers = async (outputDir: string) => {

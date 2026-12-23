@@ -13,7 +13,7 @@ import path from "node:path";
  */
 const signedContractsDirName = "signed-contracts";
 
-const signedContractsDir = () => path.join(process.cwd(), "data", signedContractsDirName);
+export const signedContractsDir = () => path.join(process.cwd(), "data", signedContractsDirName);
 
 const filePathFor = (contractId: number) => path.join(signedContractsDir(), `${contractId}.pdf`);
 

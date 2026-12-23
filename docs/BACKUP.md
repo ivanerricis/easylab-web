@@ -43,6 +43,7 @@ Con il NAS attivo vanno **a parte sul NAS**, nella stessa cartella dei backup:
 
 - **Un file cifrato per ogni file**, con la stessa chiave e lo stesso formato degli archivi (`data/backup.key`, AES-256-GCM, 32 byte in più). Il nome è solo l'id: nomi e clienti stanno nel database.
 - **Solo i nuovi**, dopo ogni backup riuscito: un file già copiato non si ricopia mai (sostituirlo o salvare un testo crea un id nuovo). Il pulsante **Copia ora** in Impostazioni → Backup la fa partire subito.
+- **Un file che non si copia** (illeggibile, o di dimensione diversa da quella attesa) si salta: gli altri si copiano, il pannello dice quanti mancano e il motivo, e si riprova alla copia successiva.
 - **Eliminati**: spariscono subito dal server e dall'app, ma la copia resta sul NAS per **30 giorni**, poi si toglie (una volta al giorno, e a ogni **Copia ora**). Si tolgono anche le copie dei file di un cliente eliminato.
 - **Errori**: notifica in app e, se attiva, l'email una volta per problema, come per i backup. La riga «Ultima copia» del pannello dice com'è andata.
 - **Senza NAS** i file esistono solo sul disco del server: il pannello Backup e il tab File lo dicono.

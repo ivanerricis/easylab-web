@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { format } from "node:util";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -179,6 +180,49 @@ describe("rotte da amministratore", () => {
 
         expect(response.status).toBe(200);
         expect(listUsers).toHaveBeenCalledOnce();
+    });
+});
+
+describe("cache delle risposte di /api", () => {
+    it.each([
+        ["una risposta riuscita", () => request(app).get("/api/health"), 200],
+        ["una richiesta senza sessione", () => request(app).get("/api/customers/export.csv"), 401],
+        ["un corpo respinto dal parser", () => request(app).post("/api/auth/login").type("json").send("{"), 400],
+    ])("%s non va in cache", async (_, send, status) => {
+        const response = await send();
+
+        expect(response.status).toBe(status);
+        expect(response.headers["cache-control"]).toBe("private, no-store");
+    });
+});
+
+describe("corpo della richiesta non valido", () => {
+    it.each([
+        ["troncato", '{"username":"mario","password":"segreta-123'],
+        // Il messaggio di V8 qui cita il testo attorno all'errore.
+        ["con la password senza virgolette", '{"password":segreta-123}'],
+    ])("un login col JSON %s risponde 400 senza registrare la password", async (_, body) => {
+        const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+
+        const response = await request(app).post("/api/auth/login").type("json").send(body);
+
+        expect(response.status).toBe(400);
+        expect(response.body).toEqual({ message: "La richiesta non è un JSON valido" });
+        // `requestLogger` scrive `apiErrorMessage` su console.log per i 4xx.
+        await vi.waitFor(() => expect(console.log).toHaveBeenCalled());
+        const logged = format(...vi.mocked(console.log).mock.calls.flat(), ...errorLog.mock.calls.flat());
+        expect(logged).toContain("error=La richiesta non è un JSON valido");
+        expect(logged).not.toContain("segreta");
+    });
+
+    it.each([
+        ["troppo grande", { "Content-Type": "application/json" }, `"${"a".repeat(200_000)}"`, 413],
+        ["in un charset sconosciuto", { "Content-Type": "application/json; charset=latin9" }, "{}", 415],
+        ["compresso in modo sconosciuto", { "Content-Type": "application/json", "Content-Encoding": "zz" }, "{}", 415],
+    ])("un corpo %s risponde col suo status", async (_, headers, body, status) => {
+        const response = await request(app).post("/api/auth/login").set(headers).send(body);
+
+        expect(response.status).toBe(status);
     });
 });
 

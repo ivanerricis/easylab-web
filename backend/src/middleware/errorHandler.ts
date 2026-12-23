@@ -7,6 +7,7 @@ type PgError = {
     detail?: string;
     message?: string;
     table?: string;
+    column?: string;
     constraint?: string;
 };
 
@@ -29,6 +30,7 @@ const findPgError = (error: unknown): PgError => {
                 detail: candidate.detail,
                 message: candidate.message,
                 table: candidate.table,
+                column: candidate.column,
                 constraint: candidate.constraint,
             };
         }
@@ -176,7 +178,7 @@ const CHECK_MESSAGES: Record<string, string> = {
     intervention_invoice_fields_check: "Numero e data della fattura si indicano solo per un intervento fatturato",
     contract_type_check: "Tipo di contratto non valido",
     contract_status_check: "Stato del contratto non valido",
-    contract_term_check: "Durata del contratto non valida",
+    contract_term_months_check: "Durata del contratto non valida",
     assistance_contract_type_check: "Il contratto non è un contratto di assistenza",
     assistance_package_check: "Pacchetto di ore non valido per questo tipo di assistenza",
     assistance_hours_alert_kind_check: "Tipo di avviso ore non valido",
@@ -226,12 +228,97 @@ const MULTER_MESSAGES: Record<string, { message: string; status: number }> = {
     LIMIT_UNEXPECTED_FILE: { message: "Campo file non atteso nella richiesta", status: 400 },
 };
 
+// Errori di `express.json()` (body-parser e raw-body), riconosciuti dal `type`: uno `status`
+// qualsiasi non basta. Messaggi fissi anche per il registro: l'errore porta il corpo grezzo in
+// `body`, e il messaggio di V8 sul JSON non valido ne cita un pezzo, password del login compresa.
+const BODY_PARSER_MESSAGES: Record<string, string> = {
+    "entity.parse.failed": "La richiesta non è un JSON valido",
+    "entity.too.large": "La richiesta è troppo grande",
+    "charset.unsupported": "Codifica dei caratteri della richiesta non supportata",
+    "encoding.unsupported": "Compressione della richiesta non supportata",
+    "request.aborted": "La richiesta è stata interrotta",
+    "request.size.invalid": "La dimensione della richiesta non corrisponde a quella dichiarata",
+};
+
+const findBodyParserError = (error: unknown): { message: string; status: number } | undefined => {
+    const { type, status } = (error ?? {}) as { type?: unknown; status?: unknown };
+
+    if (typeof type !== "string" || !Object.hasOwn(BODY_PARSER_MESSAGES, type)) {
+        return undefined;
+    }
+
+    return typeof status === "number" && status >= 400 && status < 500
+        ? { message: BODY_PARSER_MESSAGES[type], status }
+        : undefined;
+};
+
+// Il messaggio di `DrizzleQueryError` finisce con "params: ..." e i valori della query: dati dei
+// clienti e password. Si taglia da lì alla fine, perché un valore può andare a capo.
+const withoutParams = (message: string): string => message.split(/\r?\nparams:/)[0];
+
+/**
+ * L'errore per i log: solo campi scelti, mai l'oggetto intero (`params`, `detail` e `body`
+ * contengono i dati della richiesta). Segue la catena di `cause`.
+ */
+const describeError = (error: unknown, visited = new Set<object>()): string => {
+    if (typeof error !== "object" || error === null) {
+        return typeof error === "string" ? withoutParams(error) : `valore lanciato di tipo ${typeof error}`;
+    }
+
+    if (visited.has(error)) {
+        return "(causa circolare)";
+    }
+
+    visited.add(error);
+
+    const { name, message, code, constraint, table, column, stack, cause } = error as PgError & {
+        name?: string;
+        stack?: string;
+        cause?: unknown;
+    };
+    const text = typeof message === "string" ? message : "";
+    const fields = Object.entries({ code, constraint, table, column })
+        .filter(([, value]) => value)
+        .map(([key, value]) => `${key}=${value}`);
+    let description = `${name ?? "Error"}: ${withoutParams(text)}`;
+
+    if (fields.length) {
+        description += ` (${fields.join(", ")})`;
+    }
+
+    // Lo stack comincia ripetendo il messaggio, params compresi: se ne tiene solo quello che segue,
+    // e se il messaggio non ci si ritrova lo si lascia fuori.
+    if (typeof stack === "string") {
+        const start = stack.indexOf(text);
+        const firstFrame = start < 0 ? -1 : stack.indexOf("\n", start + text.length);
+
+        if (firstFrame >= 0) {
+            description += stack.slice(firstFrame);
+        }
+    }
+
+    return cause ? `${description}\ncause: ${describeError(cause, visited)}` : description;
+};
+
 export const errorHandler = (
     error: unknown,
     req: express.Request,
     res: express.Response,
-    _next: express.NextFunction
+    next: express.NextFunction
 ) => {
+    // La sigla e il percorso davanti allo stack: la riga del requestLogger dice utente e durata
+    // della stessa richiesta, e senza questo legame lo stack resterebbe anonimo.
+    const where = () => `[req=${readRequestId(res)}] ${req.method} ${req.originalUrl.split("?")[0]}`;
+
+    // Risposta già partita: può solo chiuderla il gestore di Express, che però stampa lo stack
+    // di quello che riceve. Gli si passa quindi una copia ripulita, non l'originale.
+    if (res.headersSent) {
+        const safeError = new Error("Errore dopo l'invio della risposta");
+        safeError.stack = `${where()} ${describeError(error)}`;
+        next(safeError);
+        return;
+    }
+
     // Errore sollevato di proposito da un servizio: il messaggio è già scritto per chi
     // usa l'app, e lo status dice cosa è successo. Va gestito prima delle euristiche su
     // Postgres, che qui non hanno niente da riconoscere.
@@ -249,44 +336,54 @@ export const errorHandler = (
         return;
     }
 
-    const pgError = findPgError(error);
-    const { code, detail, message, constraint } = pgError;
+    const parserError = findBodyParserError(error);
 
-    // Nei tre casi riconosciuti il client riceve un messaggio scritto per lui; il `detail` di
-    // Postgres, quando c'è, finisce solo nel registro delle azioni.
+    if (parserError) {
+        res.locals.apiErrorMessage = parserError.message;
+        res.status(parserError.status).json({ message: parserError.message });
+        return;
+    }
+
+    const pgError = findPgError(error);
+    const { code, detail, message, constraint, table, column } = pgError;
+    // Il `detail` di unicità e chiave esterna contiene solo la chiave ("Key (x)=(y) ...").
+    const keyDetail = detail?.startsWith("Key (") ? detail : undefined;
+
+    // Nei casi riconosciuti il client riceve un messaggio scritto per lui. Nel registro delle azioni
+    // il `detail` di Postgres va solo se è la chiave: su CHECK e NOT NULL è l'intera riga, password
+    // del dispositivo compresa, e lì si annota il nome del vincolo o della colonna.
     if (code === "23505") {
         const clientMessage = (constraint && UNIQUE_MESSAGES[constraint]) || GENERIC_UNIQUE_MESSAGE;
-        res.locals.apiErrorMessage = detail ?? clientMessage;
+        res.locals.apiErrorMessage = keyDetail ?? clientMessage;
         res.status(409).json({ message: clientMessage });
         return;
     }
 
     if (code === "23503") {
         const clientMessage = foreignKeyViolationMessage(pgError);
-        res.locals.apiErrorMessage = detail ?? clientMessage;
+        res.locals.apiErrorMessage = keyDetail ?? clientMessage;
         res.status(400).json({ message: clientMessage });
         return;
     }
 
     if (code === "23502") {
-        res.locals.apiErrorMessage = detail ?? GENERIC_NOT_NULL_MESSAGE;
+        res.locals.apiErrorMessage = column
+            ? `${GENERIC_NOT_NULL_MESSAGE} (colonna ${table}.${column})`
+            : GENERIC_NOT_NULL_MESSAGE;
         res.status(400).json({ message: GENERIC_NOT_NULL_MESSAGE });
         return;
     }
 
     if (code === "23514") {
         const clientMessage = (constraint && CHECK_MESSAGES[constraint]) || GENERIC_CHECK_MESSAGE;
-        res.locals.apiErrorMessage = detail ?? clientMessage;
+        res.locals.apiErrorMessage = constraint ? `${clientMessage} (vincolo ${constraint})` : clientMessage;
         res.status(400).json({ message: clientMessage });
         return;
     }
 
-    // Il dettaglio Postgres (nomi di tabelle/colonne, frammenti di valori) resta
-    // nei log lato server, mentre al client va un messaggio generico: su un errore
-    // non gestito non sappiamo cosa contenga `detail`, quindi non è mostrabile.
-    // La sigla e il percorso davanti allo stack: la riga del requestLogger dice utente e durata
-    // della stessa richiesta, e senza questo legame lo stack resterebbe anonimo.
-    console.error(`[req=${readRequestId(res)}] ${req.method} ${req.originalUrl.split("?")[0]}`, error);
-    res.locals.apiErrorMessage = detail ?? message ?? GENERIC_ERROR_MESSAGE;
+    // Errore non gestito: al client va un messaggio generico, e nei log mai `detail` né i valori
+    // della query, perché non si sa cosa contengano.
+    console.error(`${where()} ${describeError(error)}`);
+    res.locals.apiErrorMessage = (message && withoutParams(message)) || GENERIC_ERROR_MESSAGE;
     res.status(500).json({ message: GENERIC_ERROR_MESSAGE });
 };

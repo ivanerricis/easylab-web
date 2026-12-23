@@ -1,4 +1,5 @@
 import { EventEmitter } from "node:events";
+import fs from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
     parseSmbEncListing,
@@ -199,55 +200,96 @@ describe("smbclient: come viene avviato", () => {
 });
 
 describe("uploadDumpToSmb", () => {
+    const name = "db-backup-20260914-020000.tar.gz";
+    const local = `/app/backups/${name}`;
+    const listed = (size: number) => ({ code: 0, stdout: `  ${name}.partial      A     ${size}  Mon Sep 14 2026` });
+    const put = `put "${local}" "${name}.partial"`;
+    const ls = `ls "${name}.partial"`;
+    const rename = `rename "${name}.partial" "${name}"`;
+    const del = `del "${name}.partial"`;
+
     beforeEach(() => {
         spawnMock.mockReset();
+        vi.spyOn(fs.promises, "stat").mockResolvedValue({ size: 1000 } as fs.Stats);
     });
 
-    it("crea la cartella remota e poi carica il file con il suo nome", async () => {
-        scriptRuns({ code: 0 }, { code: 0 });
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
 
-        await uploadDumpToSmb(config("backup/easylab"), "/app/backups/db-backup-20260914-020000.tar.gz");
+    it("carica come .partial, controlla la dimensione e poi rinomina", async () => {
+        scriptRuns({ code: 0 }, { code: 0 }, listed(1000), { code: 0 });
 
-        expect(commands()).toEqual([
-            'mkdir "backup/easylab"',
-            'cd "backup/easylab"; put "/app/backups/db-backup-20260914-020000.tar.gz" "db-backup-20260914-020000.tar.gz"',
-        ]);
+        await uploadDumpToSmb(config("backup/easylab"), local);
+
+        const cd = 'cd "backup/easylab"; ';
+        expect(commands()).toEqual(['mkdir "backup/easylab"', cd + put, cd + ls, cd + rename]);
     });
 
     /** Dal secondo backup in poi il mkdir fallisce sempre così: è il caso normale. */
     it("prosegue se la cartella remota esiste già", async () => {
-        scriptRuns({ code: 1, stdout: "NT_STATUS_OBJECT_NAME_COLLISION making remote directory" }, { code: 0 });
+        scriptRuns(
+            { code: 1, stdout: "NT_STATUS_OBJECT_NAME_COLLISION making remote directory" },
+            { code: 0 },
+            listed(1000),
+            { code: 0 }
+        );
 
-        await uploadDumpToSmb(config("backup"), "/app/backups/db-backup-20260914-020000.tar.gz");
+        await uploadDumpToSmb(config("backup"), local);
 
-        expect(commands()).toHaveLength(2);
+        expect(commands()).toHaveLength(4);
     });
 
     it("si ferma se la cartella non si può creare per un altro motivo", async () => {
         scriptRuns({ code: 1, stdout: "NT_STATUS_ACCESS_DENIED" });
 
-        await expect(
-            uploadDumpToSmb(config("backup"), "/app/backups/db-backup-20260914-020000.tar.gz")
-        ).rejects.toMatchObject({ statusCode: 502, message: "NT_STATUS_ACCESS_DENIED" });
+        await expect(uploadDumpToSmb(config("backup"), local)).rejects.toMatchObject({
+            statusCode: 502,
+            message: "NT_STATUS_ACCESS_DENIED",
+        });
 
         expect(commands()).toHaveLength(1);
     });
 
     it("senza cartella remota carica direttamente nella radice della condivisione", async () => {
-        scriptRuns({ code: 0 });
+        scriptRuns({ code: 0 }, listed(1000), { code: 0 });
 
-        await uploadDumpToSmb(config(""), "/app/backups/db-backup-20260914-020000.tar.gz");
+        await uploadDumpToSmb(config(""), local);
 
-        expect(commands()).toEqual([
-            'put "/app/backups/db-backup-20260914-020000.tar.gz" "db-backup-20260914-020000.tar.gz"',
-        ]);
+        expect(commands()).toEqual([put, ls, rename]);
+    });
+
+    it.each([
+        ["più corto", listed(999)],
+        ["assente", { code: 0, stdout: "" }],
+    ])("se sul NAS il file è %s fallisce, lo toglie e non rinomina", async (_caso, listing) => {
+        scriptRuns({ code: 0 }, listing, { code: 0 });
+
+        await expect(uploadDumpToSmb(config(""), local)).rejects.toThrow("Copia sul NAS incompleta");
+
+        expect(commands()).toEqual([put, ls, del]);
+    });
+
+    /** smbclient esce con 0 anche se il `cd` fallisce, e lavorerebbe nella radice. */
+    it("si accorge di un cd fallito", async () => {
+        scriptRuns({ code: 0 }, { code: 0, stdout: "cd \\backup\\: NT_STATUS_OBJECT_NAME_NOT_FOUND\n" });
+
+        await expect(uploadDumpToSmb(config("backup"), local)).rejects.toThrow("Cartella remota non raggiungibile");
+    });
+
+    it("se la destinazione esiste già la toglie e rinomina di nuovo", async () => {
+        scriptRuns({ code: 0 }, listed(1000), { code: 1, stdout: "NT_STATUS_OBJECT_NAME_COLLISION renaming files" });
+
+        await uploadDumpToSmb(config(""), local);
+
+        expect(commands()).toEqual([put, ls, rename, `del "${name}"`, rename]);
     });
 
     /** Il percorso arriva anche dalle impostazioni salvate, che un ripristino può sostituire. */
     it("rifiuta un percorso ostile senza avviare smbclient", async () => {
-        await expect(
-            uploadDumpToSmb(config("x; put /app/data/secret.key rubata"), "/app/backups/db-backup.tar.gz")
-        ).rejects.toMatchObject({ statusCode: 400 });
+        await expect(uploadDumpToSmb(config("x; put /app/data/secret.key rubata"), local)).rejects.toMatchObject({
+            statusCode: 400,
+        });
 
         expect(spawnMock).not.toHaveBeenCalled();
     });
@@ -273,6 +315,15 @@ describe("pruneOldSmbBackups", () => {
         await pruneOldSmbBackups(config("backup"), 2);
 
         expect(commands()).toEqual(['cd "backup"; ls', 'cd "backup"; del "db-dump-20260901-020000.sql"']);
+    });
+
+    it("non conta i .partial per la retention e toglie quelli abbandonati", async () => {
+        const stdout = `${lsOutput}\n  db-backup-20260101-020000.tar.gz.partial    A  10  Thu Jan  1 2026`;
+        scriptRuns({ code: 0, stdout }, { code: 0 });
+
+        await pruneOldSmbBackups(config("backup"), 14);
+
+        expect(commands()).toEqual(['cd "backup"; ls', 'cd "backup"; del "db-backup-20260101-020000.tar.gz.partial"']);
     });
 
     it("sotto la soglia si limita a elencare", async () => {

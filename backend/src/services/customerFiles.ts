@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { ApiError } from "./apiError";
 
 /**
  * I file dei clienti, su disco: `data/customer-files/<id della riga>`. Nel database
@@ -26,10 +27,50 @@ export const ensureCustomerFileDirs = async () => {
     await fs.promises.mkdir(customerFilesUploadDir(), { recursive: true });
 };
 
+// Registrata da `customerFileIds.ts`, che usa questo modulo: così i due non si importano a vicenda.
+let onFileIdCollision: (fileId: number) => void = () => {};
+
+export const setFileIdCollisionHandler = (handler: (fileId: number) => void) => {
+    onFileIdCollision = handler;
+};
+
+/**
+ * Occupa il posto di un file nuovo senza mai sovrascrivere (`rename` lo farebbe in silenzio). Un
+ * file già lì con un id appena dato vuol dire che la sequenza è tornata indietro (ripristino da
+ * terminale senza riavvio): è il file di un altro. La prenotazione non si aspetta: chi chiama è
+ * dentro la transazione che ha inserito la riga, e lei blocca la tabella.
+ */
+const claimCustomerFilePath = async (fileId: number) => {
+    try {
+        await (await fs.promises.open(customerFilePath(fileId), "wx")).close();
+    } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
+            throw error;
+        }
+
+        onFileIdCollision(fileId);
+        throw new ApiError(
+            "Sul server c'è già un altro file con lo stesso numero, che non è stato toccato. Riprova fra qualche secondo.",
+            409
+        );
+    }
+};
+
+const renameIntoClaimedPath = async (sourcePath: string, fileId: number) => {
+    await claimCustomerFilePath(fileId);
+
+    try {
+        await fs.promises.rename(sourcePath, customerFilePath(fileId));
+    } catch (error) {
+        await fs.promises.rm(customerFilePath(fileId), { force: true });
+        throw error;
+    }
+};
+
 /** Mette al suo posto un file caricato (già sul disco dei dati, quindi un rename e basta). */
 export const moveUploadIntoPlace = async (uploadPath: string, fileId: number) => {
     await fs.promises.mkdir(customerFilesDir(), { recursive: true });
-    await fs.promises.rename(uploadPath, customerFilePath(fileId));
+    await renameIntoClaimedPath(uploadPath, fileId);
 };
 
 /** Scrive un file creato nell'app: prima accanto, poi un rename, così non resta mai scritto a metà. */
@@ -39,7 +80,7 @@ export const writeCustomerFile = async (fileId: number, content: Buffer) => {
 
     try {
         await fs.promises.writeFile(tempPath, content);
-        await fs.promises.rename(tempPath, customerFilePath(fileId));
+        await renameIntoClaimedPath(tempPath, fileId);
     } catch (error) {
         await fs.promises.rm(tempPath, { force: true });
         throw error;

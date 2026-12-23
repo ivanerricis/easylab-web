@@ -69,6 +69,9 @@ describe("backupFileNameScanPattern", () => {
 
     it("non trova nulla quando non ci sono backup nel testo", () => {
         expect("cartella vuota".match(backupFileNameScanPattern)).toBeNull();
+        // Un caricamento a metà non è un backup.
+        expect("  db-backup-20260729-113813.tar.gz.partial  A".match(backupFileNameScanPattern)).toBeNull();
+        expect(isBackupFileName("db-backup-20260729-113813.tar.gz.partial")).toBe(false);
     });
 });
 

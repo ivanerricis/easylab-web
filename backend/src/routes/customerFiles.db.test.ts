@@ -76,6 +76,8 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
+    // Gli id ripartono da 1 a ogni test: un file rimasto dal test prima non si può sovrascrivere.
+    await fs.promises.rm(path.join(workDir, "data"), { recursive: true, force: true });
     userId = (await insertUser()).id;
 });
 

@@ -22,7 +22,14 @@ export const isBackupFileName = (fileName: string) =>
 
 // Stessi due formati di isBackupFileName, ma senza ancoraggio: serve a estrarre i nomi
 // file dall'output testuale di `smbclient ls`, non a validarne uno isolato.
-export const backupFileNameScanPattern = /db-(?:backup-\d{8}-\d{6}\.tar\.gz|dump-\d{8}-\d{6}\.sql)/g;
+// Il lookahead esclude i file ancora incompleti (`....tar.gz.partial`): non sono backup.
+export const backupFileNameScanPattern = /db-(?:backup-\d{8}-\d{6}\.tar\.gz|dump-\d{8}-\d{6}\.sql)(?![.\w])/g;
+
+// Un archivio si scrive (e si carica sul NAS) con questo suffisso e prende il nome vero solo
+// quando è intero e verificato. `isBackupFileName` non lo riconosce, quindi elenco, retention e
+// ripristino lo ignorano.
+export const partialSuffix = ".partial";
+export const partialArchiveScanPattern = /db-backup-\d{8}-\d{6}\.tar\.gz\.partial(?![.\w])/g;
 
 export const isArchiveFileName = (fileName: string) => /\.tar\.gz$/i.test(fileName);
 

@@ -440,12 +440,64 @@ export const listFilesPendingNasCopy = (afterId: number, limit: number) =>
         .orderBy(asc(customerFileTable.id))
         .limit(limit);
 
-export const markFilesCopiedToNas = async (fileIds: number[], copiedAt: Date) => {
+// `nas_copied_at` vale per una destinazione e una chiave. Quando cambiano, una copia partita prima
+// non deve segnare niente: confrontare e poi scrivere non basta (l'azzeramento può infilarsi in
+// mezzo), quindi segno e azzeramento vanno in fila e il segno controlla la "generazione".
+let nasMarkGeneration = 0;
+let nasMarkQueue: Promise<unknown> = Promise.resolve();
+
+const inNasMarkOrder = <T>(task: () => Promise<T>) => {
+    const result = nasMarkQueue.then(task);
+    nasMarkQueue = result.catch(() => undefined);
+    return result;
+};
+
+/** Da leggere **prima** della connessione al NAS, e da ripassare a `markFilesCopiedToNas`. */
+export const getNasMarkGeneration = () => nasMarkGeneration;
+
+/** La destinazione o la chiave sono cambiate: tutto va copiato di nuovo. */
+export const resetNasCopyMarks = () => {
+    nasMarkGeneration += 1;
+
+    return inNasMarkOrder(async () => {
+        await db.update(customerFileTable).set({ nasCopiedAt: null }).where(isNotNull(customerFileTable.nasCopiedAt));
+    });
+};
+
+/** False se nel frattempo c'è stato un azzeramento: non ha segnato niente e la copia va interrotta. */
+export const markFilesCopiedToNas = (fileIds: number[], copiedAt: Date, generation = nasMarkGeneration) =>
+    inNasMarkOrder(async () => {
+        if (generation !== nasMarkGeneration) {
+            return false;
+        }
+
+        if (fileIds.length > 0) {
+            await db
+                .update(customerFileTable)
+                .set({ nasCopiedAt: copiedAt })
+                .where(inArray(customerFileTable.id, fileIds));
+        }
+
+        return true;
+    });
+
+/** I file attivi segnati come copiati, per il confronto con quello che c'è davvero sul NAS. */
+export const listActiveCopiedFileIds = async () =>
+    (
+        await db
+            .select({ id: customerFileTable.id })
+            .from(customerFileTable)
+            .where(and(activeFile, isNotNull(customerFileTable.nasCopiedAt)))
+    ).map((row) => row.id);
+
+export const clearNasCopyMarks = async (fileIds: number[]) => {
     if (fileIds.length === 0) {
         return;
     }
 
-    await db.update(customerFileTable).set({ nasCopiedAt: copiedAt }).where(inArray(customerFileTable.id, fileIds));
+    await inNasMarkOrder(async () => {
+        await db.update(customerFileTable).set({ nasCopiedAt: null }).where(inArray(customerFileTable.id, fileIds));
+    });
 };
 
 /** I file eliminati prima di `before`: le loro righe (e copie sul NAS) si possono togliere. */
@@ -487,11 +539,20 @@ export const existingFileIds = async (fileIds: number[]) => {
  * con il ripristino di un backup più vecchio (pg_dump salva anche la sequenza): proprio il caso in
  * cui le copie con id più alti appartengono a file caricati dopo, da non toccare.
  */
-export const getLastIssuedFileId = async () => {
-    const result = await db.execute<{ value: string | number | null }>(
+export const getLastIssuedFileId = async (executor: Executor = db) => {
+    const result = await executor.execute<{ value: string | number | null }>(
         sql`select case when is_called then last_value else 0 end as value from customer_file_id_seq`
     );
     return Number(result.rows[0]?.value ?? 0);
+};
+
+/** L'id più alto fra le righe, anche eliminate; 0 senza righe. */
+export const getMaxFileId = async (executor: Executor = db) => {
+    const [row] = await executor
+        .select({ id: sql<number>`coalesce(max(${customerFileTable.id}), 0)`.mapWith(Number) })
+        .from(customerFileTable);
+
+    return row?.id ?? 0;
 };
 
 /** Tutti i file attivi, per il recupero dal NAS dei contenuti che mancano sul disco. */

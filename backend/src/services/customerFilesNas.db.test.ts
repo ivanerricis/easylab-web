@@ -1,14 +1,14 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { eq, sql } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "../db";
 import { customerFileTable } from "../db/schema";
 import { insertCustomer, insertUser } from "../test/db/fixtures";
 import { customerFilePath, writeCustomerFile } from "./customerFiles";
 import * as nas from "./customerFilesNas";
+import { invalidateJsonSettingsCaches } from "./jsonSettingsStore";
 
 /**
  * La copia dei file dei clienti sul NAS su un Postgres vero e con file veri. smbclient è
@@ -16,6 +16,18 @@ import * as nas from "./customerFilesNas";
  * `ls`) su una cartella temporanea: come il vero, va avanti anche se un comando fallisce, ed esce
  * con 0. Così si prova davvero che il codice controlla cosa è arrivato.
  */
+
+// La cartella di lavoro va cambiata prima degli import: `jsonSettingsStore` fissa `data/` lì, e la
+// copia sul NAS legge (e può scrivere) l'elenco degli id prenotati.
+const workDir = vi.hoisted(() => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const fsSync = require("node:fs") as typeof import("node:fs");
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { tmpdir } = require("node:os") as typeof import("node:os");
+    const dir = fsSync.mkdtempSync(`${tmpdir()}/customer-files-nas-`);
+    process.cwd = () => dir;
+    return dir;
+});
 
 const smb = vi.hoisted(() => ({
     root: "",
@@ -106,7 +118,6 @@ vi.mock("./backupSmb", async (importOriginal) => {
     return { ...original, runSmbClient, ensureSmbRemoteDir: async () => undefined };
 });
 
-let workDir = "";
 let userId = 0;
 
 const remoteFile = (fileId: number) => path.join(smb.root, "lab", "customer-files", `${fileId}.enc`);
@@ -131,13 +142,7 @@ const insertFileRow = async (
     return row!;
 };
 
-beforeAll(async () => {
-    workDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "customer-files-nas-"));
-    vi.spyOn(process, "cwd").mockReturnValue(workDir);
-});
-
 afterAll(async () => {
-    vi.restoreAllMocks();
     await fs.promises.rm(workDir, { recursive: true, force: true });
 });
 
@@ -149,6 +154,7 @@ beforeEach(async () => {
     report.problems.length = 0;
     report.resolved.length = 0;
     nas.resetCustomerFilesNasForTests();
+    invalidateJsonSettingsCaches();
     await fs.promises.rm(path.join(workDir, "data"), { recursive: true, force: true });
     userId = (await insertUser()).id;
 });

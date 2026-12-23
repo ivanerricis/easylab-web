@@ -10,7 +10,7 @@ import {
     getConfiguredOutputDir,
 } from "./backupFiles";
 import { createJsonSettingsStore } from "./jsonSettingsStore";
-import { defaultSmbPort } from "./backupSmb";
+import { defaultSmbPort, type SmbConnectionConfig } from "./backupSmb";
 import { decryptSecret } from "./secretCrypto";
 import { isEmailConfigured, isStoredEmailPasswordUsable } from "./emailManager";
 
@@ -405,6 +405,44 @@ export const loadState = store.load;
 
 /** Da chiamare quando backup-settings.json è cambiato sotto la cache (es. dopo un ripristino). */
 export const invalidateBackupStateCache = store.invalidate;
+
+/** La connessione al NAS delle impostazioni, o null se la copia sul NAS è spenta. */
+export const nasConfigFromState = async (state: BackupSettingsState): Promise<SmbConnectionConfig | null> => {
+    if (!state.smbEnabled || !state.smbPasswordEncrypted) {
+        return null;
+    }
+
+    return {
+        host: state.smbHost,
+        share: state.smbShare,
+        path: state.smbPath,
+        domain: state.smbDomain,
+        port: state.smbPort,
+        username: state.smbUsername,
+        password: await decryptSecret(state.smbPasswordEncrypted),
+    };
+};
+
+/**
+ * Dove finiscono le copie, in forma confrontabile: barre, spazi e maiuscole del nome host non
+ * fanno una destinazione diversa. Condivisione e cartella restano sensibili alle maiuscole: nel
+ * dubbio si ricopia, che non fa danni.
+ */
+export const nasDestinationKey = (state: Pick<BackupSettingsState, "smbHost" | "smbShare" | "smbPath" | "smbPort">) => {
+    const clean = (value: string) =>
+        value
+            .trim()
+            .split(/[\\/]+/)
+            .filter(Boolean)
+            .join("/");
+
+    return JSON.stringify([
+        clean(state.smbHost).toLowerCase(),
+        clean(state.smbShare),
+        clean(state.smbPath),
+        state.smbPort,
+    ]);
+};
 
 // I segreti sono cifrati con data/secret.key, esclusa dai backup di proposito. Su una
 // macchina con chiave diversa restano illeggibili: va detto subito e per iscritto,

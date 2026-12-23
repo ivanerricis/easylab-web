@@ -10,6 +10,9 @@ const fsPromisesMock = vi.hoisted(() => ({
     writeFile: vi.fn(),
     unlink: vi.fn(),
     mkdtemp: vi.fn(),
+    rename: vi.fn(),
+    stat: vi.fn(),
+    lstat: vi.fn(),
 }));
 
 vi.mock("node:fs", () => ({
@@ -21,6 +24,8 @@ const backupFilesMock = vi.hoisted(() => ({
     archiveDumpEntry: "dump.sql",
     backedUpDataEntries: ["email-settings.json", "backup-settings.json", "company-settings.json", "logo"],
     getBackupDumpPath: vi.fn(),
+    getConfiguredOutputDir: () => "backups",
+    buildArchiveFilePath: (_dir: string, now: Date) => `/backups/safety-${now.getTime()}.tar.gz`,
     isArchiveFileName: vi.fn(),
     settingsDir: "/fake/data",
 }));
@@ -36,8 +41,8 @@ const backupLockMock = vi.hoisted(() => ({
 vi.mock("./backupLock", () => backupLockMock);
 
 const backupProcessMock = vi.hoisted(() => ({
-    resetPublicSchema: vi.fn(),
-    runPsql: vi.fn(),
+    createBackupArchive: vi.fn(),
+    loadSqlDump: vi.fn(),
     runTar: vi.fn(),
 }));
 
@@ -54,9 +59,23 @@ vi.mock("./backupCrypto", () => backupCryptoMock);
 const backupKeyMock = vi.hoisted(() => ({
     decodeBackupKeyOverride: vi.fn((hex: string) => Buffer.from(hex, "hex")),
     setBackupKey: vi.fn(),
+    readPreviousBackupKeys: vi.fn(),
 }));
 
 vi.mock("./backupKey", () => backupKeyMock);
+
+const customerFileIdsMock = vi.hoisted(() => ({
+    readLastCustomerFileId: vi.fn(),
+    reserveCustomerFileIds: vi.fn(),
+    reserveNasCustomerFileIds: vi.fn(),
+}));
+vi.mock("./customerFileIds", () => customerFileIdsMock);
+
+const customerFileQueriesMock = vi.hoisted(() => ({ resetNasCopyMarks: vi.fn() }));
+vi.mock("../db/queries/customerFile", () => customerFileQueriesMock);
+
+const updateManagerMock = vi.hoisted(() => ({ getUpdateStatus: vi.fn() }));
+vi.mock("./updateManager", () => updateManagerMock);
 
 const backupStateMock = vi.hoisted(() => ({
     findSecretsToReconfigure: vi.fn(),
@@ -94,6 +113,8 @@ import { restoreBackupFromExisting, restoreBackupFromUpload } from "./backupRest
 /** psql non esegue mai il dump originale, ma la sua copia in modalità ristretta (restoreSql.ts). */
 const restrictedSqlDir = "/fake/data/tmp-sql-abc";
 const restrictedSqlPath = path.join(restrictedSqlDir, "restore.sql");
+
+const enoent = () => Object.assign(new Error("ENOENT"), { code: "ENOENT" });
 
 const makeState = (overrides: Partial<BackupSettingsState> = {}): BackupSettingsState => ({
     autoEnabled: false,
@@ -162,6 +183,13 @@ beforeEach(() => {
     archiveSafetyMock.findNonPlainEntry.mockResolvedValue(null);
     restoreSqlMock.writeRestrictedSql.mockResolvedValue(undefined);
     companyManagerMock.getCompanySettings.mockResolvedValue({ timeZone: "Europe/Rome" });
+    updateManagerMock.getUpdateStatus.mockResolvedValue({ state: "idle" });
+    customerFileIdsMock.readLastCustomerFileId.mockResolvedValue(41);
+    backupKeyMock.readPreviousBackupKeys.mockResolvedValue([]);
+    // Il nome per la copia di sicurezza è libero.
+    fsPromisesMock.stat.mockRejectedValue(enoent());
+    fsPromisesMock.rename.mockResolvedValue(undefined);
+    fsPromisesMock.lstat.mockResolvedValue({});
 });
 
 describe("restoreBackupFromExisting", () => {
@@ -187,24 +215,23 @@ describe("restoreBackupFromExisting", () => {
             BackupManagerError
         );
         expect(backupLockMock.beginRestore).not.toHaveBeenCalled();
-        expect(backupProcessMock.runPsql).not.toHaveBeenCalled();
+        expect(backupProcessMock.loadSqlDump).not.toHaveBeenCalled();
         expect(backupStateMock.persistState).not.toHaveBeenCalled();
     });
 
     it("ripristina un dump .sql storico senza toccare le impostazioni (nessun archivio da estrarre)", async () => {
         backupFilesMock.getBackupDumpPath.mockResolvedValueOnce("/backups/db-dump-20260701-020000.sql");
         backupFilesMock.isArchiveFileName.mockReturnValueOnce(false);
-        backupProcessMock.runPsql.mockResolvedValueOnce(undefined);
+        backupProcessMock.loadSqlDump.mockResolvedValueOnce(undefined);
 
         const result = await restoreBackupFromExisting("db-dump-20260701-020000.sql", false);
 
         expect(backupLockMock.beginRestore).toHaveBeenCalledTimes(1);
-        expect(backupProcessMock.resetPublicSchema).not.toHaveBeenCalled();
         expect(restoreSqlMock.writeRestrictedSql).toHaveBeenCalledWith(
             "/backups/db-dump-20260701-020000.sql",
             restrictedSqlPath
         );
-        expect(backupProcessMock.runPsql).toHaveBeenCalledWith(["-f", restrictedSqlPath]);
+        expect(backupProcessMock.loadSqlDump).toHaveBeenCalledWith(restrictedSqlPath, false);
         expect(fsPromisesMock.rm).toHaveBeenCalledWith(
             restrictedSqlDir,
             expect.objectContaining({ recursive: true, force: true })
@@ -224,28 +251,25 @@ describe("restoreBackupFromExisting", () => {
             })
         );
         expect(backupLockMock.endRestore).toHaveBeenCalledTimes(1);
-        expect(result.message).toBe("Ripristino completato con successo");
+        expect(result.message).toMatch(
+            /^Ripristino completato\. Il database di prima è salvato in safety-\d+\.tar\.gz\.$/
+        );
     });
 
-    it("con resetSchema=true azzera lo schema pubblico prima di eseguire il dump", async () => {
+    it("con resetSchema=true chiede reset e caricamento insieme", async () => {
         backupFilesMock.getBackupDumpPath.mockResolvedValueOnce("/backups/db-dump-20260701-020000.sql");
         backupFilesMock.isArchiveFileName.mockReturnValueOnce(false);
-        backupProcessMock.resetPublicSchema.mockResolvedValueOnce(undefined);
-        backupProcessMock.runPsql.mockResolvedValueOnce(undefined);
 
         await restoreBackupFromExisting("db-dump-20260701-020000.sql", true);
 
-        expect(backupProcessMock.resetPublicSchema).toHaveBeenCalledTimes(1);
-        const resetOrder = backupProcessMock.resetPublicSchema.mock.invocationCallOrder[0];
-        const psqlOrder = backupProcessMock.runPsql.mock.invocationCallOrder[0];
-        expect(resetOrder).toBeLessThan(psqlOrder);
+        expect(backupProcessMock.loadSqlDump).toHaveBeenCalledExactlyOnceWith(restrictedSqlPath, true);
     });
 
     it("ripristina un archivio: riporta le impostazioni, invalida le cache e segnala i segreti da reinserire", async () => {
         backupFilesMock.getBackupDumpPath.mockResolvedValueOnce("/backups/db-backup-20260729-113813.tar.gz");
         backupFilesMock.isArchiveFileName.mockReturnValueOnce(true);
         backupProcessMock.runTar.mockResolvedValueOnce(undefined);
-        backupProcessMock.runPsql.mockResolvedValueOnce(undefined);
+        backupProcessMock.loadSqlDump.mockResolvedValueOnce(undefined);
 
         // 1a access: dump.sql nell'archivio estratto. Le 4 successive: le voci dati, di cui
         // solo le prime due presenti nell'archivio.
@@ -253,8 +277,8 @@ describe("restoreBackupFromExisting", () => {
             .mockResolvedValueOnce(undefined)
             .mockResolvedValueOnce(undefined)
             .mockResolvedValueOnce(undefined)
-            .mockRejectedValueOnce(new Error("ENOENT"))
-            .mockRejectedValueOnce(new Error("ENOENT"));
+            .mockRejectedValueOnce(enoent())
+            .mockRejectedValueOnce(enoent());
 
         const stateAfterRestore = makeState({ smbPasswordEncrypted: "iv:tag:data" });
         backupStateMock.loadState.mockResolvedValueOnce(makeState()).mockResolvedValueOnce(stateAfterRestore);
@@ -296,13 +320,13 @@ describe("restoreBackupFromExisting", () => {
     it("dopo il dump toglie la 2FA illeggibile con la chiave locale e lo dice nel messaggio", async () => {
         backupFilesMock.getBackupDumpPath.mockResolvedValueOnce("/backups/db-dump-20260101-000000.sql");
         backupFilesMock.isArchiveFileName.mockReturnValueOnce(false);
-        backupProcessMock.runPsql.mockResolvedValueOnce(undefined);
+        backupProcessMock.loadSqlDump.mockResolvedValueOnce(undefined);
         authManagerMock.clearUnreadableTwoFactorSecrets.mockResolvedValueOnce(["admin", "mario"]);
 
         const result = await restoreBackupFromExisting("db-dump-20260101-000000.sql", false);
 
         expect(authManagerMock.clearUnreadableTwoFactorSecrets).toHaveBeenCalledOnce();
-        expect(backupProcessMock.runPsql.mock.invocationCallOrder[0]).toBeLessThan(
+        expect(backupProcessMock.loadSqlDump.mock.invocationCallOrder[0]).toBeLessThan(
             authManagerMock.clearUnreadableTwoFactorSecrets.mock.invocationCallOrder[0]
         );
         expect(result.message).toContain("Verifica in due passaggi disattivata, da riattivare per: admin, mario.");
@@ -311,7 +335,7 @@ describe("restoreBackupFromExisting", () => {
     it("se il dump non arriva a destinazione non tocca la 2FA di nessuno", async () => {
         backupFilesMock.getBackupDumpPath.mockResolvedValueOnce("/backups/db-dump-20260101-000000.sql");
         backupFilesMock.isArchiveFileName.mockReturnValueOnce(false);
-        backupProcessMock.runPsql.mockRejectedValueOnce(new Error("psql: errore"));
+        backupProcessMock.loadSqlDump.mockRejectedValueOnce(new Error("psql: errore"));
 
         await expect(restoreBackupFromExisting("db-dump-20260101-000000.sql", false)).rejects.toThrow("psql");
 
@@ -321,13 +345,13 @@ describe("restoreBackupFromExisting", () => {
     it("applica le migrazioni pendenti subito dopo psql, sulla cartella drizzle", async () => {
         backupFilesMock.getBackupDumpPath.mockResolvedValueOnce("/backups/db-dump-20260701-020000.sql");
         backupFilesMock.isArchiveFileName.mockReturnValueOnce(false);
-        backupProcessMock.runPsql.mockResolvedValueOnce(undefined);
+        backupProcessMock.loadSqlDump.mockResolvedValueOnce(undefined);
         migratorMock.migrate.mockResolvedValueOnce(undefined);
 
         await restoreBackupFromExisting("db-dump-20260701-020000.sql", true);
 
         expect(migratorMock.migrate).toHaveBeenCalledWith(dbMock.db, { migrationsFolder: path.resolve("drizzle") });
-        expect(backupProcessMock.runPsql.mock.invocationCallOrder[0]).toBeLessThan(
+        expect(backupProcessMock.loadSqlDump.mock.invocationCallOrder[0]).toBeLessThan(
             migratorMock.migrate.mock.invocationCallOrder[0]
         );
     });
@@ -335,7 +359,7 @@ describe("restoreBackupFromExisting", () => {
     it("segna il ripristino come fallito se le migrazioni falliscono", async () => {
         backupFilesMock.getBackupDumpPath.mockResolvedValueOnce("/backups/db-dump-20260701-020000.sql");
         backupFilesMock.isArchiveFileName.mockReturnValueOnce(false);
-        backupProcessMock.runPsql.mockResolvedValueOnce(undefined);
+        backupProcessMock.loadSqlDump.mockResolvedValueOnce(undefined);
         migratorMock.migrate.mockRejectedValueOnce(new Error("migrazione rotta"));
 
         await expect(restoreBackupFromExisting("db-dump-20260701-020000.sql", true)).rejects.toThrow(
@@ -343,7 +367,10 @@ describe("restoreBackupFromExisting", () => {
         );
 
         expect(backupStateMock.persistState).toHaveBeenCalledWith(
-            expect.objectContaining({ lastRestoreStatus: "failed", lastRestoreError: "migrazione rotta" })
+            expect.objectContaining({
+                lastRestoreStatus: "failed",
+                lastRestoreError: expect.stringContaining("migrazione rotta") as string,
+            })
         );
         expect(backupLockMock.endRestore).toHaveBeenCalledTimes(1);
     });
@@ -359,8 +386,7 @@ describe("restoreBackupFromExisting", () => {
 
         await expect(restoreBackupFromExisting("db-dump-20260701-020000.sql", true)).rejects.toThrow("disco pieno");
 
-        expect(backupProcessMock.resetPublicSchema).not.toHaveBeenCalled();
-        expect(backupProcessMock.runPsql).not.toHaveBeenCalled();
+        expect(backupProcessMock.loadSqlDump).not.toHaveBeenCalled();
         expect(fsPromisesMock.rm).toHaveBeenCalledWith(restrictedSqlDir, expect.anything());
     });
 
@@ -382,7 +408,7 @@ describe("restoreBackupFromExisting", () => {
         expect(backupProcessMock.runTar).toHaveBeenCalledTimes(1);
         expect(backupProcessMock.runTar).toHaveBeenCalledWith(["-tvzf", "/backups/db-backup-20260729-113813.tar.gz"]);
         expect(archiveSafetyMock.findUnsafeTarEntry).toHaveBeenCalledWith(symlinkListing);
-        expect(backupProcessMock.runPsql).not.toHaveBeenCalled();
+        expect(backupProcessMock.loadSqlDump).not.toHaveBeenCalled();
         expect(fsPromisesMock.cp).not.toHaveBeenCalled();
     });
 
@@ -396,7 +422,7 @@ describe("restoreBackupFromExisting", () => {
         );
 
         expect(archiveSafetyMock.findNonPlainEntry).toHaveBeenCalledWith(expect.stringContaining("tmp-extract-"));
-        expect(backupProcessMock.runPsql).not.toHaveBeenCalled();
+        expect(backupProcessMock.loadSqlDump).not.toHaveBeenCalled();
         expect(fsPromisesMock.cp).not.toHaveBeenCalled();
         expect(fsPromisesMock.rm).toHaveBeenCalledWith(
             expect.stringContaining("tmp-extract-"),
@@ -408,7 +434,7 @@ describe("restoreBackupFromExisting", () => {
         backupFilesMock.getBackupDumpPath.mockResolvedValueOnce("/backups/db-backup-corrotto.tar.gz");
         backupFilesMock.isArchiveFileName.mockReturnValueOnce(true);
         backupProcessMock.runTar.mockResolvedValueOnce(undefined);
-        fsPromisesMock.access.mockRejectedValueOnce(new Error("ENOENT"));
+        fsPromisesMock.access.mockRejectedValueOnce(enoent());
 
         try {
             await restoreBackupFromExisting("db-backup-corrotto.tar.gz", false);
@@ -419,7 +445,7 @@ describe("restoreBackupFromExisting", () => {
             expect((error as Error).message).toContain("manca dump.sql");
         }
 
-        expect(backupProcessMock.runPsql).not.toHaveBeenCalled();
+        expect(backupProcessMock.loadSqlDump).not.toHaveBeenCalled();
         expect(backupStateMock.persistState).toHaveBeenCalledWith(
             expect.objectContaining({
                 lastRestoreStatus: "failed",
@@ -439,7 +465,7 @@ describe("restoreBackupFromExisting", () => {
     it("un fallimento durante il ripristino (dentro il try) rilascia comunque il lock e registra l'errore", async () => {
         backupFilesMock.getBackupDumpPath.mockResolvedValueOnce("/backups/db-dump-20260701-020000.sql");
         backupFilesMock.isArchiveFileName.mockReturnValueOnce(false);
-        backupProcessMock.runPsql.mockRejectedValueOnce(new Error("colonna mancante"));
+        backupProcessMock.loadSqlDump.mockRejectedValueOnce(new Error("colonna mancante"));
 
         await expect(restoreBackupFromExisting("db-dump-20260701-020000.sql", false)).rejects.toThrow(
             "colonna mancante"
@@ -461,8 +487,8 @@ describe("restoreBackupFromExisting", () => {
         backupCryptoMock.isEncryptedArchiveFile.mockResolvedValueOnce(true);
         backupCryptoMock.decryptArchiveFile.mockResolvedValueOnce(undefined);
         backupProcessMock.runTar.mockResolvedValueOnce(undefined);
-        backupProcessMock.runPsql.mockResolvedValueOnce(undefined);
-        fsPromisesMock.access.mockRejectedValue(new Error("ENOENT")).mockResolvedValueOnce(undefined);
+        backupProcessMock.loadSqlDump.mockResolvedValueOnce(undefined);
+        fsPromisesMock.access.mockRejectedValue(enoent()).mockResolvedValueOnce(undefined);
 
         await restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false);
 
@@ -483,8 +509,11 @@ describe("restoreBackupFromExisting", () => {
         backupCryptoMock.isEncryptedArchiveFile.mockResolvedValueOnce(true);
         backupCryptoMock.decryptArchiveFile.mockResolvedValueOnce(undefined);
         backupProcessMock.runTar.mockResolvedValueOnce(undefined);
-        backupProcessMock.runPsql.mockResolvedValueOnce(undefined);
-        fsPromisesMock.access.mockRejectedValue(new Error("ENOENT")).mockResolvedValueOnce(undefined);
+        backupProcessMock.loadSqlDump.mockResolvedValueOnce(undefined);
+        fsPromisesMock.access.mockRejectedValue(enoent()).mockResolvedValueOnce(undefined);
+
+        backupKeyMock.setBackupKey.mockResolvedValueOnce(true);
+        customerFileQueriesMock.resetNasCopyMarks.mockResolvedValueOnce(undefined);
 
         const pastedKey = "ab".repeat(32);
         await restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false, pastedKey);
@@ -496,6 +525,14 @@ describe("restoreBackupFromExisting", () => {
             Buffer.from(pastedKey, "hex")
         );
         expect(backupKeyMock.setBackupKey).toHaveBeenCalledWith(pastedKey);
+        // Solo a ripristino riuscito, e dopo la copia di sicurezza, cifrata con la chiave di prima.
+        const saved = backupKeyMock.setBackupKey.mock.invocationCallOrder[0];
+        expect(saved).toBeGreaterThan(backupProcessMock.loadSqlDump.mock.invocationCallOrder[0]);
+        expect(saved).toBeGreaterThan(backupProcessMock.createBackupArchive.mock.invocationCallOrder[0]);
+        // Le copie dei file sul NAS sono cifrate con la chiave di prima: vanno rifatte.
+        expect(customerFileQueriesMock.resetNasCopyMarks).toHaveBeenCalledOnce();
+        // Il NAS si conosce solo con le impostazioni riportate dall'archivio.
+        expect(customerFileIdsMock.reserveNasCustomerFileIds).toHaveBeenCalledOnce();
     });
 
     it("una chiave di backup sbagliata fa fallire il ripristino prima di toccare il database", async () => {
@@ -509,7 +546,7 @@ describe("restoreBackupFromExisting", () => {
         );
 
         expect(backupProcessMock.runTar).not.toHaveBeenCalled();
-        expect(backupProcessMock.runPsql).not.toHaveBeenCalled();
+        expect(backupProcessMock.loadSqlDump).not.toHaveBeenCalled();
         expect(backupKeyMock.setBackupKey).not.toHaveBeenCalled();
     });
 
@@ -527,10 +564,151 @@ describe("restoreBackupFromExisting", () => {
     });
 });
 
+describe("ripristino: sicurezza dei dati", () => {
+    const sqlName = "db-dump-20260701-020000.sql";
+
+    const useSqlDump = () => {
+        backupFilesMock.getBackupDumpPath.mockResolvedValueOnce(`/backups/${sqlName}`);
+        backupFilesMock.isArchiveFileName.mockReturnValueOnce(false);
+    };
+
+    const useArchive = () => {
+        backupFilesMock.getBackupDumpPath.mockResolvedValueOnce("/backups/db-backup-20260729-113813.tar.gz");
+        backupFilesMock.isArchiveFileName.mockReturnValueOnce(true);
+    };
+
+    it("con un aggiornamento in corso risponde 409 senza toccare niente", async () => {
+        useSqlDump();
+        updateManagerMock.getUpdateStatus.mockResolvedValueOnce({ state: "running" });
+
+        await expect(restoreBackupFromExisting(sqlName, true)).rejects.toMatchObject({ statusCode: 409 });
+
+        expect(backupLockMock.beginRestore).not.toHaveBeenCalled();
+        expect(backupProcessMock.loadSqlDump).not.toHaveBeenCalled();
+    });
+
+    it("salva il database di prima, poi carica, migra e rialza gli id dei file", async () => {
+        useSqlDump();
+
+        await restoreBackupFromExisting(sqlName, true);
+
+        const order = [
+            restoreSqlMock.writeRestrictedSql,
+            backupProcessMock.createBackupArchive,
+            customerFileIdsMock.readLastCustomerFileId,
+            backupProcessMock.loadSqlDump,
+            migratorMock.migrate,
+            customerFileIdsMock.reserveCustomerFileIds,
+        ].map((mock) => mock.mock.invocationCallOrder[0]);
+        expect(order).toEqual([...order].sort((a, b) => a - b));
+        expect(customerFileIdsMock.reserveCustomerFileIds).toHaveBeenCalledWith(41);
+    });
+
+    it("non scrive la copia di sicurezza sopra un archivio che c'è già", async () => {
+        useSqlDump();
+        vi.useFakeTimers({ now: 1_000_000 });
+        fsPromisesMock.stat.mockResolvedValueOnce({});
+
+        try {
+            await restoreBackupFromExisting(sqlName, false);
+        } finally {
+            vi.useRealTimers();
+        }
+
+        expect(backupProcessMock.createBackupArchive).toHaveBeenCalledExactlyOnceWith("/backups/safety-1001000.tar.gz");
+    });
+
+    it("se la copia di sicurezza fallisce va avanti, lo dice e toglie il file a metà", async () => {
+        useSqlDump();
+        backupProcessMock.createBackupArchive.mockRejectedValueOnce(new Error("pg_dump rotto"));
+        vi.spyOn(console, "error").mockImplementationOnce(() => {});
+
+        const result = await restoreBackupFromExisting(sqlName, true);
+
+        expect(backupProcessMock.loadSqlDump).toHaveBeenCalled();
+        expect(result.message).toContain("non è stato possibile salvare una copia");
+        expect(fsPromisesMock.rm).toHaveBeenCalledWith(expect.stringContaining("/backups/safety-"), { force: true });
+    });
+
+    it("se fallisce dopo il caricamento, l'errore dice dov'è il database di prima", async () => {
+        useSqlDump();
+        customerFileIdsMock.reserveCustomerFileIds.mockRejectedValueOnce(new Error("sequenza"));
+
+        await expect(restoreBackupFromExisting(sqlName, true)).rejects.toThrow(/sequenza\. .*safety-\d+\.tar\.gz/);
+    });
+
+    it("se il ripristino fallisce la chiave incollata non sostituisce quella locale", async () => {
+        useArchive();
+        backupCryptoMock.isEncryptedArchiveFile.mockResolvedValueOnce(true);
+        backupProcessMock.loadSqlDump.mockRejectedValueOnce(new Error("psql: errore"));
+
+        await expect(
+            restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", true, "ab".repeat(32))
+        ).rejects.toThrow("psql");
+
+        expect(backupKeyMock.setBackupKey).not.toHaveBeenCalled();
+    });
+
+    it("apre con una chiave precedente l'archivio che quella locale non decifra", async () => {
+        useArchive();
+        const previousKey = Buffer.alloc(32, 7);
+        backupCryptoMock.isEncryptedArchiveFile.mockResolvedValueOnce(true);
+        backupCryptoMock.decryptArchiveFile.mockRejectedValueOnce(new backupCryptoMock.BackupDecryptAuthError());
+        backupKeyMock.readPreviousBackupKeys.mockResolvedValueOnce([previousKey]);
+        fsPromisesMock.access.mockRejectedValue(enoent()).mockResolvedValueOnce(undefined);
+
+        await restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false);
+
+        expect(backupCryptoMock.decryptArchiveFile).toHaveBeenLastCalledWith(
+            "/backups/db-backup-20260729-113813.tar.gz",
+            expect.stringContaining("tmp-extract-"),
+            previousKey
+        );
+        expect(backupKeyMock.setBackupKey).not.toHaveBeenCalled();
+    });
+
+    it("se la copia delle impostazioni fallisce, in data/ non cambia niente", async () => {
+        useArchive();
+        fsPromisesMock.cp.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("disco pieno"));
+
+        await expect(restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false)).rejects.toThrow(
+            "disco pieno"
+        );
+
+        expect(fsPromisesMock.rename).not.toHaveBeenCalled();
+    });
+
+    it("recupera la voce rimasta solo in .restore-old prima di ripulire i resti", async () => {
+        useArchive();
+        fsPromisesMock.lstat.mockRejectedValueOnce(enoent());
+
+        await restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false);
+
+        const target = path.join("/fake/data", "email-settings.json");
+        expect(fsPromisesMock.rename.mock.calls[0]).toEqual([`${target}.restore-old`, target]);
+        const removed = fsPromisesMock.rm.mock.calls.findIndex(
+            ([removedPath]) => removedPath === `${target}.restore-old`
+        );
+        expect(fsPromisesMock.rename.mock.invocationCallOrder[0]).toBeLessThan(
+            fsPromisesMock.rm.mock.invocationCallOrder[removed]
+        );
+    });
+
+    it("se lo scambio di una voce fallisce rimette quella di prima", async () => {
+        useArchive();
+        fsPromisesMock.rename.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("EBUSY"));
+
+        await expect(restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false)).rejects.toThrow("EBUSY");
+
+        const target = path.join("/fake/data", "email-settings.json");
+        expect(fsPromisesMock.rename).toHaveBeenLastCalledWith(`${target}.restore-old`, target);
+    });
+});
+
 describe("restoreBackupFromUpload", () => {
     it("scrive il file caricato con il suffisso .sql e lo elimina sempre alla fine", async () => {
         backupFilesMock.isArchiveFileName.mockReturnValueOnce(false);
-        backupProcessMock.runPsql.mockResolvedValueOnce(undefined);
+        backupProcessMock.loadSqlDump.mockResolvedValueOnce(undefined);
 
         await restoreBackupFromUpload(Buffer.from("dump sql"), "vecchio-dump.sql", false);
 
@@ -544,8 +722,8 @@ describe("restoreBackupFromUpload", () => {
     it("scrive il file caricato con il suffisso .tar.gz per un archivio", async () => {
         backupFilesMock.isArchiveFileName.mockReturnValue(true);
         backupProcessMock.runTar.mockResolvedValueOnce(undefined);
-        backupProcessMock.runPsql.mockResolvedValueOnce(undefined);
-        fsPromisesMock.access.mockResolvedValueOnce(undefined).mockRejectedValue(new Error("ENOENT"));
+        backupProcessMock.loadSqlDump.mockResolvedValueOnce(undefined);
+        fsPromisesMock.access.mockResolvedValueOnce(undefined).mockRejectedValue(enoent());
 
         await restoreBackupFromUpload(Buffer.from("archivio"), "caricato.tar.gz", false);
 
@@ -558,7 +736,7 @@ describe("restoreBackupFromUpload", () => {
 
     it("elimina il file temporaneo anche se il ripristino fallisce", async () => {
         backupFilesMock.isArchiveFileName.mockReturnValueOnce(false);
-        backupProcessMock.runPsql.mockRejectedValueOnce(new Error("database non raggiungibile"));
+        backupProcessMock.loadSqlDump.mockRejectedValueOnce(new Error("database non raggiungibile"));
 
         await expect(restoreBackupFromUpload(Buffer.from("x"), "upload.sql", false)).rejects.toThrow(
             "database non raggiungibile"

@@ -2,20 +2,30 @@ import fs from "node:fs";
 import path from "node:path";
 import { decryptArchiveFile, encryptArchiveFile } from "./backupCrypto";
 import { BackupManagerError } from "./backupError";
+import { isRestoreInProgress } from "./backupLock";
 import { getNasConfig, reportBackupProblem, resolveBackupProblem } from "./backupManager";
 import {
     ensureSmbRemoteDir,
     isAlreadyExistsSmbError,
     parseSmbEncListing,
     runSmbClient,
-    safeRemotePath,
     type SmbConnectionConfig,
 } from "./backupSmb";
+import {
+    customerFilesRemoteDir as remoteDir,
+    encName,
+    isReservedFileId,
+    readReservedRanges,
+    reserveNasCustomerFileIds,
+} from "./customerFileIds";
 import { customerFilePath, customerFilesDir } from "./customerFiles";
 import {
+    clearNasCopyMarks,
     existingFileIds,
     getLastIssuedFileId,
     getNasCopyCounts,
+    getNasMarkGeneration,
+    listActiveCopiedFileIds,
     listActiveFilesForRecovery,
     listFilesDeletedBefore,
     listFilesPendingNasCopy,
@@ -32,18 +42,24 @@ import {
  * cartelle e clienti stanno nel database, che è negli archivi di backup.
  *
  * - **Copia**: dopo ogni backup riuscito, solo i file con `nas_copied_at` vuoto. Un id non cambia
- *   mai contenuto, quindi un file copiato non va mai ricopiato.
+ *   mai contenuto, quindi un file si ricopia solo se cambiano destinazione o chiave
+ *   (`resetNasCopyMarks`) o se sul NAS non c'è più.
  * - **Pulizia** (una volta al giorno, nello stesso giro): i file eliminati da più di 30 giorni
  *   escono dal NAS e poi dal database. Escono anche le copie senza più una riga (il cliente
- *   eliminato), ma solo con id non oltre l'ultimo dato dalla sequenza: dopo il ripristino di un backup
- *   più vecchio, i file caricati dopo hanno id più alti e restano.
+ *   eliminato), ma solo con id non oltre l'ultimo dato dalla sequenza e fuori dagli intervalli
+ *   prenotati (`customerFileIds.ts`). Dopo il ripristino di un backup più vecchio, i file caricati
+ *   dopo hanno id più alti della sequenza; la prenotazione la rialza, perché i file nuovi non li
+ *   sovrascrivano, e ne ricorda gli id, perché la pulizia non li scambi per avanzi. Se l'elenco
+ *   degli intervalli non si legge, le copie senza riga restano tutte.
+ * - **Confronto** (con la pulizia): un file segnato come copiato che l'elenco del NAS non ha più
+ *   torna da copiare. Solo con un elenco completo della cartella giusta (vedi
+ *   `isCompleteListing`); uno sbaglio costa una copia in più, non cancella niente.
  * - **Recupero**: rimette sul disco i file attivi che mancano (disco perso, server nuovo).
  *
  * smbclient, con più comandi in un `-c`, va avanti ed esce con 0 anche se un `put` fallisce
  * (verificato contro Samba): ogni passo controlla con `ls` cosa è davvero sul NAS.
  */
 
-const remoteDirName = "customer-files";
 /** "MWB1" + IV (12) + auth tag (16): GCM non cambia la lunghezza dei dati. */
 const encryptionOverheadBytes = 32;
 const pageSize = 200;
@@ -75,13 +91,6 @@ const safeLocalPath = (localPath: string) => {
 
     return localPath;
 };
-
-const remoteDir = (config: SmbConnectionConfig) => {
-    const base = safeRemotePath(config).replace(/[\\/]+$/, "");
-    return base ? `${base}/${remoteDirName}` : remoteDirName;
-};
-
-const encName = (fileId: number) => `${fileId}.enc`;
 
 const ensureRemoteFilesDir = async (config: SmbConnectionConfig) => {
     await ensureSmbRemoteDir(config);
@@ -225,9 +234,9 @@ const copyGroup = async (config: SmbConnectionConfig, rows: { id: number; sizeBy
     }
 };
 
-const copyPendingFiles = async (config: SmbConnectionConfig, current: NasFilesActivity) => {
+const copyPendingFiles = async (config: SmbConnectionConfig, current: NasFilesActivity, generation: number) => {
     await fs.promises.mkdir(nasTmpDir(), { recursive: true });
-    current.total = (await getNasCopyCounts()).pending;
+    current.total = current.done + (await getNasCopyCounts()).pending;
 
     let afterId = 0;
     let copied = 0;
@@ -245,7 +254,11 @@ const copyPendingFiles = async (config: SmbConnectionConfig, current: NasFilesAc
         for (const group of groupForSmb(rows)) {
             const result = await copyGroup(config, group);
             // Segnati subito, gruppo per gruppo: se un gruppo dopo fallisce, questi non si rifanno.
-            await markFilesCopiedToNas(result.copied, new Date());
+            if (!(await markFilesCopiedToNas(result.copied, new Date(), generation))) {
+                // Destinazione o chiave cambiate durante la copia: la prossima rifà tutto.
+                return { copied, missingOnDisk, stale: true };
+            }
+
             copied += result.copied.length;
             missingOnDisk += result.missing;
             current.done += group.length;
@@ -256,7 +269,7 @@ const copyPendingFiles = async (config: SmbConnectionConfig, current: NasFilesAc
         }
     }
 
-    return { copied, missingOnDisk };
+    return { copied, missingOnDisk, stale: false };
 };
 
 // --- Pulizia ---
@@ -281,7 +294,21 @@ const deleteRemote = async (config: SmbConnectionConfig, fileIds: number[]) => {
     return deleted;
 };
 
+/**
+ * L'elenco prova qualcosa solo se è della cartella giusta ed è arrivato in fondo: nessun errore
+ * (un `cd` fallito lascia `ls` nella radice, con codice 0), la voce "." della cartella e la riga
+ * sullo spazio libero che smbclient scrive dopo l'ultima voce. Una cartella vuota vale: è il caso
+ * del NAS sostituito allo stesso indirizzo.
+ */
+const isCompleteListing = (output: string) =>
+    !/NT_STATUS_/.test(output) && /^\s+\.\s+[A-Za-z]*D/m.test(output) && /blocks of size \d+/.test(output);
+
 export const purgeDeletedCustomerFiles = async (config: SmbConnectionConfig, now = new Date()) => {
+    // Durante un ripristino righe e sequenza sono a metà: i file veri sembrerebbero avanzi.
+    if (isRestoreInProgress()) {
+        return { purgedRows: 0, orphansRemoved: 0, requeued: 0 };
+    }
+
     const before = new Date(now.getTime() - nasPurgeAfterDays * 24 * 60 * 60 * 1000);
     const rows = await listFilesDeletedBefore(before);
 
@@ -291,19 +318,41 @@ export const purgeDeletedCustomerFiles = async (config: SmbConnectionConfig, now
     const copied = rows.filter((row) => row.nasCopiedAt !== null).map((row) => row.id);
     await purgeDeletedFileRows(await deleteRemote(config, copied));
 
-    // Copie senza riga: i file già eliminati di un cliente eliminato (la sua cancellazione toglie
-    // anche quelle righe). Solo fino all'ultimo id dato dalla sequenza: vedi l'intestazione.
     const listing = await runSmbClient(config, `cd "${remoteDir(config)}"; ls`, smbListTimeoutMs);
-    const maxId = await getLastIssuedFileId();
-    const remoteIds = [...parseSmbEncListing(listing).keys()]
-        .map((name) => Number(name.slice(0, -".enc".length)))
-        .filter((id) => id <= maxId);
+    const listed = parseSmbEncListing(listing);
+
+    // Copie senza riga: i file già eliminati di un cliente eliminato (la sua cancellazione toglie
+    // anche quelle righe). Solo fino all'ultimo id dato dalla sequenza e fuori dagli intervalli
+    // prenotati: vedi l'intestazione. La sequenza si legge **prima** degli intervalli, che una
+    // prenotazione scrive prima di rialzarla.
+    const remoteIds = [...listed.keys()].map((name) => Number(name.slice(0, -".enc".length)));
     const known = await existingFileIds(remoteIds);
-    const orphans = remoteIds.filter((id) => !known.has(id));
+    const maxId = await getLastIssuedFileId();
+    const reserved = await readReservedRanges();
+
+    if (reserved === null) {
+        console.warn("Intervalli di id prenotati non leggibili: le copie senza riga sul NAS non si cancellano");
+    }
+
+    const orphans =
+        reserved === null
+            ? []
+            : remoteIds.filter((id) => id <= maxId && !known.has(id) && !isReservedFileId(reserved, id));
+
+    if (isRestoreInProgress()) {
+        return { purgedRows: rows.length, orphansRemoved: 0, requeued: 0 };
+    }
 
     await deleteRemote(config, orphans);
 
-    return { purgedRows: rows.length, orphansRemoved: orphans.length };
+    let requeued: number[] = [];
+
+    if (isCompleteListing(listing)) {
+        requeued = (await listActiveCopiedFileIds()).filter((id) => !listed.has(encName(id)));
+        await clearNasCopyMarks(requeued);
+    }
+
+    return { purgedRows: rows.length, orphansRemoved: orphans.length, requeued: requeued.length };
 };
 
 /**
@@ -319,6 +368,8 @@ export const syncCustomerFilesToNas = async (options: { forcePurge?: boolean } =
     const current = beginActivity("sync");
 
     try {
+        // Prima della connessione: vedi `getNasMarkGeneration`.
+        const generation = getNasMarkGeneration();
         const config = await getNasConfig();
 
         if (!config) {
@@ -327,15 +378,27 @@ export const syncCustomerFilesToNas = async (options: { forcePurge?: boolean } =
 
         try {
             await ensureRemoteFilesDir(config);
-            const { copied, missingOnDisk } = await copyPendingFiles(config, current);
+            // Di nuovo a ogni giro: al ripristino o all'avvio il NAS poteva non rispondere.
+            await reserveNasCustomerFileIds(config);
+            const result = await copyPendingFiles(config, current, generation);
+            const { missingOnDisk, stale } = result;
+            let { copied } = result;
 
-            if (options.forcePurge || Date.now() - lastPurgeAt >= purgeEveryMs) {
-                await purgeDeletedCustomerFiles(config);
+            if (!stale && (options.forcePurge || Date.now() - lastPurgeAt >= purgeEveryMs)) {
+                const { requeued } = await purgeDeletedCustomerFiles(config);
                 lastPurgeAt = Date.now();
+
+                if (requeued > 0) {
+                    copied += (await copyPendingFiles(config, current, generation)).copied;
+                }
             }
 
             lastSync = { at: new Date().toISOString(), status: "success", copied, missingOnDisk, error: null };
-            await resolveBackupProblem(failureKey, resolvedTitle);
+
+            if (!stale) {
+                await resolveBackupProblem(failureKey, resolvedTitle);
+            }
+
             return lastSync;
         } catch (error) {
             const message = error instanceof Error ? error.message : "Errore durante la copia sul NAS";

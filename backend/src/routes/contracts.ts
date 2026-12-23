@@ -160,6 +160,10 @@ const assistanceValuesFor = (pack: AssistancePackage, custom: z.infer<typeof cus
             }
           : null;
 
+/** Gli stessi tipi di intervento, in qualunque ordine. */
+const sameTypes = (next: readonly string[], previous: readonly string[] | null) =>
+    [...new Set(next)].sort().join() === [...new Set(previous ?? [])].sort().join();
+
 const monthsSchema = z.coerce.number().int().min(contractTermMonthsRange.min).max(contractTermMonthsRange.max);
 
 const maxContractDevices = 50;
@@ -837,7 +841,18 @@ contractsRouter.put(
         const supportStartMoved =
             resultingPackage !== null && data.startDate !== undefined && data.startDate !== current.startDate;
 
-        if (packageChanged || supportStartMoved) {
+        // Il modulo manda sempre tutti i dati del personalizzato: correggere una nota non deve
+        // rimandare al fornitore l'email delle ore.
+        const customThresholdsChanged =
+            assistance?.custom !== undefined &&
+            (assistance.custom.includedHours !== current.includedHours ||
+                !sameTypes(assistance.custom.coveredInterventionTypes, current.customCoveredTypes));
+
+        if (
+            (newPackage !== undefined && newPackage !== current.package) ||
+            customThresholdsChanged ||
+            supportStartMoved
+        ) {
             await resetAssistanceAlerts(id, currentMonthKey(timeZone));
         }
 

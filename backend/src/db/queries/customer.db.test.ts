@@ -328,3 +328,32 @@ describe("clienti aziende", () => {
         );
     });
 });
+
+describe("listCustomers: spareggio", () => {
+    it.each(["name", "createdAt"] as const)("omonimi ordinati per %s: nessuna riga ripetuta", async (sortBy) => {
+        const createdAt = new Date("2026-12-01T10:00:00Z");
+        const rows = await db
+            .insert(customerTable)
+            .values(
+                Array.from({ length: 12 }, () => ({
+                    firstName: "Mario",
+                    lastName: "Rossi",
+                    phoneNumber: "333",
+                    created_at: createdAt,
+                }))
+            )
+            .returning({ id: customerTable.id });
+        const ids = rows.map((row) => row.id).sort((a, b) => a - b);
+
+        for (const sortOrder of ["asc", "desc"] as const) {
+            const found: number[] = [];
+
+            for (const page of [1, 2, 3]) {
+                const result = await listCustomers({ page, pageSize: 4, sortBy, sortOrder });
+                found.push(...(Array.isArray(result) ? [] : result.items.map((item) => item.id)));
+            }
+
+            expect(found).toEqual(sortOrder === "asc" ? ids : [...ids].reverse());
+        }
+    });
+});

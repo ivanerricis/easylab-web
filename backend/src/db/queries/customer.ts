@@ -69,6 +69,8 @@ export const listCustomers = async ({
                 ? [asc(nameSortKey), asc(customerTable.lastName)]
                 : [desc(nameSortKey), desc(customerTable.lastName)]
             : [sortOrder === "asc" ? asc(customerTable.created_at) : desc(customerTable.created_at)];
+    // Spareggio: con gli omonimi una riga poteva uscire in due pagine e un'altra in nessuna.
+    orderByClause.push(sortOrder === "asc" ? asc(customerTable.id) : desc(customerTable.id));
     const baseQuery = db
         .select()
         .from(customerTable)

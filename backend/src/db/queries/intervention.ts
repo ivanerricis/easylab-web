@@ -274,7 +274,12 @@ export const listInterventions = async ({
               : sortBy === "status"
                 ? interventionTable.status
                 : interventionTable.created_at;
-    const orderByClause = sortOrder === "asc" ? asc(sortColumn) : desc(sortColumn);
+    // L'id come spareggio: a parità di stato, data o cliente Postgres può cambiare ordine da una pagina
+    // all'altra, e una riga esce due volte mentre un'altra non esce mai.
+    const orderByClause =
+        sortOrder === "asc"
+            ? [asc(sortColumn), asc(interventionTable.id)]
+            : [desc(sortColumn), desc(interventionTable.id)];
 
     // Vale sia per l'esportazione CSV che per la stampa riassuntiva (`summaryPrint.ts`): nessuna
     // delle due pagina, quindi entrambe finiscono nel ramo `takeUnpaginated` qui sotto. `problem`
@@ -335,7 +340,11 @@ export const listInterventions = async ({
         .leftJoin(technicianTable, eq(technicianTable.id, interventionTable.technicianId));
 
     if (page == null || pageSize == null) {
-        return takeUnpaginated(baseQuery.where(whereClause).orderBy(orderByClause), "interventions", unpaginatedLimit);
+        return takeUnpaginated(
+            baseQuery.where(whereClause).orderBy(...orderByClause),
+            "interventions",
+            unpaginatedLimit
+        );
     }
 
     /**
@@ -352,7 +361,7 @@ export const listInterventions = async ({
     const [items, totalCountRows] = await Promise.all([
         baseQuery
             .where(whereClause)
-            .orderBy(orderByClause)
+            .orderBy(...orderByClause)
             .limit(pageSize)
             .offset((page - 1) * pageSize),
         countQuery,

@@ -798,6 +798,32 @@ describe("contracts router", () => {
                 expect(resetAssistanceAlerts).toHaveBeenCalled();
             });
 
+            it.each([
+                ["la nota", {}, false],
+                ["il prezzo", { priceCents: 95000 }, false],
+                ["l'ordine dei tipi coperti", { coveredInterventionTypes: ["remote", "lab"] }, false],
+                ["i tipi coperti", { coveredInterventionTypes: ["lab"] }, true],
+                ["le ore", { includedHours: 40 }, true],
+                ["le ore, ora illimitate", { includedHours: null }, true],
+            ])("cambiando %s gli avvisi si azzerano solo se servono", async (_, changes, expected) => {
+                const row = { ...customRow, customCoveredTypes: ["lab", "remote"] };
+                vi.mocked(getContractById).mockResolvedValue([row] as never);
+                vi.mocked(updateContractById).mockResolvedValue({ id: 7 } as never);
+
+                const response = await request(buildApp())
+                    .put("/api/contracts/7")
+                    .send({
+                        note: "corretta",
+                        assistance: {
+                            package: "custom",
+                            custom: { ...custom, coveredInterventionTypes: ["lab", "remote"], ...changes },
+                        },
+                    });
+
+                expect(response.status).toBe(200);
+                expect(resetAssistanceAlerts).toHaveBeenCalledTimes(expected ? 1 : 0);
+            });
+
             it("passando dal personalizzato al listino i dati personalizzati si svuotano", async () => {
                 vi.mocked(getContractById).mockResolvedValue([{ ...customRow, termMonths: 12 }] as never);
                 vi.mocked(updateContractById).mockResolvedValue({ id: 7 } as never);

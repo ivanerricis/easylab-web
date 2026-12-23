@@ -808,3 +808,27 @@ describe("getInterventionStats: incasso e laboratorio (0066)", () => {
         expect((await getInterventionStats("2026-10", timeZone, now)).monthlyRevenue).toBe(100);
     });
 });
+
+describe("listInterventions: spareggio", () => {
+    it.each(["status", "interventionDate", "customer"])(
+        "a parità di %s nessuna riga si ripete o manca tra le pagine",
+        async (sortBy) => {
+            const customer = await insertCustomer();
+            const ids: number[] = [];
+
+            for (let index = 0; index < 12; index += 1) {
+                ids.push((await insertIntervention({ customerId: customer.id, interventionDate: "2026-12-01" })).id);
+            }
+
+            for (const sortOrder of ["asc", "desc"] as const) {
+                const pages = [];
+
+                for (const page of [1, 2, 3]) {
+                    pages.push(...(await orderedIds({ sortBy, sortOrder, page, pageSize: 4 } as ListParams)));
+                }
+
+                expect(pages).toEqual(sortOrder === "asc" ? ids : [...ids].reverse());
+            }
+        }
+    );
+});

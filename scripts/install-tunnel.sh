@@ -14,7 +14,10 @@ fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(dirname "$SCRIPT_DIR")"
-CONFIG_DIR="$REPO_ROOT/ops/cloudflared"
+# shellcheck source=scripts/tunnel-lib.sh
+. "$SCRIPT_DIR/tunnel-lib.sh"
+CONFIG_DIR="$TUNNEL_CONFIG_DIR"
+ACCOUNT_DIR="$TUNNEL_ACCOUNT_DIR"
 ENV_PATH="$REPO_ROOT/.env"
 TUNNEL_NAME="easylab"
 # L'immagine ufficiale gira come utente `nonroot`: i file di configurazione devono
@@ -23,7 +26,9 @@ CLOUDFLARED_UID=65532
 # Directory di default di cloudflared dentro l'immagine (la home di `nonroot`). Non è una
 # scelta nostra: `tunnel login` ci scrive il certificato a prescindere da ogni opzione.
 CLOUDFLARED_HOME="/home/nonroot/.cloudflared"
-CLOUDFLARED_IMAGE="cloudflare/cloudflared:latest"
+# La stessa versione che poi fa girare il tunnel: si legge dalla compose, così resta una sola.
+CLOUDFLARED_IMAGE="$(grep -oE 'cloudflare/cloudflared:[A-Za-z0-9._-]+' "$REPO_ROOT/docker-compose.yml" | head -n1)"
+[ -n "$CLOUDFLARED_IMAGE" ] || { echo "Versione di cloudflared non trovata in docker-compose.yml." >&2; exit 1; }
 
 # Il tunnel serve solo nella modalità Cloudflare (quella predefinita, anche senza ACCESS_MODE).
 CURRENT_MODE="$(grep -E '^ACCESS_MODE=' "$ENV_PATH" 2>/dev/null | tail -n1 | cut -d= -f2- || true)"
@@ -65,24 +70,27 @@ while true; do
     echo "Dominio non valido. Inserisci solo il nome host, senza https:// e senza percorsi." >&2
 done
 
-mkdir -p "$CONFIG_DIR"
-chown -R "$CLOUDFLARED_UID:$CLOUDFLARED_UID" "$CONFIG_DIR"
+separate_tunnel_cert
+mkdir -p "$CONFIG_DIR" "$ACCOUNT_DIR"
+chmod 700 "$ACCOUNT_DIR"
+chown -R "$CLOUDFLARED_UID:$CLOUDFLARED_UID" "$CONFIG_DIR" "$ACCOUNT_DIR"
 
 # `run --rm` con la directory montata in scrittura: l'installazione è l'unico momento in
 # cui questi file vengono creati, a regime la compose li monta in sola lettura.
 #
-# Il mount deve stare esattamente su $CLOUDFLARED_HOME, non su un percorso a scelta:
+# Il mount del certificato deve stare esattamente su $CLOUDFLARED_HOME, non su un percorso a scelta:
 # `tunnel login` ignora --origincert per decidere dove *scrivere* il certificato e usa
 # sempre la propria directory di default. Montando altrove, il cert.pem finisce dentro il
 # container e sparisce con lui, e il comando successivo non lo trova.
 cloudflared_run() {
     docker run --rm -i -t \
-        -v "$CONFIG_DIR:$CLOUDFLARED_HOME" \
+        -v "$ACCOUNT_DIR:$CLOUDFLARED_HOME" \
+        -v "$CONFIG_DIR:/tunnel" \
         "$CLOUDFLARED_IMAGE" \
         "$@"
 }
 
-if [ ! -f "$CONFIG_DIR/cert.pem" ]; then
+if [ ! -f "$ACCOUNT_DIR/cert.pem" ]; then
     echo ""
     echo "Autorizzazione dell'account Cloudflare."
     echo "Si aprirà un link: copialo in un browser, accedi e scegli il dominio da usare."
@@ -96,7 +104,7 @@ fi
 if [ ! -f "$CONFIG_DIR/$TUNNEL_NAME.json" ]; then
     echo ""
     echo "Creazione del tunnel \"$TUNNEL_NAME\"..."
-    cloudflared_run tunnel create --credentials-file "$CLOUDFLARED_HOME/$TUNNEL_NAME.json" "$TUNNEL_NAME"
+    cloudflared_run tunnel create --credentials-file "/tunnel/$TUNNEL_NAME.json" "$TUNNEL_NAME"
 else
     echo ""
     echo "Tunnel \"$TUNNEL_NAME\" già esistente, riuso le credenziali presenti."
@@ -120,8 +128,8 @@ ingress:
   - service: http_status:404
 EOF
 
-chown -R "$CLOUDFLARED_UID:$CLOUDFLARED_UID" "$CONFIG_DIR"
-chmod 600 "$CONFIG_DIR/cert.pem" "$CONFIG_DIR/$TUNNEL_NAME.json"
+chown -R "$CLOUDFLARED_UID:$CLOUDFLARED_UID" "$CONFIG_DIR" "$ACCOUNT_DIR"
+chmod 600 "$ACCOUNT_DIR/cert.pem" "$CONFIG_DIR/$TUNNEL_NAME.json"
 
 echo ""
 echo "Creazione del record DNS per $PUBLIC_DOMAIN..."
@@ -158,5 +166,11 @@ fi
 
 echo ""
 echo "Tunnel configurato."
-echo "Avvia (o riavvia) lo stack con: scripts/start-server.sh"
+# cloudflared legge config.yml solo all'avvio: se gira già, resterebbe sul dominio di prima.
+if [ -n "$(docker ps -aq --filter 'name=^cloudflared$')" ]; then
+    echo "Riavvio del tunnel con la nuova configurazione..."
+    (cd "$REPO_ROOT" && docker compose up -d --force-recreate --no-deps cloudflared)
+else
+    echo "Avvia lo stack con: scripts/start-server.sh"
+fi
 echo "L'applicazione sarà raggiungibile su: https://$PUBLIC_DOMAIN"

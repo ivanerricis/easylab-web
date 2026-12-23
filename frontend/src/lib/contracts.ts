@@ -65,6 +65,9 @@ export const coveredTypesOptions: { value: string; label: string; types: Coverab
     ] as const
 ).map(([types, label]) => ({ value: types.join("+"), label, types: [...types] }));
 
+/** Le ore si contano dagli orari dell'intervento, e quelli in laboratorio non ne hanno. */
+export const labHoursNote = "Gli interventi in laboratorio sono coperti ma non scalano ore, perché non hanno orari.";
+
 /** La voce della select per i tipi coperti salvati, in qualunque ordine arrivino. */
 export const coveredTypesOptionValue = (types: readonly CoverableInterventionType[]) =>
     coveredTypesOptions.find(

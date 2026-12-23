@@ -50,6 +50,7 @@ import {
     scheduleUpdate,
 } from "../services/updateSchedule";
 import { auditAs } from "../middleware/auditContext";
+import { daySchema } from "./fieldSchemas";
 
 // Le rotte qui sotto non hanno try/catch: i servizi sollevano `ApiError` (messaggio e
 // status già decisi da chi sa cosa è andato storto) ed Express 5 inoltra da solo il
@@ -202,7 +203,7 @@ const emailTestSchema = z
 
 const logDayKeyParamsSchema = z
     .object({
-        dayKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        dayKey: daySchema(),
     })
     .strict();
 
@@ -570,8 +571,8 @@ settingsRouter.post("/update/run", async (_req, res) => {
 // 30 giorni e ora legale) sta in `scheduleUpdate`.
 const updateScheduleSchema = z
     .object({
-        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data non valida"),
-        time: z.string().regex(/^\d{2}:\d{2}$/, "Ora non valida"),
+        date: daySchema("Data non valida"),
+        time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Ora non valida"),
     })
     .strict();
 

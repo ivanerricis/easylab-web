@@ -33,7 +33,7 @@ import {
     interventionTypeOptions,
     isAssistanceInterventionType,
 } from "@/lib/interventions";
-import { contractOptionParts } from "@/lib/contracts";
+import { contractOptionParts, labHoursNote } from "@/lib/contracts";
 import { formatDeviceDetail } from "@/lib/customerDevices";
 import { formatPersonName } from "@/lib/people";
 import { cn } from "@/lib/utils";
@@ -443,6 +443,7 @@ export const InterventionDetailsSection = ({
                         labelSize="sm"
                         id="contractId"
                         label="Contratto di assistenza"
+                        description={values.type === "lab" && values.contractId !== "" ? labHoursNote : undefined}
                         className="gap-1 lg:col-span-2"
                     >
                         <Select

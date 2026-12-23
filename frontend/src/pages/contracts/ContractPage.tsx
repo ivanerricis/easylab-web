@@ -36,6 +36,7 @@ import {
     formatPackageHours,
     formatPackagePrice,
     formatPackagePriority,
+    labHoursNote,
     hoursUsagePercent,
 } from "@/lib/contracts";
 import { formatDeviceLine } from "@/lib/customerDevices";
@@ -322,9 +323,18 @@ const ContractPage = () => {
                                     <DetailItem label="Tipologia" value={contract.assistance.typology || "-"} />
                                     <DetailItem
                                         label="Interventi coperti"
-                                        value={contract.assistance.coveredInterventionTypes
-                                            .map(formatInterventionType)
-                                            .join(", ")}
+                                        value={
+                                            <>
+                                                {contract.assistance.coveredInterventionTypes
+                                                    .map(formatInterventionType)
+                                                    .join(", ")}
+                                                {contract.assistance.coveredInterventionTypes.includes("lab") ? (
+                                                    <span className="block text-xs text-muted-foreground">
+                                                        {labHoursNote}
+                                                    </span>
+                                                ) : null}
+                                            </>
+                                        }
                                     />
                                 </>
                             ) : null}

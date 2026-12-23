@@ -45,6 +45,7 @@ import {
     type InterventionType,
     type PaymentMethod,
 } from "../db/schema";
+import { daySchema, idSchema, monthSchema, priceSchema, timeSchema } from "./fieldSchemas";
 
 const interventionsRouter = Router();
 
@@ -60,9 +61,6 @@ const onSiteInterventionTypes = new Set<InterventionType>(["customer_site", "rem
 const timedInterventionTypes = new Set<InterventionType>(["customer_site", "remote"]);
 const isLab = (intervention: { type: InterventionType }) => intervention.type === "lab";
 
-const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
-const timeRegex = /^\d{2}:\d{2}(:\d{2})?$/;
-
 const interventionSortFields = ["createdAt", "interventionDate", "customer", "status"] as const;
 
 // I campi comuni a ogni lista arrivano da `pagedListQuerySchema`, qui si
@@ -72,23 +70,23 @@ const interventionListQuerySchema = pagedListQuerySchema.extend({
     // `completed` restano validi per i link salvati prima.
     status: z.enum(["all", "open", ...interventionStatuses, ...interventionSettlements]).optional(),
     type: z.enum(["all", ...interventionTypes]).optional(),
-    dateFrom: z.string().regex(dateRegex).optional(),
-    dateTo: z.string().regex(dateRegex).optional(),
-    scheduledDate: z.string().regex(dateRegex).optional(),
+    dateFrom: daySchema().optional(),
+    dateTo: daySchema().optional(),
+    scheduledDate: daySchema().optional(),
     // Intervallo sulla data dell'intervento, che è cosa diversa da `dateFrom`/`dateTo`:
     // quelli filtrano la data di creazione. Li usa il calendario per caricare solo il
     // periodo che sta mostrando invece dell'intera tabella.
-    scheduledFrom: z.string().regex(dateRegex).optional(),
-    scheduledTo: z.string().regex(dateRegex).optional(),
+    scheduledFrom: daySchema().optional(),
+    scheduledTo: daySchema().optional(),
     // Filtro per collaboratore: è la persona che esegue l'intervento, e la sua scheda
     // elenca quelli assegnati a lui.
-    collaboratorId: z.coerce.number().int().positive().optional(),
+    collaboratorId: idSchema.optional(),
     // E per tecnico esterno (laboratori), per la sua scheda.
-    technicianId: z.coerce.number().int().positive().optional(),
+    technicianId: idSchema.optional(),
     // E per cliente, per la sua pagina degli interventi.
-    customerId: z.coerce.number().int().positive().optional(),
+    customerId: idSchema.optional(),
     // E per contratto, per l'elenco degli interventi collegati nella pagina del contratto.
-    contractId: z.coerce.number().int().positive().optional(),
+    contractId: idSchema.optional(),
     // Filtro dei soli interventi pagati, da fatturare e non ancora fatturati: è quello che apre
     // la card "Da fatturare" della dashboard (stessa regola di `getInterventionStats`).
     billing: z.enum(["to_invoice"]).optional(),
@@ -106,7 +104,7 @@ const interventionBodySchema = z
         // Annotazioni libere: facoltative sempre, per qualunque tipo e stato.
         note: z.string().trim().max(4000).nullable().optional(),
         // Facoltativo: alcuni interventi (es. consegne materiale) non hanno un prezzo da segnare.
-        price: z.coerce.number().int().min(0).nullable().optional(),
+        price: priceSchema.nullable().optional(),
         // Come si è pagato: contanti, carta, oppure `non_paid` ("con la fattura" se da fatturare).
         paymentMethod: z.enum(paymentMethods).optional(),
         // La chiusura (0054): NULL vuol dire aperto. Lo stato non si scrive più dal corpo: lo ricava
@@ -114,31 +112,31 @@ const interventionBodySchema = z
         settlement: z.enum(interventionSettlements).nullable().optional(),
         // Numero e data della fattura: contano solo per un intervento fatturato.
         invoiceNumber: z.string().trim().max(30).nullable().optional(),
-        invoiceDate: z.string().regex(dateRegex).nullable().optional(),
-        customerId: z.coerce.number().int().positive(),
+        invoiceDate: daySchema().nullable().optional(),
+        customerId: idSchema,
         // Obbligatorio tranne che su un laboratorio aperto (`validateInterventionRow`).
-        collaboratorId: z.coerce.number().int().positive().nullable().optional(),
+        collaboratorId: idSchema.nullable().optional(),
         // Solo laboratorio (0066): sugli altri tipi il server li azzera. Dispositivo e difetto sono
         // dai cataloghi; con il difetto «Altro» il testo libero sta in `problem`.
-        deviceId: z.coerce.number().int().positive().nullable().optional(),
-        issueId: z.coerce.number().int().positive().nullable().optional(),
+        deviceId: idSchema.nullable().optional(),
+        issueId: idSchema.nullable().optional(),
         password: z.string().trim().max(255).nullable().optional(),
         dataBackup: z.boolean().optional(),
         charger: z.boolean().optional(),
         alerted: z.boolean().optional(),
         pickedUp: z.boolean().optional(),
         // Il tecnico esterno: il compenso c'è solo con il tecnico (`validateInterventionRow`).
-        technicianId: z.coerce.number().int().positive().nullable().optional(),
-        technicianPrice: z.coerce.number().int().min(0).nullable().optional(),
+        technicianId: idSchema.nullable().optional(),
+        technicianPrice: priceSchema.nullable().optional(),
         // Il contratto di assistenza a cui imputare le ore: facoltativo. Le regole sul
         // collegamento (tipo, stato, periodo, cliente) stanno in `validateContractLink`.
-        contractId: z.coerce.number().int().positive().nullable().optional(),
+        contractId: idSchema.nullable().optional(),
         // Il dispositivo del cliente su cui si è intervenuti, facoltativo, con o senza contratto
         // (regole in `validateDeviceLink`).
-        customerDeviceId: z.coerce.number().int().positive().nullable().optional(),
-        interventionDate: z.string().regex(dateRegex).nullable().optional(),
-        startTime: z.string().regex(timeRegex).nullable().optional(),
-        endTime: z.string().regex(timeRegex).nullable().optional(),
+        customerDeviceId: idSchema.nullable().optional(),
+        interventionDate: daySchema().nullable().optional(),
+        startTime: timeSchema.nullable().optional(),
+        endTime: timeSchema.nullable().optional(),
     })
     .strict();
 
@@ -571,10 +569,7 @@ interventionsRouter.get("/export.csv", validate({ query: interventionExportQuery
 });
 
 const interventionStatsQuerySchema = z.object({
-    month: z
-        .string()
-        .regex(/^\d{4}-\d{2}$/)
-        .optional(),
+    month: monthSchema.optional(),
 });
 
 interventionsRouter.get("/stats", validate({ query: interventionStatsQuerySchema }), async (req, res) => {

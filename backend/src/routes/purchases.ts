@@ -12,6 +12,7 @@ import {
 } from "../db/queries/purchase";
 import { createCrudRouter, listQuerySchema } from "./crudRouter";
 import { validate } from "./validation";
+import { idSchema } from "./fieldSchemas";
 
 // Stringa vuota = assente: i campi facoltativi del modulo arrivano come "" quando non compilati.
 const optionalNote = z
@@ -22,7 +23,7 @@ const optionalNote = z
     .optional()
     .transform((value) => (value ? value : null));
 
-const nullableCustomerId = z.coerce.number().int().positive().nullable().optional();
+const nullableCustomerId = idSchema.nullable().optional();
 
 const purchaseCreateBodySchema = z
     .object({
@@ -57,7 +58,7 @@ const purchaseListQuerySchema = listQuerySchema.extend({
 });
 
 const idsBodySchema = z
-    .object({ ids: z.array(z.coerce.number().int().positive()).min(1).max(200) })
+    .object({ ids: z.array(idSchema).min(1).max(200) })
     .strict()
     .transform(({ ids }) => ({ ids: [...new Set(ids)] }));
 

@@ -42,6 +42,7 @@ import {
     formatPackageHours,
     formatPackagePrice,
     formatPackagePriority,
+    labHoursNote,
     packagePriorityOptions,
     supportTermMonths,
 } from "@/lib/contracts";
@@ -808,6 +809,7 @@ const CreateContractDialog = ({
                 <FormField
                     id="customCoveredTypes"
                     label="Interventi coperti"
+                    description={formValues.custom.coveredTypes.includes("lab") ? labHoursNote : undefined}
                     className="gap-1"
                     required
                     error={errors.customCoveredTypes}

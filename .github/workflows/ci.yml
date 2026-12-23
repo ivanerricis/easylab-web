@@ -80,7 +80,7 @@ jobs:
     # dei compose. Il database lo ricrea la suite: queste credenziali esistono solo qui.
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16-trixie
         env:
           POSTGRES_USER: ci
           POSTGRES_PASSWORD: ci

@@ -9,22 +9,11 @@ import {
 } from "../db/queries/customerDevice";
 import { customerDeviceTypes } from "../db/schema";
 import { createCrudRouter, listQuerySchema } from "./crudRouter";
-
-const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
-
-// Il formato non basta: "2026-02-31" lo passa e Postgres lo rifiuterebbe con un 500.
-const isRealDay = (value: string) => {
-    const parsed = new Date(`${value}T00:00:00Z`);
-
-    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(value);
-};
+import { daySchema, idSchema } from "./fieldSchemas";
 
 // Facoltativa: stringa vuota o null = nessuna data.
 const optionalDay = z
-    .union([
-        z.literal(""),
-        z.string().regex(dateRegex).refine(isRealDay, { message: "La data di installazione non è valida" }),
-    ])
+    .union([z.literal(""), daySchema("La data di installazione non è valida")])
     .nullable()
     .optional();
 
@@ -48,9 +37,7 @@ const customerDeviceBodyShape = {
     note: optionalText(4000),
 };
 
-const customerDeviceCreateBodySchema = z
-    .object({ ...customerDeviceBodyShape, customerId: z.coerce.number().int().positive() })
-    .strict();
+const customerDeviceCreateBodySchema = z.object({ ...customerDeviceBodyShape, customerId: idSchema }).strict();
 
 // Il cliente non si cambia: i collegamenti ai contratti sono vincolati al cliente del dispositivo.
 // `partial()` dopo il `transform`: un campo facoltativo assente non deve diventare `null` (cancellerebbe il valore).
@@ -81,7 +68,7 @@ const customerDeviceUpdateBodySchema = z
     }));
 
 const customerDeviceListQuerySchema = listQuerySchema.extend({
-    customerId: z.coerce.number().int().positive().optional(),
+    customerId: idSchema.optional(),
     type: z.enum(["all", ...customerDeviceTypes]).optional(),
     // Le stesse chiavi di `sortColumns` in `listCustomerDevices` (non importate: il test mocka quel modulo).
     sortBy: z.enum(["name", "type", "customer", "model", "serialNumber", "installDate", "createdAt"]).optional(),

@@ -19,10 +19,9 @@ ENV_PATH="$REPO_ROOT/.env"
 # shellcheck source=scripts/env-lib.sh
 . "$SCRIPT_DIR/env-lib.sh"
 
-declare -a KEYS=(POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB BACKUP_HOST_DIR PUBLIC_DOMAIN LAB_NAME LAB_EMAIL LAB_ADDRESS LAB_PHONE)
+declare -a KEYS=(BACKUP_HOST_DIR PUBLIC_DOMAIN LAB_NAME LAB_EMAIL LAB_ADDRESS LAB_PHONE)
 declare -A DEFAULTS=(
     [POSTGRES_USER]="easylab"
-    [POSTGRES_PASSWORD]="easylab_password"
     [POSTGRES_DB]="easylab_db"
     [BACKUP_HOST_DIR]="/opt/easylab-web/backups"
     [PUBLIC_DOMAIN]=""
@@ -45,8 +44,10 @@ if [ -f "$ENV_PATH" ]; then
     done < "$ENV_PATH"
 else
     # Prima creazione: l'intestazione compare solo qui, poi il file non viene più riscritto.
-    printf '# Shared / production-like configuration\n' > "$ENV_PATH"
+    (umask 077 && printf '# Shared / production-like configuration\n' > "$ENV_PATH")
 fi
+# Contiene la password del database: solo il proprietario, anche nei file creati prima.
+chmod 600 "$ENV_PATH"
 
 # Assente = Cloudflare, come in produzione (vedi scripts/set-access-mode.sh).
 ACCESS_MODE="${CURRENT[ACCESS_MODE]:-cloudflare}"
@@ -70,6 +71,66 @@ echo "Percorso: $ENV_PATH"
 echo "Modalità di accesso: $ACCESS_MODE (per cambiarla: scripts/set-access-mode.sh)"
 echo ""
 
+# Utente, password e nome del database valgono solo alla sua creazione: cambiarli qui dopo non cambia
+# il database, e il backend non riuscirebbe più a entrarci.
+project="${COMPOSE_PROJECT_NAME:-${CURRENT[COMPOSE_PROJECT_NAME]:-$(basename "$REPO_ROOT" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-')}}"
+if ! command -v docker >/dev/null 2>&1; then
+    DB_STATE="nuovo"
+elif ! volumes="$(docker volume ls -q 2>/dev/null)"; then
+    echo "Docker non risponde (serve sudo?): non posso sapere se il database esiste già." >&2
+    echo ".env non modificato." >&2
+    exit 1
+elif grep -qx "${project}_postgres_data" <<<"$volumes"; then
+    DB_STATE="esistente"
+else
+    DB_STATE="nuovo"
+fi
+
+if [ "$DB_STATE" = "esistente" ] && [ -n "${CURRENT[POSTGRES_USER]:-}" ] && [ -n "${CURRENT[POSTGRES_PASSWORD]:-}" ] && [ -n "${CURRENT[POSTGRES_DB]:-}" ]; then
+    echo "Il database è già stato creato: utente, password e nome restano quelli del .env."
+else
+    if [ "$DB_STATE" = "esistente" ]; then
+        echo "ATTENZIONE: il database esiste già ma nel .env mancano le sue credenziali."
+        echo "Scrivi quelle con cui è stato creato: con altre il backend non riesce a entrarci."
+    fi
+    for key in POSTGRES_USER POSTGRES_DB; do
+        label="${CURRENT[$key]:-${DEFAULTS[$key]}}"
+        while true; do
+            read -r -p "$key [$label]: " input
+            input="${input:-$label}"
+            if valid_db_name "$input" || [ "$input" = "${CURRENT[$key]:-}" ]; then break; fi
+            echo "Solo lettere, cifre e _, senza iniziare con una cifra." >&2
+        done
+        NEW["$key"]="$input"
+    done
+    if [ -n "${CURRENT[POSTGRES_PASSWORD]:-}" ]; then
+        hint="invio = resta quella attuale"
+    elif [ "$DB_STATE" = "esistente" ]; then
+        hint="obbligatoria"
+    else
+        hint="invio = ne genero una casuale"
+    fi
+    while true; do
+        read -r -s -p "POSTGRES_PASSWORD (non si vede mentre la scrivi; $hint): " input
+        echo ""
+        if [ -z "$input" ]; then
+            if [ -n "${CURRENT[POSTGRES_PASSWORD]:-}" ]; then
+                input="${CURRENT[POSTGRES_PASSWORD]}"
+                break
+            elif [ "$DB_STATE" = "nuovo" ]; then
+                input="$(generate_password)"
+                echo "Password generata e salvata nel .env."
+                break
+            fi
+        # Di un database che esiste la password è quella che è: si controlla solo una nuova.
+        elif [ "$DB_STATE" = "esistente" ] || valid_db_password "$input"; then
+            break
+        fi
+        echo "Almeno 12 caratteri, solo lettere, cifre e . _ ~ -" >&2
+    done
+    NEW[POSTGRES_PASSWORD]="$input"
+fi
+
 for key in "${KEYS[@]}"; do
     label="${CURRENT[$key]:-${DEFAULTS[$key]}}"
     read -r -p "$key [$label]: " input
@@ -88,7 +149,7 @@ fi
 
 # Scrittura riga per riga: le chiavi qui sopra si aggiornano (o si aggiungono se mancano),
 # tutto il resto del file resta dov'è.
-for key in "${KEYS[@]}"; do
+for key in "${!NEW[@]}"; do
     env_set "$ENV_PATH" "$key" "${NEW[$key]}"
 done
 

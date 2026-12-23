@@ -3,9 +3,10 @@ import { z, type ZodType } from "zod";
 import { getIdParam, validate } from "./validation";
 import { maxPageSize } from "../db/queries/pagination";
 import { auditAs, setAuditSubject } from "../middleware/auditContext";
+import { daySchema, idSchema } from "./fieldSchemas";
 
 export const idParamsSchema = z.object({
-    id: z.coerce.number().int().positive(),
+    id: idSchema,
 });
 
 /**
@@ -13,14 +14,8 @@ export const idParamsSchema = z.object({
  * Sta qui, accanto a `idParamsSchema`, perché lo usano router diversi con la stessa forma.
  */
 export const printRangeQuerySchema = z.object({
-    dateFrom: z
-        .string()
-        .regex(/^\d{4}-\d{2}-\d{2}$/)
-        .optional(),
-    dateTo: z
-        .string()
-        .regex(/^\d{4}-\d{2}-\d{2}$/)
-        .optional(),
+    dateFrom: daySchema().optional(),
+    dateTo: daySchema().optional(),
 });
 
 export const listQuerySchema = z.object({

@@ -1,11 +1,14 @@
 import crypto from "node:crypto";
-import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { eq, sql } from "drizzle-orm";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "../db";
-import { sessionTable, userDeviceTable, userTable } from "../db/schema";
+import { sessionTable, userDeviceTable, userRecoveryCodeTable, userTable } from "../db/schema";
 import { insertSession, insertUser } from "../test/db/fixtures";
+import { generateTotpCode } from "../test/totp";
 import {
     changeOwnPassword,
+    completeTwoFactorLogin,
+    confirmTwoFactorSetup,
     deleteSession,
     getSessionUser,
     listSessionsForUser,
@@ -14,6 +17,13 @@ import {
     usernameExists,
 } from "./authManager";
 import { resetLoginRateLimit } from "./loginRateLimit";
+import { hashRecoveryCode } from "./recoveryCodes";
+
+// Senza `data/secret.key`: qui conta cosa fa il database, non la cifratura.
+vi.mock("./secretCrypto", () => ({
+    decryptSecret: (payload: string) => Promise.resolve(payload),
+    encryptSecret: (value: string) => Promise.resolve(value),
+}));
 
 /**
  * `authManager.test.ts` fissa le decisioni prese *intorno* alle query con un `db` finto: utile
@@ -334,5 +344,73 @@ describe("nome del dispositivo: con un database vero", () => {
         await db.delete(userTable).where(eq(userTable.id, user.id));
 
         expect(await db.select().from(userDeviceTable)).toEqual([]);
+    });
+});
+
+describe("verifica in due passaggi: con un database vero", () => {
+    const password = "Password-Giusta-1!";
+    const totpSecret = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
+
+    it("lo stesso codice, in due richieste insieme, fa entrare una volta sola", async () => {
+        await insertUser({
+            username: "mario",
+            passwordHash: hashLikeTheAppDoes(password),
+            totpSecret,
+            totpConfirmedAt: new Date(),
+        });
+        const ip = freshIp();
+        const challenges = [await login("mario", password, ip), await login("mario", password, ip)].map((result) => {
+            if (result.status !== "twoFactorRequired") {
+                throw new Error("atteso il secondo passo");
+            }
+
+            return result.challengeId;
+        });
+        const code = generateTotpCode(totpSecret);
+
+        // La riga resta bloccata finché tutte e due hanno letto l'utente e aspettano di scrivere:
+        // senza, la seconda leggerebbe spesso dopo la prima e il test passerebbe comunque.
+        let requests: Promise<unknown>[] = [];
+        await db.transaction(async (tx) => {
+            await tx.select().from(userTable).where(eq(userTable.username, "mario")).for("update");
+            requests = challenges.map((challengeId) => completeTwoFactorLogin(challengeId, code, ip));
+            const settled = Promise.allSettled(requests);
+            await Promise.race([settled, new Promise((resolve) => setTimeout(resolve, 500))]);
+        });
+        const results = await Promise.allSettled(requests);
+
+        expect(results.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"]);
+        expect(await db.select().from(sessionTable)).toHaveLength(1);
+    });
+
+    it("due conferme insieme: ne passa una, e i codici salvati sono i suoi", async () => {
+        const user = await insertUser({ username: "mario", totpSecret });
+        const code = generateTotpCode(totpSecret);
+
+        const results = await Promise.allSettled([
+            confirmTwoFactorSetup(user.id, code, "token"),
+            confirmTwoFactorSetup(user.id, code, "token"),
+        ]);
+
+        expect(results.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"]);
+        const shown = results.flatMap((result) => (result.status === "fulfilled" ? result.value.recoveryCodes : []));
+        const saved = await db.select().from(userRecoveryCodeTable);
+        expect(saved.map((row) => row.codeHash).sort()).toEqual(shown.map(hashRecoveryCode).sort());
+    });
+
+    it("se i codici di recupero non si salvano la 2FA resta spenta", async () => {
+        const user = await insertUser({ username: "mario", totpSecret });
+        await db.execute(
+            sql`alter table ${userRecoveryCodeTable} add constraint test_no_insert check (code_hash = 'mai') not valid`
+        );
+
+        try {
+            await expect(confirmTwoFactorSetup(user.id, generateTotpCode(totpSecret), "token")).rejects.toThrow();
+        } finally {
+            await db.execute(sql`alter table ${userRecoveryCodeTable} drop constraint test_no_insert`);
+        }
+
+        const [row] = await db.select().from(userTable).where(eq(userTable.id, user.id));
+        expect(row.totpConfirmedAt).toBeNull();
     });
 });

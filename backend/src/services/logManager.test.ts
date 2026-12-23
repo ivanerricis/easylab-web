@@ -29,6 +29,7 @@ vi.mock("node:fs", () => {
 import {
     LogManagerError,
     appendUserActionLog,
+    cleanupOldDailyLogs,
     getDayKey,
     getLogFilePath,
     getLogRetentionDays,
@@ -45,6 +46,7 @@ beforeEach(() => {
     mkdir.mockResolvedValue(undefined);
     appendFile.mockResolvedValue(undefined);
     unlink.mockResolvedValue(undefined);
+    readdir.mockResolvedValue([]);
     writeFile.mockResolvedValue(undefined);
 });
 
@@ -280,33 +282,45 @@ describe("getLogRetentionDays / setLogRetentionDays", () => {
 });
 
 describe("appendUserActionLog", () => {
-    /**
-     * Il cleanup gira solo quando cambia il "giorno di ultima pulizia" (stato di modulo),
-     * non a ogni scrittura: altrimenti ogni singola richiesta rileggerebbe la cartella dei
-     * log. Un solo test in sequenza, perché quello stato non è resettabile fra i test.
-     */
-    it("pulisce i log vecchi solo al cambio di giorno, non a ogni scrittura sullo stesso giorno", async () => {
-        const ottoFileVecchi = Array.from({ length: 8 }, (_, i) =>
-            direntFile(`user-actions-2026-02-${String(i + 1).padStart(2, "0")}.log`)
+    it("scrive la riga nel file del giorno", async () => {
+        await appendUserActionLog("riga\n", "2026-03-05");
+
+        expect(appendFile).toHaveBeenCalledWith(expect.stringMatching(/user-actions-2026-03-05\.log$/), "riga\n");
+    });
+});
+
+describe("cleanupOldDailyLogs", () => {
+    const deletedDays = () =>
+        unlink.mock.calls.map(([file]) => /(\d{4}-\d{2}-\d{2})\.log$/.exec(String(file))?.[1]).sort();
+
+    beforeEach(() => {
+        stat.mockResolvedValue({ size: 1, mtime: new Date() });
+    });
+
+    /** Pochi file ma vecchi: contando i file (com'era prima) sarebbero rimasti tutti. */
+    it("conta i giorni e non i file, e tiene il primo dei sette giorni", async () => {
+        readdir.mockResolvedValue(
+            ["2026-01-10", "2026-02-26", "2026-02-27", "2026-03-05"].map((day) => direntFile(`user-actions-${day}.log`))
         );
-        readdir.mockResolvedValue(ottoFileVecchi);
 
-        await appendUserActionLog("prima riga\n", "2026-03-05");
+        await cleanupOldDailyLogs(new Date("2026-03-05T12:00:00.000Z"));
 
-        expect(readdir).toHaveBeenCalledTimes(1);
-        expect(unlink).toHaveBeenCalledTimes(1);
-        expect(appendFile).toHaveBeenCalledWith(expect.stringMatching(/user-actions-2026-03-05\.log$/), "prima riga\n");
+        expect(deletedDays()).toEqual(["2026-01-10", "2026-02-26"]);
+    });
 
-        readdir.mockClear();
-        unlink.mockClear();
+    it("non tocca gli altri file della cartella", async () => {
+        readdir.mockResolvedValue([direntFile("altro-2020-01-01.log")]);
 
-        await appendUserActionLog("seconda riga\n", "2026-03-05");
+        await cleanupOldDailyLogs(new Date("2026-03-05T12:00:00.000Z"));
 
-        expect(readdir).not.toHaveBeenCalled();
+        expect(unlink).not.toHaveBeenCalled();
+    });
 
-        readdir.mockResolvedValue(ottoFileVecchi);
-        await appendUserActionLog("terza riga\n", "2026-03-06");
+    it("gira subito quando si accorcia la conservazione", async () => {
+        readdir.mockResolvedValue([direntFile("user-actions-2020-01-01.log")]);
 
-        expect(readdir).toHaveBeenCalledTimes(1);
+        await setLogRetentionDays(7);
+
+        expect(deletedDays()).toEqual(["2020-01-01"]);
     });
 });

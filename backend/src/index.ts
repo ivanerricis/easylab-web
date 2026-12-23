@@ -7,6 +7,7 @@ import { startDiskSpaceMonitor, stopDiskSpaceMonitor } from "./services/systemSt
 import { ensureCatchAllIssue } from "./services/issueCatalog";
 import { getCompanySettings } from "./services/companyManager";
 import { ensureDefaultAdmin, startSessionCleanupScheduler, stopSessionCleanupScheduler } from "./services/authManager";
+import { startLogCleanupScheduler, stopLogCleanupScheduler } from "./services/logManager";
 import { startPurchaseCleanupScheduler, stopPurchaseCleanupScheduler } from "./services/purchaseRetention";
 import {
     startContractInvoiceReminderScheduler,
@@ -41,6 +42,7 @@ const server = app.listen(3000, "0.0.0.0", () => {
     startDiskSpaceMonitor();
     startSessionCleanupScheduler();
     startPurchaseCleanupScheduler();
+    startLogCleanupScheduler();
     startRentalBillingScheduler();
     startContractInvoiceReminderScheduler();
     void checkCustomerFilesOnStartup(listAllFileIds).catch((error: unknown) => {
@@ -89,6 +91,7 @@ const shutdown = (signal: NodeJS.Signals) => {
     stopDiskSpaceMonitor();
     stopSessionCleanupScheduler();
     stopPurchaseCleanupScheduler();
+    stopLogCleanupScheduler();
     stopRentalBillingScheduler();
     stopContractInvoiceReminderScheduler();
 

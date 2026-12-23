@@ -6,7 +6,9 @@ x-logging: &default-logging
 
 services:
   db:
-    image: postgres:16
+    # Le correzioni della 16 arrivano a ogni aggiornamento (update-server.sh fa `pull`). La base Debian
+    # è fissata: una nuova cambierebbe l'ordinamento dei testi, e con lui gli indici già creati.
+    image: postgres:16-trixie
     container_name: postgres_db
     restart: always
     logging: *default-logging

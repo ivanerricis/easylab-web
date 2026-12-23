@@ -100,6 +100,9 @@ do_restore_db() {
     if ask_yes_no "Azzerare lo schema del database prima del restore (--reset-database)?" n; then
         args+=(--reset-database)
     fi
+    if ask_yes_no "Il backup viene da un altro server (serve la sua chiave di backup)?" n; then
+        args+=(--backup-key)
+    fi
     "$SCRIPT_DIR/restore-db.sh" "${args[@]}"
 }
 

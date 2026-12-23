@@ -8,10 +8,11 @@ const logFilePrefix = "user-actions-";
 const logFileExtension = ".log";
 const dayKeyPattern = /^\d{4}-\d{2}-\d{2}$/;
 const dailyLogFileNamePattern = /^user-actions-\d{4}-\d{2}-\d{2}\.log$/;
-let lastCleanupDay = "";
 
 const minRetentionDays = 1;
 const maxRetentionDays = 90;
+const dayMs = 24 * 60 * 60 * 1000;
+const cleanupIntervalMs = 60 * 60 * 1000;
 
 type LogRetentionState = { maxDays: number };
 
@@ -50,6 +51,8 @@ export const setLogRetentionDays = async (maxDays: number): Promise<LogRetention
 
     const next = { maxDays };
     await retentionStore.save(next);
+    // Subito: chi accorcia la conservazione si aspetta che i log vecchi spariscano ora.
+    await runLogCleanup();
 
     return next;
 };
@@ -77,30 +80,50 @@ const getDailyLogFilePath = (dayKey: string) => path.join(logDir, `${logFilePref
 
 const extractDayKey = (fileName: string) => fileName.slice(logFilePrefix.length, logFilePrefix.length + 10);
 
-const cleanupOldDailyLogs = async () => {
-    const maxLogFiles = await getLogRetentionDays();
-    const dirEntries = await fs.promises.readdir(logDir, { withFileTypes: true });
-    const logFiles = dirEntries
-        .filter((entry) => entry.isFile() && dailyLogFileNamePattern.test(entry.name))
-        .map((entry) => entry.name)
-        .sort();
+/**
+ * Tiene i log degli ultimi N giorni, oggi compreso. Conta la data nel nome, non il numero di file:
+ * con giorni senza attività N file coprono più di N giorni.
+ */
+export const cleanupOldDailyLogs = async (now = new Date()) => {
+    const maxDays = await getLogRetentionDays();
+    const oldestDayToKeep = getDayKey(new Date(now.getTime() - (maxDays - 1) * dayMs));
+    const filesToDelete = (await listLogFiles()).filter((file) => file.dayKey < oldestDayToKeep);
 
-    if (logFiles.length <= maxLogFiles) {
+    await Promise.all(filesToDelete.map(({ dayKey }) => fs.promises.unlink(getDailyLogFilePath(dayKey))));
+};
+
+const runLogCleanup = async () => {
+    try {
+        await cleanupOldDailyLogs();
+    } catch (error) {
+        console.error("Errore pulizia dei log vecchi:", error);
+    }
+};
+
+let cleanupTimer: NodeJS.Timeout | null = null;
+
+/** All'avvio e poi ogni ora, non quando si scrive: anche un laboratorio chiuso per ferie li deve togliere. */
+export const startLogCleanupScheduler = () => {
+    if (cleanupTimer) {
         return;
     }
 
-    const filesToDelete = logFiles.slice(0, logFiles.length - maxLogFiles);
-    await Promise.all(filesToDelete.map((fileName) => fs.promises.unlink(path.join(logDir, fileName))));
+    void runLogCleanup();
+    cleanupTimer = setInterval(() => void runLogCleanup(), cleanupIntervalMs);
+    // Come gli altri scheduler: non deve tenere vivo il processo allo spegnimento.
+    cleanupTimer.unref();
+};
+
+export const stopLogCleanupScheduler = () => {
+    if (cleanupTimer) {
+        clearInterval(cleanupTimer);
+        cleanupTimer = null;
+    }
 };
 
 export const appendUserActionLog = async (logLine: string, dayKey: string) => {
     await fs.promises.mkdir(logDir, { recursive: true });
     await fs.promises.appendFile(getDailyLogFilePath(dayKey), logLine);
-
-    if (lastCleanupDay !== dayKey) {
-        await cleanupOldDailyLogs();
-        lastCleanupDay = dayKey;
-    }
 };
 
 export const listLogFiles = async (): Promise<LogFileSummary[]> => {

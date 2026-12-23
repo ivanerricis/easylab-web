@@ -28,7 +28,7 @@ Il PDF di un contratto in **Bozza** esce come **preventivo**, quello di un contr
 
 ## I pacchetti di assistenza
 
-Ogni pacchetto dura **12 mesi**. Le ore valgono per tutto il contratto e si scalano con gli interventi coperti. I prezzi sono IVA esclusa.
+Ogni pacchetto dura **12 mesi**. Le ore valgono per tutto il contratto e si scalano con gli interventi coperti fatti da remoto o dal cliente. Quelli **in laboratorio** sono coperti ma **non scalano ore**, perché non hanno un'ora di inizio e una di fine. I prezzi sono IVA esclusa.
 
 | Pacchetto | Ore in 12 mesi | Prezzo | Interventi coperti |
 |---|---|---|---|
@@ -55,7 +55,7 @@ Quando nessun pacchetto del listino va bene, scegli **Personalizzato** (l'ultima
 | **Ore incluse** \* | Le ore del contratto (un numero intero), oppure spunta **Illimitate** per un pacchetto senza monte ore, come l'Assistenza Firewall. |
 | **Prezzo (IVA esclusa)** \* | Il prezzo del pacchetto, maggiore di zero. |
 | **Priorità d'intervento** \* | Da **1** (la più alta) a **4**. |
-| **Interventi coperti** \* | Quali interventi scalano le ore: per esempio **Da remoto, dal cliente e in laboratorio**, oppure solo **Da remoto**. |
+| **Interventi coperti** \* | Quali interventi rientrano nel contratto (quelli in laboratorio non scalano ore): per esempio **Da remoto, dal cliente e in laboratorio**, oppure solo **Da remoto**. |
 | **Tipologia** | Una descrizione libera di cosa comprende, se serve. Si legge nella scheda e nel PDF. |
 
 Il pacchetto personalizzato vale **solo per quel contratto** (non si salva per riusarlo) e si chiama sempre **Personalizzato**: nell'elenco, nella scheda e nel PDF. La **durata** la scegli tu, e le ore valgono per tutta la durata. Ore usate, avvisi all'80% e a ore finite, interventi coperti e PDF funzionano come per gli altri pacchetti.

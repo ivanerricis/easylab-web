@@ -26,7 +26,8 @@ ssh-keygen -q -t ed25519 -N "" -f key >/dev/null
 ssh-keygen -q -t ed25519 -N "" -f evil >/dev/null
 
 # Un docker e un systemctl finti: lo scenario prova la logica, non ricostruisce container.
-# Cosa far fallire si sceglie con i file in $T/mode: backup, build, up, slowbuild, progress.
+# Cosa far fallire si sceglie con i file in $T/mode: backup, build, up, pull, noimage,
+# slowbuild, progress.
 mkdir -p mode image
 touch image/create-backup-archive.js
 cat >bin/docker <<'EOF'
@@ -38,7 +39,7 @@ case "$1 $2" in
         while [ "$1" != backend ]; do shift; done
         shift; cd /t/image && exec "$@" ;;
     "compose config") echo masso-backend; exit 0 ;;
-    "image inspect") echo sha256:abc; exit 0 ;;
+    "image inspect") [ ! -e $M/noimage ] || exit 1; echo sha256:abc; exit 0 ;;
 esac
 echo "docker $*"
 case "$1 $2" in
@@ -52,6 +53,7 @@ case "$1 $2" in
         fi
         [ ! -e $M/slowbuild ] || sleep 30
         [ ! -e $M/build ] || { echo "#12 [backend 5/9] RUN boom"; sleep 4; exit 1; } ;;
+    "compose pull") [ ! -e $M/pull ] || exit 1 ;;
     "compose up") [ ! -e $M/up ] || exit 1 ;;
 esac
 exit 0
@@ -61,7 +63,7 @@ cat >bin/node <<'EOF'
 [ ! -e /t/mode/backup ] || { echo "disco pieno" >&2; exit 1; }
 echo db-backup-20260101-000000.tar.gz
 EOF
-printf '#!/bin/sh\necho inactive\nexit 3\n' >bin/systemctl
+printf '#!/bin/sh\necho "$*" >>/t/systemctl.log\n[ "$1" != daemon-reload ] || exit 0\necho inactive\nexit 3\n' >bin/systemctl
 chmod +x bin/*; export PATH="$T/bin:$PATH"
 
 pass=0; fail=0
@@ -72,8 +74,9 @@ expect() { [ "$2" = "$3" ] && ok "$1" || ko "$1" "$2" "$3"; }
 git init -q --bare origin.git
 git clone -q origin.git dev 2>/dev/null
 cd dev
-mkdir -p scripts ops
-for f in update-status-lib.sh check-updates.sh update-server.sh; do tr -d '\r' < /src/scripts/$f > scripts/$f; done
+mkdir -p scripts ops/systemd
+for f in /src/ops/systemd/*; do tr -d '\r' < "$f" > "ops/systemd/${f##*/}"; done
+for f in update-status-lib.sh check-updates.sh update-server.sh systemd-units-lib.sh tunnel-lib.sh; do tr -d '\r' < /src/scripts/$f > scripts/$f; done
 printf 'test@example.com namespaces="git" %s\n' "$(cut -d' ' -f1,2 $T/key.pub)" >ops/allowed_signers
 echo v1 >app.txt; echo "services: {}" >docker-compose.yml
 git add -A; git commit -q -m "release 1.0"
@@ -121,7 +124,8 @@ expect "versione installata aggiornata" "v1.1.0" "$(status .currentVersion)"
 expect "niente più aggiornamenti" "false" "$(status .updateAvailable)"
 expect "note della versione appena installata" "- Cosa porta la 1.1" "$(status .currentNotes | tail -n 1)"
 expect "niente note di un aggiornamento offerto" "null" "$(status .remoteNotes)"
-status .log | grep -q "docker compose build" && ok "ha ricostruito i container" || ko "ricostruzione" "si" "no"
+status .log | grep -q "docker compose pull db" && ok "ha scaricato le correzioni di Postgres" || ko "pull" "si" "no"
+status .log | grep -q "docker compose build --pull" && ok "ha ricostruito i container" || ko "ricostruzione" "si" "no"
 status .log | grep -q "docker compose up -d --remove-orphans" && ok "poi li ha avviati" || ko "avvio" "si" "no"
 status .log | grep -q "backup: db-backup-20260101-000000" && ok "prima ha fatto il backup" || ko "backup" "si" "no"
 [ "$before" != "$(git -C $SRV rev-parse HEAD)" ] && ok "il codice è cambiato" || ko "codice cambiato" "si" "no"
@@ -284,6 +288,32 @@ expect "stato failed" "failed" "$(status .state)"
 rm $T/mode/build
 expect "update con lo script riscritto" 0 "$(run update-server.sh)"
 expect "v1.2.0" "v1.2.0" "$(status .currentVersion)"
+
+echo "R) immagine di Postgres non scaricabile"
+fresh pullfail; touch $T/mode/pull
+expect "con l'immagine già presente si va avanti" 0 "$(run update-server.sh)"
+status .log | grep -q "uso quella già presente" && ok "lo scrive nel log" || ko "avviso" "si" "no"
+fresh pullnone; touch $T/mode/noimage
+expect "senza immagine l'aggiornamento si ferma" 1 "$(run update-server.sh)"
+expect "prima di toccare i container" "$v100" "$(head_of)"
+rm -f $T/mode/*
+
+echo "S) file di systemd e certificato del tunnel"
+U=/etc/systemd/system; mkdir -p $U; rm -f $U/easylab-* $T/systemctl.log
+fresh units
+echo vecchio >$U/easylab-update.service
+mkdir -p $SRV/ops/cloudflared; echo cert >$SRV/ops/cloudflared/cert.pem; echo cred >$SRV/ops/cloudflared/easylab.json
+expect "update esce bene" 0 "$(run update-server.sh)"
+grep -q "^TimeoutStartSec=2h" $U/easylab-update.service && ok "unità installata aggiornata" || ko "unità" "nuova" "vecchia"
+grep -q "^WorkingDirectory=$SRV$" $U/easylab-update.service && ok "con il percorso del server" || ko "percorso" "$SRV" "altro"
+expect "le unità non installate restano fuori" "easylab-update.service" "$(ls -A $U | grep easylab | tr '\n' ' ' | sed 's/ $//')"
+grep -q daemon-reload $T/systemctl.log && ok "systemd le rilegge" || ko "daemon-reload" "si" "no"
+expect "certificato spostato" "cert" "$(cat $SRV/ops/cloudflared-account/cert.pem)"
+expect "nella cartella del tunnel restano le credenziali" "easylab.json" "$(ls -A $SRV/ops/cloudflared)"
+rm -f $U/easylab-*
+fresh nounits
+expect "senza unità installate esce bene" 0 "$(run update-server.sh)"
+expect "e non ne installa" "" "$(ls -A $U | grep easylab)"
 
 echo
 echo "RISULTATO: $pass ok, $fail falliti"

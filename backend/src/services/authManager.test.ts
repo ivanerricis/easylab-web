@@ -36,6 +36,7 @@ const queueRows = (op: DbCall["op"], table: unknown, rows: unknown[] | Error) =>
 const createBuilder = (op: DbCall["op"], table?: unknown) => {
     const call: DbCall = { op, table };
     let recorded = false;
+    let returning = false;
 
     const builder: Record<string, unknown> = {
         from: (value: unknown) => {
@@ -55,7 +56,10 @@ const createBuilder = (op: DbCall["op"], table?: unknown) => {
         leftJoin: () => builder,
         orderBy: () => builder,
         limit: () => builder,
-        returning: () => builder,
+        returning: () => {
+            returning = true;
+            return builder;
+        },
         then: (resolve: (rows: unknown[]) => unknown, reject: (reason: unknown) => unknown) => {
             if (!recorded) {
                 dbCalls.push(call);
@@ -63,7 +67,8 @@ const createBuilder = (op: DbCall["op"], table?: unknown) => {
             }
 
             const key = queueKey(op, call.table);
-            const rows = queuedRows.get(key)?.shift() ?? [];
+            // Un UPDATE ... RETURNING di norma trova la sua riga: chi vuole che perda accoda [].
+            const rows = queuedRows.get(key)?.shift() ?? (op === "update" && returning ? [{ id: 7 }] : []);
 
             // Un errore accodato al posto delle righe fa fallire la query, come farebbe il driver.
             if (rows instanceof Error) {
@@ -77,14 +82,17 @@ const createBuilder = (op: DbCall["op"], table?: unknown) => {
     return builder;
 };
 
-vi.mock("../db", () => ({
-    db: {
+vi.mock("../db", () => {
+    const db = {
         select: () => createBuilder("select"),
         insert: (table: unknown) => createBuilder("insert", table),
         update: (table: unknown) => createBuilder("update", table),
         delete: (table: unknown) => createBuilder("delete", table),
-    },
-}));
+        transaction: <T>(run: (tx: unknown) => Promise<T>) => run(db),
+    };
+
+    return { db };
+});
 
 const isLoginRateLimited = vi.fn<(key: string) => boolean>(() => false);
 const isIpLoginRateLimited = vi.fn<(ip: string) => boolean>(() => false);
@@ -1609,6 +1617,17 @@ describe("confirmTwoFactorSetup", () => {
         expect(confirmed?.values?.totpConfirmedAt).toBeInstanceOf(Date);
         expect(typeof confirmed?.values?.totpLastStep).toBe("number");
         expect(dbCalls.some((call) => call.op === "delete" && call.table === sessionTable)).toBe(true);
+    });
+
+    it("se un'altra richiesta ha già confermato non mostra codici che non valgono", async () => {
+        queueRows("select", userTable, [pendingSetupUser()]);
+        queueRows("update", userTable, []);
+
+        await expect(confirmTwoFactorSetup(7, generateTotpCode(totpSecret), "token-corrente")).rejects.toMatchObject({
+            statusCode: 400,
+        });
+
+        expect(replaceRecoveryCodes).not.toHaveBeenCalled();
     });
 
     it("con un codice sbagliato non attiva niente", async () => {

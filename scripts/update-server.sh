@@ -267,8 +267,16 @@ write_status "running" "" "" "build"
 PROGRESS_PID=$!
 
 {
-    echo "=== docker compose build ==="
-    docker compose build
+    # --pull: the security fixes of the base images (Node, nginx, Debian) come with every update.
+    echo "=== docker compose build --pull ==="
+    docker compose build --pull
+    # Same for Postgres, which is not built here. Not worth failing for if the image is there already:
+    # `up` starts that one.
+    echo "=== docker compose pull db ==="
+    if ! docker compose pull db; then
+        echo "ATTENZIONE: immagine del database non scaricata, uso quella già presente."
+        docker image inspect "$(docker compose config --images | grep '^postgres:')" >/dev/null
+    fi
 } >>"$LOG_FILE" 2>&1
 
 # From here on containers get replaced and migrations may run: the code is not rolled back (old
@@ -290,6 +298,16 @@ FAILURE_MESSAGE=""
 stop_build_progress
 
 write_status "running" "" "" "cleanup"
+
+# Files outside the repository that the release may have changed. In a subshell with the libraries of
+# the release just installed. A failure is only a warning: the application is already up.
+{
+    echo "=== systemd units, tunnel certificate ==="
+    (. "$REPO_ROOT/scripts/systemd-units-lib.sh" && refresh_installed_units) ||
+        echo "ATTENZIONE: file di systemd non aggiornati: rilancia scripts/install-updater.sh."
+    (. "$REPO_ROOT/scripts/tunnel-lib.sh" && separate_tunnel_cert) ||
+        echo "ATTENZIONE: cert.pem non spostato fuori da ops/cloudflared."
+} >>"$LOG_FILE" 2>&1
 
 # Housekeeping: the new version is up, a failed prune must not report the update as failed.
 {

@@ -78,8 +78,10 @@ apply_frontend() {
     fi
     echo ""
     echo "Riavvio il frontend..."
+    # --force-recreate: nginx legge il certificato solo all'avvio, e se cambia solo quello la compose
+    # non vede differenze e lascerebbe il container com'è.
     # COMPOSE_FILE arriva dal .env: compose lo legge da solo se si lancia dalla cartella del repo.
-    (cd "$REPO_ROOT" && docker compose up -d frontend)
+    (cd "$REPO_ROOT" && docker compose up -d --force-recreate --no-deps frontend)
 }
 
 show_status() {

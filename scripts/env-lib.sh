@@ -42,6 +42,23 @@ env_unset() {
     rm -f "$tmp"
 }
 
+# --- database ----------------------------------------------------------------------------------
+
+# Una password casuale di 48 caratteri esadecimali.
+generate_password() {
+    head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'
+}
+
+# Questi valori finiscono in DATABASE_URL (docker-compose.yml) senza codifica: "@", "/", "#" o "$"
+# la romperebbero, e il backend non partirebbe.
+valid_db_password() {
+    [[ "$1" =~ ^[A-Za-z0-9._~-]{12,}$ ]]
+}
+
+valid_db_name() {
+    [[ "$1" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]
+}
+
 # --- validazione degli indirizzi ---------------------------------------------------------
 
 valid_ipv4() {

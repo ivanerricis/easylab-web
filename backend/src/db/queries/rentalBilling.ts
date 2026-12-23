@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "../index";
 import { rentalBillingAlertTable } from "../schema";
 
@@ -40,11 +40,12 @@ const rentalBillingSchedule = sql`
 
 /**
  * Le scadenze di fatturazione dei noleggi attivi che cadono fra `today` e `today + leadDays`
- * (compresi) e non hanno ancora l'avviso.
+ * (compresi) e non hanno ancora un avviso concluso (`sent_at`).
  *
- * Le scadenze già passate non si avvisano mai: un noleggio inserito oggi con inizio l'anno scorso
- * non deve mandare un'email per ogni periodo trascorso. Se il server resta spento per tutta la
- * finestra l'avviso salta, ed è il prezzo di questa regola.
+ * Le scadenze già passate senza riga non si avvisano mai: un noleggio inserito oggi con inizio
+ * l'anno scorso non deve mandare un'email per ogni periodo trascorso. Se il server resta spento per
+ * tutta la finestra l'avviso salta, ed è il prezzo di questa regola. Fa eccezione una scadenza
+ * presa in carico e mai conclusa (riga senza `sent_at`): quella si ritenta anche se passata.
  */
 export const listDueRentalBillings = async (today: string, leadDays: number): Promise<RentalBillingDue[]> => {
     const result = await db.execute<{
@@ -57,11 +58,17 @@ export const listDueRentalBillings = async (today: string, leadDays: number): Pr
         SELECT p.contract_id, p.due_date::text AS due_date, p.period_start::text AS period_start,
                p.billing_months, p.is_last
         FROM (${rentalBillingSchedule}) p
-        WHERE p.due_date >= ${today}::date
-          AND p.due_date <= ${today}::date + ${leadDays}::int
+        WHERE p.due_date <= ${today}::date + ${leadDays}::int
+          AND (
+              p.due_date >= ${today}::date
+              OR EXISTS (
+                  SELECT 1 FROM rental_billing_alert u
+                  WHERE u.contract_id = p.contract_id AND u.due_date = p.due_date AND u.sent_at IS NULL
+              )
+          )
           AND NOT EXISTS (
               SELECT 1 FROM rental_billing_alert a
-              WHERE a.contract_id = p.contract_id AND a.due_date = p.due_date
+              WHERE a.contract_id = p.contract_id AND a.due_date = p.due_date AND a.sent_at IS NOT NULL
           )
         ORDER BY p.due_date, p.contract_id
     `);
@@ -92,16 +99,32 @@ export const getNextRentalBillingDate = async (contractId: number, today: string
     return result.rows[0]?.due_date ?? null;
 };
 
-/**
- * Registra l'avviso e dice se la riga l'ha scritta questa chiamata: come `insertAlertIfMissing`
- * delle ore, solo chi inserisce manda l'email, anche con due controlli in parallelo.
- */
-export const insertRentalBillingAlertIfMissing = async (contractId: number, dueDate: string) => {
-    const inserted = await db
-        .insert(rentalBillingAlertTable)
-        .values({ contractId, dueDate })
-        .onConflictDoNothing()
-        .returning({ contractId: rentalBillingAlertTable.contractId });
+/** Dopo quanti minuti una presa in carico non conclusa si considera persa (riavvio, errore). */
+export const reminderClaimMinutes = 15;
 
-    return inserted.length > 0;
+/**
+ * Prende in carico l'avviso e dice se tocca a questa chiamata mandarlo: la riga è nuova, oppure è
+ * rimasta senza `sent_at` da più di `reminderClaimMinutes`. È un'istruzione sola, quindi anche con
+ * due controlli in parallelo l'email parte una volta. Ora del database da entrambe le parti.
+ */
+export const claimRentalBillingAlert = async (contractId: number, dueDate: string) => {
+    const table = rentalBillingAlertTable;
+    const claimed = await db
+        .insert(table)
+        .values({ contractId, dueDate })
+        .onConflictDoUpdate({
+            target: [table.contractId, table.dueDate],
+            set: { notifiedAt: sql`now()` },
+            setWhere: sql`${table.sentAt} IS NULL AND ${table.notifiedAt} < now() - make_interval(mins => ${reminderClaimMinutes})`,
+        })
+        .returning({ contractId: table.contractId });
+
+    return claimed.length > 0;
+};
+
+export const markRentalBillingAlertSent = async (contractId: number, dueDate: string) => {
+    await db
+        .update(rentalBillingAlertTable)
+        .set({ sentAt: sql`now()` })
+        .where(and(eq(rentalBillingAlertTable.contractId, contractId), eq(rentalBillingAlertTable.dueDate, dueDate)));
 };

@@ -36,3 +36,40 @@ describe("planCustomerFilesZip", () => {
         expect(plan.files.map((entry) => entry.path)).toEqual(["note.txt", "note (2).txt"]);
     });
 });
+
+describe("planCustomerFilesZip, nomi che lo ZIP rifiuta", () => {
+    it("toglie due punti e barre, e tiene distinti i file che diventano uguali", () => {
+        const names = ["a:b.pdf", "a_b.pdf", "a\\b.pdf", "/x.txt", ".."].map((fileName, id) => ({
+            id,
+            folderId: null,
+            fileName,
+        }));
+        const plan = planCustomerFilesZip([], names, [0, 1, 2, 3, 4], []);
+
+        expect(plan.files.map((entry) => entry.path)).toEqual(["a_b.pdf", "a_b (2).pdf", "a_b (3).pdf", "_x.txt", "_"]);
+    });
+
+    it("non fonde due cartelle che diventano uguali, né una cartella con un file", () => {
+        const twins = [
+            { id: 1, name: "v:1.2", parentId: null },
+            { id: 2, name: "v_1.2", parentId: null },
+            { id: 3, name: "c:d", parentId: null },
+            { id: 4, name: "c_d", parentId: null },
+            { id: 5, name: "e:f", parentId: null },
+        ];
+        const content = [
+            { id: 10, folderId: 1, fileName: "x.txt" },
+            { id: 11, folderId: 2, fileName: "x.txt" },
+            { id: 12, folderId: null, fileName: "e_f" },
+        ];
+
+        expect(planCustomerFilesZip(twins, content, [12], [1, 2, 3, 4, 5])).toEqual({
+            files: [
+                { fileId: 12, path: "e_f" },
+                { fileId: 10, path: "v_1.2/x.txt" },
+                { fileId: 11, path: "v_1.2 (2)/x.txt" },
+            ],
+            emptyFolders: ["c_d/", "c_d (2)/", "e_f (2)/"],
+        });
+    });
+});

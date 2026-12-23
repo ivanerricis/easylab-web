@@ -9,6 +9,7 @@ import {
     isAlreadyExistsSmbError,
     parseSmbEncListing,
     runSmbClient,
+    testSmbConnection,
     type SmbConnectionConfig,
 } from "./backupSmb";
 import {
@@ -58,6 +59,12 @@ import {
  *
  * smbclient, con più comandi in un `-c`, va avanti ed esce con 0 anche se un `put` fallisce
  * (verificato contro Samba): ogni passo controlla con `ls` cosa è davvero sul NAS.
+ *
+ * Errore di un file o del NAS: un file che non va si salta, si conta e resta da fare. Tutto si
+ * ferma invece (ogni gruppo dopo costerebbe un altro timeout) se smbclient lancia (timeout, manca),
+ * se il `cd` nella cartella fallisce, o se la prova di connessione (`testSmbConnection`) non passa:
+ * per la copia si fa quando di un gruppo non è arrivato niente (e si ferma anche se il NAS è pieno
+ * e i file erano più d'uno), per il recupero quando manca qualcosa, dopo aver rimesso il resto.
  */
 
 /** "MWB1" + IV (12) + auth tag (16): GCM non cambia la lunghezza dei dati. */
@@ -157,6 +164,8 @@ export type NasRecoverOutcome = {
     status: "success" | "failed";
     recovered: number;
     notOnNas: number;
+    /** File scaricati ma non rimessi al loro posto (copia rovinata, dimensione sbagliata). */
+    failed: number;
     error: string | null;
 };
 
@@ -181,10 +190,30 @@ const beginActivity = (kind: NasFilesActivity["kind"]) => {
 
 // --- Copia ---
 
+type Failures = { failed: number; cause: string | null };
+
+const addFailure = (tally: Failures, cause: string) => {
+    tally.failed += 1;
+    tally.cause ??= cause;
+};
+
+const errorMessage = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
+
+/** Con un `cd` fallito smbclient prosegue nella radice della condivisione: niente di quel giro vale. */
+const assertInRemoteDir = (output: string) => {
+    const cdError = output.match(/^cd \\.*NT_STATUS_\w+/m);
+
+    if (cdError) {
+        throw new BackupManagerError(`Cartella remota non raggiungibile: ${cdError[0]}`, 502);
+    }
+};
+
+type CopyTally = Failures & { copied: number; missingOnDisk: number };
+
 const copyGroup = async (config: SmbConnectionConfig, rows: { id: number; sizeBytes: number }[]) => {
     const tmpDir = nasTmpDir();
     const staged: { id: number; sizeBytes: number; tmpPath: string }[] = [];
-    let missing = 0;
+    const result = { copied: [] as number[], missingOnDisk: 0, failed: 0, cause: null as string | null };
 
     try {
         for (const row of rows) {
@@ -192,21 +221,29 @@ const copyGroup = async (config: SmbConnectionConfig, rows: { id: number; sizeBy
 
             try {
                 await encryptArchiveFile(customerFilePath(row.id), tmpPath);
+
+                if ((await fs.promises.stat(tmpPath)).size !== encryptedSizeOf(row.sizeBytes)) {
+                    await fs.promises.rm(tmpPath, { force: true });
+                    addFailure(result, `il file ${row.id} sul disco non ha la dimensione attesa`);
+                    continue;
+                }
+
                 staged.push({ ...row, tmpPath });
             } catch (error) {
-                if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-                    throw error;
-                }
+                await fs.promises.rm(tmpPath, { force: true });
 
                 // Il file manca sul disco (ripristino di un backup più vecchio, disco perso):
                 // niente da copiare, lo dice lo stato e lo rimette il recupero, se è sul NAS.
-                await fs.promises.rm(tmpPath, { force: true });
-                missing += 1;
+                if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+                    result.missingOnDisk += 1;
+                } else {
+                    addFailure(result, `file ${row.id}: ${errorMessage(error, "non leggibile")}`);
+                }
             }
         }
 
         if (staged.length === 0) {
-            return { copied: [] as number[], missing, error: null };
+            return result;
         }
 
         const commands = [
@@ -215,18 +252,32 @@ const copyGroup = async (config: SmbConnectionConfig, rows: { id: number; sizeBy
             ...staged.map((file) => `ls "${encName(file.id)}"`),
         ];
         const output = await runSmbClient(config, commands.join("; "), smbBatchTimeoutMs, { tolerateExitCode: true });
+        assertInRemoteDir(output);
         const listed = parseSmbEncListing(output);
-        const copied = staged
+        result.copied = staged
             .filter((file) => listed.get(encName(file.id)) === encryptedSizeOf(file.sizeBytes))
             .map((file) => file.id);
+        const notArrived = staged.length - result.copied.length;
 
-        // Quelli arrivati si segnano comunque (lo fa il chiamante): l'errore riguarda gli altri.
-        const error =
-            copied.length < staged.length
-                ? `Copiati ${copied.length} file su ${staged.length}: ${firstErrorLine(output) ?? "il NAS non li elenca"}`
-                : null;
+        if (notArrived > 0) {
+            const cause = firstErrorLine(output) ?? "il NAS non li elenca";
 
-        return { copied, missing, error };
+            // Con qualcosa di arrivato non si prova niente: un errore qui lo farebbe ricopiare, e se
+            // il NAS è caduto si ferma il gruppo dopo.
+            if (result.copied.length === 0) {
+                await testSmbConnection(config);
+
+                // Un file solo che non entra (i grandi vanno da soli) si salta come gli altri.
+                if (staged.length > 1 && /NT_STATUS_DISK_FULL/.test(output)) {
+                    throw new BackupManagerError(`Spazio esaurito sul NAS: ${cause}`, 502);
+                }
+            }
+
+            result.failed += notArrived;
+            result.cause ??= cause;
+        }
+
+        return result;
     } finally {
         for (const file of staged) {
             await fs.promises.rm(file.tmpPath, { force: true });
@@ -234,13 +285,17 @@ const copyGroup = async (config: SmbConnectionConfig, rows: { id: number; sizeBy
     }
 };
 
-const copyPendingFiles = async (config: SmbConnectionConfig, current: NasFilesActivity, generation: number) => {
+/** Aggiorna `tally` gruppo per gruppo, così i conteggi restano anche se poi il NAS cade. */
+const copyPendingFiles = async (
+    config: SmbConnectionConfig,
+    current: NasFilesActivity,
+    generation: number,
+    tally: CopyTally
+) => {
     await fs.promises.mkdir(nasTmpDir(), { recursive: true });
     current.total = current.done + (await getNasCopyCounts()).pending;
 
     let afterId = 0;
-    let copied = 0;
-    let missingOnDisk = 0;
 
     for (;;) {
         const rows = await listFilesPendingNasCopy(afterId, pageSize);
@@ -256,20 +311,25 @@ const copyPendingFiles = async (config: SmbConnectionConfig, current: NasFilesAc
             // Segnati subito, gruppo per gruppo: se un gruppo dopo fallisce, questi non si rifanno.
             if (!(await markFilesCopiedToNas(result.copied, new Date(), generation))) {
                 // Destinazione o chiave cambiate durante la copia: la prossima rifà tutto.
-                return { copied, missingOnDisk, stale: true };
+                return { stale: true };
             }
 
-            copied += result.copied.length;
-            missingOnDisk += result.missing;
+            tally.copied += result.copied.length;
+            tally.missingOnDisk += result.missingOnDisk;
+            tally.failed += result.failed;
+            tally.cause ??= result.cause;
             current.done += group.length;
-
-            if (result.error) {
-                throw new BackupManagerError(result.error, 502);
-            }
         }
     }
 
-    return { copied, missingOnDisk, stale: false };
+    return { stale: false };
+};
+
+const partialCopyMessage = async ({ failed, cause }: Failures) => {
+    const { copied } = await getNasCopyCounts();
+    const others = copied === 0 ? "" : copied === 1 ? ", l'altro è a posto" : `, gli altri ${copied} sono a posto`;
+
+    return `${failed} file non ${failed === 1 ? "copiato" : "copiati"}${others} (${cause})`;
 };
 
 // --- Pulizia ---
@@ -376,33 +436,51 @@ export const syncCustomerFilesToNas = async (options: { forcePurge?: boolean } =
             return null;
         }
 
+        const tally: CopyTally = { copied: 0, missingOnDisk: 0, failed: 0, cause: null };
+
         try {
             await ensureRemoteFilesDir(config);
             // Di nuovo a ogni giro: al ripristino o all'avvio il NAS poteva non rispondere.
             await reserveNasCustomerFileIds(config);
-            const result = await copyPendingFiles(config, current, generation);
-            const { missingOnDisk, stale } = result;
-            let { copied } = result;
+            let { stale } = await copyPendingFiles(config, current, generation, tally);
 
             if (!stale && (options.forcePurge || Date.now() - lastPurgeAt >= purgeEveryMs)) {
                 const { requeued } = await purgeDeletedCustomerFiles(config);
                 lastPurgeAt = Date.now();
 
                 if (requeued > 0) {
-                    copied += (await copyPendingFiles(config, current, generation)).copied;
+                    // Il secondo giro riprova anche i falliti di prima: si ricontano da capo.
+                    Object.assign(tally, { missingOnDisk: 0, failed: 0, cause: null });
+                    ({ stale } = await copyPendingFiles(config, current, generation, tally));
                 }
             }
 
-            lastSync = { at: new Date().toISOString(), status: "success", copied, missingOnDisk, error: null };
+            const error = tally.failed > 0 ? await partialCopyMessage(tally) : null;
+            lastSync = {
+                at: new Date().toISOString(),
+                status: error ? "failed" : "success",
+                copied: tally.copied,
+                missingOnDisk: tally.missingOnDisk,
+                error,
+            };
 
-            if (!stale) {
+            if (error) {
+                console.error("Copia dei file dei clienti sul NAS incompleta:", error);
+                await reportBackupProblem(failureKey, failureTitle, error);
+            } else if (!stale) {
                 await resolveBackupProblem(failureKey, resolvedTitle);
             }
 
             return lastSync;
         } catch (error) {
-            const message = error instanceof Error ? error.message : "Errore durante la copia sul NAS";
-            lastSync = { at: new Date().toISOString(), status: "failed", copied: 0, missingOnDisk: 0, error: message };
+            const message = errorMessage(error, "Errore durante la copia sul NAS");
+            lastSync = {
+                at: new Date().toISOString(),
+                status: "failed",
+                copied: tally.copied,
+                missingOnDisk: tally.missingOnDisk,
+                error: message,
+            };
             console.error("Copia dei file dei clienti sul NAS non riuscita:", message);
             await reportBackupProblem(failureKey, failureTitle, message);
             return lastSync;
@@ -447,42 +525,68 @@ export const findFilesMissingOnDisk = async () => {
     return (await listActiveFilesForRecovery()).filter((row) => !local.has(row.id));
 };
 
-const recoverGroup = async (config: SmbConnectionConfig, rows: { id: number; sizeBytes: number }[]) => {
+type RecoverTally = Failures & { recovered: number };
+
+const recoverGroup = async (
+    config: SmbConnectionConfig,
+    rows: { id: number; sizeBytes: number }[],
+    tally: RecoverTally
+) => {
     const tmpDir = nasTmpDir();
+    const encPathOf = (row: { id: number }) => path.join(tmpDir, encName(row.id));
     const commands = [
         `cd "${remoteDir(config)}"`,
-        ...rows.map((row) => `get "${encName(row.id)}" "${safeLocalPath(path.join(tmpDir, encName(row.id)))}"`),
+        ...rows.map((row) => `get "${encName(row.id)}" "${safeLocalPath(encPathOf(row))}"`),
     ];
-    await runSmbClient(config, commands.join("; "), smbBatchTimeoutMs, { tolerateExitCode: true });
 
-    let recovered = 0;
+    try {
+        const output = await runSmbClient(config, commands.join("; "), smbBatchTimeoutMs, { tolerateExitCode: true });
+        assertInRemoteDir(output);
 
-    for (const row of rows) {
-        const encPath = path.join(tmpDir, encName(row.id));
-        const plainPath = `${encPath}.plain`;
+        for (const row of rows) {
+            const encPath = encPathOf(row);
+            const plainPath = `${encPath}.plain`;
 
-        try {
             if (!fs.existsSync(encPath)) {
                 continue;
             }
 
-            await decryptArchiveFile(encPath, plainPath);
+            try {
+                await decryptArchiveFile(encPath, plainPath);
 
-            if ((await fs.promises.stat(plainPath)).size !== row.sizeBytes) {
-                throw new BackupManagerError(`Il file ${row.id} sul NAS non ha la dimensione attesa`, 502);
+                if ((await fs.promises.stat(plainPath)).size !== row.sizeBytes) {
+                    throw new BackupManagerError("la copia sul NAS non ha la dimensione attesa", 502);
+                }
+
+                await fs.promises.mkdir(customerFilesDir(), { recursive: true });
+                await fs.promises.rename(plainPath, customerFilePath(row.id));
+                tally.recovered += 1;
+            } catch (error) {
+                const cause = `file ${row.id}: ${errorMessage(error, "non recuperato")}`;
+                console.error("Recupero dal NAS,", cause);
+                addFailure(tally, cause);
+            } finally {
+                await fs.promises.rm(plainPath, { force: true });
             }
+        }
 
-            await fs.promises.mkdir(customerFilesDir(), { recursive: true });
-            await fs.promises.rename(plainPath, customerFilePath(row.id));
-            recovered += 1;
-        } finally {
-            await fs.promises.rm(encPath, { force: true });
-            await fs.promises.rm(plainPath, { force: true });
+        // Un file non arrivato può non essere sul NAS, o il NAS può essere caduto. Dopo il giro
+        // sopra, così quelli scaricati restano.
+        if (rows.some((row) => !fs.existsSync(encPathOf(row)))) {
+            await testSmbConnection(config);
+        }
+    } finally {
+        for (const row of rows) {
+            await fs.promises.rm(encPathOf(row), { force: true });
         }
     }
-
-    return recovered;
 };
+
+const partialRecoveryMessage = ({ failed, cause, recovered }: RecoverTally, notOnNas: number) =>
+    `${failed} file non ${failed === 1 ? "recuperato" : "recuperati"}, ` +
+    `${recovered} file ${recovered === 1 ? "rimesso" : "rimessi"} sul disco` +
+    (notOnNas > 0 ? `, ${notOnNas} file non ${notOnNas === 1 ? "trovato" : "trovati"} sul NAS` : "") +
+    ` (${cause})`;
 
 export const recoverCustomerFilesFromNas = async () => {
     if (activity) {
@@ -498,31 +602,35 @@ export const recoverCustomerFilesFromNas = async () => {
             throw new BackupManagerError("La copia sul NAS non è attiva: impostala prima di recuperare i file", 400);
         }
 
+        const tally: RecoverTally = { recovered: 0, failed: 0, cause: null };
+
         try {
             await fs.promises.mkdir(nasTmpDir(), { recursive: true });
             const missing = await findFilesMissingOnDisk();
             current.total = missing.length;
-            let recovered = 0;
 
             for (const group of groupForSmb(missing)) {
-                recovered += await recoverGroup(config, group);
+                await recoverGroup(config, group, tally);
                 current.done += group.length;
             }
 
+            const notOnNas = missing.length - tally.recovered - tally.failed;
             lastRecover = {
                 at: new Date().toISOString(),
-                status: "success",
-                recovered,
-                notOnNas: missing.length - recovered,
-                error: null,
+                status: tally.failed > 0 ? "failed" : "success",
+                recovered: tally.recovered,
+                notOnNas,
+                failed: tally.failed,
+                error: tally.failed > 0 ? partialRecoveryMessage(tally, notOnNas) : null,
             };
         } catch (error) {
             lastRecover = {
                 at: new Date().toISOString(),
                 status: "failed",
-                recovered: 0,
+                recovered: tally.recovered,
                 notOnNas: 0,
-                error: error instanceof Error ? error.message : "Errore durante il recupero dal NAS",
+                failed: tally.failed,
+                error: errorMessage(error, "Errore durante il recupero dal NAS"),
             };
         }
 

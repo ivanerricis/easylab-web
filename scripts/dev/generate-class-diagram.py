@@ -336,7 +336,8 @@ cls("rbalert", "RentalBillingAlert", C1, 1290, [
     "+ contract_id: int PK FK [1]  {→ Contract, CASCADE}",
     "+ due_date: date PK [1]  {fine del periodo}",
     "+ notified_at: datetime [1]",
-], color=NEW, new_rows=(0, 1, 2))
+    "+ sent_at: datetime  {concluso; null = da ritentare}",
+], color=NEW, new_rows=(0, 1, 2, 3))
 enum("ctype", "ContractType", C1, 1420, ["assistance", "rental"])
 cls("assistance", "Assistance", C2, 1160, [
     "+ contract_id: int PK FK [1]",
@@ -366,8 +367,9 @@ cls("invreminder", "ContractInvoiceReminder", C2, 1790, [
     "+ contract_id: int FK [1]  {→ Contract, CASCADE}",
     "+ period_start: date [1]  {anniversario dell'inizio}",
     "+ created_at: datetime [1]",
+    "+ sent_at: datetime  {concluso; null = da ritentare}",
     "{UNIQUE (contract_id, period_start)}",
-], color=NEW, new_rows=(0, 1, 2, 3))
+], color=NEW, new_rows=(0, 1, 2, 3, 4))
 
 note_id = nid("n")
 note = (

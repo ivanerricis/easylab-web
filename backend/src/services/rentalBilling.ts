@@ -1,7 +1,8 @@
 import { getAlertContext } from "../db/queries/assistanceHours";
 import {
-    insertRentalBillingAlertIfMissing,
+    claimRentalBillingAlert,
     listDueRentalBillings,
+    markRentalBillingAlertSent,
     type RentalBillingDue,
 } from "../db/queries/rentalBilling";
 import { currentLocalDay } from "../db/queries/timeZone";
@@ -56,13 +57,17 @@ export const buildRentalBillingContent = (
     };
 };
 
-/** Avvisa il fornitore di una scadenza; come `notifyThreshold` delle ore, non lancia mai. */
-const notifyDue = async (due: RentalBillingDue) => {
+/**
+ * Avvisa il fornitore di una scadenza e dice se l'avviso è concluso (`false`: si ritenterà).
+ * Come `notifyThreshold` delle ore, non lancia mai.
+ */
+const notifyDue = async (due: RentalBillingDue): Promise<boolean> => {
     try {
         const context = await getAlertContext(due.contractId);
 
+        // Senza contesto non c'è nessuno da avvisare: concluso, o si ritenterebbe per sempre.
         if (!context) {
-            return;
+            return true;
         }
 
         const { labName } = await getLabConfig();
@@ -82,24 +87,26 @@ const notifyDue = async (due: RentalBillingDue) => {
             });
 
         if (!(await isEmailConfigured())) {
-            await recordInApp("invio email non configurato");
-            return;
+            return await recordInApp("invio email non configurato");
         }
 
         try {
             await sendEmail({ to: context.providerEmail, subject: content.subject, text: content.text });
         } catch (error) {
             console.error("Impossibile inviare l'avviso di fatturazione del noleggio:", error);
-            await recordInApp("invio non riuscito");
+            return await recordInApp("invio non riuscito");
         }
+
+        return true;
     } catch (error) {
         console.error("Impossibile notificare la fatturazione del noleggio:", error);
+        return false;
     }
 };
 
 /**
  * Manda gli avvisi delle scadenze vicine non ancora avvisate. "Oggi" è il giorno del
- * laboratorio; `now` si può passare nei test. Restituisce quante scadenze ha avvisato.
+ * laboratorio; `now` si può passare nei test. Restituisce quanti avvisi ha concluso.
  */
 export const checkRentalBillings = async (now = new Date()): Promise<number> => {
     const today = currentLocalDay(await getAppTimeZone(), now);
@@ -107,10 +114,16 @@ export const checkRentalBillings = async (now = new Date()): Promise<number> => 
     let notified = 0;
 
     for (const due of dues) {
-        // Prima la riga, poi l'email: solo chi la inserisce avvisa.
-        if (await insertRentalBillingAlertIfMissing(due.contractId, due.dueDate)) {
-            await notifyDue(due);
+        // Prima la presa in carico, poi l'email: solo chi la ottiene avvisa.
+        if ((await claimRentalBillingAlert(due.contractId, due.dueDate)) && (await notifyDue(due))) {
             notified += 1;
+
+            try {
+                await markRentalBillingAlertSent(due.contractId, due.dueDate);
+            } catch (error) {
+                // Caso raro: l'email è partita ma la riga resta aperta, quindi può ripartire.
+                console.error("Impossibile chiudere l'avviso di fatturazione del noleggio:", error);
+            }
         }
     }
 

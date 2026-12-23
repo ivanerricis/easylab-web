@@ -21,7 +21,7 @@ vi.mock("./emailManager", () => ({
 }));
 
 vi.mock("./notificationManager", () => ({
-    recordNotification: vi.fn(),
+    recordNotification: vi.fn(async () => true),
 }));
 
 vi.mock("../config/lab", () => ({
@@ -93,7 +93,7 @@ beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(isEmailConfigured).mockResolvedValue(true);
     vi.mocked(sendEmail).mockResolvedValue(undefined);
-    vi.mocked(recordNotification).mockResolvedValue(undefined);
+    vi.mocked(recordNotification).mockResolvedValue(true);
 });
 
 describe("consumingInterventionTypes", () => {

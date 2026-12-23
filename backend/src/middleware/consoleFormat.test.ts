@@ -33,6 +33,22 @@ describe("installConsoleFormat", () => {
         expect(written[0]).toContain("at ");
     });
 
+    it("di un errore del database non scrive i valori della query né la configurazione", () => {
+        const cause = Object.assign(new Error("duplicate key"), {
+            code: "23505",
+            detail: "Key (email)=(mario@example.com) already exists.",
+            client: { password: "segreta-123" },
+        });
+        const error = Object.assign(new Error("Failed query: insert\nparams: Mario,segreta-123", { cause }), {
+            params: ["Mario", "segreta-123"],
+        });
+        console.error("Impossibile registrare la notifica:", error);
+
+        expect(written[0]).toContain("Failed query: insert");
+        expect(written[0]).toContain("code=23505");
+        expect(written[0]).not.toMatch(/Mario|mario@|segreta/);
+    });
+
     it("lascia com'è una riga che inizia già con un'ora", () => {
         const line = "2026-11-09T10:00:00.000Z | req=a1b2c3d4 | method=GET | path=/api/x | status=200";
         console.log(line);

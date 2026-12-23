@@ -19,8 +19,12 @@ import { checkCustomerFilesOnStartup } from "./services/customerFiles";
 import { reserveCustomerFileIdsOnStartup } from "./services/customerFileIds";
 import { installConsoleFormat } from "./middleware/consoleFormat";
 import { destroyPdfPool } from "./services/pdf/pdfPool";
+import { removeLeftoverTempFiles } from "./services/startupCleanup";
 
 installConsoleFormat();
+
+// Sincrona e prima di ascoltare: nessuna richiesta o scheduler sta ancora usando quelle cartelle.
+removeLeftoverTempFiles();
 
 const server = app.listen(3000, "0.0.0.0", () => {
     // I dati azienda portano il fuso orario del laboratorio, e caricarli lo fa adottare al

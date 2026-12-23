@@ -1,6 +1,7 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "../index";
 import { assistanceTable, contractInvoiceReminderTable, contractTable } from "../schema";
+import { reminderClaimMinutes } from "./rentalBilling";
 import { resolvePackage } from "../../services/assistancePackages";
 
 export type InvoiceableContract = {
@@ -34,30 +35,45 @@ export const listActiveAssistanceContracts = async (today: string): Promise<Invo
     return rows;
 };
 
-/** I promemoria già registrati, come chiavi `contratto|anniversario`. La tabella è piccola: una riga per contratto e anno. */
+/** I promemoria già conclusi, come chiavi `contratto|anniversario`. La tabella è piccola: una riga per contratto e anno. */
 export const listSentInvoiceReminderKeys = async (): Promise<Set<string>> => {
     const rows = await db
         .select({
             contractId: contractInvoiceReminderTable.contractId,
             periodStart: contractInvoiceReminderTable.periodStart,
         })
-        .from(contractInvoiceReminderTable);
+        .from(contractInvoiceReminderTable)
+        .where(isNotNull(contractInvoiceReminderTable.sentAt));
 
     return new Set(rows.map((row) => `${row.contractId}|${row.periodStart}`));
 };
 
-/**
- * Registra il promemoria e dice se la riga l'ha scritta questa chiamata: come
- * `insertRentalBillingAlertIfMissing`, solo chi inserisce manda l'email.
- */
-export const insertInvoiceReminderIfMissing = async (contractId: number, periodStart: string) => {
-    const inserted = await db
-        .insert(contractInvoiceReminderTable)
+/** Prende in carico il promemoria, con la stessa regola di `claimRentalBillingAlert`. */
+export const claimInvoiceReminder = async (contractId: number, periodStart: string) => {
+    const table = contractInvoiceReminderTable;
+    const claimed = await db
+        .insert(table)
         .values({ contractId, periodStart })
-        .onConflictDoNothing()
-        .returning({ id: contractInvoiceReminderTable.id });
+        .onConflictDoUpdate({
+            target: [table.contractId, table.periodStart],
+            set: { createdAt: sql`now()` },
+            setWhere: sql`${table.sentAt} IS NULL AND ${table.createdAt} < now() - make_interval(mins => ${reminderClaimMinutes})`,
+        })
+        .returning({ id: table.id });
 
-    return inserted.length > 0;
+    return claimed.length > 0;
+};
+
+export const markInvoiceReminderSent = async (contractId: number, periodStart: string) => {
+    await db
+        .update(contractInvoiceReminderTable)
+        .set({ sentAt: sql`now()` })
+        .where(
+            and(
+                eq(contractInvoiceReminderTable.contractId, contractId),
+                eq(contractInvoiceReminderTable.periodStart, periodStart)
+            )
+        );
 };
 
 /** Il nome del pacchetto effettivo del contratto (`resolvePackage`), se c'è la riga `assistance`. */

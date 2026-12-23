@@ -9,11 +9,16 @@ export type ZipPlan = {
 };
 
 /**
+ * Un nome come segmento di un percorso nello ZIP. yazl rifiuta l'intero archivio per un "a:b" alla
+ * radice (lo legge come un disco di Windows), per un "/" iniziale e per "..".
+ */
+const entryName = (name: string) => (/^\.{0,2}$/.test(name) ? "_" : name.replace(/[\\/:]/g, "_"));
+
+/**
  * Cosa entra nello ZIP di una selezione: i file scelti alla radice dello ZIP, ogni cartella
  * scelta con tutto il suo contenuto sotto il suo nome. Ignora gli id che non sono del cliente.
- * Due voci con lo stesso percorso (un file e una cartella con lo stesso nome nella selezione non
- * possono esserci: stanno nella stessa cartella e i nomi sono unici) restano comunque distinte,
- * con " (2)" davanti all'estensione.
+ * Due voci con lo stesso percorso, anche solo dopo la pulizia dei nomi, restano distinte, con
+ * " (2)" (nei file davanti all'estensione).
  */
 export const planCustomerFilesZip = (
     folders: ZipFolder[],
@@ -34,7 +39,7 @@ export const planCustomerFilesZip = (
 
     const plan: ZipPlan = { files: [], emptyFolders: [] };
     const usedPaths = new Set<string>();
-    const uniquePath = (wanted: string) => {
+    const uniquePath = (wanted: string, isFolder = false) => {
         if (!usedPaths.has(wanted)) {
             usedPaths.add(wanted);
             return wanted;
@@ -42,7 +47,8 @@ export const planCustomerFilesZip = (
 
         const dot = wanted.lastIndexOf(".");
         const slash = wanted.lastIndexOf("/");
-        const [stem, extension] = dot > slash + 1 ? [wanted.slice(0, dot), wanted.slice(dot)] : [wanted, ""];
+        const [stem, extension] =
+            !isFolder && dot > slash + 1 ? [wanted.slice(0, dot), wanted.slice(dot)] : [wanted, ""];
 
         for (let index = 2; ; index++) {
             const candidate = `${stem} (${index})${extension}`;
@@ -61,7 +67,7 @@ export const planCustomerFilesZip = (
         const file = fileById.get(id);
 
         if (file) {
-            plan.files.push({ fileId: file.id, path: uniquePath(file.fileName) });
+            plan.files.push({ fileId: file.id, path: uniquePath(entryName(file.fileName)) });
         }
     }
 
@@ -71,7 +77,7 @@ export const planCustomerFilesZip = (
             return;
         }
 
-        const folderPath = `${prefix}${folder.name}`;
+        const folderPath = uniquePath(`${prefix}${entryName(folder.name)}`, true);
         const subfolders = childrenOf.get(folder.id) ?? [];
         const own = filesIn.get(folder.id) ?? [];
 
@@ -81,7 +87,7 @@ export const planCustomerFilesZip = (
         }
 
         for (const file of own) {
-            plan.files.push({ fileId: file.id, path: uniquePath(`${folderPath}/${file.fileName}`) });
+            plan.files.push({ fileId: file.id, path: uniquePath(`${folderPath}/${entryName(file.fileName)}`) });
         }
 
         for (const child of subfolders) {

@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { pipeline, type PassThrough } from "node:stream";
 import express, { Router, type Request, type Response } from "express";
 import multer from "multer";
 import yazl from "yazl";
@@ -453,6 +454,13 @@ const requireFile = async (req: Request) => {
 const missingFileMessage =
     "Il file non è disponibile sul server (per esempio dopo il ripristino di un backup): va recuperato dal NAS.";
 
+/** Uno scaricamento interrotto dal client è normale: nel log solo i guasti del server. */
+const logInterruptedSend = (what: string, error: NodeJS.ErrnoException | null | undefined) => {
+    if (error && error.code !== "ERR_STREAM_PREMATURE_CLOSE") {
+        console.error(`${what} interrotto: ${error.message}`);
+    }
+};
+
 /** "1,2,3" → [1, 2, 3]; vuoto → []. Al massimo 1000 id per tipo, come tetto a una richiesta. */
 const idListSchema = z
     .string()
@@ -491,12 +499,29 @@ customerFilesRouter.get(
                 ? folders.find((folder) => folder.id === folderIds[0])
                 : undefined;
 
+        // Il client se n'è già andato durante le letture qui sopra.
+        if (res.destroyed) {
+            return;
+        }
+
         const zip = new yazl.ZipFile();
+        let current: fs.ReadStream | undefined;
+
+        // Prima delle voci: la prima si apre già dentro `addReadStreamLazy`.
+        zip.on("error", (error: Error) => (zip.outputStream as PassThrough).destroy(error));
 
         for (const entry of present) {
-            zip.addReadStreamLazy(entry.path, { compress: false }, (callback) =>
-                callback(null, fs.createReadStream(customerFilePath(entry.fileId)))
-            );
+            zip.addReadStreamLazy(entry.path, { compress: false }, (callback) => {
+                // Senza richiamare `callback` lo ZIP si ferma qui: non si aprono altri file.
+                if (res.destroyed) {
+                    return;
+                }
+
+                current = fs.createReadStream(customerFilePath(entry.fileId));
+                // yazl non ascolta gli errori dello stream (un file eliminato nel frattempo).
+                current.on("error", (error) => zip.emit("error", error));
+                callback(null, current);
+            });
         }
 
         for (const folderPath of plan.emptyFolders) {
@@ -521,8 +546,11 @@ customerFilesRouter.get(
         res.setHeader("Content-Type", "application/zip");
         res.setHeader("X-Content-Type-Options", "nosniff");
         res.setHeader("Cache-Control", "private, no-store, no-transform");
-        zip.outputStream.on("error", (error) => res.destroy(error));
-        zip.outputStream.pipe(res);
+        pipeline(zip.outputStream, res, (error) => {
+            // `pipeline` non vede i pipe interni di yazl: il file aperto si chiude qui.
+            current?.destroy();
+            logInterruptedSend("ZIP dei file", error);
+        });
     }
 );
 
@@ -546,9 +574,13 @@ customerFilesRouter.get("/:fileId/download", validate({ params: fileParamsSchema
     // sapeva quanto mancava.
     res.setHeader("Cache-Control", "private, no-store, no-transform");
 
-    const stream = fs.createReadStream(customerFilePath(file.id));
-    stream.on("error", (error) => res.destroy(error));
-    stream.pipe(res);
+    if (res.destroyed) {
+        return;
+    }
+
+    pipeline(fs.createReadStream(customerFilePath(file.id)), res, (error) =>
+        logInterruptedSend("Scaricamento di un file", error)
+    );
 });
 
 customerFilesRouter.get("/:fileId/content", validate({ params: fileParamsSchema }), async (req, res) => {

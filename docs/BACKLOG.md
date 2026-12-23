@@ -342,6 +342,10 @@ scelta.*
   - i dialoghi grandi sono importati staticamente e i cataloghi (dispositivi, difetti, collaboratori) vengono riscaricati a ogni apertura.
 - **`frontend/icon-candidates/`.** Archivio di design tenuto di proposito: da decidere se tenerlo nel repository o toglierlo.
 
+## Rimandato dall'audit del 2026-12-23
+
+- **Resoconto «dal/al» per data di inserimento.** `routes/summaryPrint.ts` filtra su `created_at`: un intervento del 30 novembre registrato il 1° dicembre finisce nel PDF di dicembre. Strada: usare `scheduledFrom`/`scheduledTo`, già supportati da `listInterventions`.
+
 ## Test sul database vero, seconda parte
 
 *La prima parte è fatta il 2026-09-17 (CHANGELOG): `npm run test:db`, un database `_test` a parte,

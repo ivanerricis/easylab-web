@@ -1,5 +1,6 @@
 import express from "express";
 import { ApiError } from "../services/apiError";
+import { describeError, withoutParams } from "./describeError";
 import { readRequestId } from "./requestLogger";
 
 type PgError = {
@@ -250,54 +251,6 @@ const findBodyParserError = (error: unknown): { message: string; status: number 
     return typeof status === "number" && status >= 400 && status < 500
         ? { message: BODY_PARSER_MESSAGES[type], status }
         : undefined;
-};
-
-// Il messaggio di `DrizzleQueryError` finisce con "params: ..." e i valori della query: dati dei
-// clienti e password. Si taglia da lì alla fine, perché un valore può andare a capo.
-const withoutParams = (message: string): string => message.split(/\r?\nparams:/)[0];
-
-/**
- * L'errore per i log: solo campi scelti, mai l'oggetto intero (`params`, `detail` e `body`
- * contengono i dati della richiesta). Segue la catena di `cause`.
- */
-const describeError = (error: unknown, visited = new Set<object>()): string => {
-    if (typeof error !== "object" || error === null) {
-        return typeof error === "string" ? withoutParams(error) : `valore lanciato di tipo ${typeof error}`;
-    }
-
-    if (visited.has(error)) {
-        return "(causa circolare)";
-    }
-
-    visited.add(error);
-
-    const { name, message, code, constraint, table, column, stack, cause } = error as PgError & {
-        name?: string;
-        stack?: string;
-        cause?: unknown;
-    };
-    const text = typeof message === "string" ? message : "";
-    const fields = Object.entries({ code, constraint, table, column })
-        .filter(([, value]) => value)
-        .map(([key, value]) => `${key}=${value}`);
-    let description = `${name ?? "Error"}: ${withoutParams(text)}`;
-
-    if (fields.length) {
-        description += ` (${fields.join(", ")})`;
-    }
-
-    // Lo stack comincia ripetendo il messaggio, params compresi: se ne tiene solo quello che segue,
-    // e se il messaggio non ci si ritrova lo si lascia fuori.
-    if (typeof stack === "string") {
-        const start = stack.indexOf(text);
-        const firstFrame = start < 0 ? -1 : stack.indexOf("\n", start + text.length);
-
-        if (firstFrame >= 0) {
-            description += stack.slice(firstFrame);
-        }
-    }
-
-    return cause ? `${description}\ncause: ${describeError(cause, visited)}` : description;
 };
 
 export const errorHandler = (

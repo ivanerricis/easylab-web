@@ -88,14 +88,15 @@ case "$DUMP_PATH" in
         # backend/src/services/backupCrypto.ts) o in chiaro (formato storico, gzip).
         # La decifratura avviene dentro il container backend, dove vive data/backup.key:
         # il file va copiato dentro e il risultato ricopiato fuori per essere estratto qui.
+        # `</dev/null`: `exec` legge lo stdin, e si prenderebbe la conferma scritta in anticipo.
         if [ "$(head -c4 "$DUMP_PATH" 2>/dev/null)" = "MWB1" ]; then
             echo "Archivio cifrato: decifratura in corso..."
-            docker compose -f "$COMPOSE_FILE" exec -T backend rm -f /tmp/restore-encrypted.tar.gz /tmp/restore-decrypted.tar.gz
+            docker compose -f "$COMPOSE_FILE" exec -T backend rm -f /tmp/restore-encrypted.tar.gz /tmp/restore-decrypted.tar.gz </dev/null
             docker compose -f "$COMPOSE_FILE" cp "$DUMP_PATH" "backend:/tmp/restore-encrypted.tar.gz"
 
             if ! docker compose -f "$COMPOSE_FILE" exec -T backend \
-                node decrypt-backup-archive.js /tmp/restore-encrypted.tar.gz /tmp/restore-decrypted.tar.gz "$BACKUP_KEY"; then
-                docker compose -f "$COMPOSE_FILE" exec -T backend rm -f /tmp/restore-encrypted.tar.gz /tmp/restore-decrypted.tar.gz
+                node decrypt-backup-archive.js /tmp/restore-encrypted.tar.gz /tmp/restore-decrypted.tar.gz "$BACKUP_KEY" </dev/null; then
+                docker compose -f "$COMPOSE_FILE" exec -T backend rm -f /tmp/restore-encrypted.tar.gz /tmp/restore-decrypted.tar.gz </dev/null
                 echo "" >&2
                 echo "Decifratura non riuscita: chiave di backup errata o file corrotto." >&2
                 echo "Se l'archivio proviene da un altro server, ripeti con --backup-key <chiave esportata da li>." >&2
@@ -103,7 +104,7 @@ case "$DUMP_PATH" in
             fi
 
             docker compose -f "$COMPOSE_FILE" cp "backend:/tmp/restore-decrypted.tar.gz" "$WORK_DIR/archive.tar.gz"
-            docker compose -f "$COMPOSE_FILE" exec -T backend rm -f /tmp/restore-encrypted.tar.gz /tmp/restore-decrypted.tar.gz
+            docker compose -f "$COMPOSE_FILE" exec -T backend rm -f /tmp/restore-encrypted.tar.gz /tmp/restore-decrypted.tar.gz </dev/null
             TAR_SOURCE="$WORK_DIR/archive.tar.gz"
         fi
 

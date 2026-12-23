@@ -163,8 +163,12 @@ export const getLogFilePath = (dayKey: string) => {
 
 // Le uniche due azioni scritte da userActionLogger per un tentativo di accesso (vedi
 // actionLabelRules lì): un fallimento su una qualunque delle due è un accesso respinto,
-// che sia una password sbagliata o un secondo fattore sbagliato.
-const loginAttemptActions = new Set(["tentativo di accesso", "verifica codice 2FA in accesso"]);
+// che sia una password sbagliata o un secondo fattore sbagliato. Dopo l'etichetta può esserci il
+// nome usato («tentativo di accesso «Mario»»), quindi si confronta l'inizio.
+const loginAttemptActions = ["tentativo di accesso", "verifica codice 2FA in accesso"];
+
+const isLoginAttempt = (action: string) =>
+    loginAttemptActions.some((label) => action === label || action.startsWith(`${label} `));
 
 /**
  * Gli ultimi tentativi di accesso falliti, dal giorno più recente a ritroso finché non se
@@ -193,7 +197,7 @@ export const listRecentFailedLogins = async (limit = 20): Promise<LogEntry[]> =>
                 break;
             }
 
-            if (entry.status >= 400 && loginAttemptActions.has(entry.action)) {
+            if (entry.status >= 400 && isLoginAttempt(entry.action)) {
                 results.push(entry);
             }
         }

@@ -44,7 +44,7 @@ const outcomeLabels = {
 
 const POLL_INTERVAL_MS = 3000;
 const CHECK_MAX_ATTEMPTS = 20; // ~1 minute
-const UPDATE_MAX_ATTEMPTS = 120; // ~6 minutes
+const UPDATE_MAX_ATTEMPTS = 300; // ~15 minutes: backup and image builds on a small server
 const RELOAD_COUNTDOWN_SECONDS = 3;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -253,10 +253,11 @@ const UpdateSettingsPanel = ({ readOnly = false }: { readOnly?: boolean }) => {
                     if (isThisRun && result.state === "failed") {
                         setStatus(result);
                         keepWindow = true;
+                        // Cosa sia rimasto in esecuzione lo dice il messaggio dello script: dopo un
+                        // avvio fallito non è detto che sia la versione di prima.
                         showUpdateError(
                             "Aggiornamento non riuscito",
-                            `${result.lastError ?? "Il server non ha indicato la causa."}
-La versione installata prima resta attiva.`
+                            result.lastError ?? "Il server non ha indicato la causa."
                         );
                         return;
                     }
@@ -452,11 +453,11 @@ La versione installata prima resta attiva.`
                         : "I servizi verranno ricostruiti e riavviati: l'applicazione sarà brevemente non raggiungibile."
                 }
                 content={
-                    <SettingsWarningNote title="Esegui un backup prima di aggiornare">
+                    <SettingsWarningNote title="Prima viene creato un backup">
                         <p className="text-muted-foreground">
-                            L&apos;aggiornamento può applicare modifiche al database che non si annullano da sole. Se
-                            qualcosa va storto, il backup è l&apos;unico modo per tornare indietro: lo esegui da
-                            Impostazioni &gt; Backup.
+                            L&apos;aggiornamento può applicare modifiche al database che non si annullano da sole. Per
+                            questo il server crea un backup prima di cambiare qualunque cosa e, se non riesce,
+                            l&apos;aggiornamento non parte. Il backup resta sul server, in Impostazioni &gt; Backup.
                         </p>
                         <DetailGrid layout="rows">
                             <DetailItem

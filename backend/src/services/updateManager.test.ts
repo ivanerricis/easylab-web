@@ -196,6 +196,12 @@ describe("getUpdateStatus", () => {
         expect(status.phase).toBe("build");
     });
 
+    it("accetta la fase del backup fatto prima di aggiornare", async () => {
+        readFile.mockResolvedValue(JSON.stringify(storedStatus({ state: "running", phase: "backup" })));
+
+        expect((await getUpdateStatus()).phase).toBe("backup");
+    });
+
     it("un JSON illeggibile non fa fallire la chiamata: torna lo stato di default", async () => {
         readFile.mockResolvedValue("{non-json");
 

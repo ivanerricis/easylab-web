@@ -5,3 +5,7 @@ Description=Run easylab-web update (git pull + docker compose rebuild)
 Type=oneshot
 WorkingDirectory=__REPO_ROOT__
 ExecStart=__REPO_ROOT__/scripts/update-server.sh
+# Without a limit a hung step leaves the update "running" forever (oneshot units have none by
+# default). Generous: backup plus image builds take many minutes on a small server. On expiry the
+# script gets SIGTERM, rolls back if it was still building and records the failure.
+TimeoutStartSec=2h

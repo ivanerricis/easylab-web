@@ -6,6 +6,11 @@ const mkdir = vi.fn();
 const writeFile = vi.fn();
 const readFile = vi.fn();
 
+// La scrittura atomica ha i suoi test: qui conta solo cosa si scrive e dove.
+vi.mock("./atomicFile", () => ({
+    writeFileAtomically: (filePath: string, content: unknown) => writeFile(filePath, content, "utf-8") as Promise<void>,
+}));
+
 vi.mock("node:fs", () => {
     const promises = {
         mkdir: (...args: unknown[]) => mkdir(...args),

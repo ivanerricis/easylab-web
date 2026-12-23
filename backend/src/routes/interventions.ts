@@ -693,64 +693,72 @@ interventionsRouter.get("/:id/print", validate({ params: idParamsSchema }), asyn
     res.send(pdfBuffer);
 });
 
-interventionsRouter.post("/:id/send-email", validate({ params: idParamsSchema }), async (req, res) => {
-    const id = getIdParam(req);
+interventionsRouter.post(
+    "/:id/send-email",
+    auditAs("inviata ricevuta intervento al cliente"),
+    validate({ params: idParamsSchema }),
+    async (req, res) => {
+        const id = getIdParam(req);
+        setAuditSubject(res, describeSubject(id));
 
-    // Vedi services/emailSendRateLimit.ts. La rotta sta dietro `requireAuth`, quindi l'utente
-    // c'è sempre; il ripiego tiene comunque in un unico contatore le chiamate senza utente.
-    if (!consumeEmailSendSlot(String(req.user?.id ?? "senza-utente"))) {
-        res.status(429).json({ message: "Troppe email inviate nell'ultima ora. Riprova più tardi." });
-        return;
+        // Vedi services/emailSendRateLimit.ts. La rotta sta dietro `requireAuth`, quindi l'utente
+        // c'è sempre; il ripiego tiene comunque in un unico contatore le chiamate senza utente.
+        if (!consumeEmailSendSlot(String(req.user?.id ?? "senza-utente"))) {
+            res.status(429).json({ message: "Troppe email inviate nell'ultima ora. Riprova più tardi." });
+            return;
+        }
+
+        const context = await loadInterventionPrintContext(id);
+
+        if (!context) {
+            res.status(404).json({ message: "Intervento non trovato" });
+            return;
+        }
+
+        setAuditSubject(res, describeSubject(id, context.customerName));
+
+        if (!context.customerEmail) {
+            res.status(400).json({ message: "Il cliente non ha un indirizzo email configurato" });
+            return;
+        }
+
+        const [pdfBuffer, logo] = await Promise.all([createPrintPdfBuffer(context), loadPrintableLogo()]);
+
+        const email = buildInterventionEmail({
+            customerName: context.customerName,
+            labName: context.labName,
+            labEmail: context.labEmail,
+            labAddress: context.labAddress,
+            labPhone: context.labPhone,
+            type: context.type,
+            day: context.emailDay,
+            logoCid: logo ? logoContentId : null,
+        });
+
+        await sendEmail({
+            to: context.customerEmail,
+            // Il testo invita a rispondere: la risposta deve arrivare al laboratorio, anche quando
+            // il mittente SMTP è un'altra casella. Senza email del laboratorio si torna al mittente.
+            replyTo: context.labEmail.trim() || undefined,
+            subject: email.subject,
+            text: email.text,
+            html: email.html,
+            attachments: [
+                {
+                    // Il cliente archivia il PDF per data, non per numero di pratica.
+                    filename: `intervento-${context.emailDay}.pdf`,
+                    content: pdfBuffer,
+                    contentType: "application/pdf",
+                },
+                ...(logo
+                    ? [{ filename: "logo", content: logo.content, contentType: logo.contentType, cid: logoContentId }]
+                    : []),
+            ],
+        });
+
+        res.json({ message: "Email inviata con successo" });
     }
-
-    const context = await loadInterventionPrintContext(id);
-
-    if (!context) {
-        res.status(404).json({ message: "Intervento non trovato" });
-        return;
-    }
-
-    if (!context.customerEmail) {
-        res.status(400).json({ message: "Il cliente non ha un indirizzo email configurato" });
-        return;
-    }
-
-    const [pdfBuffer, logo] = await Promise.all([createPrintPdfBuffer(context), loadPrintableLogo()]);
-
-    const email = buildInterventionEmail({
-        customerName: context.customerName,
-        labName: context.labName,
-        labEmail: context.labEmail,
-        labAddress: context.labAddress,
-        labPhone: context.labPhone,
-        type: context.type,
-        day: context.emailDay,
-        logoCid: logo ? logoContentId : null,
-    });
-
-    await sendEmail({
-        to: context.customerEmail,
-        // Il testo invita a rispondere: la risposta deve arrivare al laboratorio, anche quando
-        // il mittente SMTP è un'altra casella. Senza email del laboratorio si torna al mittente.
-        replyTo: context.labEmail.trim() || undefined,
-        subject: email.subject,
-        text: email.text,
-        html: email.html,
-        attachments: [
-            {
-                // Il cliente archivia il PDF per data, non per numero di pratica.
-                filename: `intervento-${context.emailDay}.pdf`,
-                content: pdfBuffer,
-                contentType: "application/pdf",
-            },
-            ...(logo
-                ? [{ filename: "logo", content: logo.content, contentType: logo.contentType, cid: logoContentId }]
-                : []),
-        ],
-    });
-
-    res.json({ message: "Email inviata con successo" });
-});
+);
 
 /** Le colonne piatte del dispositivo (left join) ripiegate in `customerDevice`, o `null` senza dispositivo. */
 const toInterventionDetailDto = ({

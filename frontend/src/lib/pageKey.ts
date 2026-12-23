@@ -5,4 +5,4 @@
  * interventi, contratti e dispositivi e spostava il focus come a un cambio di pagina.
  */
 export const pageKeyOf = (pathname: string) =>
-    pathname.replace(/^(\/clients\/[^/]+)\/(?:interventions|contracts|devices)\/?$/, "$1");
+    pathname.replace(/^(\/clients\/[^/]+)\/(?:interventions|contracts|devices|files)\/?$/, "$1");

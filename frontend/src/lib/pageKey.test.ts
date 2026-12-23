@@ -7,6 +7,7 @@ describe("pageKeyOf", () => {
         expect(pageKeyOf("/clients/3/interventions")).toBe("/clients/3");
         expect(pageKeyOf("/clients/3/contracts")).toBe("/clients/3");
         expect(pageKeyOf("/clients/3/devices")).toBe("/clients/3");
+        expect(pageKeyOf("/clients/3/files")).toBe("/clients/3");
     });
 
     it("pagine diverse restano diverse", () => {

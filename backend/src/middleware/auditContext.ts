@@ -34,6 +34,9 @@ const cleanSubjectText = (text: string) => text.replace(/\|/g, "/").replace(/\s+
 
 const maxSubjectLength = 80;
 
+/** Un nome senza ID davanti: chi prova ad accedere non ha ancora una riga da indicare. */
+export const describeName = (name: string) => `«${cleanSubjectText(name).slice(0, maxSubjectLength)}»`;
+
 /** "#7 Mario Rossi": l'ID per ritrovarlo, il nome per riconoscerlo. Il nome si accorcia, l'ID no. */
 export const describeSubject = (id: number | string, ...nameParts: (string | null | undefined)[]) => {
     const name = cleanSubjectText(nameParts.filter(Boolean).join(" "));

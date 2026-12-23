@@ -70,7 +70,7 @@ Un solo controllo, **Stato**, con le voci della tabella qui sopra. Sotto compaio
 !!! info "Contanti e Cassa"
     Un intervento **Pagato** con **Contanti** entra da solo in [Cassa](cassa.md), per il suo prezzo. **Carta**, **Da fatturare** e **Fatturato** non contano come contanti incassati.
 
-Il **Prezzo**, quando c'è, deve essere maggiore di zero. Passando da uno stato all'altro i valori già scritti restano nella finestra finché non salvi: al salvataggio si tiene solo ciò che lo stato prevede.
+Il **Prezzo**, quando c'è, deve essere maggiore di zero e in **euro interi**, senza centesimi. Passando da uno stato all'altro i valori già scritti restano nella finestra finché non salvi: al salvataggio si tiene solo ciò che lo stato prevede.
 
 !!! note "Interventi con un contratto"
     Se scegli un **Contratto di assistenza** (campo qui sopra), gli stati diventano solo **Aperto** e **Completato (contratto)**: un intervento coperto dal contratto non ha pagamento né fattura. Se l'intervento era già segnato come pagato, da fatturare o fatturato, la finestra lo avvisa e propone **Collega e togli pagamento** o **Annulla**. Togliendo il contratto, un intervento completato col contratto torna **Aperto**.

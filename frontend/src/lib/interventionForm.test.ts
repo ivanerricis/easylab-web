@@ -136,8 +136,12 @@ describe("validateInterventionForm / toInterventionSubmitFields", () => {
 
     /** Prima "12,50" arrivava vuoto dal campo numerico e si salvava come nessun prezzo. */
     it("legge il prezzo con la virgola e segnala quello illeggibile invece di scartarlo", () => {
-        expect(validateInterventionForm({ ...filled, price: "12,50" })).toEqual({});
-        expect(toInterventionSubmitFields({ ...filled, price: "12,50" }).price).toBe(12.5);
+        // Il server accetta solo euro interi: lo si dice qui, non con un errore al salvataggio.
+        expect(validateInterventionForm({ ...filled, price: "12,50" })).toEqual({
+            price: "Solo euro interi, senza centesimi",
+        });
+        expect(validateInterventionForm({ ...filled, price: "12,00" })).toEqual({});
+        expect(toInterventionSubmitFields({ ...filled, price: "12,00" }).price).toBe(12);
         expect(validateInterventionForm({ ...filled, price: "12,5 euro" })).toEqual({ price: "Importo non valido" });
     });
 

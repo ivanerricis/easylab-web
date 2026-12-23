@@ -14,6 +14,7 @@ import {
     revokeSession,
     setDeviceName,
     startTwoFactorSetup,
+    usernameExists,
 } from "../services/authManager";
 import {
     deviceCookieName,
@@ -24,8 +25,11 @@ import {
     sessionCookieName,
     sessionCookieOptions,
 } from "../middleware/requireAuth";
+import { describeName, describeSubject, setAuditSubject } from "../middleware/auditContext";
 import { getClientIp } from "../middleware/clientIp";
+import { ApiError } from "../services/apiError";
 import { isPasswordCompliant, passwordRequirementsMessage } from "../services/passwordPolicy";
+import { getTwoFactorChallengeUserId } from "../services/twoFactorChallenge";
 import { preferencesPatchSchema, type PreferencesPatch } from "../services/preferenceKeys";
 import { getUserPreferences, patchUserPreferences } from "../services/userPreferences";
 import { validate } from "./validation";
@@ -108,10 +112,37 @@ const sessionParamsSchema = z
  */
 const twoFactorGuards = [requireAuth, requirePasswordChangeCompleted] as const;
 
+/**
+ * Il nome tentato va nel registro solo se l'account esiste: nel campo del nome utente finisce
+ * spesso, per sbaglio, la password. Sui tentativi già bloccati (429) niente lettura dal database:
+ * la risposta deve restare quasi gratis, e il nome sta nelle righe che hanno portato al blocco.
+ */
+const describeFailedLogin = async (username: string, error: unknown) => {
+    if (error instanceof ApiError && error.statusCode === 429) {
+        return "(troppi tentativi)";
+    }
+
+    try {
+        return (await usernameExists(username)) ? describeName(username) : "(utente inesistente)";
+    } catch {
+        // Il registro non deve cambiare la risposta a chi prova ad accedere.
+        return "(utente non verificato)";
+    }
+};
+
 authRouter.post("/login", validate({ body: loginBodySchema }), async (req, res) => {
     const { username, password } = req.body as { username: string; password: string };
     const deviceId = deviceIdFor(req);
-    const result = await login(username, password, getClientIp(req), req.get("user-agent"), deviceId);
+    let result: Awaited<ReturnType<typeof login>>;
+
+    try {
+        result = await login(username, password, getClientIp(req), req.get("user-agent"), deviceId);
+    } catch (error) {
+        setAuditSubject(res, await describeFailedLogin(username, error));
+        throw error;
+    }
+
+    setAuditSubject(res, describeName(username));
 
     if (result.status === "twoFactorRequired") {
         // Nessun cookie: finché il secondo fattore manca non esiste una sessione. Il
@@ -129,6 +160,12 @@ authRouter.post("/login", validate({ body: loginBodySchema }), async (req, res) 
 authRouter.post("/login/2fa", validate({ body: twoFactorLoginBodySchema }), async (req, res) => {
     const { challengeId, code } = req.body as { challengeId: string; code: string };
     const deviceId = deviceIdFor(req);
+    const challengeUserId = getTwoFactorChallengeUserId(challengeId);
+
+    if (challengeUserId !== null) {
+        setAuditSubject(res, describeSubject(challengeUserId));
+    }
+
     const result = await completeTwoFactorLogin(challengeId, code, getClientIp(req), req.get("user-agent"), deviceId);
 
     if (result.status !== "authenticated") {
@@ -137,6 +174,8 @@ authRouter.post("/login/2fa", validate({ body: twoFactorLoginBodySchema }), asyn
         res.status(401).json({ message: "Accesso non riuscito" });
         return;
     }
+
+    setAuditSubject(res, describeSubject(result.user.id, result.user.username));
 
     res.cookie(sessionCookieName, result.token, { ...sessionCookieOptions, expires: result.expiresAt });
     rememberDevice(res, deviceId);

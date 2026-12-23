@@ -499,6 +499,8 @@ customerFilesRouter.get(
                 ? folders.find((folder) => folder.id === folderIds[0])
                 : undefined;
 
+        setAuditSubject(res, subject(req, customerLabel, onlyFolder?.name ?? `${plan.files.length} file`));
+
         // Il client se n'è già andato durante le letture qui sopra.
         if (res.destroyed) {
             return;
@@ -556,6 +558,7 @@ customerFilesRouter.get(
 
 customerFilesRouter.get("/:fileId/download", validate({ params: fileParamsSchema }), async (req, res: Response) => {
     const file = await requireFile(req);
+    setAuditSubject(res, subject(req, await requireCustomer(req), file.fileName));
     const size = await statCustomerFile(file.id);
 
     if (size === null) {
@@ -585,6 +588,7 @@ customerFilesRouter.get("/:fileId/download", validate({ params: fileParamsSchema
 
 customerFilesRouter.get("/:fileId/content", validate({ params: fileParamsSchema }), async (req, res) => {
     const file = await requireFile(req);
+    setAuditSubject(res, subject(req, await requireCustomer(req), file.fileName));
 
     if (!isEditable(file.fileName)) {
         throw new ApiError("Solo i file di testo (.txt, .md) si aprono nell'app", 400);

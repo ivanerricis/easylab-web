@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { writeFileAtomically } from "./atomicFile";
 
 type KeyFileOptions = {
     fileName: string;
@@ -85,7 +86,7 @@ export const createKeyFile = ({ fileName, length, invalidKeyError }: KeyFileOpti
         /** Sostituisce la chiave su disco (senza `wx`: qui sovrascrivere è lo scopo). */
         replace: async (key: Buffer) => {
             await fs.promises.mkdir(keyDir, { recursive: true });
-            await fs.promises.writeFile(filePath, `${key.toString("hex")}\n`, { encoding: "utf-8", mode: 0o600 });
+            await writeFileAtomically(filePath, `${key.toString("hex")}\n`, 0o600);
             keyPromise = Promise.resolve(key);
         },
         invalidate: () => {

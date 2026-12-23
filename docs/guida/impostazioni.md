@@ -194,7 +194,7 @@ Se la sezione dice che il servizio di aggiornamento non è configurato, l'aggior
 
 ## Log
 
-*(Amministratore)* Il **registro delle azioni**: chi ha fatto cosa e quando. Ogni riga ha **data e ora**, **IP** (l'indirizzo di rete da cui è partita la richiesta), **utente**, **azione** (per esempio «creato intervento» o «tentativo di accesso»), **stato** ed eventuale **errore**: gli accessi falliti compaiono con lo stato in rosso e il motivo.
+*(Amministratore)* Il **registro delle azioni**: chi ha fatto cosa e quando. Ogni riga ha **data e ora**, **IP** (l'indirizzo di rete da cui è partita la richiesta), **utente**, **azione** (per esempio «creato intervento» o «tentativo di accesso»), **stato** ed eventuale **errore**: gli accessi falliti compaiono con lo stato in rosso, il motivo e il nome usato (se quell'utente esiste). Ci sono anche i download dei file dei clienti.
 
 ![La sezione Log (i valori sono d'esempio)](img/settings-logs.png)
 

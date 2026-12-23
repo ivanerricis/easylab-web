@@ -79,6 +79,18 @@ describe("CustomerFilesSection", () => {
         expect(screen.getAllByText("Vuota").length).toBeGreaterThan(0);
     });
 
+    it("se la cartella nuova non si carica mostra l'errore, non i file di quella di prima", async () => {
+        renderWithProviders(<Harness />, { route: "/clients/3/files?cartella=5" });
+        await screen.findAllByText("offerta.pdf");
+        api.listCustomerFiles.mockRejectedValue(new Error("Server non raggiungibile"));
+
+        await userEvent.click(screen.getByRole("button", { name: "Progetti" }));
+
+        expect((await screen.findAllByText("Server non raggiungibile.")).length).toBeGreaterThan(0);
+        expect(screen.queryByText("offerta.pdf")).not.toBeInTheDocument();
+        expect(screen.getAllByRole("button", { name: "Riprova" }).length).toBeGreaterThan(0);
+    });
+
     it("elimina un file solo dopo la conferma con ELIMINA", async () => {
         api.deleteCustomerFile.mockResolvedValue({ message: "ok" });
         renderWithProviders(<Harness />, { route: "/clients/3/files?cartella=5" });

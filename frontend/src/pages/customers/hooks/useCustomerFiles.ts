@@ -44,6 +44,8 @@ export const useCustomerFiles = (customerId: number, enabled: boolean) => {
     const [isLoading, setIsLoading] = useState(false);
     const [count, setCount] = useState<number | undefined>(undefined);
     const requestRef = useRef(0);
+    // La cartella a cui appartiene `listing`: durante un cambio non è ancora quella dell'indirizzo.
+    const loadedFolderRef = useRef<number | null | undefined>(undefined);
 
     const openFolder = useCallback(
         (id: number | null, options: { replace?: boolean } = {}) => {
@@ -73,6 +75,7 @@ export const useCustomerFiles = (customerId: number, enabled: boolean) => {
             const result = await listCustomerFiles(customerId, folderId);
 
             if (request === requestRef.current) {
+                loadedFolderRef.current = folderId;
                 setListing(result);
                 setError(null);
             }
@@ -88,7 +91,18 @@ export const useCustomerFiles = (customerId: number, enabled: boolean) => {
                 return;
             }
 
-            setError(getApiErrorMessage(caught, "Impossibile caricare i file del cliente"));
+            const message = getApiErrorMessage(caught, "Impossibile caricare i file del cliente");
+            setError(message);
+
+            if (loadedFolderRef.current === folderId) {
+                // Un aggiornamento della stessa cartella: l'elenco resta, ma si dice che non è fresco.
+                toast.error(message);
+            } else {
+                // Mai i file della cartella di prima sotto l'indirizzo di quella nuova: al loro
+                // posto la tabella mostra l'errore con «Riprova».
+                loadedFolderRef.current = undefined;
+                setListing(null);
+            }
         } finally {
             if (request === requestRef.current) {
                 setIsLoading(false);

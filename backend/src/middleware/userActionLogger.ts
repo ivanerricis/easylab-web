@@ -68,6 +68,9 @@ const actionLabelRules: { method: string; match: string | RegExp; label: string 
         match: /^\/api\/collaborators\/\d+\/interventions\/print$/,
         label: "stampa resoconto interventi collaboratore",
     },
+    { method: "GET", match: /^\/api\/customers\/\d+\/files\/zip$/, label: "download ZIP di file del cliente" },
+    { method: "GET", match: /^\/api\/customers\/\d+\/files\/\d+\/download$/, label: "download file del cliente" },
+    { method: "GET", match: /^\/api\/customers\/\d+\/files\/\d+\/content$/, label: "apertura file del cliente" },
     // Il ripristino sovrascrive l'intero database: è l'azione più delicata di tutta l'app, e
     // "creato /api/settings/backup/restore" (il verbo generico di una POST) è più che
     // fuorviante per quello che succede davvero — lo stesso motivo per cui login e logout
@@ -97,21 +100,24 @@ const findActionLabel = (method: string, normalizedPath: string): string | null 
 };
 
 export const userActionLogger = (request: Request, _response: Response, next: NextFunction) => {
-    if (!request.originalUrl.startsWith("/api") || request.originalUrl.startsWith("/api/health")) {
+    const normalizedPath = request.originalUrl.split("?")[0];
+    // Express ignora maiuscole e slash finale: con il percorso così com'è, `/api/customers/Export.csv/`
+    // scaricava lo stesso file senza lasciare traccia.
+    const matchPath = normalizedPath.toLowerCase().replace(/\/$/, "");
+
+    if (!matchPath.startsWith("/api") || matchPath.startsWith("/api/health")) {
         next();
         return;
     }
-
-    const normalizedPath = request.originalUrl.split("?")[0];
 
     // Il salvataggio automatico delle preferenze dell'interfaccia parte a ogni scelta (tema,
     // larghezza di una colonna...): nel registro delle azioni sarebbe rumore, non un'azione.
-    if (request.method === "PATCH" && normalizedPath === "/api/auth/preferences") {
+    if (request.method === "PATCH" && matchPath === "/api/auth/preferences") {
         next();
         return;
     }
 
-    const specificLabel = findActionLabel(request.method, normalizedPath);
+    const specificLabel = findActionLabel(request.method, matchPath);
 
     // Le GET si registrano solo quando hanno un'etichetta dedicata (i download sensibili
     // sopra): tutte le altre sono consultazioni, e tracciarle tutte sommergerebbe il log
@@ -129,14 +135,21 @@ export const userActionLogger = (request: Request, _response: Response, next: Ne
     const rawIp = getClientIp(request);
     const ip = rawIp.replace(/\|/g, "/").replace(/\s+/g, " ").trim() || "unknown";
     const fallbackAction = specificLabel ?? formatAction(request.method, normalizedPath);
-    response.once("finish", () => {
+    let logged = false;
+    const writeLog = (interrupted: boolean) => {
+        if (logged) {
+            return;
+        }
+
+        logged = true;
         // L'etichetta dichiarata dalla rotta (`auditAs`) vince sulla tabella e sul verbo
         // generico; se la rotta ha anche detto su cosa ha agito, si aggiunge in coda. Le
         // richieste respinte prima di arrivare alla rotta (401, 403) non l'hanno: restano
         // con la voce di ripiego, che è quella che le identifica anche senza.
         const audit = readAuditContext(response);
         const baseAction = audit.action ?? fallbackAction;
-        const action = audit.subject ? `${baseAction} ${audit.subject}` : baseAction;
+        const fullAction = audit.subject ? `${baseAction} ${audit.subject}` : baseAction;
+        const action = interrupted ? `${fullAction} (interrotto)` : fullAction;
         const now = new Date();
         const timestamp = now.toISOString();
         const dayKey = getDayKey(now);
@@ -152,7 +165,11 @@ export const userActionLogger = (request: Request, _response: Response, next: Ne
         void appendUserActionLog(logLine, dayKey).catch((error) => {
             console.error("Impossibile scrivere il log azioni utente:", error);
         });
-    });
+    };
+
+    response.once("finish", () => writeLog(false));
+    // Un download interrotto non arriva mai a `finish`, ma i dati sono usciti lo stesso.
+    response.once("close", () => writeLog(true));
 
     next();
 };

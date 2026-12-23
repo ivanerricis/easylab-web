@@ -1,4 +1,4 @@
-import { invalidEuroAmountMessage, parseEuroAmount } from "@/lib/euroAmount";
+import { invalidEuroAmountMessage, parseEuroAmount, wholeEurosOnlyMessage } from "@/lib/euroAmount";
 import type { StatusKey } from "@/lib/statusColors";
 import type { InterventionSettlement, PaymentMethod } from "@/types/dtos";
 
@@ -133,6 +133,8 @@ export const validateSettlementFields = (
         // vuoto e si salvava come nessun prezzo, senza che nessuno se ne accorgesse.
         if (price != null && !Number.isFinite(price)) {
             errors.price = invalidEuroAmountMessage;
+        } else if (price != null && !Number.isInteger(price)) {
+            errors.price = wholeEurosOnlyMessage;
         } else if (allowZeroPrice ? price == null || price < 0 : price == null || price <= 0) {
             errors.price = allowZeroPrice
                 ? "Se il pagamento è in contanti o con carta, indica il prezzo (anche 0, se si incassa solo il lavoro tecnico)"

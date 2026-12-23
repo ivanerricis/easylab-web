@@ -176,8 +176,8 @@ usersRouter.delete("/:id", auditAs("eliminato utente"), validate({ params: idPar
         return;
     }
 
-    await deleteUser(id);
-    setAuditSubject(res, describeSubject(id));
+    const username = await deleteUser(id);
+    setAuditSubject(res, describeSubject(id, username));
     res.status(204).end();
 });
 

@@ -18,7 +18,7 @@ type UpdateScheduleDto = {
 
 export type UpdateStatusDto = {
     state: "unknown" | "idle" | "running" | "success" | "failed";
-    phase: "verify" | "code" | "build" | "cleanup" | null;
+    phase: "verify" | "backup" | "code" | "build" | "cleanup" | null;
     /** Assente o `null` con lo script di aggiornamento vecchio, che non lo scrive. */
     build?: UpdateBuildDto | null;
     currentCommit: string | null;

@@ -7,6 +7,7 @@ import {
     exportBackupKey,
     getOrCreateBackupKey,
     invalidateBackupKeyCache,
+    readPreviousBackupKeys,
     setBackupKey,
 } from "./backupKey";
 
@@ -24,6 +25,7 @@ const { tempDir, cwdSpy } = vi.hoisted(() => {
 });
 
 const keyFilePath = path.join(process.cwd(), "data", "backup.key");
+const previousKeysPath = `${keyFilePath}.previous`;
 
 afterAll(async () => {
     cwdSpy.mockRestore();
@@ -32,6 +34,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
     invalidateBackupKeyCache();
+    await fs.promises.rm(previousKeysPath, { force: true });
     await fs.promises.rm(keyFilePath, { force: true });
 });
 
@@ -162,6 +165,24 @@ describe("setBackupKey", () => {
 
         invalidateBackupKeyCache();
         expect(await exportBackupKey()).toBe(pasted);
+    });
+
+    it("tiene da parte le chiavi sostituite, anche dopo più cambi", async () => {
+        const first = await getOrCreateBackupKey();
+
+        expect(await setBackupKey("cd".repeat(32))).toBe(true);
+        // La stessa chiave incollata di nuovo non deve aggiungere niente.
+        expect(await setBackupKey("cd".repeat(32))).toBe(false);
+        await setBackupKey("ef".repeat(32));
+
+        expect(await readPreviousBackupKeys()).toEqual([Buffer.from("cd".repeat(32), "hex"), first]);
+    });
+
+    it("senza una chiave prima non crea il file delle precedenti", async () => {
+        await setBackupKey("cd".repeat(32));
+
+        expect(await readPreviousBackupKeys()).toEqual([]);
+        expect(fs.existsSync(previousKeysPath)).toBe(false);
     });
 
     it("rifiuta una chiave malformata senza toccare quella salvata", async () => {

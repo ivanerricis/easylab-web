@@ -106,6 +106,15 @@ jobs:
       - run: npm run format:check
       - run: npm run typecheck
       - run: npm run test:coverage
+      # Client 16 dal repository ufficiale, come nel Dockerfile: quello del runner è più nuovo e
+      # scrive dump che un server 16 rifiuta.
+      - name: PostgreSQL 16 client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-client-16
+          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
       - run: npm run test:db:coverage
         env:
           TEST_DATABASE_URL: postgres://ci:ci@localhost:5432/masso_test

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -219,6 +219,39 @@ describe("CreateProviderDialog", () => {
     });
 });
 
+/** Un contratto di Mario Rossi (id 3) con entrambi i suoi dispositivi, da modificare. */
+const contract: ContractDto = {
+    id: 21,
+    type: "assistance",
+    status: "active",
+    effectiveStatus: "active",
+    termMonths: 12,
+    billingMonths: null,
+    devices: [
+        { id: 5, type: "server", name: "Server NAS", serialNumber: "SN-1", model: null },
+        { id: 6, type: "firewall", name: "Firewall", serialNumber: "FW-1", model: null },
+    ],
+    note: null,
+    startDate: "2026-06-01",
+    endDate: "2027-06-01",
+    customerId: 3,
+    customerName: "Mario Rossi",
+    providerId: 8,
+    providerName: "Rossi Informatica",
+    assistance: {
+        package: "ready_40",
+        name: "Pronti Via 40",
+        includedHours: 40,
+        priceCents: 90000,
+        period: "contract",
+        priority: 3,
+        typology: hardwareTypology,
+        coveredInterventionTypes: ["remote", "customer_site", "lab"],
+    },
+    signedContract: null,
+    createdAt: "2026-06-01T00:00:00.000Z",
+    updatedAt: null,
+};
 describe("CreateContractDialog", () => {
     const fillParties = async () => {
         await userEvent.type(screen.getByLabelText(/^Cliente/), "mario");
@@ -804,38 +837,6 @@ describe("CreateContractDialog", () => {
     });
 
     it("in modifica il tipo non si cambia e i campi partono dal contratto", async () => {
-        const contract: ContractDto = {
-            id: 21,
-            type: "assistance",
-            status: "active",
-            effectiveStatus: "active",
-            termMonths: 12,
-            billingMonths: null,
-            devices: [
-                { id: 5, type: "server", name: "Server NAS", serialNumber: "SN-1", model: null },
-                { id: 6, type: "firewall", name: "Firewall", serialNumber: "FW-1", model: null },
-            ],
-            note: null,
-            startDate: "2026-06-01",
-            endDate: "2027-06-01",
-            customerId: 3,
-            customerName: "Mario Rossi",
-            providerId: 8,
-            providerName: "Rossi Informatica",
-            assistance: {
-                package: "ready_40",
-                name: "Pronti Via 40",
-                includedHours: 40,
-                priceCents: 90000,
-                period: "contract",
-                priority: 3,
-                typology: hardwareTypology,
-                coveredInterventionTypes: ["remote", "customer_site", "lab"],
-            },
-            signedContract: null,
-            createdAt: "2026-06-01T00:00:00.000Z",
-            updatedAt: null,
-        };
         const onSubmit = vi.fn();
         renderWithProviders(
             <CreateContractDialog
@@ -868,5 +869,131 @@ describe("CreateContractDialog", () => {
             );
         });
         expect(toastSuccess).toHaveBeenCalledWith("Contratto aggiornato con successo");
+    });
+
+    describe("dispositivi non ancora caricati", () => {
+        const renderEdit = (onSubmit = vi.fn()) => {
+            renderWithProviders(
+                <CreateContractDialog
+                    open
+                    onOpenChange={() => {}}
+                    onSubmit={onSubmit}
+                    mode="edit"
+                    initialValues={contract}
+                />
+            );
+            return onSubmit;
+        };
+
+        /** «Salva» aspetta il listino, che il contratto di assistenza richiede. */
+        const saveWhenReady = async () => {
+            await waitFor(() => expect(screen.getByRole("button", { name: "Salva" })).toBeEnabled());
+            await save();
+        };
+
+        const changeCustomer = async () => {
+            await userEvent.clear(screen.getByLabelText(/^Cliente/));
+            await userEvent.type(screen.getByLabelText(/^Cliente/), "mario");
+            await userEvent.click(
+                await screen.findByRole("option", { name: "Mario Rossi - 333" }, { timeout: 10_000 })
+            );
+        };
+
+        it("con la richiesta ancora in corso salva quelli che il contratto aveva", async () => {
+            listCustomerDevices.mockReturnValue(new Promise(() => {}));
+            const onSubmit = renderEdit();
+
+            await saveWhenReady();
+
+            await waitFor(() => {
+                expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ customerId: 3, deviceIds: [5, 6] }));
+            });
+        });
+
+        it("con la richiesta fallita lo dice, salva quelli che aveva e «Riprova» li ricarica", async () => {
+            listCustomerDevices.mockRejectedValueOnce(new Error("Server non raggiungibile"));
+            const onSubmit = renderEdit();
+
+            expect(await screen.findByText("Impossibile caricare i dispositivi.")).toBeInTheDocument();
+            expect(screen.queryByText("Caricamento dei dispositivi...")).not.toBeInTheDocument();
+            await saveWhenReady();
+            await waitFor(() => {
+                expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ deviceIds: [5, 6] }));
+            });
+
+            await userEvent.click(screen.getByRole("button", { name: "Riprova" }));
+
+            expect(await screen.findByRole("checkbox", { name: /Server NAS/ })).toBeChecked();
+            expect(screen.getByRole("checkbox", { name: /Firewall/ })).toBeChecked();
+            expect(screen.queryByText("Impossibile caricare i dispositivi.")).not.toBeInTheDocument();
+        });
+
+        it("cambiando cliente non manda i dispositivi di quello di prima", async () => {
+            const onSubmit = renderEdit();
+            await screen.findByRole("checkbox", { name: /Server NAS/ });
+            listCustomerDevices.mockReturnValue(new Promise(() => {}));
+
+            await changeCustomer();
+            await saveWhenReady();
+
+            await waitFor(() => {
+                expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ customerId: 30, deviceIds: [] }));
+            });
+        });
+
+        it("tornando al cliente di prima i suoi dispositivi ci sono ancora", async () => {
+            listCustomerDevices.mockImplementation(async ({ customerId }: { customerId: number }) =>
+                pageOf(customerId === 3 ? clientDevices : [])
+            );
+            const onSubmit = renderEdit();
+            await screen.findByRole("checkbox", { name: /Server NAS/ });
+
+            await changeCustomer();
+            expect(await screen.findByText("Il cliente non ha ancora dispositivi.")).toBeInTheDocument();
+            await userEvent.clear(screen.getByLabelText(/^Cliente/));
+            // L'etichetta del contratto è già legata al suo id: vale come scelta dall'elenco.
+            await userEvent.type(screen.getByLabelText(/^Cliente/), "Mario Rossi");
+
+            expect(await screen.findByRole("checkbox", { name: /Server NAS/ })).toBeChecked();
+            expect(screen.getByRole("checkbox", { name: /Firewall/ })).toBeChecked();
+            await saveWhenReady();
+            await waitFor(() => {
+                expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ customerId: 3, deviceIds: [5, 6] }));
+            });
+        });
+
+        it("ignora la risposta arrivata tardi per il cliente di prima", async () => {
+            let resolveFirst: (value: unknown) => void = () => {};
+            listCustomerDevices.mockReturnValueOnce(new Promise((resolve) => (resolveFirst = resolve)));
+            listCustomerDevices.mockResolvedValueOnce(pageOf([]));
+            const onSubmit = renderEdit();
+
+            await changeCustomer();
+            expect(await screen.findByText("Il cliente non ha ancora dispositivi.")).toBeInTheDocument();
+            await act(async () => resolveFirst(pageOf(clientDevices)));
+
+            expect(screen.getByText("Il cliente non ha ancora dispositivi.")).toBeInTheDocument();
+            expect(screen.queryByRole("checkbox", { name: /Server NAS/ })).not.toBeInTheDocument();
+            await saveWhenReady();
+            await waitFor(() => {
+                expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ customerId: 30, deviceIds: [] }));
+            });
+        });
+
+        it("due clic di fila su «Salva» creano un solo contratto", async () => {
+            const onSubmit = vi.fn(() => new Promise<void>(() => {}));
+            renderWithProviders(<CreateContractDialog open onOpenChange={() => {}} onSubmit={onSubmit} />);
+            await fillParties();
+            const button = screen.getByRole("button", { name: "Salva" });
+            await waitFor(() => expect(button).toBeEnabled());
+
+            act(() => {
+                button.click();
+                button.click();
+            });
+
+            await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+            expect(onSubmit).toHaveBeenCalledTimes(1);
+        });
     });
 });

@@ -1,10 +1,17 @@
 /**
  * Copia del backup sulla condivisione di rete (NAS) tramite smbclient.
  */
+import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { BackupManagerError } from "./backupError";
-import { backupFileNameScanPattern, selectBackupsToDelete } from "./backupFiles";
+import {
+    backupFileNameScanPattern,
+    getBackupSortKey,
+    partialArchiveScanPattern,
+    partialSuffix,
+    selectBackupsToDelete,
+} from "./backupFiles";
 
 export const defaultSmbPort = 445;
 const smbTestTimeoutMs = 15_000;
@@ -186,15 +193,80 @@ export const testSmbConnection = async (config: SmbConnectionConfig) => {
     await runSmbClient(config, command, smbTestTimeoutMs);
 };
 
+/**
+ * Esegue un comando dentro la cartella remota. Con `cd "x"; comando` smbclient prosegue nella
+ * radice della condivisione anche se il `cd` fallisce, ed esce con 0 (verificato contro Samba):
+ * l'unica traccia è il messaggio nell'output, quindi va cercata.
+ */
+const runInRemoteDir = async (config: SmbConnectionConfig, command: string, timeoutMs: number) => {
+    const remotePath = safeRemotePath(config);
+    const output = await runSmbClient(config, remotePath ? `cd "${remotePath}"; ${command}` : command, timeoutMs);
+    const cdError = output.match(/^cd \\.*NT_STATUS_\w+/m);
+
+    if (cdError) {
+        throw new BackupManagerError(`Cartella remota non raggiungibile: ${cdError[0]}`, 502);
+    }
+
+    return output;
+};
+
+/** La dimensione di `fileName` in un output di `ls`, o `null` se non è elencato. */
+export const parseSmbFileSize = (output: string, fileName: string): number | null => {
+    const escaped = fileName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const match = output.match(new RegExp(`^\\s+${escaped}\\s+[A-Za-z]*\\s+(\\d+)\\s`, "m"));
+
+    return match ? Number(match[1]) : null;
+};
+
+// `rename` di smbclient non sovrascrive (NT_STATUS_OBJECT_NAME_COLLISION, verificato): solo in
+// quel caso si toglie il file di destinazione e si riprova.
+const renameSmbFile = async (config: SmbConnectionConfig, from: string, to: string) => {
+    const command = `rename "${from}" "${to}"`;
+
+    try {
+        await runInRemoteDir(config, command, smbMkdirTimeoutMs);
+    } catch (error) {
+        if (!(error instanceof Error) || !isAlreadyExistsSmbError(error.message)) {
+            throw error;
+        }
+
+        await deleteSmbFile(config, to);
+        await runInRemoteDir(config, command, smbMkdirTimeoutMs);
+    }
+};
+
+/**
+ * Carica il file con il suffisso `.partial`, ne controlla la dimensione e solo allora gli dà il
+ * nome vero: un caricamento interrotto non deve sembrare un backup, né contare per la retention.
+ * L'esito di `put` non basta (smbclient può uscire con 0 anche se il caricamento fallisce).
+ */
 export const uploadDumpToSmb = async (config: SmbConnectionConfig, localFilePath: string) => {
     await ensureSmbRemoteDir(config);
 
-    const remotePath = safeRemotePath(config);
     const fileName = path.basename(localFilePath);
-    const putCommand = `put "${localFilePath}" "${fileName}"`;
-    const command = remotePath ? `cd "${remotePath}"; ${putCommand}` : putCommand;
+    const partialName = `${fileName}${partialSuffix}`;
+    const { size } = await fs.promises.stat(localFilePath);
 
-    await runSmbClient(config, command, smbPutTimeoutMs);
+    try {
+        await runInRemoteDir(config, `put "${localFilePath}" "${partialName}"`, smbPutTimeoutMs);
+
+        const listing = await runInRemoteDir(config, `ls "${partialName}"`, smbTestTimeoutMs);
+        const remoteSize = parseSmbFileSize(listing, partialName);
+
+        if (remoteSize !== size) {
+            throw new BackupManagerError(
+                `Copia sul NAS incompleta: ${remoteSize ?? "nessun"} byte invece di ${size}`,
+                502
+            );
+        }
+
+        await renameSmbFile(config, partialName, fileName);
+    } catch (error) {
+        // Pulizia senza garanzie: se il NAS non risponde resta un `.partial`, che la retention
+        // toglie più avanti.
+        await deleteSmbFile(config, partialName).catch(() => {});
+        throw error;
+    }
 };
 
 // L'output di `ls` elenca anche "." e ".." e le dimensioni/date di ogni voce: il modo
@@ -202,23 +274,26 @@ export const uploadDumpToSmb = async (config: SmbConnectionConfig, localFilePath
 // spezzare le righe per spazi (i nomi restanti nella cartella non seguono lo schema).
 const extractBackupFileNames = (lsOutput: string): string[] => lsOutput.match(backupFileNameScanPattern) ?? [];
 
-const listSmbBackupFileNames = async (config: SmbConnectionConfig): Promise<string[]> => {
-    const remotePath = safeRemotePath(config);
-    const command = remotePath ? `cd "${remotePath}"; ls` : "ls";
-
-    const output = await runSmbClient(config, command, smbTestTimeoutMs);
-    return extractBackupFileNames(output);
+// `fileName` non arriva dall'utente: è uno dei nomi estratti dall'output di `ls` con i pattern
+// di backupFiles.ts, o quello del backup appena creato: solo `db-backup-<timestamp>.tar.gz`
+// (anche `.partial`) e il formato storico. Nessun carattere interpretato da smbclient può quindi finire qui.
+const deleteSmbFile = async (config: SmbConnectionConfig, fileName: string) => {
+    await runInRemoteDir(config, `del "${fileName}"`, smbMkdirTimeoutMs);
 };
 
-// `fileName` non arriva dall'utente: è uno dei nomi estratti dall'output di `ls` con
-// backupFileNameScanPattern, che ammette solo `db-backup-<timestamp>.tar.gz` e il formato
-// storico. Nessun carattere interpretato da smbclient può quindi finire qui.
-const deleteSmbFile = async (config: SmbConnectionConfig, fileName: string) => {
-    const remotePath = safeRemotePath(config);
-    const delCommand = `del "${fileName}"`;
-    const command = remotePath ? `cd "${remotePath}"; ${delCommand}` : delCommand;
+// Un `.partial` vecchio è un caricamento morto a metà (riavvio, NAS caduto). La soglia evita di
+// toccare quello che un altro server sta caricando ora nella stessa cartella.
+const stalePartialAgeMs = 48 * 60 * 60 * 1000;
 
-    await runSmbClient(config, command, smbMkdirTimeoutMs);
+const isStalePartial = (fileName: string, now: Date) => {
+    const match = getBackupSortKey(fileName).match(/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})$/);
+
+    if (!match) {
+        return false;
+    }
+
+    const [, year, month, day, hours, minutes, seconds] = match.map(Number);
+    return now.getTime() - new Date(year, month - 1, day, hours, minutes, seconds).getTime() > stalePartialAgeMs;
 };
 
 // Stessa logica di pruneOldBackups (backupFiles.ts), applicata ai nomi elencati sul
@@ -230,8 +305,12 @@ export const computeSmbFilesToDelete = (fileNames: string[], keep: number, now: 
 // smbclient e il NAS resta comunque il collo di bottiglia; in pratica c'e al massimo un
 // file da eliminare per esecuzione, quindi il costo e trascurabile.
 export const pruneOldSmbBackups = async (config: SmbConnectionConfig, keep: number) => {
-    const fileNames = await listSmbBackupFileNames(config);
-    const filesToDelete = computeSmbFilesToDelete(fileNames, keep);
+    const output = await runInRemoteDir(config, "ls", smbTestTimeoutMs);
+    const now = new Date();
+    const filesToDelete = [
+        ...computeSmbFilesToDelete(extractBackupFileNames(output), keep, now),
+        ...(output.match(partialArchiveScanPattern) ?? []).filter((fileName) => isStalePartial(fileName, now)),
+    ];
 
     for (const fileName of filesToDelete) {
         await deleteSmbFile(config, fileName);

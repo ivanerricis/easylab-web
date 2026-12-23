@@ -16,6 +16,7 @@ import { startRentalBillingScheduler, stopRentalBillingScheduler } from "./servi
 import { pool } from "./db";
 import { listAllFileIds } from "./db/queries/customerFile";
 import { checkCustomerFilesOnStartup } from "./services/customerFiles";
+import { reserveCustomerFileIdsOnStartup } from "./services/customerFileIds";
 import { installConsoleFormat } from "./middleware/consoleFormat";
 import { destroyPdfPool } from "./services/pdf/pdfPool";
 
@@ -40,6 +41,10 @@ const server = app.listen(3000, "0.0.0.0", () => {
     startContractInvoiceReminderScheduler();
     void checkCustomerFilesOnStartup(listAllFileIds).catch((error: unknown) => {
         console.error("Controllo dei file dei clienti non riuscito:", error);
+    });
+    // Copre i ripristini fatti da terminale (scripts/restore-db.sh) o prima di questa versione.
+    void reserveCustomerFileIdsOnStartup().catch((error: unknown) => {
+        console.error("Prenotazione degli id dei file dei clienti non riuscita:", error);
     });
     // Il `.catch` non è decorativo: senza, un errore qui diventa una rejection non
     // gestita e su Node 24 abbatte il processo appena avviato. In produzione il

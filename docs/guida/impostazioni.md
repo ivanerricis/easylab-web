@@ -158,14 +158,14 @@ Il riquadro **Ripristino** è **chiuso** di serie (si ripristina di rado): premi
 - **Da un file esterno**: scegli un file `.tar.gz` o `.sql` e premi **Ripristina da questo file**;
 - l'esito dell'**ultimo ripristino** e il dump usato.
 
-Ripristinare **cancella i dati attuali** e non si può annullare, quindi la finestra di conferma chiede di scrivere **RESTORE**, la tua **password** e, solo se il backup viene da un altro server, la **chiave di backup**. Dopo un ripristino riuscito l'app ti porta alla pagina di accesso. Fallo solo se sai cosa stai facendo e, se puoi, chiedi prima a chi gestisce il server. Dettagli in [Backup, restore e migrazione](../BACKUP.md).
+Ripristinare **sostituisce i dati attuali**. Prima l'app ne salva una copia fra i backup, e il messaggio finale ti dice con che nome. È comunque un'operazione delicata, quindi la finestra di conferma chiede di scrivere **RESTORE**, la tua **password** e, solo se il backup viene da un altro server, la **chiave di backup**. Dopo un ripristino riuscito l'app ti porta alla pagina di accesso. Fallo solo se sai cosa stai facendo e, se puoi, chiedi prima a chi gestisce il server. Dettagli in [Backup, restore e migrazione](../BACKUP.md).
 
 ### Le finestre di avanzamento
 
 Backup, ripristino e aggiornamento coprono la pagina con una finestra al centro: **non si può fare altro finché non finisce**, e se provi a chiudere la scheda del browser l'avviso ti ricorda che interromperesti l'operazione. La finestra mostra un cronometro e, per backup e aggiornamento, la barra **Passo N di M** con il nome della fase in corso e i secondi di ogni fase passata.
 
 - **Backup**: «Esportazione del database», «Compressione e cifratura», «Copia sul NAS» (solo se è attiva) e «Pulizia dei dump vecchi». Il backup lavora **in background** sul server: se il server si riavvia a metà, la finestra dice «Backup interrotto». A fine corsa vedi il riepilogo (per esempio la dimensione e se è stato copiato sul NAS) e premi **Chiudi**.
-- **Aggiornamento**: «Verifica della firma del commit», «Aggiornamento del codice», «Ricostruzione dei container» e «Pulizia delle immagini vecchie». Il sottotitolo dice da quale versione a quale si passa. Durante il riavvio la pagina può non rispondere per qualche secondo: è normale. Quando finisce, la finestra mostra la spunta e un conto alla rovescia, poi la pagina si ricarica da sola.
+- **Aggiornamento**: «Verifica della firma del commit», «Backup prima dell'aggiornamento», «Aggiornamento del codice», «Ricostruzione dei container» e «Pulizia delle immagini vecchie». Il sottotitolo dice da quale versione a quale si passa. Durante il riavvio la pagina può non rispondere per qualche secondo: è normale. Quando finisce, la finestra mostra la spunta e un conto alla rovescia, poi la pagina si ricarica da sola.
 - **Ripristino**: cronometro e una barra che scorre, poi «Ripristino completato» e la pagina di accesso.
 
 Se qualcosa va storto, l'errore **resta nella finestra** (con la fase in cui si è fermato) finché non lo chiudi con **Chiudi**; **Copia dettagli** copia il messaggio completo, utile se devi chiedere aiuto.
@@ -184,7 +184,7 @@ In alto una frase dice a che punto sei: **Versione X · è l'ultima** (verde) op
 
 ![La sezione Aggiornamenti (i valori sono d'esempio)](img/settings-update.png)
 
-L'amministratore può premere **Verifica aggiornamenti** per controllare se esiste una versione nuova. Se c'è, **Aggiorna adesso** si attiva: prima di partire l'app ti ricorda di fare un backup e ti mostra la data dell'**Ultimo backup**. Poi ricostruisce e riavvia i servizi, quindi per qualche istante **non è raggiungibile**; intanto una [finestra di avanzamento](#le-finestre-di-avanzamento) mostra le fasi. Conviene aggiornare quando nessuno sta lavorando, e dopo un backup.
+L'amministratore può premere **Verifica aggiornamenti** per controllare se esiste una versione nuova. Se c'è, **Aggiorna adesso** si attiva: prima di partire il server crea da solo un backup, e se non riesce non aggiorna; la finestra di conferma ti mostra anche la data dell'**Ultimo backup**. Poi ricostruisce e riavvia i servizi, quindi per qualche istante **non è raggiungibile**; intanto una [finestra di avanzamento](#le-finestre-di-avanzamento) mostra le fasi. Conviene aggiornare quando nessuno sta lavorando, e dopo un backup.
 
 Sotto lo stato, il riquadro **Note di rilascio** dice in parole semplici cosa cambia: **Cosa porta** la versione disponibile, da leggere prima di aggiornare, e **Cosa c'è** nella versione installata. Sono le stesse note della pagina della release, e compaiono dopo la prima verifica fatta con la v1.25.0 o successive.
 

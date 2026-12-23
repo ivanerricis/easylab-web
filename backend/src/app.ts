@@ -60,6 +60,14 @@ const app = express();
 app.set("trust proxy", 1);
 app.use(requestLogger);
 
+// Nessuna risposta di /api va in cache, né nel browser né in un proxy. Prima del parser del corpo,
+// perché valga pure sulle richieste respinte; le rotte con un valore proprio (file dei clienti) lo
+// sovrascrivono.
+app.use("/api", (_req, res, next) => {
+    res.setHeader("Cache-Control", "private, no-store");
+    next();
+});
+
 // In produzione frontend e backend sono la stessa origin — nginx fa da proxy su /api e
 // /assets — quindi non esiste nessuna richiesta cross-origin e il CORS non serve: non
 // attivarlo è più sicuro che configurarlo, e toglie di mezzo l'unico valore che sarebbe

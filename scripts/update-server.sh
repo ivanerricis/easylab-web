@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Applies an update: git reset --hard to the newest signed release tag (vX.Y.Z) + docker compose
-# rebuild. What lands on main is not installed until a tag is published on it.
+# Applies an update: backup with the installed version, git reset --hard to the newest signed
+# release tag (vX.Y.Z), docker compose build, then up. What lands on main is not installed until a
+# tag is published on it.
 # Triggered by easylab-update.path (see ops/systemd/) when ops/update/apply.trigger appears.
 # Never add `git clean` here: untracked paths (.env, backend/data, backend/backups,
 # ops/update, ops/update-status) must survive an update.
@@ -20,6 +21,13 @@ LOG_FILE="$(mktemp)"
 # it is checked against.
 ALLOWED_SIGNERS="$REPO_ROOT/ops/allowed_signers"
 FAILURE_MESSAGE=""
+INTERRUPTED=""
+# Set while a failure must put the code back (from the reset until the images are built).
+ROLLBACK_COMMIT=""
+PREVIOUS_MARKER=""
+PREVIOUS_IMAGES=""
+# Set when a failure must leave the version on offer, so that it can be retried.
+OFFER_TAG=""
 
 prepare_update_dirs || {
     rm -f "$LOG_FILE"
@@ -76,7 +84,7 @@ write_status() {
         + (if $lastUpdateStatus == "success" then { remoteCommit: $currentCommit, remoteVersion: null, remoteNotes: null, updateAvailable: false, currentNotes: (if $currentNotes == "" then null else $currentNotes end) } else {} end)'
 }
 
-# `docker compose up --build` takes minutes and write_status only runs between phases, so while it
+# `docker compose build` takes minutes and write_status only runs between phases, so while it
 # builds status.json would not change at all. write_build_progress refreshes the log tail and, when
 # BuildKit's plain output has a "#12 [backend 5/9] RUN ..." line, which service and step it is on.
 # BuildKit builds services in parallel, so this is the line that moved last: an approximation of
@@ -111,15 +119,49 @@ stop_build_progress() {
     fi
 }
 
+# The build failed (or was interrupted): no container has been replaced, so the code goes back to
+# match what is running. Otherwise the server would report the new version and offer no update.
+# `git reset` replaces files instead of rewriting them, so bash keeps reading this script's old
+# copy while it (and, above, the update) swaps it on disk.
+roll_back() {
+    local image_id image_name
+
+    # A build that failed half-way may already have moved some image names to the new version: a
+    # later `docker compose up` would then start new images with the old code.
+    while read -r image_id image_name; do
+        [ -z "$image_id" ] || docker tag "$image_id" "$image_name" >>"$LOG_FILE" 2>&1 || true
+    done <<<"$PREVIOUS_IMAGES"
+
+    if ! git reset --hard "$ROLLBACK_COMMIT" >>"$LOG_FILE" 2>&1; then
+        FAILURE_MESSAGE="L'aggiornamento è fallito e non è stato possibile riportare il codice alla versione di prima. I container in esecuzione non sono stati sostituiti. Serve un intervento sulla VM (docs/DEPLOY.md, rollback manuale)."
+        return
+    fi
+
+    if [ -n "$PREVIOUS_MARKER" ]; then
+        printf '%s\n' "$PREVIOUS_MARKER" >"$FAILED_MARKER"
+    else
+        rm -f "$FAILED_MARKER"
+    fi
+}
+
 on_exit() {
     local exit_code=$?
+    set +e
     stop_build_progress
     if [ "$exit_code" -ne 0 ]; then
-        write_status "failed" "failed" "${FAILURE_MESSAGE:-Aggiornamento fallito (exit $exit_code). Dettagli: journalctl -u easylab-update.service}"
+        [ -z "$ROLLBACK_COMMIT" ] || roll_back
+        write_status "failed" "failed" "$INTERRUPTED${FAILURE_MESSAGE:-Aggiornamento fallito (exit $exit_code). Dettagli: journalctl -u easylab-update.service}"
+        if [ -n "$OFFER_TAG" ]; then
+            update_status --arg tag "$OFFER_TAG" --arg commit "$(git rev-parse --short "refs/tags/$OFFER_TAG^{commit}")" \
+                '. + { updateAvailable: true, remoteVersion: $tag, remoteCommit: $commit }'
+        fi
     fi
     rm -f "$LOG_FILE"
 }
 trap on_exit EXIT
+# systemd stops the unit (TimeoutStartSec, shutdown) with SIGTERM: without this the EXIT trap may
+# see exit status 0 and leave the status on "running".
+trap 'INTERRUPTED="Aggiornamento interrotto (tempo massimo superato o arresto del server). "; exit 143' TERM INT HUP
 
 write_status "running" "" "" "verify"
 
@@ -127,7 +169,9 @@ set -euo pipefail
 
 {
     echo "=== git fetch ==="
-    git fetch --all --prune --tags --force
+    FAILURE_MESSAGE="Impossibile scaricare le versioni da GitHub (git fetch fallito o senza risposta): aggiornamento annullato, non è stato cambiato nulla. Controlla la rete della VM e riprova."
+    timeout 600 git fetch --all --prune --tags --force
+    FAILURE_MESSAGE=""
     # Whoever can push to main would otherwise run code as root on this VM: `docker compose up
     # --build` executes whatever the new Dockerfiles say. The signature ties the update to the
     # owner's signing key, not just to the GitHub account. What is installed is a release tag, so
@@ -161,7 +205,54 @@ set -euo pipefail
     fi
 } >>"$LOG_FILE" 2>&1
 
+write_status "running" "" "" "backup"
+
+# Migrations run by themselves at start-up and some are destructive: no update without a backup.
+# A one-off container of the *installed* image (the code has not moved yet), so it works with the
+# backend down too; the database must be up, and --no-deps leaves it as it is. No migrations (the
+# command replaces the compose one), no ports, and `run` ignores container_name.
+echo "=== backup before updating ===" >>"$LOG_FILE"
+backup_rc=0
+backup_name="$(docker compose run --rm --no-deps -T backend sh -c \
+    '[ -f create-backup-archive.js ] || exit 42; exec node create-backup-archive.js' 2>>"$LOG_FILE")" || backup_rc=$?
+case "$backup_rc" in
+    0)
+        echo "backup: $backup_name" >>"$LOG_FILE"
+        ;;
+    42)
+        # An image older than the backup script (code moved by hand, images not rebuilt): blocking
+        # here would block every update for good.
+        backup_name=""
+        echo "ATTENZIONE: l'immagine installata non ha create-backup-archive.js: aggiorno senza backup automatico." >>"$LOG_FILE"
+        ;;
+    *)
+        FAILURE_MESSAGE="Il backup prima dell'aggiornamento non è riuscito: aggiornamento annullato, non è stato cambiato nulla. Controlla lo spazio su disco e che il database sia avviato, poi riprova. Errore: $(tail -n 1 "$LOG_FILE" | head -c 300)"
+        exit 1
+        ;;
+esac
+
 write_status "running" "" "" "code"
+
+previous_commit="$(git rev-parse HEAD)"
+target_commit="$(git rev-parse "refs/tags/$TARGET_TAG^{commit}")"
+PREVIOUS_MARKER="$(cat "$FAILED_MARKER" 2>/dev/null || true)"
+# "id name" of the images in place now, for roll_back.
+PREVIOUS_IMAGES="$(docker compose config --images 2>>"$LOG_FILE" | while read -r name; do
+    id="$(docker image inspect -f '{{.Id}}' "$name" 2>/dev/null)" && echo "$id $name"
+done || true)"
+
+# Marker before the reset: a power cut from here on leaves the version on offer.
+printf '%s\n' "$target_commit" >"$FAILED_MARKER"
+ROLLBACK_COMMIT="$previous_commit"
+if [ "$previous_commit" != "$target_commit" ]; then
+    OFFER_TAG="$TARGET_TAG"
+    FAILURE_MESSAGE="L'aggiornamento alla $TARGET_TAG non è riuscito durante la ricostruzione dei container: è ancora in esecuzione la versione di prima, puoi riprovare."
+else
+    # The code is already there (retry of a failed start, or re-applying): a build failure has
+    # nothing to undo, and a half-done install stays half-done.
+    FAILURE_MESSAGE="La ricostruzione dei container è fallita: i container non sono stati toccati, puoi riprovare."
+    [ "$PREVIOUS_MARKER" != "$target_commit" ] || OFFER_TAG="$TARGET_TAG"
+fi
 
 {
     echo "=== git reset --hard $TARGET_TAG ==="
@@ -176,19 +267,36 @@ write_status "running" "" "" "build"
 PROGRESS_PID=$!
 
 {
-    echo "=== docker compose up --build -d --remove-orphans ==="
-    docker compose up --build -d --remove-orphans
+    echo "=== docker compose build ==="
+    docker compose build
 } >>"$LOG_FILE" 2>&1
 
+# From here on containers get replaced and migrations may run: the code is not rolled back (old
+# code on a migrated database is worse). The marker keeps the version on offer for a retry.
+ROLLBACK_COMMIT=""
+OFFER_TAG="$TARGET_TAG"
+FAILURE_MESSAGE="L'avvio della $TARGET_TAG non è riuscito: l'installazione può essere a metà (alcuni container nuovi, database forse già modificato). Controlla con «docker compose logs backend» e riprova con «Aggiorna adesso»."
+# Not as ${backup_name:+...}: the apostrophe inside it breaks bash's quoting.
+[ -z "$backup_name" ] || FAILURE_MESSAGE="$FAILURE_MESSAGE Backup fatto prima dell'aggiornamento: $backup_name."
+
+{
+    echo "=== docker compose up -d --remove-orphans ==="
+    docker compose up -d --remove-orphans
+} >>"$LOG_FILE" 2>&1
+
+rm -f "$FAILED_MARKER"
+OFFER_TAG=""
+FAILURE_MESSAGE=""
 stop_build_progress
 
 write_status "running" "" "" "cleanup"
 
+# Housekeeping: the new version is up, a failed prune must not report the update as failed.
 {
     echo "=== docker image prune -f ==="
-    docker image prune -f
+    docker image prune -f || true
     echo "=== docker builder prune -f --filter until=24h ==="
-    docker builder prune -f --filter until=24h
+    docker builder prune -f --filter until=24h || true
 } >>"$LOG_FILE" 2>&1
 
 write_status "success" "success" ""

@@ -3,7 +3,13 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BackupManagerError } from "./backupError";
-import { BackupDecryptAuthError, decryptArchiveFile, encryptArchiveFile, isEncryptedArchiveFile } from "./backupCrypto";
+import {
+    BackupDecryptAuthError,
+    decryptArchiveFile,
+    encryptArchiveFile,
+    isEncryptedArchiveFile,
+    verifyEncryptedFile,
+} from "./backupCrypto";
 import { exportBackupKey, invalidateBackupKeyCache } from "./backupKey";
 
 // Cartella per la chiave solo di questo file, al posto del `data/` vero: `data/backup.key` lo
@@ -99,6 +105,20 @@ describe("encryptArchiveFile / decryptArchiveFile", () => {
         expect(await fs.promises.readFile(decryptedPath, "utf-8")).toBe(content);
     });
 
+    it("cifra e decifra anche un file vuoto", async () => {
+        const sourcePath = await writeSource("");
+        const encryptedPath = path.join(tempDir, "archive.tar.gz");
+        const decryptedPath = path.join(tempDir, "restored.tar.gz");
+
+        await encryptArchiveFile(sourcePath, encryptedPath);
+        await decryptArchiveFile(encryptedPath, decryptedPath);
+
+        expect((await fs.promises.stat(decryptedPath)).size).toBe(0);
+        await expect(decryptArchiveFile(encryptedPath, decryptedPath, Buffer.alloc(32, 7))).rejects.toThrow(
+            BackupDecryptAuthError
+        );
+    });
+
     it("un file manomesso viene rifiutato invece di essere decifrato a metà", async () => {
         const sourcePath = await writeSource("contenuto originale");
         const encryptedPath = path.join(tempDir, "archive.tar.gz");
@@ -119,6 +139,35 @@ describe("encryptArchiveFile / decryptArchiveFile", () => {
 
         await expect(decryptArchiveFile(truncatedPath, path.join(tempDir, "out.tar.gz"))).rejects.toThrow(
             BackupManagerError
+        );
+    });
+});
+
+describe("encryptArchiveFile: niente file a metà", () => {
+    it("lascia solo il nome finale", async () => {
+        const sourcePath = await writeSource("contenuto");
+        await encryptArchiveFile(sourcePath, path.join(tempDir, "archive.tar.gz"));
+
+        expect((await fs.promises.readdir(tempDir)).sort()).toEqual(["archive.tar.gz", "plain.tar.gz"]);
+    });
+
+    it("con la sorgente mancante fallisce con ENOENT senza lasciare file", async () => {
+        await expect(
+            encryptArchiveFile(path.join(tempDir, "manca"), path.join(tempDir, "archive.tar.gz"))
+        ).rejects.toMatchObject({ code: "ENOENT" });
+
+        expect(await fs.promises.readdir(tempDir)).toEqual([]);
+    });
+
+    it("la verifica rifiuta un contenuto diverso da quello atteso o una chiave sbagliata", async () => {
+        const sourcePath = await writeSource("contenuto");
+        const encryptedPath = path.join(tempDir, "archive.tar.gz");
+        await encryptArchiveFile(sourcePath, encryptedPath);
+        const key = Buffer.from(await exportBackupKey(), "hex");
+
+        await expect(verifyEncryptedFile(encryptedPath, "0".repeat(64), key)).rejects.toThrow("non corrisponde");
+        await expect(verifyEncryptedFile(encryptedPath, "0".repeat(64), Buffer.alloc(32, 7))).rejects.toThrow(
+            BackupDecryptAuthError
         );
     });
 });

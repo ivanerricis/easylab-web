@@ -87,6 +87,14 @@ vi.mock("./notificationManager", () => ({
     recordNotification: (input: unknown) => recordNotification(input),
 }));
 
+const resetNasCopyMarks = vi.fn<() => Promise<void>>(() => Promise.resolve());
+
+vi.mock("../db/queries/customerFile", () => ({ resetNasCopyMarks: () => resetNasCopyMarks() }));
+
+const getUpdateStatus = vi.fn<() => Promise<{ state: string }>>(() => Promise.resolve({ state: "idle" }));
+
+vi.mock("./updateManager", () => ({ getUpdateStatus: () => getUpdateStatus() }));
+
 import {
     BackupManagerError,
     composeSmbErrorMessage,
@@ -278,6 +286,7 @@ beforeEach(() => {
     createBackupArchive.mockResolvedValue(undefined);
     uploadDumpToSmb.mockResolvedValue(undefined);
     pruneOldSmbBackups.mockResolvedValue(undefined);
+    getUpdateStatus.mockResolvedValue({ state: "idle" });
 });
 
 describe("updateBackupSettings", () => {
@@ -334,6 +343,21 @@ describe("updateBackupSettings", () => {
         await updateBackupSettings({ ...input, ...smbState, smbEnabled: true } as typeof input);
 
         expect(state.smbPasswordEncrypted).toBe("cifrato:password-nas");
+    });
+
+    it("azzera le copie dei file solo se la destinazione sul NAS cambia davvero", async () => {
+        state = { ...defaultState, ...smbState };
+        const same = { ...input, ...smbState, smbEnabled: true } as typeof input;
+
+        await updateBackupSettings({ ...same, smbHost: " NAS.Locale ", smbPath: "/laboratorio/" });
+        expect(resetNasCopyMarks).not.toHaveBeenCalled();
+
+        for (const change of [{ smbHost: "altro" }, { smbShare: "altra" }, { smbPath: "nuova" }, { smbPort: 1445 }]) {
+            state = { ...defaultState, ...smbState };
+            resetNasCopyMarks.mockClear();
+            await updateBackupSettings({ ...same, ...change });
+            expect(resetNasCopyMarks).toHaveBeenCalledOnce();
+        }
     });
 
     it("rifiuta il NAS attivo senza host, condivisione o utente, senza salvare", async () => {
@@ -415,6 +439,32 @@ describe("runBackupNow", () => {
         expect(persistState).toHaveBeenCalled();
         expect(result.message).toBe("Dump completato con successo");
         expect(uploadDumpToSmb).not.toHaveBeenCalled();
+    });
+
+    it("alla fine non annulla le impostazioni salvate durante il dump", async () => {
+        state = { ...defaultState, maxBackupsToKeep: 5 };
+        createBackupArchive.mockImplementationOnce(() => {
+            state = { ...state, maxBackupsToKeep: 9, smbHost: "salvato-nel-frattempo" };
+            return Promise.resolve();
+        });
+
+        await runBackupNow("manual");
+
+        expect(state).toMatchObject({
+            maxBackupsToKeep: 9,
+            smbHost: "salvato-nel-frattempo",
+            lastRunStatus: "success",
+        });
+        expect(state.runHistory).toHaveLength(1);
+    });
+
+    it("rifiuta con 409 un dump a mano durante un aggiornamento, non quello automatico", async () => {
+        state = { ...defaultState, autoEnabled: true };
+        getUpdateStatus.mockResolvedValue({ state: "running" });
+
+        await expect(runBackupNow("manual")).rejects.toMatchObject({ statusCode: 409 });
+        expect(createBackupArchive).not.toHaveBeenCalled();
+        await expect(runBackupNow("auto")).resolves.toMatchObject({ lastRunStatus: "success" });
     });
 
     it("non avvia un dump automatico se l'automatico è spento", async () => {

@@ -22,9 +22,9 @@ type UpdateStatusState = "unknown" | "idle" | "running" | "success" | "failed";
 // Le fasi che scripts/update-server.sh attraversa mentre `state` è "running": scritte lì una
 // per volta, servono solo a dire all'utente a che punto siamo durante i minuti di attesa, non
 // sono usate per nessuna logica qui. Tenute in sync a mano con quell'elenco di `write_status`.
-type UpdatePhase = "verify" | "code" | "build" | "cleanup";
+type UpdatePhase = "verify" | "backup" | "code" | "build" | "cleanup";
 
-const validPhases: UpdatePhase[] = ["verify", "code", "build", "cleanup"];
+const validPhases: UpdatePhase[] = ["verify", "backup", "code", "build", "cleanup"];
 
 // Dove sta arrivando la ricostruzione dei container, ricavato da scripts/update-server.sh
 // dalle righe di BuildKit ("#12 [backend 5/9] RUN ..."). Approssimato: i servizi si

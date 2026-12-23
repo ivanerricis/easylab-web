@@ -9,7 +9,9 @@
 # (da Windows, con MSYS_NO_PATHCONV=1 davanti). Con DEBUG=1 stampa l'output degli script.
 # Scenari: nessuna novità, commit in main senza tag, tag firmato nuovo, tag con la chiave sbagliata
 # o non firmato, aggiornamento al tag, stessa versione, server più avanti dell'ultimo tag, nessun
-# tag valido, ops/allowed_signers mancante.
+# tag valido, ops/allowed_signers mancante, avanzamento, build fallita (rollback del codice),
+# avvio fallito (versione ancora proposta), backup fallito o assente nell'immagine, interruzione
+# con SIGTERM, versione che riscrive lo script in esecuzione.
 set -uo pipefail
 
 apt-get update -qq >/dev/null 2>&1 && apt-get install -y -qq git jq openssh-client >/dev/null 2>&1
@@ -24,7 +26,41 @@ ssh-keygen -q -t ed25519 -N "" -f key >/dev/null
 ssh-keygen -q -t ed25519 -N "" -f evil >/dev/null
 
 # Un docker e un systemctl finti: lo scenario prova la logica, non ricostruisce container.
-printf '#!/bin/sh\necho "docker $*"\nexit 0\n' >bin/docker
+# Cosa far fallire si sceglie con i file in $T/mode: backup, build, up, slowbuild, progress.
+mkdir -p mode image
+touch image/create-backup-archive.js
+cat >bin/docker <<'EOF'
+#!/bin/sh
+M=/t/mode
+case "$1 $2" in
+    "compose run")
+        # Il comando passato al container gira davvero, in una finta immagine installata.
+        while [ "$1" != backend ]; do shift; done
+        shift; cd /t/image && exec "$@" ;;
+    "compose config") echo masso-backend; exit 0 ;;
+    "image inspect") echo sha256:abc; exit 0 ;;
+esac
+echo "docker $*"
+case "$1 $2" in
+    "compose build")
+        if [ -e $M/progress ]; then
+            echo "#11 [backend builder 2/9] RUN npm ci"
+            echo "#12 [frontend 5/7] RUN npm run build"
+            sleep 5
+            echo "#13 [backend stage-1 3/4] COPY dist"
+            sleep 4
+        fi
+        [ ! -e $M/slowbuild ] || sleep 30
+        [ ! -e $M/build ] || { echo "#12 [backend 5/9] RUN boom"; sleep 4; exit 1; } ;;
+    "compose up") [ ! -e $M/up ] || exit 1 ;;
+esac
+exit 0
+EOF
+cat >bin/node <<'EOF'
+#!/bin/sh
+[ ! -e /t/mode/backup ] || { echo "disco pieno" >&2; exit 1; }
+echo db-backup-20260101-000000.tar.gz
+EOF
 printf '#!/bin/sh\necho inactive\nexit 3\n' >bin/systemctl
 chmod +x bin/*; export PATH="$T/bin:$PATH"
 
@@ -85,7 +121,9 @@ expect "versione installata aggiornata" "v1.1.0" "$(status .currentVersion)"
 expect "niente più aggiornamenti" "false" "$(status .updateAvailable)"
 expect "note della versione appena installata" "- Cosa porta la 1.1" "$(status .currentNotes | tail -n 1)"
 expect "niente note di un aggiornamento offerto" "null" "$(status .remoteNotes)"
-status .log | grep -q "docker compose up --build" && ok "ha ricostruito i container" || ko "ricostruzione" "si" "no"
+status .log | grep -q "docker compose build" && ok "ha ricostruito i container" || ko "ricostruzione" "si" "no"
+status .log | grep -q "docker compose up -d --remove-orphans" && ok "poi li ha avviati" || ko "avvio" "si" "no"
+status .log | grep -q "backup: db-backup-20260101-000000" && ok "prima ha fatto il backup" || ko "backup" "si" "no"
 [ "$before" != "$(git -C $SRV rev-parse HEAD)" ] && ok "il codice è cambiato" || ko "codice cambiato" "si" "no"
 
 echo "F) riapplicare la stessa versione è permesso"
@@ -119,15 +157,8 @@ echo "$(status .lastError)" | grep -q "Manca ops/allowed_signers" && ok "messagg
 echo "J) avanzamento durante la ricostruzione"
 cd $T; rm -rf progserver; git clone -q origin.git progserver 2>/dev/null; SRV=$T/progserver
 git -C $SRV reset -q --hard v1.0.0
-# Un docker lento che stampa righe come BuildKit: lo stato deve cambiare mentre gira, non solo alla fine.
-printf '#!/bin/sh
-echo "#11 [backend builder 2/9] RUN npm ci"
-echo "#12 [frontend 5/7] RUN npm run build"
-sleep 5
-echo "#13 [backend stage-1 3/4] COPY dist"
-sleep 4
-exit 0
-' >bin/docker
+# Una build lenta che stampa righe come BuildKit: lo stato deve cambiare mentre gira, non solo alla fine.
+touch $T/mode/progress
 (cd $SRV && bash scripts/update-server.sh >$T/out.log 2>&1) &
 sleep 6
 expect "durante la build la fase � build" "build" "$(status .phase)"
@@ -141,15 +172,118 @@ expect "build azzerato a fine corsa" "null" "$(status .build)"
 
 echo "K) la build fallisce: il ciclo si ferma e lo stato � failed"
 git -C $SRV reset -q --hard v1.0.0
-printf '#!/bin/sh
-echo "#12 [backend 5/9] RUN boom"
-sleep 4
-exit 1
-' >bin/docker
+rm $T/mode/progress; touch $T/mode/build
 expect "update fallisce" 1 "$(run update-server.sh)"
 expect "stato failed" "failed" "$(status .state)"
 sleep 4
 expect "lo stato resta failed (nessuno lo riscrive)" "failed" "$(status .state)"
+
+rm -f $T/mode/*
+
+# Un server nuovo, fermo alla v1.0.0.
+fresh() {
+    cd $T; rm -rf "$1"; git clone -q origin.git "$1" 2>/dev/null; SRV=$T/$1
+    git -C $SRV reset -q --hard v1.0.0
+}
+head_of() { git -C $SRV rev-parse HEAD; }
+v100=$(git -C $T/dev rev-parse 'v1.0.0^{commit}')
+v110=$(git -C $T/dev rev-parse 'v1.1.0^{commit}')
+marker() { [ -e $SRV/ops/update-status/apply-failed ] && echo si || echo no; }
+says() { status .lastError | grep -q "$2" && ok "$1" || ko "$1" "$2" "$(status .lastError)"; }
+offer() { status '"\(.updateAvailable) \(.remoteVersion)"'; }
+
+echo "L) build fallita: il codice torna alla versione in esecuzione"
+fresh buildfail; touch $T/mode/build
+expect "update fallisce" 1 "$(run update-server.sh)"
+expect "HEAD tornato a v1.0.0" "$v100" "$(head_of)"
+expect "versione mostrata" "v1.0.0" "$(status .currentVersion)"
+expect "stato failed" "failed" "$(status .state)"
+expect "ancora proposto" "true v1.1.0" "$(offer)"
+expect "nessun segno di installazione a metà" "no" "$(marker)"
+says "messaggio: resta la versione di prima" "versione di prima"
+status .log | grep -q "docker tag sha256:abc masso-backend" && ok "rimette il nome alle immagini di prima" || ko "docker tag" "si" "no"
+run check-updates.sh >/dev/null
+expect "dopo il check: versione vecchia" "v1.0.0" "$(status .currentVersion)"
+expect "dopo il check: aggiornamento disponibile" "true v1.1.0" "$(offer)"
+rm $T/mode/build
+expect "il nuovo tentativo riesce" 0 "$(run update-server.sh)"
+expect "v1.1.0 installata" "v1.1.0" "$(status .currentVersion)"
+
+echo "M) avvio fallito: niente rollback, la versione resta proposta"
+fresh upfail; touch $T/mode/up
+expect "update fallisce" 1 "$(run update-server.sh)"
+expect "HEAD resta sul tag" "$v110" "$(head_of)"
+expect "stato failed" "failed" "$(status .lastUpdateStatus)"
+expect "versione segnata come non completata" "v1.1.0 (non completata)" "$(status .currentVersion)"
+expect "ancora proposto" "true v1.1.0" "$(offer)"
+says "messaggio: a metà" "a metà"
+says "messaggio: nome del backup" "db-backup-20260101-000000.tar.gz"
+run check-updates.sh >/dev/null
+expect "dopo il check ancora disponibile" "true v1.1.0" "$(offer)"
+rm $T/mode/up; touch $T/mode/build
+expect "nuovo tentativo con build fallita" 1 "$(run update-server.sh)"
+expect "HEAD non si muove" "$v110" "$(head_of)"
+run check-updates.sh >/dev/null
+expect "resta disponibile" "true v1.1.0" "$(offer)"
+expect "resta il segno" "si" "$(marker)"
+rm $T/mode/build
+expect "poi riesce" 0 "$(run update-server.sh)"
+expect "segno rimosso" "no" "$(marker)"
+run check-updates.sh >/dev/null
+expect "niente più aggiornamenti" "false" "$(status .updateAvailable)"
+expect "versione pulita" "v1.1.0" "$(status .currentVersion)"
+
+echo "M2) segno di un tentativo vecchio e codice spostato a mano: ignorato"
+git -C $SRV rev-parse 'v1.0.0^{commit}' >$SRV/ops/update-status/apply-failed
+run check-updates.sh >/dev/null
+expect "niente aggiornamenti" "false" "$(status .updateAvailable)"
+
+echo "N) backup fallito: non cambia nulla"
+fresh backupfail; touch $T/mode/backup
+expect "update fallisce" 1 "$(run update-server.sh)"
+expect "HEAD fermo" "$v100" "$(head_of)"
+expect "nessun segno" "no" "$(marker)"
+says "messaggio sul backup" "aggiornamento non è riuscito"
+says "con la causa" "disco pieno"
+expect "fase dove si è fermato" "backup" "$(status .phase)"
+status .log | grep -q "docker compose build" && ko "nessuna build" "no" "si" || ok "nessuna build"
+rm $T/mode/backup
+
+echo "O) l'immagine installata non ha lo script di backup: si va avanti"
+fresh noscript; rm $T/image/create-backup-archive.js
+expect "update esce bene" 0 "$(run update-server.sh)"
+expect "installata" "v1.1.0" "$(status .currentVersion)"
+status .log | grep -q "senza backup automatico" && ok "lo scrive nel log" || ko "avviso" "si" "no"
+touch $T/image/create-backup-archive.js
+
+echo "P) SIGTERM durante la build (tempo massimo di systemd)"
+fresh sigterm; touch $T/mode/slowbuild
+# setsid + kill al gruppo: come systemd, che il segnale lo manda a tutto il cgroup.
+cd $SRV
+setsid bash scripts/update-server.sh >$T/out.log 2>&1 &
+upid=$!
+sleep 4
+kill -TERM -- -$upid
+wait $upid
+expect "stato failed" "failed" "$(status .state)"
+says "messaggio: interrotto" "interrotto"
+expect "codice riportato indietro" "$v100" "$(head_of)"
+expect "ancora proposto" "true v1.1.0" "$(offer)"
+rm $T/mode/slowbuild
+
+echo "Q) la versione nuova riscrive lo script in esecuzione"
+cd $T/dev; git checkout -q -B big v1.1.0
+# Righe in testa: se bash rileggesse il file sostituito, ripartirebbe da un punto a caso.
+{ head -n 1 scripts/update-server.sh; for i in $(seq 1 200); do echo "# riga $i di riempimento"; done; tail -n +2 scripts/update-server.sh; } >new.sh
+cat new.sh >scripts/update-server.sh; rm new.sh
+git commit -qam "rewrite the updater"; sign $T/key.pub v1.2.0; git push -q origin big --tags 2>/dev/null
+fresh selfrewrite; touch $T/mode/build
+expect "rollback con lo script riscritto" 1 "$(run update-server.sh)"
+expect "HEAD tornato" "$v100" "$(head_of)"
+expect "stato failed" "failed" "$(status .state)"
+rm $T/mode/build
+expect "update con lo script riscritto" 0 "$(run update-server.sh)"
+expect "v1.2.0" "v1.2.0" "$(status .currentVersion)"
 
 echo
 echo "RISULTATO: $pass ok, $fail falliti"

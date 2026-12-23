@@ -8,7 +8,17 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { BackupManagerError } from "./backupError";
 import { encryptArchiveFile } from "./backupCrypto";
-import { archiveDataEntry, archiveDumpEntry, backedUpDataEntries, settingsDir } from "./backupFiles";
+import {
+    archiveDataEntry,
+    archiveDumpEntry,
+    backedUpDataEntries,
+    partialArchiveScanPattern,
+    settingsDir,
+} from "./backupFiles";
+
+// Larghissimo di proposito: serve solo a non tenere il lock dei backup per sempre se un
+// processo si blocca.
+const processTimeoutMs = 2 * 60 * 60 * 1000;
 
 const parseDatabaseUrl = () => {
     const databaseUrl = process.env.DATABASE_URL;
@@ -66,7 +76,7 @@ export const runPgDump = async (outputPath: string) => {
     };
 
     await new Promise<void>((resolve, reject) => {
-        const child = spawn("pg_dump", args, { env });
+        const child = spawn("pg_dump", args, { env, timeout: processTimeoutMs });
         let stderr = "";
 
         child.stderr.on("data", (chunk) => {
@@ -88,7 +98,9 @@ export const runPgDump = async (outputPath: string) => {
                 return;
             }
 
-            const message = stderr.trim() || `pg_dump terminato con codice ${code}`;
+            const fallback =
+                code === null ? "pg_dump interrotto (tempo massimo superato)" : `pg_dump terminato con codice ${code}`;
+            const message = stderr.trim() || fallback;
             reject(new BackupManagerError(message, 500));
         });
     });
@@ -97,7 +109,7 @@ export const runPgDump = async (outputPath: string) => {
 /** Esegue tar e restituisce il suo stdout: serve all'elenco (`-tv`) dell'archivio da ripristinare. */
 export const runTar = async (args: string[]) =>
     new Promise<string>((resolve, reject) => {
-        const child = spawn("tar", args);
+        const child = spawn("tar", args, { timeout: processTimeoutMs });
         let stderr = "";
         let stdout = "";
 
@@ -124,38 +136,144 @@ export const runTar = async (args: string[]) =>
                 return;
             }
 
-            reject(new BackupManagerError(stderr.trim() || `tar terminato con codice ${code}`, 500));
+            const fallback =
+                code === null ? "tar interrotto (tempo massimo superato)" : `tar terminato con codice ${code}`;
+            reject(new BackupManagerError(stderr.trim() || fallback, 500));
         });
     });
 
+// pg_dump chiude il file con questo commento, seguito al più da altri commenti, righe vuote e
+// `\unrestrict` (dalla 16.10): se manca, il dump è troncato.
+const completedDumpPattern = /\n-- PostgreSQL database dump complete\r?\n(?:(?:--|\\unrestrict )[^\n]*\n|\r?\n)*$/;
+
+const assertDumpComplete = async (dumpPath: string) => {
+    const fh = await fs.promises.open(dumpPath, "r");
+
+    try {
+        const { size } = await fh.stat();
+        const tail = Buffer.alloc(Math.min(size, 4096));
+        await fh.read(tail, 0, tail.length, size - tail.length);
+
+        if (!completedDumpPattern.test(tail.toString("utf8"))) {
+            throw new BackupManagerError("Il dump del database è incompleto", 500);
+        }
+    } finally {
+        await fh.close();
+    }
+};
+
+const copyDataEntry = async (entry: string, destination: string) => {
+    const source = path.join(settingsDir, entry);
+
+    try {
+        await fs.promises.lstat(source);
+    } catch (error) {
+        // Voce mai creata (es. email mai configurata): l'unico caso da saltare.
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+            return;
+        }
+
+        throw error;
+    }
+
+    // Ogni altro errore (permessi, disco pieno) fa fallire il backup: un archivio incompleto non
+    // deve risultare riuscito. I `.tmp-*` sono contratti firmati in arrivo, che spariscono con il
+    // rename: non vanno copiati.
+    const copy = () =>
+        fs.promises.cp(source, destination, {
+            recursive: true,
+            filter: (filePath) => !path.basename(filePath).includes(".tmp-"),
+        });
+
+    try {
+        await copy();
+    } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+            throw error;
+        }
+
+        // Un file eliminato dall'app fra l'elenco e la copia: si rifà da capo, una volta.
+        await fs.promises.rm(destination, { recursive: true, force: true });
+        await copy();
+    }
+};
+
+const removeEntries = async (directory: string, matches: (name: string) => boolean | Promise<boolean>) => {
+    const names = await fs.promises.readdir(directory).catch(() => [] as string[]);
+
+    for (const name of names) {
+        if (await matches(name)) {
+            await fs.promises.rm(path.join(directory, name), { recursive: true, force: true }).catch(() => {});
+        }
+    }
+};
+
+let runningArchives = 0;
+
+// Un backup può girare anche in un altro processo (`create-backup-archive.js`, lanciato
+// dall'aggiornamento in un container a parte), che il contatore qui sopra non vede: si tocca solo
+// ciò che non cambia da molto più di quanto possa durare un backup. Il margine è largo perché la
+// data di una cartella non si muove mentre un file al suo interno cresce.
+const leftoverAgeMs = 24 * 60 * 60 * 1000;
+
+// Residui di un arresto a metà backup: le cartelle di staging contengono il dump in chiaro.
+const removeLeftovers = async (outputDir: string) => {
+    if (runningArchives > 1) {
+        return;
+    }
+
+    const isOld = async (filePath: string) => {
+        const stat = await fs.promises.stat(filePath).catch(() => null);
+        return stat !== null && stat.mtimeMs < Date.now() - leftoverAgeMs;
+    };
+
+    await removeEntries(
+        settingsDir,
+        async (name) => name.startsWith("tmp-backup-") && (await isOld(path.join(settingsDir, name)))
+    );
+    await removeEntries(
+        outputDir,
+        async (name) => name.match(partialArchiveScanPattern)?.[0] === name && (await isOld(path.join(outputDir, name)))
+    );
+};
+
 // Assembla dump + impostazioni in una cartella temporanea, la comprime e cifra il
 // risultato. Il tar intermedio (in chiaro) resta dentro `stagingDir` e non arriva mai a
-// destinazione: solo l'archivio cifrato, prodotto da `encryptArchiveFile`, finisce in
-// `archivePath`.
+// destinazione: solo l'archivio cifrato, prodotto da `encryptArchiveFile` (che lo verifica e
+// solo allora gli dà il nome finale), finisce in `archivePath`.
 export const createBackupArchive = async (archivePath: string, onPhase?: (phase: "export" | "archive") => void) => {
     const stagingDir = path.join(settingsDir, `tmp-backup-${Date.now()}`);
     const stagingDataDir = path.join(stagingDir, archiveDataEntry);
+    const dumpPath = path.join(stagingDir, archiveDumpEntry);
     const plainArchivePath = path.join(stagingDir, "archive.tar.gz");
 
+    runningArchives++;
+
     try {
+        await removeLeftovers(path.dirname(archivePath));
         await fs.promises.mkdir(stagingDataDir, { recursive: true });
         onPhase?.("export");
-        await runPgDump(path.join(stagingDir, archiveDumpEntry));
+        await runPgDump(dumpPath);
+        await assertDumpComplete(dumpPath);
 
         for (const entry of backedUpDataEntries) {
-            // `force: false` di default: le voci assenti (es. email mai configurata)
-            // vengono semplicemente saltate.
-            await fs.promises
-                .cp(path.join(settingsDir, entry), path.join(stagingDataDir, entry), { recursive: true })
-                .catch(() => {});
+            await copyDataEntry(entry, path.join(stagingDataDir, entry));
         }
 
         onPhase?.("archive");
         await runTar(["-czf", plainArchivePath, "-C", stagingDir, archiveDumpEntry, archiveDataEntry]);
 
+        // L'archivio si rilegge per intero: deve decomprimersi e contenere dump e dati.
+        const entries = (await runTar(["-tzf", plainArchivePath])).split(/\r?\n/);
+
+        if (!entries.includes(archiveDumpEntry) || !entries.includes(`${archiveDataEntry}/`)) {
+            throw new BackupManagerError("Archivio di backup incompleto: mancano il dump o i dati", 500);
+        }
+
         await fs.promises.mkdir(path.dirname(archivePath), { recursive: true });
         await encryptArchiveFile(plainArchivePath, archivePath);
     } finally {
+        runningArchives--;
         await fs.promises.rm(stagingDir, { recursive: true, force: true }).catch(() => {});
     }
 };
@@ -171,7 +289,7 @@ export const runPsql = async (args: string[]) => {
     };
 
     await new Promise<void>((resolve, reject) => {
-        const child = spawn("psql", fullArgs, { env });
+        const child = spawn("psql", fullArgs, { env, timeout: processTimeoutMs });
         let stderr = "";
 
         child.stderr.on("data", (chunk) => {
@@ -193,17 +311,25 @@ export const runPsql = async (args: string[]) => {
                 return;
             }
 
-            const message = stderr.trim() || `psql terminato con codice ${code}`;
+            const fallback =
+                code === null ? "psql interrotto (tempo massimo superato)" : `psql terminato con codice ${code}`;
+            const message = stderr.trim() || fallback;
             reject(new BackupManagerError(message, 500));
         });
     });
 };
 
-export const resetPublicSchema = async () => {
-    // Il dump include anche lo schema "drizzle" (tracking migrazioni di drizzle-orm), che il
-    // container backend ricrea ad ogni avvio: va svuotato anche lui, non solo "public".
-    await runPsql([
-        "-c",
-        "DROP SCHEMA IF EXISTS drizzle CASCADE; DROP SCHEMA public CASCADE; CREATE SCHEMA public; GRANT ALL ON SCHEMA public TO public;",
-    ]);
+// Il dump include anche lo schema "drizzle" (tracking migrazioni di drizzle-orm), che il
+// container backend ricrea ad ogni avvio: va svuotato anche lui, non solo "public".
+// Senza alzare `client_min_messages`, le decine di righe di NOTICE del DROP ... CASCADE finivano
+// davanti all'errore vero nel messaggio di un ripristino fallito.
+const resetSchemaSql =
+    "SET LOCAL client_min_messages = warning; DROP SCHEMA IF EXISTS drizzle CASCADE; DROP SCHEMA public CASCADE; CREATE SCHEMA public; GRANT ALL ON SCHEMA public TO public;";
+
+/**
+ * Carica il dump, svuotando prima gli schemi se richiesto, in una transazione sola: a un errore
+ * psql annulla tutto, e il database resta com'era invece che vuoto o a metà.
+ */
+export const loadSqlDump = async (sqlPath: string, resetSchema: boolean) => {
+    await runPsql(["--single-transaction", ...(resetSchema ? ["-c", resetSchemaSql] : []), "-f", sqlPath]);
 };

@@ -48,7 +48,8 @@ if [ "$current_state" = "running" ]; then
         '. + { state: "failed", lastUpdateAt: $now, lastUpdateStatus: "failed", lastError: $lastError }'
 fi
 
-git fetch --all --prune --tags --force >/dev/null 2>&1 || exit 0
+# A fetch that hangs (network dropped mid-transfer) would keep the unit, and every later check, stuck.
+timeout 300 git fetch --all --prune --tags --force >/dev/null 2>&1 || exit 0
 
 local_commit="$(git rev-parse --short HEAD)"
 now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -56,12 +57,14 @@ now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 # What is offered is the newest release tag signed by an allowed key, read from the installed
 # version of ops/allowed_signers (same rule as update-server.sh). It is an update only if the tag's
 # commit is not already part of what is installed: a merge into main without a tag offers nothing,
-# and a server ahead of the latest tag is not asked to go back.
+# and a server ahead of the latest tag is not asked to go back. One exception: a version whose
+# install did not complete (see FAILED_MARKER) is offered again although the code is already there.
 remote_commit="$local_commit"
 remote_version=""
 update_available="false"
 if release_tag="$(latest_signed_release_tag "$REPO_ROOT/ops/allowed_signers")" &&
-    ! git merge-base --is-ancestor "refs/tags/$release_tag^{commit}" HEAD; then
+    { ! git merge-base --is-ancestor "refs/tags/$release_tag^{commit}" HEAD ||
+        { apply_incomplete && [ "$(git rev-parse "refs/tags/$release_tag^{commit}")" = "$(git rev-parse HEAD)" ]; }; }; then
     remote_commit="$(git rev-parse --short "refs/tags/$release_tag^{commit}")"
     remote_version="$release_tag"
     update_available="true"

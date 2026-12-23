@@ -188,6 +188,9 @@ const CreateContractDialog = ({
     const [initialFormValues, setInitialFormValues] = useState(formValues);
     const [errors, setErrors] = useState<ContractFieldErrors>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
+    // Lo stato si aggiorna solo al render successivo, e cliente e fornitore si risolvono in attesa:
+    // la ref ferma subito un secondo clic, che altrimenti creerebbe un altro contratto.
+    const isSubmittingRef = useRef(false);
     // Il listino dei pacchetti arriva dal server all'apertura: `packagesAttempt` serve a riprovare.
     const [packages, setPackages] = useState<ContractPackageDto[]>([]);
     const [packagesStatus, setPackagesStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -200,10 +203,15 @@ const CreateContractDialog = ({
     const [isCreateCustomerDialogOpen, setIsCreateCustomerDialogOpen] = useState(false);
     const [isCreateProviderDialogOpen, setIsCreateProviderDialogOpen] = useState(false);
     const [isCreateDeviceDialogOpen, setIsCreateDeviceDialogOpen] = useState(false);
-    // I dispositivi del cliente scelto, e di quale cliente sono: il modulo li tiene solo se il cliente
-    // risolto al salvataggio è lo stesso, altrimenti quelli scelti erano di un altro cliente.
+    // I dispositivi del cliente scelto, e di quale cliente sono: le caselle spuntate valgono solo se il
+    // cliente risolto al salvataggio è lo stesso (vedi `saveContract`).
     const [customerDevices, setCustomerDevices] = useState<CustomerDeviceDto[]>([]);
     const [devicesOwnerId, setDevicesOwnerId] = useState<number | null>(null);
+    // Il cliente la cui richiesta è fallita, per dirlo e riprovare (`devicesAttempt`).
+    const [devicesErrorId, setDevicesErrorId] = useState<number | null>(null);
+    const [devicesAttempt, setDevicesAttempt] = useState(0);
+    // I dispositivi creati da qui: vanno salvati anche se l'elenco del cliente non è ancora arrivato.
+    const [createdDevices, setCreatedDevices] = useState<CustomerDeviceDto[]>([]);
     const isDirty = hasFormChanged(formValues, initialFormValues);
     const isEdit = mode === "edit";
     // Sotto `sm` il modulo diventa a passi, come il report e l'intervento; da `sm` in su è una colonna sola.
@@ -223,6 +231,12 @@ const CreateContractDialog = ({
 
     useEffect(() => {
         if (!open) {
+            // L'elenco di un'apertura precedente non vale per la prossima: si azzera chiudendo, quando
+            // nessuna richiesta è in corso.
+            startTransition(() => {
+                setDevicesOwnerId(null);
+                setCreatedDevices([]);
+            });
             return;
         }
 
@@ -279,9 +293,8 @@ const CreateContractDialog = ({
     // un proprietario e la scelta resta spenta. Un cliente scritto a mano si risolve solo al salvataggio.
     const selectedCustomerId = customerIdByOption[formValues.customer] ?? null;
 
-    // Carica i dispositivi del cliente scelto. Cambiando cliente, quelli già selezionati che non sono del
-    // nuovo vanno via da soli (non compaiono nel nuovo elenco). Il cliente di partenza in modifica
-    // riporta i suoi, che nel nuovo elenco ci sono.
+    // Carica i dispositivi del cliente scelto. Le spunte non si toccano: quelle di un altro cliente non
+    // compaiono nel suo elenco e si scartano al salvataggio, e tornando indietro si ritrovano.
     useEffect(() => {
         if (!open || selectedCustomerId == null) {
             return;
@@ -289,24 +302,37 @@ const CreateContractDialog = ({
 
         const controller = new AbortController();
 
+        startTransition(() => setDevicesErrorId(null));
+
         listCustomerDevices({ customerId: selectedCustomerId, page: 1, pageSize: 1000, signal: controller.signal })
             .then(({ items }) => {
+                // Una risposta del cliente di prima non deve toccare le caselle di quello di adesso.
+                if (controller.signal.aborted) {
+                    return;
+                }
+
                 setCustomerDevices(items);
                 setDevicesOwnerId(selectedCustomerId);
-                setFormValues((prev) => {
-                    const kept = prev.deviceIds.filter((id) => items.some((item) => item.id === id));
-
-                    return kept.length === prev.deviceIds.length ? prev : { ...prev, deviceIds: kept };
-                });
             })
             .catch((error) => {
                 if (!controller.signal.aborted) {
+                    setDevicesErrorId(selectedCustomerId);
                     toast.error(getApiErrorMessage(error, "Impossibile caricare i dispositivi del cliente"));
                 }
             });
 
         return () => controller.abort();
-    }, [open, selectedCustomerId]);
+    }, [open, selectedCustomerId, devicesAttempt]);
+
+    /**
+     * I dispositivi da tenere per un cliente il cui elenco non è arrivato: quelli che il contratto
+     * aveva già, se il cliente è il suo, più quelli creati da qui. Mandare un elenco vuoto li
+     * scollegherebbe tutti senza che nessuno l'abbia chiesto; quelli di un altro cliente mai.
+     */
+    const unloadedDevices = (customerId: number) => [
+        ...(initialValues && initialValues.customerId === customerId ? initialValues.devices : []),
+        ...createdDevices.filter((device) => device.customerId === customerId),
+    ];
 
     /** Applica i campi cambiati e toglie l'errore a quelli toccati. */
     const handleChange = (patch: Partial<ContractFormState>) => {
@@ -428,7 +454,7 @@ const CreateContractDialog = ({
     }, [step]);
 
     const handleConfirm = async () => {
-        if (isSubmitting) {
+        if (isSubmittingRef.current) {
             return;
         }
 
@@ -452,6 +478,19 @@ const CreateContractDialog = ({
             return;
         }
 
+        isSubmittingRef.current = true;
+        setIsSubmitting(true);
+
+        try {
+            await saveContract(nextErrors);
+        } finally {
+            isSubmittingRef.current = false;
+            setIsSubmitting(false);
+        }
+    };
+
+    /** Risolve cliente e fornitore e salva; gli errori li mostra lui. */
+    const saveContract = async (nextErrors: ContractFieldErrors) => {
         let customerId: number | null = null;
         let providerId: number | null = null;
 
@@ -484,10 +523,12 @@ const CreateContractDialog = ({
         }
 
         try {
-            setIsSubmitting(true);
-            // Solo i dispositivi davvero del cliente risolto: se si è cambiato cliente a mano senza
-            // sceglierlo dall'elenco, quelli scelti prima non valgono più.
-            const deviceIds = devicesOwnerId === customerId ? formValues.deviceIds : [];
+            // Le caselle spuntate solo se l'elenco è del cliente risolto: se si è cambiato cliente a mano
+            // senza sceglierlo dall'elenco, quelle di prima non valgono più.
+            const deviceIds =
+                devicesOwnerId === customerId
+                    ? formValues.deviceIds.filter((id) => customerDevices.some((device) => device.id === id))
+                    : unloadedDevices(customerId).map((device) => device.id);
 
             await onSubmit(toContractSubmitValues(formValues, customerId, providerId, deviceIds));
             onOpenChange(false);
@@ -504,8 +545,6 @@ const CreateContractDialog = ({
             } else {
                 toast.error(getApiErrorMessage(error, "Impossibile salvare il contratto"));
             }
-        } finally {
-            setIsSubmitting(false);
         }
     };
 
@@ -601,6 +640,7 @@ const CreateContractDialog = ({
     );
 
     const devicesLoaded = selectedCustomerId != null && devicesOwnerId === selectedCustomerId;
+    const devicesFailed = selectedCustomerId != null && devicesErrorId === selectedCustomerId && !devicesLoaded;
 
     // L'elenco dispositivi è un gruppo di caselle, non un campo con un `id` a cui legare l'etichetta
     // (un `htmlFor` qui non puntava a niente): l'etichetta dà il nome al gruppo dell'elenco con
@@ -616,15 +656,26 @@ const CreateContractDialog = ({
             >
                 Dispositivi coperti
             </Label>
-            <DeviceMultiSelect
-                aria-labelledby="devices-label"
-                devices={devicesLoaded ? customerDevices : []}
-                selectedIds={formValues.deviceIds}
-                onChange={(deviceIds) => handleChange({ deviceIds })}
-                disabled={selectedCustomerId == null}
-                isLoading={selectedCustomerId != null && !devicesLoaded}
-                onCreate={() => setIsCreateDeviceDialogOpen(true)}
-            />
+            {devicesFailed ? (
+                <div className="flex flex-wrap items-center gap-2">
+                    <span role="alert" className="text-sm text-destructive">
+                        Impossibile caricare i dispositivi.
+                    </span>
+                    <Button type="button" variant="outline" size="sm" onClick={() => setDevicesAttempt((n) => n + 1)}>
+                        Riprova
+                    </Button>
+                </div>
+            ) : (
+                <DeviceMultiSelect
+                    aria-labelledby="devices-label"
+                    devices={devicesLoaded ? customerDevices : []}
+                    selectedIds={formValues.deviceIds}
+                    onChange={(deviceIds) => handleChange({ deviceIds })}
+                    disabled={selectedCustomerId == null}
+                    isLoading={selectedCustomerId != null && !devicesLoaded}
+                    onCreate={() => setIsCreateDeviceDialogOpen(true)}
+                />
+            )}
         </div>
     );
 
@@ -900,10 +951,16 @@ const CreateContractDialog = ({
             label: "Dispositivi",
             // Una riga per dispositivo con tipo e seriale (come nella scheda del contratto): il solo nome
             // non distingue due stampanti uguali. A capo con `whitespace-pre-line` sul valore.
+            // Senza l'elenco si mostrano quelli che il salvataggio manderà.
             value:
-                formValues.deviceIds
-                    .map((id) => customerDevices.find((device) => device.id === id))
-                    .filter((device) => device !== undefined)
+                (devicesLoaded
+                    ? formValues.deviceIds
+                          .map((id) => customerDevices.find((device) => device.id === id))
+                          .filter((device) => device !== undefined)
+                    : selectedCustomerId != null
+                      ? unloadedDevices(selectedCustomerId)
+                      : []
+                )
                     .map(formatDeviceLine)
                     .join("\n") || "-",
         },
@@ -1113,7 +1170,16 @@ const CreateContractDialog = ({
 
                     const created = await createCustomerDevice({ ...values, customerId: selectedCustomerId });
 
-                    setCustomerDevices((prev) => [...prev, created]);
+                    setCreatedDevices((prev) => [...prev, created]);
+
+                    // Con l'elenco non ancora arrivato si richiede da capo: la risposta in corso è di prima
+                    // della creazione e toglierebbe la spunta al nuovo dispositivo.
+                    if (devicesLoaded) {
+                        setCustomerDevices((prev) => [...prev, created]);
+                    } else {
+                        setDevicesAttempt((n) => n + 1);
+                    }
+
                     handleChange({ deviceIds: [...formValues.deviceIds, created.id] });
                 }}
             />

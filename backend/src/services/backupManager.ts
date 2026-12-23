@@ -17,13 +17,18 @@ import {
     recordRun,
     loadState,
     moveNextRunToNewTimeZone,
+    nasConfigFromState,
+    nasDestinationKey,
     persistState,
     sanitizeState,
     setNextRunIfNeeded,
     toPublicState,
+    type BackupRunRecord,
     type BackupSettingsState,
 } from "./backupState";
 import { decryptSecret, encryptSecret } from "./secretCrypto";
+import { getUpdateStatus } from "./updateManager";
+import { resetNasCopyMarks } from "../db/queries/customerFile";
 import { getCompanySettings } from "./companyManager";
 import { sendAlertEmail } from "./alertEmail";
 import { isEmailConfigured } from "./emailManager";
@@ -74,6 +79,10 @@ type BackupSettingsInput = Pick<
 > & { smbPassword?: string };
 
 export const updateBackupSettings = async (input: BackupSettingsInput) => {
+    // Le attese prima di leggere lo stato: fra lettura e salvataggio non ce ne sono, così un backup
+    // che finisce proprio ora non viene riscritto con gli esiti di prima.
+    const newPasswordEncrypted = input.smbPassword ? await encryptSecret(input.smbPassword) : null;
+    const emailReady = input.notifyEmailOnFailure ? await isEmailConfigured() : true;
     const current = await loadState();
     // Un oggetto nuovo, non la cache modificata sul posto: `loadState` restituisce sempre lo
     // stesso oggetto in cache, quindi scrivere i campi direttamente su `current` (come faceva
@@ -100,7 +109,7 @@ export const updateBackupSettings = async (input: BackupSettingsInput) => {
         smbDomain: input.smbDomain.trim(),
         smbPort: input.smbPort,
         smbUsername: input.smbUsername.trim(),
-        smbPasswordEncrypted: input.smbPassword ? await encryptSecret(input.smbPassword) : current.smbPasswordEncrypted,
+        smbPasswordEncrypted: newPasswordEncrypted ?? current.smbPasswordEncrypted,
     });
 
     if (next.smbEnabled && (!next.smbHost || !next.smbShare || !next.smbUsername)) {
@@ -111,7 +120,7 @@ export const updateBackupSettings = async (input: BackupSettingsInput) => {
         throw new BackupManagerError("Specifica una password per la connessione al NAS", 400);
     }
 
-    if (next.notifyEmailOnFailure && !(await isEmailConfigured())) {
+    if (next.notifyEmailOnFailure && !emailReady) {
         throw new BackupManagerError(
             "Per abilitare l'avviso email configura prima l'invio email nelle impostazioni",
             400
@@ -120,6 +129,16 @@ export const updateBackupSettings = async (input: BackupSettingsInput) => {
 
     setNextRunIfNeeded(next, new Date());
     await persistState(next);
+
+    // Dopo il salvataggio: una copia che parte da qui in poi legge già la destinazione nuova.
+    if (nasDestinationKey(current) !== nasDestinationKey(next)) {
+        try {
+            await resetNasCopyMarks();
+        } catch (error) {
+            // Le impostazioni sono già salvate: ci pensa il confronto giornaliero con il NAS.
+            console.error("Azzeramento delle copie dei file sul NAS non riuscito:", error);
+        }
+    }
 
     return await toPublicState(next);
 };
@@ -223,23 +242,7 @@ export const isNasEnabled = async () => {
 };
 
 /** La connessione al NAS delle impostazioni, o null se la copia sul NAS è spenta. */
-export const getNasConfig = async (): Promise<SmbConnectionConfig | null> => {
-    const state = await loadState();
-
-    if (!state.smbEnabled || !state.smbPasswordEncrypted) {
-        return null;
-    }
-
-    return {
-        host: state.smbHost,
-        share: state.smbShare,
-        path: state.smbPath,
-        domain: state.smbDomain,
-        port: state.smbPort,
-        username: state.smbUsername,
-        password: await decryptSecret(state.smbPasswordEncrypted),
-    };
-};
+export const getNasConfig = async (): Promise<SmbConnectionConfig | null> => nasConfigFromState(await loadState());
 
 /**
  * Un problema di un lavoro collegato al backup (la copia dei file dei clienti sul NAS): notifica
@@ -279,14 +282,65 @@ export const setAfterBackupHook = (hook: (() => void) | null) => {
     afterBackupHook = hook;
 };
 
-export const runBackupNow = async (origin: "manual" | "auto", onPhase?: (phase: BackupPhase) => void) => {
-    const state = await loadState();
+/**
+ * Scrive l'esito di un dump sopra lo stato **di adesso**, non su quello letto alla partenza: nel
+ * frattempo qualcuno può aver salvato le impostazioni, e riscrivere la copia vecchia le annullava.
+ * Degli avvisi si applicano solo le differenze, perché anche la copia dei file sul NAS li tocca.
+ */
+const saveRunOutcome = async (
+    startState: BackupSettingsState,
+    alertsAtStart: string[],
+    outcome: BackupSettingsState,
+    run: BackupRunRecord,
+    now: Date
+) => {
+    const latest = await loadState();
+    const removed = alertsAtStart.filter((key) => !outcome.alertedFailures.includes(key));
+    const added = outcome.alertedFailures.filter((key) => !alertsAtStart.includes(key));
 
-    if (origin === "auto" && !state.autoEnabled) {
+    Object.assign(latest, {
+        lastRunAt: outcome.lastRunAt,
+        lastRunStatus: outcome.lastRunStatus,
+        lastRunOrigin: outcome.lastRunOrigin,
+        lastError: outcome.lastError,
+        lastDumpPath: outcome.lastDumpPath,
+        smbLastRunAt: outcome.smbLastRunAt,
+        smbLastStatus: outcome.smbLastStatus,
+        smbLastError: outcome.smbLastError,
+        alertedFailures: [
+            ...latest.alertedFailures.filter((key) => !removed.includes(key) && !added.includes(key)),
+            ...added,
+        ],
+    });
+    recordRun(latest, run);
+
+    // Impostazioni salvate durante il dump: il prossimo orario l'hanno già calcolato loro.
+    if (latest === startState) {
+        setNextRunIfNeeded(latest, now);
+    }
+
+    await persistState(latest);
+    return latest;
+};
+
+export const runBackupNow = async (origin: "manual" | "auto", onPhase?: (phase: BackupPhase) => void) => {
+    const startState = await loadState();
+
+    if (origin === "auto" && !startState.autoEnabled) {
         throw new BackupManagerError("Il dump automatico non e abilitato nelle impostazioni", 400);
     }
 
+    // Solo i backup a mano: uno stato "running" rimasto lì dopo un crash dell'host fermerebbe in
+    // silenzio quelli automatici.
+    if (origin === "manual" && (await getUpdateStatus()).state === "running") {
+        throw new BackupManagerError("È in corso un aggiornamento: fai il backup quando è finito", 409);
+    }
+
     assertNoOperationInProgress();
+
+    // Una copia di lavoro: gli esiti si scrivono sullo stato vero solo alla fine.
+    const state: BackupSettingsState = { ...startState };
+    const alertsAtStart = startState.alertedFailures;
 
     beginDump();
     const now = new Date();
@@ -372,19 +426,22 @@ export const runBackupNow = async (origin: "manual" | "auto", onPhase?: (phase: 
 
         // Dopo la pulizia e non prima: se questa fallisce, il catch registra l'esecuzione come
         // fallita, e un successo già registrato avrebbe lasciato due voci per un backup solo.
-        recordRun(state, {
-            at: now.toISOString(),
-            status: "success",
-            origin,
-            nas: state.smbEnabled && state.smbPasswordEncrypted ? smbStatusOf(state) : null,
-        });
-
-        setNextRunIfNeeded(state, now);
-        await persistState(state);
+        const saved = await saveRunOutcome(
+            startState,
+            alertsAtStart,
+            state,
+            {
+                at: now.toISOString(),
+                status: "success",
+                origin,
+                nas: state.smbEnabled && state.smbPasswordEncrypted ? smbStatusOf(state) : null,
+            },
+            now
+        );
         succeeded = true;
 
         return {
-            ...(await toPublicState(state)),
+            ...(await toPublicState(saved)),
             message,
         };
     } catch (error) {
@@ -393,13 +450,17 @@ export const runBackupNow = async (origin: "manual" | "auto", onPhase?: (phase: 
         state.lastRunStatus = "failed";
         state.lastRunOrigin = origin;
         state.lastError = message;
-        recordRun(state, { at: now.toISOString(), status: "failed", origin, nas: null });
-        setNextRunIfNeeded(state, now);
         // Prima del salvataggio: il segno dell'email inviata deve finire nel file, altrimenti al
         // riavvio del backend l'email ripartirebbe al primo errore successivo. `recordNotification`
         // non lancia (registra l'errore e basta), quindi il salvataggio non viene saltato.
         await notifyAutoBackupFailure(origin, state, "backup:auto-failed", "Backup automatico non riuscito", message);
-        await persistState(state);
+        await saveRunOutcome(
+            startState,
+            alertsAtStart,
+            state,
+            { at: now.toISOString(), status: "failed", origin, nas: null },
+            now
+        );
 
         throw error;
     } finally {

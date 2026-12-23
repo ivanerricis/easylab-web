@@ -18,6 +18,15 @@
 TRIGGER_DIR="$REPO_ROOT/ops/update"
 STATUS_DIR="$REPO_ROOT/ops/update-status"
 STATUS_FILE="$STATUS_DIR/status.json"
+# The commit update-server.sh is installing, until its containers are up: written before the code
+# moves, removed on success (or on rollback). While HEAD is that commit the install is not
+# complete, even though the code says so: check-updates.sh keeps offering the version. A hand fix
+# with start-server.sh (which rebuilds and starts everything) removes it too.
+FAILED_MARKER="$STATUS_DIR/apply-failed"
+
+apply_incomplete() {
+    [ -f "$FAILED_MARKER" ] && [ "$(cat "$FAILED_MARKER")" = "$(git rev-parse HEAD 2>/dev/null)" ]
+}
 
 prepare_update_dirs() {
     mkdir -p "$TRIGGER_DIR"
@@ -104,16 +113,19 @@ release_notes() {
 # the short commit when no signed release tag is in the installed code (the installs from before the
 # releases). Only signed tags count, like for the update: a stray tag on HEAD is not a version.
 current_version() {
-    local tag ahead
+    local tag ahead suffix=""
+
+    # The code is at this version but the containers may not be (see FAILED_MARKER).
+    ! apply_incomplete || suffix=" (non completata)"
 
     if tag="$(latest_signed_release_tag "$REPO_ROOT/ops/allowed_signers" HEAD)"; then
         ahead="$(git rev-list --count "refs/tags/$tag..HEAD")"
         if [ "$ahead" -eq 0 ]; then
-            printf '%s\n' "$tag"
+            printf '%s%s\n' "$tag" "$suffix"
         else
-            printf '%s + %s commit\n' "$tag" "$ahead"
+            printf '%s + %s commit%s\n' "$tag" "$ahead" "$suffix"
         fi
     else
-        git rev-parse --short HEAD
+        printf '%s%s\n' "$(git rev-parse --short HEAD)" "$suffix"
     fi
 }

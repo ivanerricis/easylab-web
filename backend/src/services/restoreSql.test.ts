@@ -90,11 +90,57 @@ describe("writeRestrictedSql", () => {
         expect(output).toBe("\\restrict chiavenostra\nSELECT 1;\n\\restrict AAAA\n");
     });
 
-    it("tratta allo stesso modo un dump con fine riga Windows", async () => {
-        const output = await transform(pgDump.replace(/\n/g, "\r\n"));
+    it("riconosce le righe di pg_dump anche con fine riga Windows, e lascia i `\\r` dov'erano", async () => {
+        const dump = pgDump.replace(/\n/g, "\r\n");
 
-        expect(output).not.toContain("K1a2b3");
-        expect(output).not.toContain("\r");
+        expect(await transform(dump)).toBe(
+            "\\restrict chiavenostra\n" +
+                dump.replace("\\restrict K1a2b3\r\n", "").replace("\\unrestrict K1a2b3\r\n", "")
+        );
+    });
+
+    // `readline` spezzava anche su questi, e la riga di COPY arrivava a psql rotta in due.
+    it("non spezza le righe su U+2028, U+2029 e `\\r` solo: esce ogni byte com'era", async () => {
+        const dump = "COPY public.issue (id, description) FROM stdin;\n1\ta\u2028b\u2029c\rd è €\u0085\n\\.\n";
+
+        await transform(dump);
+
+        expect(fs.readFileSync(path.join(workDir, "restore.sql"))).toEqual(
+            Buffer.from(`\\restrict chiavenostra\n${dump}`)
+        );
+    });
+
+    // Lo stream legge a blocchi di 64 KiB: con righe lunghe e caratteri di 2, 3 e 4 byte i confini
+    // cadono dentro una riga e dentro un carattere. Anche byte che non sono UTF-8 passano.
+    it("ricompone righe e caratteri a cavallo dei blocchi", async () => {
+        const dump = Buffer.concat([
+            Buffer.from(`SELECT 1;\n${"è€😀".repeat(40_000)}\n${"x€\n".repeat(30_000)}`),
+            Buffer.from([0xff, 0xfe, 0x0a]),
+        ]);
+        const source = path.join(workDir, "dump.sql");
+        const target = path.join(workDir, "restore.sql");
+        fs.writeFileSync(source, dump);
+
+        await writeRestrictedSql(source, target, "chiavenostra");
+
+        const expected = Buffer.concat([Buffer.from("\\restrict chiavenostra\n"), dump]);
+        expect(fs.readFileSync(target).equals(expected)).toBe(true);
+    });
+
+    it("un'ultima riga senza fine riga esce senza, e l'`\\unrestrict` finale si toglie lo stesso", async () => {
+        expect(await transform("SELECT 1;\nSELECT 2;")).toBe("\\restrict chiavenostra\nSELECT 1;\nSELECT 2;");
+        expect(await transform("\\restrict AAAA\nSELECT 1;\n\\unrestrict AAAA")).toBe(
+            "\\restrict chiavenostra\nSELECT 1;\n"
+        );
+    });
+
+    // psql prende la fine del file per la fine del COPY e confermerebbe metà dei dati.
+    it.each([
+        ["dentro un COPY, a fine riga", pgDump.slice(0, pgDump.indexOf("2\t"))],
+        ["fra due istruzioni", pgDump.slice(0, pgDump.indexOf("COPY"))],
+        ["con la riga di chiusura seguita da altro SQL", `${pgDump}SELECT 1;\n`],
+    ])("rifiuta un dump di pg_dump troncato %s", async (_caso, dump) => {
+        await expect(transform(dump)).rejects.toMatchObject({ statusCode: 400 });
     });
 
     it("nei backup di prima della 0042 qualifica `unaccent` dentro `immutable_unaccent`, e nient'altro", async () => {

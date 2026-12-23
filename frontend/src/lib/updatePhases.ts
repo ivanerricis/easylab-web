@@ -6,6 +6,7 @@ import type { BusyGuardState } from "@/components/busy-guard-context";
 // l'aggiornamento sia il poller di ogni altra scheda.
 export const updatePhaseSteps = [
     { key: "verify", label: "Verifica della firma del commit" },
+    { key: "backup", label: "Backup prima dell'aggiornamento" },
     { key: "code", label: "Aggiornamento del codice" },
     { key: "build", label: "Ricostruzione dei container" },
     { key: "cleanup", label: "Pulizia delle immagini vecchie" },

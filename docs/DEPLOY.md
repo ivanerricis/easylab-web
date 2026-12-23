@@ -401,7 +401,7 @@ Gli script dell'host girano come root: nella cartella dei trigger si limitano a 
 sudo ./scripts/install-updater.sh
 ```
 
-Lo script installa ed abilita le unit systemd in `ops/systemd/` (`easylab-update.path`, `easylab-check-updates.path`, `easylab-check-updates.timer`), installa `jq` se mancante e imposta i permessi delle cartelle `ops/update/` e `ops/update-status/`. Le due cartelle si creano comunque da sole al primo avvio o controllo: rilanciare lo script dopo un aggiornamento non è necessario.
+Lo script installa ed abilita le unit systemd in `ops/systemd/` (`easylab-update.path`, `easylab-check-updates.path`, `easylab-check-updates.timer`), installa `jq` se mancante e imposta i permessi delle cartelle `ops/update/` e `ops/update-status/`. Le due cartelle si creano comunque da sole al primo avvio o controllo: dopo un aggiornamento va rilanciato solo se sono cambiati i file in `ops/systemd/` (lo dice il changelog della versione).
 
 Da quel momento, in Impostazioni > Aggiornamenti sono disponibili:
 - **Verifica aggiornamenti**: esegue un `git fetch` e mostra la versione installata e, se c'è, quella disponibile (`v1.2.0`), senza modificare nulla. Un server non ancora passato alle versioni mostra il codice del commit.
@@ -450,6 +450,12 @@ L'aggiornamento installa un tag di versione solo se porta una firma valida di un
 - **Aggiungere una chiave** (un nuovo computer da cui si pubblica): una riga in `ops/allowed_signers` nel formato `email namespaces="git" <chiave pubblica>`, dove l'email è quella del committer. La modifica va pubblicata in una versione firmata da una chiave già in lista; solo da quell'aggiornamento in poi il server riconosce la chiave nuova.
 - **In emergenza** (chiave persa) l'aggiornamento si fa a mano sulla VM, come nel rollback qui sotto, dopo aver aggiornato `ops/allowed_signers`: `git fetch --tags && git reset --hard <tag o commit> && docker compose up --build -d`.
 
+**Backup e fallimenti.** Prima di cambiare qualunque cosa il server crea un backup con la versione installata (fase "Backup prima dell'aggiornamento"): se non riesce, l'aggiornamento non parte. Il backup resta sul server, non viene copiato sul NAS in quel momento, e chiede il database acceso e spazio su disco.
+
+- **Ricostruzione dei container fallita**: nulla è stato sostituito, il codice torna alla versione precedente e l'aggiornamento resta disponibile.
+- **Avvio fallito**: il codice **non** torna indietro, perché il database può essere già migrato. La versione compare come "(non completata)" e resta proposta: si riprova con **Aggiorna adesso**, oppure si sistema a mano con `./scripts/start-server.sh`.
+- **Tempo massimo**: 2 ore, poi systemd ferma l'aggiornamento e l'esito diventa "Fallito".
+
 **Rollback manuale** (nessun rollback automatico in caso di crash post-deploy): sulla VM,
 
 ```bash
@@ -459,7 +465,7 @@ git reset --hard v1.0.0                       # la versione precedente funzionan
 docker compose up --build -d
 ```
 
-Il codice torna indietro, il database no: se la versione che si lascia ha applicato migrazioni, il rollback del solo codice può non bastare e va ripristinato anche un backup (vedi [BACKUP](BACKUP.md)).
+Il codice torna indietro, il database no: se la versione che si lascia ha applicato migrazioni, il rollback del solo codice può non bastare e va ripristinato anche un backup, per esempio quello fatto prima dell'aggiornamento (vedi [BACKUP](BACKUP.md)).
 
 **Passaggio ai tag (una tantum, 2026-11-03).** Fino ad allora il server seguiva la punta di `main`. L'aggiornamento che porta gli script nuovi è l'ultimo ad essere installato "alla vecchia maniera", cioè con l'ultimo commit di `main` firmato; da lì in poi il server segue solo i tag. Prima di quell'aggiornamento: snapshot del CT. Subito dopo, finché non esiste il primo tag, **Verifica aggiornamenti** dice che non c'è niente da installare: è normale.
 

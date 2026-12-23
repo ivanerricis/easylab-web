@@ -1,6 +1,6 @@
 import { ApiError } from "./apiError";
 import { sendAlertEmail } from "./alertEmail";
-import { isDumpInProgress } from "./backupLock";
+import { isDumpInProgress, isRestoreInProgress } from "./backupLock";
 import { getCompanySettings } from "./companyManager";
 import { createJsonSettingsStore } from "./jsonSettingsStore";
 import { recordNotification } from "./notificationManager";
@@ -192,6 +192,11 @@ export const cancelScheduledUpdate = (): Promise<UpdateSchedulePublic> =>
  * `updateManager` (che qui e' gia' importato).
  */
 export const runUpdateNow = async (): Promise<UpdateStatus> => {
+    // L'aggiornamento riavvia il backend: un ripristino a metà resterebbe a metà.
+    if (isRestoreInProgress()) {
+        throw new UpdateScheduleError("È in corso un ripristino: aggiorna quando è terminato", 409);
+    }
+
     const status = await requestUpdate();
 
     try {
@@ -333,9 +338,9 @@ const startScheduled = async (state: UpdateScheduleState, status: UpdateStatus, 
         return;
     }
 
-    // Rimandato al tick dopo (sempre entro l'ora): il backup notturno e un altro aggiornamento
-    // non vanno interrotti.
-    if (status.state === "running" || isDumpInProgress()) {
+    // Rimandato al tick dopo (sempre entro l'ora): il backup notturno, un ripristino e un altro
+    // aggiornamento non vanno interrotti.
+    if (status.state === "running" || isDumpInProgress() || isRestoreInProgress()) {
         return;
     }
 

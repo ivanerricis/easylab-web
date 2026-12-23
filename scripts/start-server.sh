@@ -19,6 +19,9 @@ if [ "$NO_BUILD" = true ]; then
     docker compose up -d
 else
     docker compose up --build -d
+    # Rebuilt by hand from the code in place: an update left half-done (see FAILED_MARKER in
+    # update-status-lib.sh) is now complete, so it must not stay on offer.
+    rm -f "$REPO_ROOT/ops/update-status/apply-failed" 2>/dev/null || true
 fi
 
 echo ""

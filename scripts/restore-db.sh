@@ -140,16 +140,19 @@ if [ "$confirmation" != "RESTORE" ]; then
     exit 1
 fi
 
+# Reset e caricamento in una transazione sola: a un errore psql annulla tutto, e il database
+# resta com'era invece che vuoto o a metà. Il file va indicato con `-f -`: con
+# `--single-transaction` psql vuole un -c o un -f, e con il -c del reset ignorerebbe lo stdin.
+RESET_ARGS=()
 if [ "$RESET_DATABASE" = true ]; then
-    echo "Reset schema public e drizzle prima del restore..."
-    docker compose -f "$COMPOSE_FILE" exec -T db psql -v ON_ERROR_STOP=1 \
-        -U "$POSTGRES_USER_VALUE" -d "$POSTGRES_DB_VALUE" \
-        -c 'DROP SCHEMA IF EXISTS drizzle CASCADE; DROP SCHEMA public CASCADE; CREATE SCHEMA public; GRANT ALL ON SCHEMA public TO public;'
+    echo "Il restore svuota prima gli schemi public e drizzle."
+    RESET_ARGS=(-c 'SET LOCAL client_min_messages = warning; DROP SCHEMA IF EXISTS drizzle CASCADE; DROP SCHEMA public CASCADE; CREATE SCHEMA public; GRANT ALL ON SCHEMA public TO public;')
 fi
 
 echo "Esecuzione restore..."
 docker compose -f "$COMPOSE_FILE" exec -T db psql -v ON_ERROR_STOP=1 \
-    -U "$POSTGRES_USER_VALUE" -d "$POSTGRES_DB_VALUE" < "$SQL_FILE"
+    -U "$POSTGRES_USER_VALUE" -d "$POSTGRES_DB_VALUE" \
+    --single-transaction "${RESET_ARGS[@]}" -f - < "$SQL_FILE"
 
 if [ -n "$SETTINGS_DIR" ]; then
     echo "Ripristino impostazioni applicazione..."
@@ -169,12 +172,13 @@ if [ -n "$SETTINGS_DIR" ]; then
         # ripristinate, per esempio caricare un nuovo contratto firmato.
         docker compose -f "$COMPOSE_FILE" exec -T backend chown -R node:node "/app/data/$entry"
     done
-
-    # Il backend tiene le impostazioni in cache in memoria: senza riavvio
-    # continuerebbe a usare quelle precedenti al restore.
-    echo "Riavvio backend per rileggere le impostazioni..."
-    docker compose -f "$COMPOSE_FILE" restart backend
 fi
+
+# Anche dopo un .sql semplice: all'avvio il backend applica le migrazioni mancanti e rialza la
+# sequenza degli id dei file dei clienti, che il dump ha riportato indietro. E tiene le
+# impostazioni in cache in memoria: senza riavvio continuerebbe a usare quelle di prima.
+echo "Riavvio backend..."
+docker compose -f "$COMPOSE_FILE" restart backend
 
 echo ""
 echo "Restore completato con successo."

@@ -1,4 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { format } from "node:util";
+import { DrizzleQueryError } from "drizzle-orm";
 import type { NextFunction, Request, Response } from "express";
 import { errorHandler } from "./errorHandler";
 import { ApiError } from "../services/apiError";
@@ -185,15 +187,17 @@ describe("errorHandler", () => {
 
         expect(res.statusCode).toBe(400);
         expect(res.body.message).toBe("I dati inseriti non sono validi.");
-        expect(res.locals.apiErrorMessage).toBe("Failing row contains (...).");
+        // Il dettaglio è l'intera riga: nel registro resta solo il nome del vincolo.
+        expect(res.locals.apiErrorMessage).toBe("I dati inseriti non sono validi. (vincolo altro_check)");
     });
 
     it("trova l'errore Postgres anche annidato dentro `cause`", () => {
-        const res = run(new Error("wrapper", { cause: { code: "23502", detail: "Colonna mancante" } }));
+        const cause = { code: "23502", table: "device", column: "name", detail: "Failing row contains (segreta)." };
+        const res = run(new Error("wrapper", { cause }));
 
         expect(res.statusCode).toBe(400);
         expect(res.body.message).toBe("Campo obbligatorio mancante");
-        expect(res.locals.apiErrorMessage).toBe("Colonna mancante");
+        expect(res.locals.apiErrorMessage).toBe("Campo obbligatorio mancante (colonna device.name)");
     });
 
     it("non espone il dettaglio Postgres al client sugli errori non gestiti", () => {
@@ -202,8 +206,8 @@ describe("errorHandler", () => {
         expect(res.statusCode).toBe(500);
         expect(res.body.message).toBe("Si è verificato un errore imprevisto. Riprova più tardi.");
         expect(res.body.message).not.toContain("report");
-        // Il dettaglio deve comunque restare disponibile per il log azioni utente.
-        expect(res.locals.apiErrorMessage).toBe("interno");
+        // Nel log azioni utente va il messaggio, non il dettaglio.
+        expect(res.locals.apiErrorMessage).toBe('relation "report" does not exist');
     });
 
     it("mette sigla e percorso davanti allo stack di un errore non gestito", () => {
@@ -218,6 +222,67 @@ describe("errorHandler", () => {
             (() => {}) as NextFunction
         );
 
-        expect(console.error).toHaveBeenCalledWith("[req=a1b2c3d4] GET /api/devices", error);
+        expect(console.error).toHaveBeenCalledWith(
+            expect.stringMatching(/^\[req=a1b2c3d4\] GET \/api\/devices Error: boom\n\s+at /)
+        );
+    });
+
+    it("traduce la durata non valida di un contratto col nome vero del vincolo", () => {
+        const res = run({ code: "23514", constraint: "contract_term_months_check" });
+
+        expect(res.body.message).toBe("Durata del contratto non valida");
+    });
+
+    it("per unicità e FK registra il dettaglio solo se è la chiave", () => {
+        const res = run({ code: "23505", constraint: "altro_unique", detail: "Failing row contains (segreta)." });
+
+        expect(res.locals.apiErrorMessage).toBe("Esiste già un elemento con questi dati.");
+    });
+
+    /** Quello che finisce nei log, compresi i campi che `String()` non mostrerebbe. */
+    const logged = () => format(...vi.mocked(console.error).mock.calls.flat());
+
+    const queryError = (cause: Error) =>
+        new DrizzleQueryError("insert into intervention values ($1, $2)", ["Mario\nRossi", "segreta"], cause);
+
+    it.each([
+        ["con codice Postgres", { code: "22001", detail: "Failing row contains (segreta).", table: "intervention" }],
+        ["senza codice (connessione caduta)", {}],
+    ])("non registra i valori di una query Drizzle fallita, %s", (_, extra) => {
+        const res = run(queryError(Object.assign(new Error("causa del database"), extra)));
+
+        expect(res.statusCode).toBe(500);
+
+        for (const text of [logged(), String(res.locals.apiErrorMessage)]) {
+            expect(text).not.toMatch(/segreta|Rossi|params/);
+        }
+
+        expect(logged()).toContain("Failed query: insert into intervention values ($1, $2)");
+        expect(logged()).toContain("cause: Error: causa del database");
+        expect(logged()).toMatch(/\n\s+at /);
+    });
+
+    it("a risposta già partita passa a Express una copia senza i valori della query", () => {
+        const res = createResponse();
+        Object.assign(res, { headersSent: true });
+        const next = vi.fn();
+
+        errorHandler(
+            queryError(new Error("boom")),
+            { method: "GET", originalUrl: "/api/x" } as Request,
+            res,
+            next as NextFunction
+        );
+
+        expect(next).toHaveBeenCalledOnce();
+        expect(format(next.mock.calls[0][0])).toContain("Failed query");
+        expect(format(next.mock.calls[0][0])).not.toMatch(/segreta|Rossi/);
+        expect(res.statusCode).toBe(0);
+    });
+
+    it("non scambia per un errore del parser un errore qualsiasi con uno status", () => {
+        const res = run(Object.assign(new Error("boom"), { status: 400, type: "altro" }));
+
+        expect(res.statusCode).toBe(500);
     });
 });

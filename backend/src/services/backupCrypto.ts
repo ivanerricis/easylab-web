@@ -14,8 +14,9 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import { pipeline } from "node:stream/promises";
-import { Writable } from "node:stream";
+import { Readable, Writable } from "node:stream";
 import { BackupManagerError } from "./backupError";
+import { partialSuffix } from "./backupFiles";
 import { getOrCreateBackupKey } from "./backupKey";
 
 const algorithm = "aes-256-gcm";
@@ -46,38 +47,8 @@ export const isEncryptedArchiveFile = async (filePath: string): Promise<boolean>
     }
 };
 
-export const encryptArchiveFile = async (sourcePath: string, destPath: string): Promise<void> => {
-    const key = await getOrCreateBackupKey();
-    const iv = crypto.randomBytes(ivLength);
-    const cipher = crypto.createCipheriv(algorithm, key, iv, { authTagLength: tagLength });
-    const dest = fs.createWriteStream(destPath);
-
-    await new Promise<void>((resolve, reject) => {
-        dest.on("error", reject);
-        dest.write(Buffer.concat([magic, iv]), (error) => (error ? reject(error) : resolve()));
-    });
-
-    // Non si può passare `dest` direttamente come ultimo stadio di `pipeline`: chiuderebbe
-    // il file non appena i dati cifrati finiscono, impedendo di appendere l'auth tag dopo.
-    const forwardToDest = new Writable({
-        write(chunk: Buffer, _encoding, callback) {
-            dest.write(chunk, callback);
-        },
-    });
-
-    await pipeline(fs.createReadStream(sourcePath), cipher, forwardToDest);
-
-    // Il tipo di `end()` dichiara una callback senza argomenti (a differenza di `write()`):
-    // un eventuale errore di scrittura dell'auth tag va quindi intercettato dall'evento
-    // "error", non dal parametro della callback.
-    await new Promise<void>((resolve, reject) => {
-        dest.once("error", reject);
-        dest.end(cipher.getAuthTag(), () => resolve());
-    });
-};
-
-export const decryptArchiveFile = async (sourcePath: string, destPath: string, keyOverride?: Buffer) => {
-    const key = keyOverride ?? (await getOrCreateBackupKey());
+/** Decifra `sourcePath` dentro lo stream creato da `destination`. */
+const pipeDecrypted = async (sourcePath: string, destination: () => NodeJS.WritableStream, key: Buffer) => {
     const { size } = await fs.promises.stat(sourcePath);
 
     if (size < headerLength + tagLength) {
@@ -104,15 +75,20 @@ export const decryptArchiveFile = async (sourcePath: string, destPath: string, k
         const decipher = crypto.createDecipheriv(algorithm, key, iv, { authTagLength: tagLength });
         decipher.setAuthTag(tag);
 
-        const source = fs.createReadStream(sourcePath, {
-            fd: fh.fd,
-            autoClose: false,
-            start: headerLength,
-            end: size - tagLength - 1,
-        });
+        // Un file vuoto (un file cliente può esserlo) non ha dati cifrati, e `createReadStream`
+        // rifiuta un intervallo vuoto: l'auth tag va comunque controllato.
+        const source =
+            size === headerLength + tagLength
+                ? Readable.from([])
+                : fs.createReadStream(sourcePath, {
+                      fd: fh.fd,
+                      autoClose: false,
+                      start: headerLength,
+                      end: size - tagLength - 1,
+                  });
 
         try {
-            await pipeline(source, decipher, fs.createWriteStream(destPath));
+            await pipeline(source, decipher, destination());
         } catch (error) {
             if (error instanceof BackupManagerError) {
                 throw error;
@@ -125,4 +101,83 @@ export const decryptArchiveFile = async (sourcePath: string, destPath: string, k
     } finally {
         await fh.close();
     }
+};
+
+/**
+ * Rilegge dal disco il file appena cifrato: l'auth tag deve tornare e il contenuto deve essere
+ * identico a quello di partenza (`expectedSha256`). Costa una seconda passata sul file.
+ */
+export const verifyEncryptedFile = async (filePath: string, expectedSha256: string, key: Buffer) => {
+    const hash = crypto.createHash("sha256");
+
+    await pipeDecrypted(
+        filePath,
+        () =>
+            new Writable({
+                write(chunk: Buffer, _encoding, callback) {
+                    hash.update(chunk);
+                    callback();
+                },
+            }),
+        key
+    );
+
+    if (hash.digest("hex") !== expectedSha256) {
+        throw new BackupManagerError("Verifica del file cifrato non riuscita: il contenuto non corrisponde", 500);
+    }
+};
+
+/**
+ * Cifra `sourcePath` in `destPath`. Il nome finale compare solo a file completo, scritto su
+ * disco e verificato: un errore (o un arresto) a metà lascia al più un `.partial`, che non
+ * conta come backup.
+ */
+export const encryptArchiveFile = async (sourcePath: string, destPath: string): Promise<void> => {
+    const key = await getOrCreateBackupKey();
+    const iv = crypto.randomBytes(ivLength);
+    const cipher = crypto.createCipheriv(algorithm, key, iv, { authTagLength: tagLength });
+    const sourceHash = crypto.createHash("sha256");
+    const partialPath = `${destPath}${partialSuffix}`;
+
+    try {
+        // `pipeline` chiude tutti i file anche in caso di errore (es. sorgente mancante).
+        await pipeline(
+            fs.createReadStream(sourcePath),
+            async function* (source: AsyncIterable<Buffer>) {
+                yield Buffer.concat([magic, iv]);
+
+                for await (const chunk of source) {
+                    sourceHash.update(chunk);
+                    yield cipher.update(chunk);
+                }
+
+                // L'auth tag di GCM è disponibile solo a cifratura conclusa: va in coda.
+                yield cipher.final();
+                yield cipher.getAuthTag();
+            },
+            fs.createWriteStream(partialPath)
+        );
+
+        // I dati devono essere sul disco prima del rename, o un blackout lascerebbe il nome
+        // finale su un file vuoto.
+        const fh = await fs.promises.open(partialPath, "r+");
+
+        try {
+            await fh.sync();
+        } finally {
+            await fh.close();
+        }
+
+        await verifyEncryptedFile(partialPath, sourceHash.digest("hex"), key);
+        await fs.promises.rename(partialPath, destPath);
+    } catch (error) {
+        await fs.promises.rm(partialPath, { force: true }).catch(() => {});
+        throw error;
+    }
+};
+
+export const decryptArchiveFile = async (sourcePath: string, destPath: string, keyOverride?: Buffer) => {
+    const key = keyOverride ?? (await getOrCreateBackupKey());
+
+    await pipeDecrypted(sourcePath, () => fs.createWriteStream(destPath), key);
 };

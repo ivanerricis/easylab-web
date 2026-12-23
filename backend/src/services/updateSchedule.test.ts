@@ -50,7 +50,11 @@ vi.mock("./alertEmail", () => ({ sendAlertEmail: (input: unknown) => sendAlertEm
 vi.mock("./companyManager", () => ({ getCompanySettings: async () => ({ name: "Laboratorio" }) }));
 
 const isDumpInProgress = vi.fn();
-vi.mock("./backupLock", () => ({ isDumpInProgress: () => isDumpInProgress() }));
+const isRestoreInProgress = vi.fn();
+vi.mock("./backupLock", () => ({
+    isDumpInProgress: () => isDumpInProgress(),
+    isRestoreInProgress: () => isRestoreInProgress(),
+}));
 
 const loadModule = async () => import("./updateSchedule.js");
 
@@ -189,6 +193,13 @@ describe("scheduleUpdate: validazione", () => {
 });
 
 describe("runUpdateNow", () => {
+    it("con un ripristino in corso non avvia l'aggiornamento", async () => {
+        const { runUpdateNow } = await loadModule();
+        isRestoreInProgress.mockReturnValueOnce(true);
+
+        await expect(runUpdateNow()).rejects.toMatchObject({ statusCode: 409 });
+    });
+
     it("fa partire l'aggiornamento e annulla la programmazione", async () => {
         const { scheduleUpdate, runUpdateNow, getScheduledAt } = await loadModule();
         await scheduleUpdate({ date: "2027-03-10", time: "03:00" }, "ivan", now);
@@ -294,6 +305,15 @@ describe("scheduler: esecuzione", () => {
         await runUpdateSchedulerTick(at(3, 59, 1));
 
         expect(writeApplyTrigger).toHaveBeenCalledOnce();
+    });
+
+    it("rimanda se e' in corso un ripristino", async () => {
+        const { runUpdateSchedulerTick } = await scheduleFor3am();
+        isRestoreInProgress.mockReturnValueOnce(true);
+
+        await runUpdateSchedulerTick(at(3, 0, 1));
+
+        expect(writeApplyTrigger).not.toHaveBeenCalled();
     });
 
     it("rimanda se il backup notturno e' in corso e riparte al tick dopo", async () => {

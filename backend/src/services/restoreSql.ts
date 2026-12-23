@@ -21,6 +21,16 @@
  * riga del file. Tutto il resto passa com'è; se il dump contiene altri meta-comandi, psql si
  * ferma e il ripristino fallisce, che è l'effetto voluto.
  *
+ * Il file si spezza solo su `\n`, e le righe escono com'erano byte per byte (lettura e scrittura
+ * in `latin1`, che ha un carattere per byte): `readline` spezza anche su U+2028, U+2029 e su un
+ * `\r` solo, che dentro una riga di `COPY` sono dati, e il ripristino falliva. Un `\r` prima del
+ * `\n` (dump fatto su Windows) resta, e si ignora solo per riconoscere le righe qui sotto. Anche
+ * un'ultima riga senza `\n` esce senza: non si aggiunge niente.
+ *
+ * Un dump di pg_dump troncato (ha l'intestazione ma non la chiusura "dump complete") viene
+ * rifiutato qui, prima di toccare il database: psql prende la fine del file per la fine di un
+ * `COPY` e confermerebbe la transazione con metà dei dati.
+ *
  * Un'altra sola riga cambia: il corpo di `immutable_unaccent` nei backup fatti prima della
  * migrazione 0042. Lì la funzione chiamava `unaccent` senza schema, e con il `search_path` vuoto
  * che pg_dump imposta in testa il ripristino si fermava ricreando gli indici della ricerca
@@ -28,15 +38,47 @@
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
-import readline from "node:readline";
-import { once } from "node:events";
+import { pipeline } from "node:stream/promises";
+import { BackupManagerError } from "./backupError";
 
 const dumpRestrictPattern = /^\\restrict ([A-Za-z0-9]+)$/;
 
 /** Solo lettere e cifre: è l'unico alfabeto che psql accetta per la chiave. */
 export const generateRestrictKey = () => crypto.randomBytes(32).toString("hex");
 
-const isHeaderLine = (line: string) => line.trim() === "" || line.startsWith("--");
+const isBlankLine = (line: string) => /^[ \t]*$/.test(line);
+const isCommentOrBlankLine = (line: string) => isBlankLine(line) || line.startsWith("--");
+
+const dumpStartLine = "-- PostgreSQL database dump";
+const dumpEndLine = "-- PostgreSQL database dump complete";
+
+/** La riga senza il suo fine riga (`\n` o `\r\n`): solo per riconoscerla, si scrive sempre intera. */
+const lineText = (line: string) => line.replace(/\r?\n$|\r$/, "");
+
+/** Le righe di un file, ognuna con il suo `\n`, in streaming: i dump arrivano a centinaia di MB. */
+async function* readLines(chunks: AsyncIterable<string>) {
+    // Pezzi di una riga a cavallo di più blocchi: uniti solo quando finisce, per non ricopiarla a ogni blocco.
+    let pending: string[] = [];
+
+    for await (const chunk of chunks) {
+        let start = 0;
+
+        for (let end = chunk.indexOf("\n"); end !== -1; end = chunk.indexOf("\n", start)) {
+            pending.push(chunk.slice(start, end + 1));
+            yield pending.join("");
+            pending = [];
+            start = end + 1;
+        }
+
+        if (start < chunk.length) {
+            pending.push(chunk.slice(start));
+        }
+    }
+
+    if (pending.length > 0) {
+        yield pending.join("");
+    }
+}
 
 // Come pg_dump apre `immutable_unaccent`, e la chiamata prima della 0042 e come la scrive la 0042.
 // Il corpo pg_dump lo riporta com'era stato scritto: su una riga sua (la 0034) o in coda ad `AS`.
@@ -53,35 +95,30 @@ export const writeRestrictedSql = async (
         throw new Error("La chiave della modalità ristretta può contenere solo lettere e cifre");
     }
 
-    const input = fs.createReadStream(sourcePath, { encoding: "utf-8" });
-    const output = fs.createWriteStream(targetPath, { encoding: "utf-8", mode: 0o600 });
-    const lines = readline.createInterface({ input, crlfDelay: Infinity });
+    async function* restrict(chunks: AsyncIterable<string>) {
+        yield `\\restrict ${restrictKey}\n`;
 
-    const write = async (text: string) => {
-        if (!output.write(text)) {
-            await once(output, "drain");
-        }
-    };
+        let inHeader = true;
+        let dumpKey: string | null = null;
+        // Righe trattenute: l'`\unrestrict` finale di pg_dump e le righe vuote dopo di lui. Si
+        // scrivono solo se dopo arriva altro, cioè se non era davvero la fine del file.
+        let held: string[] = [];
+        let inUnaccentFunction = false;
+        let isPgDump = false;
+        let isComplete = false;
 
-    let inHeader = true;
-    let dumpKey: string | null = null;
-    // Righe trattenute: l'`\unrestrict` finale di pg_dump e le righe vuote dopo di lui. Si
-    // scrivono solo se dopo arriva altro, cioè se non era davvero la fine del file.
-    let held: string[] = [];
-    let inUnaccentFunction = false;
+        for await (const line of readLines(chunks)) {
+            const text = lineText(line);
 
-    try {
-        await write(`\\restrict ${restrictKey}\n`);
-
-        for await (const line of lines) {
             if (inHeader) {
-                if (isHeaderLine(line)) {
-                    await write(`${line}\n`);
+                if (isCommentOrBlankLine(text)) {
+                    isPgDump ||= text === dumpStartLine;
+                    yield line;
                     continue;
                 }
 
                 inHeader = false;
-                const match = dumpRestrictPattern.exec(line);
+                const match = dumpRestrictPattern.exec(text);
 
                 if (match) {
                     dumpKey = match[1];
@@ -90,45 +127,53 @@ export const writeRestrictedSql = async (
             }
 
             if (held.length > 0) {
-                if (line.trim() === "") {
+                if (isBlankLine(text)) {
                     held.push(line);
                     continue;
                 }
 
-                for (const heldLine of held) {
-                    await write(`${heldLine}\n`);
-                }
-
+                yield* held;
                 held = [];
             }
 
-            if (dumpKey !== null && line === `\\unrestrict ${dumpKey}`) {
+            if (dumpKey !== null && text === `\\unrestrict ${dumpKey}`) {
                 held = [line];
                 continue;
             }
 
-            if (line === unaccentFunctionHeader) {
+            // La chiusura vale solo se dopo non arrivano altre istruzioni.
+            if (text === dumpEndLine) {
+                isComplete = true;
+            } else if (!isCommentOrBlankLine(text)) {
+                isComplete = false;
+            }
+
+            if (text === unaccentFunctionHeader) {
                 inUnaccentFunction = true;
             }
 
             if (inUnaccentFunction) {
                 // Il corpo finisce con `$_$;`, sulla riga della chiamata o su quella dopo.
-                inUnaccentFunction = !line.includes("$_$;");
-                await write(`${line.replace(unqualifiedUnaccentCall, qualifiedUnaccentCall)}\n`);
+                inUnaccentFunction = !text.includes("$_$;");
+                yield line.replace(unqualifiedUnaccentCall, qualifiedUnaccentCall);
                 continue;
             }
 
-            await write(`${line}\n`);
+            yield line;
         }
 
         // Quello che resta trattenuto è l'`\unrestrict` di pg_dump in fondo al file: non si scrive.
-        output.end();
-        await once(output, "finish");
-    } catch (error) {
-        output.destroy();
-        throw error;
-    } finally {
-        lines.close();
-        input.destroy();
+        if (isPgDump && !isComplete) {
+            throw new BackupManagerError(
+                "Il dump SQL è incompleto (file troncato): il database non è stato toccato",
+                400
+            );
+        }
     }
+
+    await pipeline(
+        fs.createReadStream(sourcePath, { encoding: "latin1" }),
+        restrict,
+        fs.createWriteStream(targetPath, { encoding: "latin1", mode: 0o600 })
+    );
 };

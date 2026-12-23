@@ -171,8 +171,8 @@ describe("UpdateSettingsPanel", () => {
     });
 
     /**
-     * Prima di aggiornare si ricorda il backup: l'aggiornamento può migrare il database, e il
-     * backup è l'unico modo per tornare indietro.
+     * La conferma dice che il server fa un backup prima di aggiornare, e mostra quando è stato
+     * fatto l'ultimo.
      */
     it("nella conferma mostra quando è stato fatto l'ultimo backup", async () => {
         await renderPanel();
@@ -184,6 +184,7 @@ describe("UpdateSettingsPanel", () => {
 
         const dialog = screen.getByRole("dialog", { name: "Aggiorna applicazione" });
         expect(within(dialog).getByText("Riuscito")).toBeInTheDocument();
+        expect(within(dialog).getByText("Prima viene creato un backup")).toBeInTheDocument();
         expect(api.getBackupSettings).toHaveBeenCalled();
     });
 
@@ -338,6 +339,19 @@ describe("UpdateSettingsPanel", () => {
 
         await nextPoll(3000);
         expect(reload).toHaveBeenCalled();
+    });
+
+    it("mostra la fase del backup fatto prima di aggiornare", async () => {
+        api.runUpdateNow.mockResolvedValue(status);
+        await renderPanel();
+
+        await click(screen.getByRole("button", { name: "Aggiorna adesso" }));
+        await click(within(screen.getByRole("dialog")).getByRole("button", { name: "Aggiorna adesso" }));
+
+        api.getUpdateStatus.mockResolvedValue({ ...status, state: "running", phase: "backup" });
+        await nextPoll();
+
+        expect(screen.getByRole("alert")).toHaveTextContent("Backup prima dell'aggiornamento");
     });
 
     it("se l'aggiornamento fallisce lo dice nella finestra, che si chiude con Chiudi", async () => {

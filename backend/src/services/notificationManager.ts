@@ -38,8 +38,9 @@ const pruneDismissedNotifications = async () => {
 /**
  * Registrare l'avviso non deve mai far fallire l'operazione che lo ha prodotto: un backup
  * riuscito resta riuscito anche se il database rifiuta la notifica. L'errore va nei log.
+ * Restituisce se la notifica è stata registrata.
  */
-export const recordNotification = async (input: NotificationInput) => {
+export const recordNotification = async (input: NotificationInput): Promise<boolean> => {
     try {
         await upsertNotification({
             dedupeKey: input.dedupeKey,
@@ -48,11 +49,18 @@ export const recordNotification = async (input: NotificationInput) => {
             message: input.message ?? null,
             link: input.link ?? null,
         });
-
-        await pruneDismissedNotifications();
     } catch (error) {
         console.error("Impossibile registrare la notifica:", error);
+        return false;
     }
+
+    try {
+        await pruneDismissedNotifications();
+    } catch (error) {
+        console.error("Impossibile eliminare le notifiche vecchie:", error);
+    }
+
+    return true;
 };
 
 export const getActiveNotifications = async (): Promise<NotificationPublic[]> => {

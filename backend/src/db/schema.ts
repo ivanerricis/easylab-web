@@ -783,7 +783,8 @@ export const assistanceHoursAlertTable = pgTable(
 );
 
 /**
- * Gli avvisi di fatturazione dei noleggi già inviati, uno per contratto e scadenza: come per
+ * Gli avvisi di fatturazione dei noleggi presi in carico (conclusi se `sent_at` è valorizzato),
+ * uno per contratto e scadenza: come per
  * `assistance_hours_alert`, la chiave primaria impedisce di mandare due volte la stessa email.
  * La scadenza è la fine di un periodo di fatturazione (fatturazione posticipata), vedi
  * `services/rentalBilling.ts`.
@@ -796,13 +797,17 @@ export const rentalBillingAlertTable = pgTable(
             .references(() => contractTable.id, { onDelete: "cascade" }),
         /** Il giorno in cui va emessa la fattura: la fine del periodo di fatturazione. */
         dueDate: date("due_date").notNull(),
+        /** Quando un processo ha preso in carico l'avviso. */
         notifiedAt: timestamp("notified_at").defaultNow().notNull(),
+        /** Avviso concluso (email o notifica in app); nullo = in corso o interrotto, si ritenta. */
+        sentAt: timestamp("sent_at"),
     },
     (table) => [primaryKey({ columns: [table.contractId, table.dueDate] })]
 );
 
 /**
- * I promemoria di fatturazione dei contratti di assistenza già inviati: una riga per contratto e
+ * I promemoria di fatturazione dei contratti di assistenza presi in carico (conclusi se `sent_at`
+ * è valorizzato): una riga per contratto e
  * anno di contratto, dove `period_start` è l'anniversario dell'inizio (start_date + k anni).
  * L'UNIQUE impedisce di mandare due volte la stessa email; vedi `services/contractInvoiceReminder.ts`.
  */
@@ -815,7 +820,10 @@ export const contractInvoiceReminderTable = pgTable(
             .references(() => contractTable.id, { onDelete: "cascade" }),
         /** L'anniversario dell'inizio del contratto: il primo giorno dell'anno da fatturare. */
         periodStart: date("period_start").notNull(),
+        /** Quando un processo ha preso in carico il promemoria. */
         createdAt: timestamp("created_at").defaultNow().notNull(),
+        /** Promemoria concluso (email o notifica in app); nullo = in corso o interrotto, si ritenta. */
+        sentAt: timestamp("sent_at"),
     },
     (table) => [
         unique("contract_invoice_reminder_contract_id_period_start_unique").on(table.contractId, table.periodStart),

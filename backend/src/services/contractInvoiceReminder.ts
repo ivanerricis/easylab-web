@@ -1,9 +1,10 @@
 import { getAlertContext } from "../db/queries/assistanceHours";
 import {
     getContractPackageName,
-    insertInvoiceReminderIfMissing,
+    claimInvoiceReminder,
     listActiveAssistanceContracts,
     listSentInvoiceReminderKeys,
+    markInvoiceReminderSent,
 } from "../db/queries/contractInvoiceReminder";
 import { currentLocalDay } from "../db/queries/timeZone";
 import { getAppTimeZone, getLabConfig } from "../config/lab";
@@ -115,13 +116,14 @@ export const buildContractInvoiceContent = (input: {
 
 type ReminderDue = InvoiceYear & { contractId: number };
 
-/** Avvisa il fornitore; come `notifyDue` dei noleggi, non lancia mai. */
-const notifyReminder = async (reminder: ReminderDue) => {
+/** Avvisa il fornitore e dice se il promemoria è concluso; come `notifyDue`, non lancia mai. */
+const notifyReminder = async (reminder: ReminderDue): Promise<boolean> => {
     try {
         const context = await getAlertContext(reminder.contractId);
 
+        // Senza contesto non c'è nessuno da avvisare: concluso, o si ritenterebbe per sempre.
         if (!context) {
-            return;
+            return true;
         }
 
         const { labName } = await getLabConfig();
@@ -141,24 +143,26 @@ const notifyReminder = async (reminder: ReminderDue) => {
             });
 
         if (!(await isEmailConfigured())) {
-            await recordInApp("invio email non configurato");
-            return;
+            return await recordInApp("invio email non configurato");
         }
 
         try {
             await sendEmail({ to: context.providerEmail, subject: content.subject, text: content.text });
         } catch (error) {
             console.error("Impossibile inviare il promemoria di fatturazione del contratto:", error);
-            await recordInApp("invio non riuscito");
+            return await recordInApp("invio non riuscito");
         }
+
+        return true;
     } catch (error) {
         console.error("Impossibile notificare la fatturazione del contratto:", error);
+        return false;
     }
 };
 
 /**
  * Manda i promemoria dovuti e non ancora mandati. "Oggi" è il giorno del laboratorio; `now` si
- * può passare nei test. Restituisce quanti promemoria ha mandato.
+ * può passare nei test. Restituisce quanti promemoria ha concluso.
  */
 export const checkContractInvoiceReminders = async (now = new Date()): Promise<number> => {
     const today = currentLocalDay(await getAppTimeZone(), now);
@@ -173,10 +177,19 @@ export const checkContractInvoiceReminders = async (now = new Date()): Promise<n
             continue;
         }
 
-        // Prima la riga, poi l'email: solo chi la inserisce avvisa.
-        if (await insertInvoiceReminderIfMissing(contract.contractId, year.periodStart)) {
-            await notifyReminder({ ...year, contractId: contract.contractId });
+        // Prima la presa in carico, poi l'email: solo chi la ottiene avvisa.
+        if (
+            (await claimInvoiceReminder(contract.contractId, year.periodStart)) &&
+            (await notifyReminder({ ...year, contractId: contract.contractId }))
+        ) {
             notified += 1;
+
+            try {
+                await markInvoiceReminderSent(contract.contractId, year.periodStart);
+            } catch (error) {
+                // Caso raro: l'email è partita ma la riga resta aperta, quindi può ripartire.
+                console.error("Impossibile chiudere il promemoria di fatturazione:", error);
+            }
         }
     }
 

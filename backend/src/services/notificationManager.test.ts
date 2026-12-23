@@ -93,7 +93,7 @@ describe("recordNotification", () => {
         const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
         upsertNotification.mockRejectedValue(new Error("database giù"));
 
-        await expect(recordNotification({ dedupeKey: "evento-4", title: "Titolo" })).resolves.toBeUndefined();
+        await expect(recordNotification({ dedupeKey: "evento-4", title: "Titolo" })).resolves.toBe(false);
 
         expect(consoleError).toHaveBeenCalled();
         consoleError.mockRestore();

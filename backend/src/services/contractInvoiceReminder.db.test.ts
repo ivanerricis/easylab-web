@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "../db";
 import { contractInvoiceReminderTable } from "../db/schema";
@@ -10,7 +11,7 @@ vi.mock("./emailManager", () => ({
 }));
 
 vi.mock("./notificationManager", () => ({
-    recordNotification: vi.fn(),
+    recordNotification: vi.fn(async () => true),
 }));
 
 vi.mock("../config/lab", () => ({
@@ -24,6 +25,7 @@ vi.mock("../config/lab", () => ({
     getAppTimeZone: vi.fn(async () => "Europe/Rome"),
 }));
 
+import { getLabConfig } from "../config/lab";
 import { checkContractInvoiceReminders } from "./contractInvoiceReminder";
 import { isEmailConfigured, sendEmail } from "./emailManager";
 import { recordNotification } from "./notificationManager";
@@ -155,7 +157,70 @@ describe("checkContractInvoiceReminders", () => {
             expect.objectContaining({ message: expect.stringContaining("non inviata: invio non riuscito") })
         );
 
+        // La notifica in app chiude il promemoria: nemmeno passati i 15 minuti si riprova.
+        await db.update(contractInvoiceReminderTable).set({ createdAt: sql`now() - interval '16 minutes'` });
         expect(await checkContractInvoiceReminders(at("2027-01-21"))).toBe(0);
+        expect(sendEmail).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("promemoria non conclusi", () => {
+    /** Una presa in carico rimasta a metà: riga senza `sent_at`, vecchia di `minutes` minuti. */
+    const insertClaim = (contractId: number, minutes: number) =>
+        db.insert(contractInvoiceReminderTable).values({
+            contractId,
+            periodStart: "2027-01-01",
+            createdAt: sql`now() - make_interval(mins => ${minutes})`,
+        });
+
+    const age = () => db.update(contractInvoiceReminderTable).set({ createdAt: sql`now() - interval '16 minutes'` });
+
+    const sentAt = async () => (await db.select().from(contractInvoiceReminderTable)).map((row) => row.sentAt);
+
+    it("dopo un riavvio a metà rimanda una volta sola e chiude il promemoria", async () => {
+        const contract = await createAssistance();
+        await insertClaim(contract.id, 16);
+
+        expect(await checkContractInvoiceReminders(at("2027-01-20"))).toBe(1);
+        expect(await sentAt()).toEqual([expect.any(Date)]);
+
+        await age();
+        expect(await checkContractInvoiceReminders(at("2027-01-20"))).toBe(0);
+        expect(sendEmail).toHaveBeenCalledTimes(1);
+    });
+
+    it("non rimanda un promemoria preso in carico da poco", async () => {
+        const contract = await createAssistance();
+        await insertClaim(contract.id, 5);
+
+        expect(await checkContractInvoiceReminders(at("2027-01-20"))).toBe(0);
+        expect(sendEmail).not.toHaveBeenCalled();
+        expect(await sentAt()).toEqual([null]);
+    });
+
+    it("con due controlli in parallelo parte una email sola", async () => {
+        await createAssistance();
+
+        const counts = await Promise.all([
+            checkContractInvoiceReminders(at("2027-01-20")),
+            checkContractInvoiceReminders(at("2027-01-20")),
+        ]);
+
+        expect(counts[0] + counts[1]).toBe(1);
+        expect(sendEmail).toHaveBeenCalledTimes(1);
+    });
+
+    it("dopo un errore imprevisto resta aperto e si ritenta passati 15 minuti", async () => {
+        vi.mocked(getLabConfig).mockRejectedValueOnce(new Error("boom"));
+        await createAssistance();
+
+        expect(await checkContractInvoiceReminders(at("2027-01-20"))).toBe(0);
+        expect(await sentAt()).toEqual([null]);
+        expect(await checkContractInvoiceReminders(at("2027-01-20"))).toBe(0);
+        expect(sendEmail).not.toHaveBeenCalled();
+
+        await age();
+        expect(await checkContractInvoiceReminders(at("2027-01-20"))).toBe(1);
         expect(sendEmail).toHaveBeenCalledTimes(1);
     });
 });

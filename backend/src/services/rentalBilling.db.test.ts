@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "../db";
 import { getNextRentalBillingDate } from "../db/queries/rentalBilling";
@@ -18,7 +19,7 @@ vi.mock("./emailManager", () => ({
 }));
 
 vi.mock("./notificationManager", () => ({
-    recordNotification: vi.fn(),
+    recordNotification: vi.fn(async () => true),
 }));
 
 vi.mock("../config/lab", () => ({
@@ -32,6 +33,7 @@ vi.mock("../config/lab", () => ({
     getAppTimeZone: vi.fn(async () => "Europe/Rome"),
 }));
 
+import { getLabConfig } from "../config/lab";
 import { isEmailConfigured, sendEmail } from "./emailManager";
 import { recordNotification } from "./notificationManager";
 import { checkRentalBillings } from "./rentalBilling";
@@ -159,8 +161,87 @@ describe("checkRentalBillings", () => {
             expect.objectContaining({ message: expect.stringContaining("non inviata: invio non riuscito") })
         );
 
+        // La notifica in app chiude l'avviso: nemmeno passati i 15 minuti si riprova.
+        await db.update(rentalBillingAlertTable).set({ notifiedAt: sql`now() - interval '16 minutes'` });
         expect(await checkRentalBillings(at("2027-03-31"))).toBe(0);
         expect(sendEmail).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("avvisi non conclusi", () => {
+    /** Una presa in carico rimasta a metà: riga senza `sent_at`, vecchia di `minutes` minuti. */
+    const insertClaim = (contractId: number, minutes: number, dueDate = "2027-04-01") =>
+        db
+            .insert(rentalBillingAlertTable)
+            .values({ contractId, dueDate, notifiedAt: sql`now() - make_interval(mins => ${minutes})` });
+
+    const age = () => db.update(rentalBillingAlertTable).set({ notifiedAt: sql`now() - interval '16 minutes'` });
+
+    const sentAt = async () => (await db.select().from(rentalBillingAlertTable)).map((row) => row.sentAt);
+
+    it("dopo un riavvio a metà rimanda una volta sola e chiude l'avviso", async () => {
+        const contract = await createRental();
+        await insertClaim(contract.id, 16);
+
+        expect(await checkRentalBillings(at("2027-03-30"))).toBe(1);
+        expect(await sentAt()).toEqual([expect.any(Date)]);
+
+        await age();
+        expect(await checkRentalBillings(at("2027-03-30"))).toBe(0);
+        expect(sendEmail).toHaveBeenCalledTimes(1);
+    });
+
+    it("non rimanda un avviso preso in carico da poco", async () => {
+        const contract = await createRental();
+        await insertClaim(contract.id, 5);
+
+        expect(await checkRentalBillings(at("2027-03-30"))).toBe(0);
+        expect(sendEmail).not.toHaveBeenCalled();
+        expect(await sentAt()).toEqual([null]);
+    });
+
+    it("con due controlli in parallelo parte una email sola", async () => {
+        await createRental();
+
+        const counts = await Promise.all([
+            checkRentalBillings(at("2027-03-30")),
+            checkRentalBillings(at("2027-03-30")),
+        ]);
+
+        expect(counts[0] + counts[1]).toBe(1);
+        expect(sendEmail).toHaveBeenCalledTimes(1);
+    });
+
+    it("se falliscono sia l'email sia la notifica in app resta da ritentare", async () => {
+        await createRental();
+        vi.mocked(sendEmail).mockRejectedValueOnce(new Error("SMTP spento"));
+        vi.mocked(recordNotification).mockResolvedValueOnce(false);
+
+        expect(await checkRentalBillings(at("2027-03-30"))).toBe(0);
+        expect(await sentAt()).toEqual([null]);
+    });
+
+    it("dopo un errore imprevisto resta aperto e si ritenta passati 15 minuti", async () => {
+        vi.mocked(getLabConfig).mockRejectedValueOnce(new Error("boom"));
+        await createRental();
+
+        expect(await checkRentalBillings(at("2027-03-30"))).toBe(0);
+        expect(await sentAt()).toEqual([null]);
+        expect(await checkRentalBillings(at("2027-03-30"))).toBe(0);
+        expect(sendEmail).not.toHaveBeenCalled();
+
+        await age();
+        expect(await checkRentalBillings(at("2027-03-30"))).toBe(1);
+        expect(sendEmail).toHaveBeenCalledTimes(1);
+    });
+
+    it("una scadenza passata si manda solo se era stata presa in carico", async () => {
+        const claimed = await createRental({}, "preso@example.com");
+        await createRental();
+        await insertClaim(claimed.id, 16);
+
+        expect(await checkRentalBillings(at("2027-04-10"))).toBe(1);
+        expect(sentEmails().map((email) => email.to)).toEqual(["preso@example.com"]);
     });
 });
 

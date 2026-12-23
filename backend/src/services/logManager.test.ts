@@ -133,6 +133,27 @@ describe("readLogEntries", () => {
 });
 
 describe("listRecentFailedLogins", () => {
+    it("riconosce i tentativi anche con il nome usato in coda all'azione", async () => {
+        readdir.mockResolvedValue([direntFile("user-actions-2026-03-05.log")]);
+        stat.mockResolvedValue({ size: 1, mtime: new Date("2026-03-05T00:00:00.000Z") });
+        readFile.mockResolvedValue(
+            [
+                "2026-03-05T08:00:00.000Z | ip=1.2.3.4 | user=- | action=tentativo di accesso «Mario» | status=401",
+                "2026-03-05T09:00:00.000Z | ip=1.2.3.4 | user=- | action=tentativo di accesso (utente inesistente) | status=401",
+                "2026-03-05T10:00:00.000Z | ip=1.2.3.4 | user=- | action=verifica codice 2FA in accesso #1 Mario | status=401",
+                "2026-03-05T11:00:00.000Z | ip=1.2.3.4 | user=Mario | action=creato intervento #7 | status=400",
+            ].join("\n")
+        );
+
+        const results = await listRecentFailedLogins();
+
+        expect(results.map((entry) => entry.action)).toEqual([
+            "verifica codice 2FA in accesso #1 Mario",
+            "tentativo di accesso (utente inesistente)",
+            "tentativo di accesso «Mario»",
+        ]);
+    });
+
     it("attraversa i giorni dal più recente, tenendo solo gli accessi falliti", async () => {
         readdir.mockResolvedValue([
             direntFile("user-actions-2026-03-04.log"),

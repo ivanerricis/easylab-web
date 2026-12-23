@@ -49,6 +49,7 @@ Con il NAS attivo vanno **a parte sul NAS**, nella stessa cartella dei backup:
 
 **Ripristino del database.** Non tocca i file su disco. Se il backup ripristinato è più vecchio dei file:
 
+- i file nuovi non prendono mai il numero di quelli già presenti su disco o sul NAS (dal 23/12/2026): gli id saltati stanno in `data/customer-file-reserved-ids.json`;
 - i file caricati dopo restano sul disco e sul NAS, senza riga: non si cancellano mai da soli, perché ripristinando poi un backup più recente tornerebbero a servire (il log all'avvio li elenca);
 - un file che il backup dà come presente ma che non c'è più sul disco appare come non disponibile: **Recupera dal NAS** lo rimette, se la copia c'è ancora (cioè se non è stato eliminato da più di 30 giorni).
 
@@ -57,6 +58,8 @@ Con il NAS attivo vanno **a parte sul NAS**, nella stessa cartella dei backup:
 ## Restore database
 
 Il ripristino è disponibile da Impostazioni > Backup (solo per utenti amministratore): si può scegliere un backup già presente sul server oppure caricarne uno da file, con l'opzione per svuotare prima lo schema `public`. Richiede di digitare `RESTORE` e **la propria password** per confermare, essendo un'operazione irreversibile (la password la chiede il server: una sessione rubata, o una pagina di un altro sito che la sfrutta, non basta a sostituire il database). Un archivio cifrato con la chiave di *questo* server viene decifrato da solo; se invece proviene da un altro server (vedi [Migrazione su un nuovo server](#migrazione-su-un-nuovo-server)), il dialogo di conferma ha un campo facoltativo per incollare la chiave esportata da lì.
+
+Dal 23/12/2026 il ripristino **riesce per intero o non cambia il database**: svuotamento e caricamento sono una transazione sola. Dall'interfaccia un dump troncato viene rifiutato e, prima di caricare, si crea un backup dei dati attuali; il messaggio finale ne dice il nome, e avvisa se non è stato possibile farlo. Se si incolla una chiave di backup diversa, quella di prima resta in `data/backup.key.previous` e serve ad aprire i backup precedenti.
 
 Il ripristino si fida solo di ciò che un backup contiene davvero (dal 15/09/2026):
 

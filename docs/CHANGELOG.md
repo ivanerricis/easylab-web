@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-23 — Quarto gruppo dall'audit: controlli sui dati, 2FA, log, script del server](changelog/2026-12.md#2026-12-23-quarto-gruppo-dallaudit-controlli-sui-dati-2fa-log-script-del-server)
 - [2026-12-23 — L'elenco degli accessi falliti era vuoto](changelog/2026-12.md#2026-12-23-lelenco-degli-accessi-falliti-era-vuoto)
 - [2026-12-23 — Terzo gruppo dall'audit: prezzi, ricerca, file, registro, password, impostazioni](changelog/2026-12.md#2026-12-23-terzo-gruppo-dallaudit-prezzi-ricerca-file-registro-password-impostazioni)
 - [2026-12-23 — Secondo gruppo dall'audit: connessioni, ZIP, NAS, promemoria, elenchi](changelog/2026-12.md#2026-12-23-secondo-gruppo-dallaudit-connessioni-zip-nas-promemoria-elenchi)

@@ -122,6 +122,8 @@ else
                 echo "Password generata e salvata nel .env."
                 break
             fi
+            echo "La password è obbligatoria." >&2
+            continue
         # Di un database che esiste la password è quella che è: si controlla solo una nuova.
         elif [ "$DB_STATE" = "esistente" ] || valid_db_password "$input"; then
             break

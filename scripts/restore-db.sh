@@ -126,7 +126,10 @@ start_backend() {
         echo "Il backend non è ripartito: controlla con «docker compose logs backend»." >&2
         [ "$rc" -ne 0 ] || rc=1
     fi
-    [ "$rc" -eq 0 ] || echo "Ripristino NON riuscito: il motivo è scritto qui sopra." >&2
+    if [ "$rc" -ne 0 ]; then
+        echo "Ripristino NON riuscito: il motivo è scritto qui sopra." >&2
+        [ "$ASK_BACKUP_KEY" = true ] || echo "Se il backup viene da un altro server, ripeti il comando aggiungendo --backup-key." >&2
+    fi
     exit "$rc"
 }
 trap start_backend EXIT

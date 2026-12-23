@@ -152,6 +152,8 @@ Per modificare il file in modo interattivo puoi usare:
 
 `--configure-ufw` è opzionale e oggi si limita a mostrare lo stato di `ufw`: con il Cloudflare Tunnel non serve aprire nessuna porta in ingresso, e restano consentite solo quelle già aperte (SSH).
 
+La password del database non viene mostrata: premi invio per farne generare una casuale. Se il database esiste già, lo script lascia utente, password e nome come sono, perché cambiarli nel `.env` non li cambia nel database.
+
 I campi `LAB_*` (nome, email, indirizzo e telefono del laboratorio) sono solo i valori di partenza dei dati azienda: dopo il primo avvio si modificano da Impostazioni > Azienda, e da lì in poi valgono quelli.
 
 Al termine, `edit-env.sh` chiede anche se impostare un **IP statico** per la VM. Se confermi, viene eseguito `scripts/configure-static-ip.sh`, che:
@@ -223,13 +225,13 @@ Lo script chiede il dominio, poi mostra un link di autorizzazione Cloudflare: ap
 
 ### Cambiare dominio in seguito
 
-Rilancia `sudo ./scripts/install-tunnel.sh` e indica il nuovo nome, poi `docker compose up -d`. Nessuna immagine da ricostruire: l'applicazione non conosce il proprio dominio (il frontend usa path relativi e il cookie di sessione non ha attributo `domain`, quindi si adatta da sé all'host che lo serve).
+Rilancia `sudo ./scripts/install-tunnel.sh` e indica il nuovo nome: lo script riavvia da solo il tunnel. Nessuna immagine da ricostruire: l'applicazione non conosce il proprio dominio (il frontend usa path relativi e il cookie di sessione non ha attributo `domain`, quindi si adatta da sé all'host che lo serve).
 
 Prima di rilanciarlo, guarda dove sta il nuovo nome:
 
 - **Un altro sottodominio dello stesso dominio** (da `easylab.iltuodominio.it` a `lab.iltuodominio.it`): basta rilanciare lo script.
-- **Un dominio diverso, nello stesso account Cloudflare**: cancella prima `ops/cloudflared/cert.pem`. Quel certificato autorizza un solo dominio, e finché c'è lo script salta il login: il tunnel si riconfigura, ma il record DNS del nuovo dominio non si crea. Senza il file lo script rifà il login, e lì si sceglie il dominio nuovo.
-- **Un altro account Cloudflare**: cancella tutto il contenuto di `ops/cloudflared/` (anche `easylab.json`, le credenziali del tunnel, che appartengono al vecchio account). Lo script rifà login e tunnel da zero.
+- **Un dominio diverso, nello stesso account Cloudflare**: cancella prima `ops/cloudflared-account/cert.pem` (`ops/cloudflared/cert.pem` sulle installazioni non ancora passate alla cartella nuova). Quel certificato autorizza un solo dominio, e finché c'è lo script salta il login: il tunnel si riconfigura, ma il record DNS del nuovo dominio non si crea. Senza il file lo script rifà il login, e lì si sceglie il dominio nuovo.
+- **Un altro account Cloudflare**: cancella tutto il contenuto di `ops/cloudflared/` e `ops/cloudflared-account/` (anche `easylab.json`, le credenziali del tunnel, che appartengono al vecchio account). Lo script rifà login e tunnel da zero.
 
 Dopo il cambio:
 
@@ -275,7 +277,7 @@ Perché non la vecchia porta 8080 in chiaro: il cookie di sessione è `Secure` (
 
 `ops/lan-tls/`, se hai acceso l'accesso dalla rete dell'ufficio, contiene la chiave dell'autorità del laboratorio (`ca.key`): è un **segreto** (chi la ha può fingersi qualunque sito sui dispositivi che hanno installato il certificato), esclusa da git e dai backup. Se la perdi, `scripts/set-lan-access.sh on` ne crea una nuova, ma il certificato va reinstallato sui dispositivi.
 
-`ops/cloudflared/` contiene `cert.pem` e le credenziali del tunnel: sono **segreti**, esclusi da git, e non finiscono nei backup dell'applicazione. Se perdi la VM, si rigenerano semplicemente rilanciando lo script di installazione.
+`ops/cloudflared/` contiene la configurazione e le credenziali del tunnel; `ops/cloudflared-account/` contiene `cert.pem`, che autorizza l'account Cloudflare e che il container del tunnel non vede. Sono **segreti**, esclusi da git, e non finiscono nei backup dell'applicazione. Se perdi la VM, si rigenerano semplicemente rilanciando lo script di installazione.
 
 ## Altre modalità di accesso: reverse proxy tuo o Caddy incluso
 
@@ -401,7 +403,7 @@ Gli script dell'host girano come root: nella cartella dei trigger si limitano a 
 sudo ./scripts/install-updater.sh
 ```
 
-Lo script installa ed abilita le unit systemd in `ops/systemd/` (`easylab-update.path`, `easylab-check-updates.path`, `easylab-check-updates.timer`), installa `jq` se mancante e imposta i permessi delle cartelle `ops/update/` e `ops/update-status/`. Le due cartelle si creano comunque da sole al primo avvio o controllo: dopo un aggiornamento va rilanciato solo se sono cambiati i file in `ops/systemd/` (lo dice il changelog della versione).
+Lo script installa ed abilita le unit systemd in `ops/systemd/` (`easylab-update.path`, `easylab-check-updates.path`, `easylab-check-updates.timer`), installa `jq` se mancante e imposta i permessi delle cartelle `ops/update/` e `ops/update-status/`. Le due cartelle si creano comunque da sole al primo avvio o controllo: dopo un aggiornamento le unit già installate le aggiorna `update-server.sh` da solo (dalla versione dopo la 1.25.2), quindi lo script va rilanciato solo se il changelog della versione lo chiede.
 
 Da quel momento, in Impostazioni > Aggiornamenti sono disponibili:
 - **Verifica aggiornamenti**: esegue un `git fetch` e mostra la versione installata e, se c'è, quella disponibile (`v1.2.0`), senza modificare nulla. Un server non ancora passato alle versioni mostra il codice del commit.

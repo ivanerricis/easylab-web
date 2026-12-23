@@ -75,9 +75,9 @@ In alternativa, da terminale:
 ./scripts/restore-db.sh --dump-path /path/to/db-backup-YYYYMMDD-HHMMSS.tar.gz
 ```
 
-Se non passi il percorso, lo script usa il backup più recente (`.tar.gz` o `.sql`) trovato nella directory configurata in `.env` tramite `BACKUP_HOST_DIR`, oppure in `backups/` se la variabile non è presente. Un archivio cifrato viene decifrato automaticamente dentro il container backend (dove vive `data/backup.key`) prima di essere estratto. Con un archivio ripristina anche le impostazioni (email, backup, dati azienda con il fuso orario, logo) e riavvia il backend per farle rileggere.
+Se non passi il percorso, lo script propone il backup più recente (`.tar.gz` o `.sql`) trovato nella directory configurata in `.env` tramite `BACKUP_HOST_DIR`, oppure in `backups/`. Mostra nome e data del file e parte solo dopo aver scritto `RESTORE`.
 
-> **Una differenza rispetto all'interfaccia.** Il ripristino da Impostazioni > Backup, a fine lavoro, disattiva la verifica in due passaggi degli utenti il cui segreto non si legge con la chiave di questo server (succede ripristinando il backup di un'altra macchina, vedi sotto). Lo script non passa dal backend e non lo fa: dopo un ripristino da terminale di un backup venuto da altrove, chi aveva la 2FA attiva si vede rifiutare i codici dell'app, entra con un **codice di recupero** e la riattiva da Impostazioni > Sicurezza; l'amministratore senza codici usa `scripts/reset-admin-password.sh --reset-2fa`. Lo script lo ricorda a fine esecuzione. **Per una migrazione conviene quindi il ripristino dall'interfaccia**; lo script resta la strada per gli archivi oltre i 100 MB.
+Dal 23/12/2026 fa **lo stesso ripristino dell'interfaccia**, con gli stessi controlli: rifiuta collegamenti e meta-comandi, crea prima una copia dei dati attuali, applica le migrazioni mancanti e disattiva la verifica in due passaggi di chi ha un segreto illeggibile con la chiave di questo server. In più tiene **spento il backend** mentre lavora, e lo riavvia anche se il ripristino non riesce. È la strada per gli archivi oltre i 100 MB.
 
 Opzione distruttiva (svuota prima lo schema `public` nel database target):
 
@@ -85,10 +85,10 @@ Opzione distruttiva (svuota prima lo schema `public` nel database target):
 ./scripts/restore-db.sh --dump-path /path/to/db-backup.tar.gz --reset-database
 ```
 
-Se l'archivio proviene da un altro server (chiave locale diversa), aggiungi la chiave esportata da lì:
+Se l'archivio proviene da un altro server (chiave locale diversa), aggiungi `--backup-key`: lo script chiede la chiave esportata da lì, senza mostrarla. Sulla riga di comando non si scrive più, perché resterebbe nella cronologia:
 
 ```bash
-./scripts/restore-db.sh --dump-path /path/to/db-backup.tar.gz --backup-key <chiave-esadecimale-a-64-caratteri>
+./scripts/restore-db.sh --dump-path /path/to/db-backup.tar.gz --backup-key
 ```
 
 ## Migrazione su un nuovo server
@@ -109,7 +109,7 @@ docker compose logs backend | grep -A3 "Utente amministratore"
 docker cp backend:/app/data/initial-admin-password.txt .
 ```
 
-**5. Ripristina**, da Impostazioni > Backup (caricando l'archivio o dopo averlo copiato in `BACKUP_HOST_DIR`) — incolla la chiave di backup del passo 1 nel campo facoltativo del dialogo di conferma. È la strada consigliata: da terminale (`./scripts/restore-db.sh --backup-key <chiave>`) funziona lo stesso, ma la verifica in due passaggi non viene sistemata da sola (vedi [la differenza](#restore-database) descritta sopra), quindi usalo solo se l'archivio supera i 100 MB. **Attiva il reset dello schema**: le migrazioni hanno già creato le tabelle al primo avvio e senza reset il dump andrebbe in conflitto. Una volta decifrato con successo, quella chiave diventa quella di questo server: i prossimi backup qui la useranno senza doverla incollare di nuovo.
+**5. Ripristina**, da Impostazioni > Backup (caricando l'archivio o dopo averlo copiato in `BACKUP_HOST_DIR`) — incolla la chiave di backup del passo 1 nel campo facoltativo del dialogo di conferma. Da terminale (`./scripts/restore-db.sh --reset-database --backup-key`) il risultato è lo stesso: serve se l'archivio supera i 100 MB. **Attiva il reset dello schema**: le migrazioni hanno già creato le tabelle al primo avvio e senza reset il dump andrebbe in conflitto. Una volta decifrato con successo, quella chiave diventa quella di questo server: i prossimi backup qui la useranno senza doverla incollare di nuovo.
 
 **6. Rientra con le vecchie credenziali.** Il ripristino sostituisce la tabella utenti, quindi l'amministratore temporaneo del passo 4 non esiste più e l'app forza il logout. Usa un utente del vecchio server.
 
@@ -120,7 +120,7 @@ docker cp backend:/app/data/initial-admin-password.txt .
 
 L'avviso sparisce da solo quando entrambe tornano leggibili.
 
-Per la stessa ragione — `data/secret.key` non è nel backup — chi aveva la **verifica in due passaggi** attiva se la ritrova disattivata (con il ripristino dall'interfaccia; da terminale vedi [la differenza](#restore-database)): l'app lo rileva alla fine del ripristino, lo scrive nel messaggio di esito e in una notifica, e da lì si entra con la sola password invece di restare bloccati fuori. Va riattivata da Impostazioni > Sicurezza. Succede solo durante un ripristino, che è un'operazione avviata da un amministratore: se il segreto di un utente smette di decifrarsi in un altro momento, la 2FA resta attiva e si entra con un codice di recupero (vedi [Sicurezza account e accesso](OPERATIONS.md)).
+Per la stessa ragione — `data/secret.key` non è nel backup — chi aveva la **verifica in due passaggi** attiva se la ritrova disattivata: l'app lo rileva alla fine del ripristino, lo scrive nel messaggio di esito e in una notifica, e da lì si entra con la sola password invece di restare bloccati fuori. Va riattivata da Impostazioni > Sicurezza. Succede solo durante un ripristino, che è un'operazione avviata da un amministratore: se il segreto di un utente smette di decifrarsi in un altro momento, la 2FA resta attiva e si entra con un codice di recupero (vedi [Sicurezza account e accesso](OPERATIONS.md)).
 
 **8. Recupera i file dei clienti.** Non sono nell'archivio (vedi [I file dei clienti](#i-file-dei-clienti)). Dopo aver reinserito la password del NAS, in Impostazioni → Backup → **File dei clienti sul NAS** il riquadro dice quanti mancano sul disco: premi **Recupera dal NAS**. Servono la stessa chiave di backup del passo 1 (ora è quella del server) e il NAS con la cartella `customer-files`.
 

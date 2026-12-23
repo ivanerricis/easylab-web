@@ -2,6 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const files = new Map<string, string>();
 
+vi.mock("./atomicFile", () => ({
+    writeFileAtomically: async (filePath: string, content: string) => {
+        files.set(filePath, content);
+    },
+}));
+
 vi.mock("node:fs", () => {
     const fsMock = {
         promises: {

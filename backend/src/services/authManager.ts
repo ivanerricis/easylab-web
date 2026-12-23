@@ -754,13 +754,21 @@ export const setUserCollaborator = async (userId: number, collaboratorId: number
     return buildPublicUser(updated);
 };
 
-export const deleteUser = async (userId: number): Promise<void> => {
-    await requireUserById(userId);
+/** Restituisce il nome dell'utente eliminato, per il registro delle azioni. */
+export const deleteUser = async (userId: number): Promise<string> => {
+    const { username } = await requireUserById(userId);
 
     // Le FK verso questa tabella non bloccano mai l'eliminazione, senza bisogno di un messaggio
     // dedicato in errorHandler.ts: sessioni e codici di recupero 2FA se ne vanno con l'utente
     // (cascata), mentre «Da acquistare» (aggiunto da / tolto da) resta e perde solo il nome (SET NULL).
     await db.delete(userTable).where(eq(userTable.id, userId));
+    return username;
+};
+
+/** Per il registro delle azioni: vedi la rotta di login. */
+export const usernameExists = async (username: string): Promise<boolean> => {
+    const rows = await db.select({ id: userTable.id }).from(userTable).where(eq(userTable.username, username)).limit(1);
+    return rows.length > 0;
 };
 
 export const changeOwnPassword = async (
@@ -772,6 +780,12 @@ export const changeOwnPassword = async (
     const user = await requireUserById(userId);
 
     await assertCurrentPassword(user, currentPassword, "La password attuale non è corretta");
+
+    // Dopo la verifica: prima direbbe qualcosa a chi non conosce la password. Senza, il cambio
+    // obbligatorio si superava rimettendo la password provvisoria, che l'admin conosce.
+    if (newPassword === currentPassword) {
+        throw new AuthManagerError("La nuova password deve essere diversa da quella attuale", 400);
+    }
 
     const passwordHash = await hashPassword(newPassword);
     await db.update(userTable).set({ passwordHash, mustChangePassword: false }).where(eq(userTable.id, userId));

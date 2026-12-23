@@ -27,6 +27,7 @@ vi.mock("@/lib/api/customerFiles", () => ({ searchCustomerFiles }));
 vi.mock("sonner", () => ({ toast: { error: (...args: unknown[]) => toastError(...args) } }));
 
 import GlobalSearch from "./global-search";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { parseGlobalQuery } from "@/lib/globalSearchQuery";
 import { currentLocation } from "@/test/currentLocation";
 import { LocationProbe } from "@/test/locationProbe";
@@ -225,6 +226,34 @@ describe("GlobalSearch", () => {
         expect(currentLocation()).toEqual({ pathname: "/contracts", params: { q: "2" } });
     });
 
+    it("con un dialogo aperto Ctrl+K non fa niente: il modulo in compilazione non si perde", async () => {
+        renderWithProviders(
+            <>
+                <GlobalSearch />
+                <Dialog open>
+                    <DialogContent aria-describedby={undefined}>
+                        <DialogTitle>Nuovo intervento</DialogTitle>
+                    </DialogContent>
+                </Dialog>
+            </>,
+            { route: "/dashboard" }
+        );
+
+        await userEvent.keyboard("{Control>}k{/Control}");
+
+        expect(screen.getAllByRole("dialog")).toHaveLength(1);
+        expect(screen.getByRole("dialog", { name: "Nuovo intervento" })).toBeInTheDocument();
+    });
+
+    it("Ctrl+K una seconda volta chiude la ricerca", async () => {
+        renderSearch();
+
+        await userEvent.keyboard("{Control>}k{/Control}");
+        expect(dialog()).toBeInTheDocument();
+        await userEvent.keyboard("{Control>}k{/Control}");
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    });
+
     describe("con il cancelletto", () => {
         const openAndType = async (text: string) => {
             renderSearch();
@@ -256,6 +285,13 @@ describe("GlobalSearch", () => {
             await userEvent.click(within(dialog()).getByRole("option", { name: /#9/ }));
 
             expect(currentLocation().pathname).toBe("/interventions/9");
+        });
+
+        it("mostra lo stato vero dell'intervento, non sempre «Aperto»", async () => {
+            api.getIntervention.mockResolvedValue({ ...interventionDetail, settlement: "invoiced" });
+            await openAndType("#9");
+
+            await within(dialog()).findByRole("option", { name: /#9.*Mario Rossi.*Fatturato/ });
         });
 
         it("un 404 lascia vuoto quel gruppo senza errori, e gli altri restano", async () => {

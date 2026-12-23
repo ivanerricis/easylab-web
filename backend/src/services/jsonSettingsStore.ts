@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { writeFileAtomically } from "./atomicFile";
 
 const settingsDir = path.join(process.cwd(), "data");
 
@@ -40,7 +41,7 @@ export const createJsonSettingsStore = <T>({
 
     const save = async (state: T) => {
         await fs.promises.mkdir(settingsDir, { recursive: true });
-        await fs.promises.writeFile(filePath, `${JSON.stringify(state, null, 2)}\n`, "utf-8");
+        await writeFileAtomically(filePath, `${JSON.stringify(state, null, 2)}\n`);
         cached = state;
     };
 

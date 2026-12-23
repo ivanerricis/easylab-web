@@ -26,6 +26,7 @@ import { findNonPlainEntry, findUnsafeTarEntry } from "./archiveSafety";
 import { writeRestrictedSql } from "./restoreSql";
 import { getCompanySettings } from "./companyManager";
 import { invalidateJsonSettingsCaches } from "./jsonSettingsStore";
+import { invalidateLogoCache } from "./logoManager";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { db } from "../db";
 import { resetNasCopyMarks } from "../db/queries/customerFile";
@@ -241,6 +242,7 @@ const restoreDataEntries = async (dataDir: string) => {
 
     // I file sono cambiati sotto le cache in memoria: tutte, non una lista da tenere aggiornata.
     invalidateJsonSettingsCaches();
+    invalidateLogoCache();
     // Ricaricati subito, non alla prima richiesta: i dati azienda portano il fuso orario, che il
     // processo deve adottare prima che lo scheduler dei backup calcoli il prossimo orario.
     await getCompanySettings();

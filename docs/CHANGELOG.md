@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-23 — Terzo gruppo dall'audit: prezzi, ricerca, file, registro, password, impostazioni](changelog/2026-12.md#2026-12-23-terzo-gruppo-dallaudit-prezzi-ricerca-file-registro-password-impostazioni)
 - [2026-12-23 — Secondo gruppo dall'audit: connessioni, ZIP, NAS, promemoria, elenchi](changelog/2026-12.md#2026-12-23-secondo-gruppo-dallaudit-connessioni-zip-nas-promemoria-elenchi)
 - [2026-12-23 — Correzioni dall'audit: cache, log, ripristino, backup, aggiornamenti](changelog/2026-12.md#2026-12-23-correzioni-dallaudit-cache-log-ripristino-backup-aggiornamenti)
 - [2026-12-22 — Note di rilascio in Impostazioni → Aggiornamenti](changelog/2026-12.md#2026-12-22-note-di-rilascio-in-impostazioni-aggiornamenti)

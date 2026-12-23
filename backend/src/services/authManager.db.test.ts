@@ -4,7 +4,15 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "../db";
 import { sessionTable, userDeviceTable, userTable } from "../db/schema";
 import { insertSession, insertUser } from "../test/db/fixtures";
-import { deleteSession, getSessionUser, listSessionsForUser, login, setDeviceName } from "./authManager";
+import {
+    changeOwnPassword,
+    deleteSession,
+    getSessionUser,
+    listSessionsForUser,
+    login,
+    setDeviceName,
+    usernameExists,
+} from "./authManager";
 import { resetLoginRateLimit } from "./loginRateLimit";
 
 /**
@@ -60,6 +68,34 @@ describe("login: con un database vero", () => {
         await expect(login("mario", "sbagliata", freshIp())).rejects.toMatchObject({ statusCode: 401 });
 
         expect(await db.select().from(sessionTable)).toEqual([]);
+    });
+});
+
+describe("changeOwnPassword: con un database vero", () => {
+    it("rifiuta la stessa password, e l'obbligo di cambiarla resta", async () => {
+        const password = "Provvisoria-1!";
+        const user = await insertUser({
+            username: "mario",
+            passwordHash: hashLikeTheAppDoes(password),
+            mustChangePassword: true,
+        });
+
+        await expect(changeOwnPassword(user.id, password, password, "token")).rejects.toMatchObject({
+            statusCode: 400,
+            message: "La nuova password deve essere diversa da quella attuale",
+        });
+
+        const [row] = await db.select().from(userTable).where(eq(userTable.id, user.id));
+        expect(row.mustChangePassword).toBe(true);
+    });
+});
+
+describe("usernameExists: con un database vero", () => {
+    it("distingue un account da un testo qualsiasi, maiuscole comprese", async () => {
+        await insertUser({ username: "Mario", passwordHash: "x:y" });
+
+        expect(await usernameExists("Mario")).toBe(true);
+        expect(await usernameExists("mario")).toBe(false);
     });
 });
 

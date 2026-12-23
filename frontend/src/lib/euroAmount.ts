@@ -1,6 +1,9 @@
 /** Il messaggio per un importo che non si riesce a leggere: uguale in tutti i moduli. */
 export const invalidEuroAmountMessage = "Importo non valido";
 
+/** I prezzi degli interventi sono in euro interi, sul server e nel database. */
+export const wholeEurosOnlyMessage = "Solo euro interi, senza centesimi";
+
 /**
  * Un importo in euro come lo scrive una persona: "12", "12,50" o "12.50", al più due decimali.
  * Restituisce `null` per il campo vuoto (ogni modulo decide cosa vuol dire) e `NaN` per un

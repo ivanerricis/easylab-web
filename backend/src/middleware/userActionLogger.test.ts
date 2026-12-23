@@ -372,4 +372,33 @@ describe("userActionLogger", () => {
 
         expect(next).toHaveBeenCalledOnce();
     });
+
+    it.each([
+        ["/api/customers/export.csv/", "esportazione CSV clienti"],
+        ["/api/interventions/Export.csv?type=lab", "esportazione CSV interventi"],
+        ["/API/customers/export.csv", "esportazione CSV clienti"],
+        ["/api/customers/3/files/12/download", "download file del cliente"],
+        ["/api/customers/3/files/zip?files=1,2", "download ZIP di file del cliente"],
+        ["/api/customers/3/files/12/content", "apertura file del cliente"],
+    ])("registra la GET %s", async (url, label) => {
+        const res = createResponse(200);
+        userActionLogger(createRequest("GET", url, { username: "mario" }), res, vi.fn() as NextFunction);
+        res.emit("finish");
+        res.emit("close");
+        await flushMicrotasks();
+
+        expect(appendUserActionLog).toHaveBeenCalledOnce();
+        expect(vi.mocked(appendUserActionLog).mock.calls[0][0]).toContain(`action=${label} | status=200`);
+    });
+
+    it("registra anche un download interrotto a metà", async () => {
+        const res = createResponse(200, { auditSubject: "#3 Mario Rossi · foto.jpg" });
+        userActionLogger(createRequest("GET", "/api/customers/3/files/12/download"), res, vi.fn() as NextFunction);
+        res.emit("close");
+        await flushMicrotasks();
+
+        expect(vi.mocked(appendUserActionLog).mock.calls[0][0]).toContain(
+            "action=download file del cliente #3 Mario Rossi · foto.jpg (interrotto)"
+        );
+    });
 });

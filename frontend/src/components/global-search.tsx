@@ -109,6 +109,12 @@ const normalize = (value: string) =>
         .replace(/\p{Diacritic}/gu, "")
         .toLowerCase();
 
+/**
+ * Sopra un dialogo la ricerca non si apre: scegliere un risultato cambia pagina, e il modulo in
+ * compilazione andava perso senza la domanda sulle modifiche non salvate.
+ */
+const hasOpenDialog = () => document.querySelector('[data-slot="dialog-content"][data-state="open"]') != null;
+
 const shortcutLabel = `${modifierKey} K`;
 
 const customerName = (customer: CustomerDto) => formatCustomerName(customer);
@@ -137,7 +143,7 @@ const GlobalSearch = () => {
             if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k") {
                 // Ctrl+K nel browser porta alla barra di ricerca: qui la scorciatoia è nostra.
                 event.preventDefault();
-                setOpen((current) => !current);
+                setOpen((current) => !current && !hasOpenDialog());
             }
         };
 
@@ -180,14 +186,14 @@ const GlobalSearch = () => {
         // Clienti, dispositivi e fornitori solo senza `#`: il cancelletto è per i numeri scritti
         // su ricevute e contratti. Per nome e non per posizione, perché i gruppi chiesti cambiano.
         const everywhere = scope === "all";
-        const requests: Partial<Record<ResultGroup, Promise<unknown[]>>> = {
+        const requests: { [Group in ResultGroup]?: Promise<SearchResults[Group]> } = {
             customers: everywhere ? listCustomers(common).then((page) => page.items) : undefined,
             interventions: exact
                 ? findById(getIntervention, (intervention) => ({
                       id: intervention.id,
                       customer: intervention.customerName ?? "",
                       type: intervention.type,
-                      status: intervention.status,
+                      settlement: intervention.settlement,
                       interventionDate: intervention.interventionDate,
                   }))
                 : listInterventions({ ...common, status: "all" }).then((page) => page.items),
@@ -216,19 +222,19 @@ const GlobalSearch = () => {
                 toast.error(getApiErrorMessage(failed[0].reason, "Impossibile completare la ricerca"));
             }
 
-            const rowsOf = <T,>(group: ResultGroup) => {
+            const rowsOf = <Group extends ResultGroup>(group: Group) => {
                 const result = settled[askedGroups.indexOf(group)];
-                return (result?.status === "fulfilled" ? result.value : []) as T[];
+                return (result?.status === "fulfilled" ? result.value : []) as SearchResults[Group];
             };
 
             setResults({
                 query: trimmedQuery,
-                customers: rowsOf<CustomerDto>("customers"),
-                interventions: rowsOf<InterventionRow>("interventions"),
-                contracts: rowsOf<ContractDto>("contracts"),
-                customerDevices: rowsOf<CustomerDeviceDto>("customerDevices"),
-                files: rowsOf<CustomerFileSearchResult>("files"),
-                providers: rowsOf<ProviderDto>("providers"),
+                customers: rowsOf("customers"),
+                interventions: rowsOf("interventions"),
+                contracts: rowsOf("contracts"),
+                customerDevices: rowsOf("customerDevices"),
+                files: rowsOf("files"),
+                providers: rowsOf("providers"),
             });
         });
 

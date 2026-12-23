@@ -21,6 +21,7 @@ vi.mock("../services/authManager", () => ({
     listSessionsForUser: vi.fn(),
     revokeSession: vi.fn(),
     setDeviceName: vi.fn(),
+    usernameExists: vi.fn(),
 }));
 
 vi.mock("../services/userPreferences", () => ({
@@ -42,6 +43,7 @@ import {
     revokeSession,
     setDeviceName,
     startTwoFactorSetup,
+    usernameExists,
 } from "../services/authManager";
 import { getUserPreferences, patchUserPreferences } from "../services/userPreferences";
 import authRouter from "./auth";
@@ -126,6 +128,37 @@ describe("POST /api/auth/login", () => {
 
         expect(response.status).toBe(401);
         expect(response.body.message).toBe("Nome utente o password non validi");
+    });
+
+    describe("nel registro delle azioni", () => {
+        const subjectOfLogin = async (username: string) => {
+            let locals: Record<string, unknown> = {};
+            const app = express();
+            app.use((_req, res, next) => {
+                locals = res.locals;
+                next();
+            });
+            app.use(buildApp());
+            await request(app).post("/api/auth/login").send({ username, password: "sbagliata" });
+            return locals.auditSubject;
+        };
+
+        it("riporta il nome tentato solo se l'account esiste: potrebbe essere una password", async () => {
+            vi.mocked(login).mockRejectedValue(new ApiError("Nome utente o password non validi", 401));
+
+            vi.mocked(usernameExists).mockResolvedValue(true);
+            expect(await subjectOfLogin("mario")).toBe("«mario»");
+
+            vi.mocked(usernameExists).mockResolvedValue(false);
+            expect(await subjectOfLogin("Segreta-1!")).toBe("(utente inesistente)");
+        });
+
+        it("non legge il database per un tentativo già bloccato", async () => {
+            vi.mocked(login).mockRejectedValue(new ApiError("Troppi tentativi", 429));
+
+            expect(await subjectOfLogin("mario")).toBe("(troppi tentativi)");
+            expect(usernameExists).not.toHaveBeenCalled();
+        });
     });
 });
 

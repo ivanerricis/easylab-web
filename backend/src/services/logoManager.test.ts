@@ -7,6 +7,11 @@ const readdir = vi.fn();
 const unlink = vi.fn();
 const access = vi.fn();
 
+// La scrittura atomica ha i suoi test: qui conta solo cosa si scrive e dove.
+vi.mock("./atomicFile", () => ({
+    writeFileAtomically: (filePath: string, content: unknown) => writeFile(filePath, content) as Promise<void>,
+}));
+
 vi.mock("node:fs", () => {
     const promises = {
         mkdir: (...args: unknown[]) => mkdir(...args),
@@ -45,7 +50,7 @@ vi.mock("sharp", () => ({
 
 import {
     LogoManagerError,
-    __resetLogoCacheForTests,
+    invalidateLogoCache,
     getLogoFile,
     getLogoStatus,
     loadPrintableLogo,
@@ -76,7 +81,7 @@ const mockLogoFiles = (meta: string | null, logoContent: Buffer) => {
 
 beforeEach(() => {
     vi.clearAllMocks();
-    __resetLogoCacheForTests();
+    invalidateLogoCache();
     mkdir.mockResolvedValue(undefined);
     writeFile.mockResolvedValue(undefined);
     readdir.mockRejectedValue(Object.assign(new Error("ENOENT"), { code: "ENOENT" }));
@@ -314,17 +319,18 @@ describe("saveLogo", () => {
         // Il mimeType salvato è sempre image/png per i raster, a prescindere dal formato in ingresso.
         expect(writeFile).toHaveBeenCalledWith(
             expect.stringMatching(/meta\.json$/),
-            expect.stringContaining("image/png"),
-            "utf-8"
+            expect.stringContaining("image/png")
         );
     });
 
-    it("svuota la cartella del logo prima di scrivere il nuovo file", async () => {
-        readdir.mockResolvedValue(["vecchio.png", "meta.json"]);
+    it("toglie i file del logo di prima solo dopo aver scritto quello nuovo", async () => {
+        readdir.mockResolvedValue(["logo.svg", "logo.png", "meta.json"]);
 
         await saveLogo(pngBytes);
 
-        expect(unlink).toHaveBeenCalledTimes(2);
+        expect(unlink).toHaveBeenCalledOnce();
+        expect(unlink).toHaveBeenCalledWith(expect.stringMatching(/logo\.svg$/));
+        expect(unlink.mock.invocationCallOrder[0]).toBeGreaterThan(writeFile.mock.invocationCallOrder[1]);
     });
 
     it("una cartella logo ancora assente non fa fallire il salvataggio", async () => {

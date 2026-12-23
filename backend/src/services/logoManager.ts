@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
 import { ApiError } from "./apiError";
+import { writeFileAtomically } from "./atomicFile";
 
 const dataDir = path.join(process.cwd(), "data");
 const logoDir = path.join(dataDir, "logo");
@@ -77,10 +78,11 @@ const readMeta = async (): Promise<LogoMeta | null> => {
     }
 };
 
-const clearLogoDir = async () => {
+const clearLogoDir = async (keep: string[] = []) => {
     try {
         const entries = await fs.promises.readdir(logoDir);
-        await Promise.all(entries.map((name) => fs.promises.unlink(path.join(logoDir, name)).catch(() => {})));
+        const stale = entries.filter((name) => !keep.includes(name));
+        await Promise.all(stale.map((name) => fs.promises.unlink(path.join(logoDir, name)).catch(() => {})));
     } catch {
         // La cartella potrebbe non esistere ancora, nessun logo personalizzato da rimuovere.
     }
@@ -194,8 +196,8 @@ export const loadPrintableLogo = (): Promise<PrintableLogo | null> => {
     return cachedLogo;
 };
 
-/** Solo per i test: la cache altrimenti sopravvivrebbe fra un `it()` e l'altro dello stesso file. */
-export const __resetLogoCacheForTests = () => {
+/** Il logo è cambiato sotto la cache (un ripristino): la prossima stampa lo rilegge dal disco. */
+export const invalidateLogoCache = () => {
     cachedLogo = null;
 };
 
@@ -240,8 +242,7 @@ export const saveLogo = async (buffer: Buffer) => {
     });
 
     await fs.promises.mkdir(logoDir, { recursive: true });
-    await clearLogoDir();
-    await fs.promises.writeFile(path.join(logoDir, fileName), content);
+    await writeFileAtomically(path.join(logoDir, fileName), content);
 
     const meta: LogoMeta = {
         fileName,
@@ -249,7 +250,9 @@ export const saveLogo = async (buffer: Buffer) => {
         updatedAt: new Date().toISOString(),
     };
 
-    await fs.promises.writeFile(metaFilePath, `${JSON.stringify(meta, null, 2)}\n`, "utf-8");
+    await writeFileAtomically(metaFilePath, `${JSON.stringify(meta, null, 2)}\n`);
+    // Per ultimo: fino a qui, se qualcosa si interrompe, un logo c'è sempre.
+    await clearLogoDir([fileName, path.basename(metaFilePath)]);
     cachedLogo = null;
 
     return getLogoStatus();

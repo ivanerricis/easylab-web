@@ -11,7 +11,7 @@ import {
     type InterventionState,
     type SettlementFieldErrors,
 } from "@/lib/interventionStates";
-import { invalidEuroAmountMessage, parseEuroAmount } from "@/lib/euroAmount";
+import { invalidEuroAmountMessage, parseEuroAmount, wholeEurosOnlyMessage } from "@/lib/euroAmount";
 import { isCatchAllIssue } from "@/lib/issues";
 import { isAssistanceInterventionType, type InterventionField } from "@/lib/interventions";
 import type { InterventionSettlement, InterventionType, PaymentMethod } from "@/types/dtos";
@@ -391,6 +391,8 @@ const getLabValidationErrors = (values: InterventionFormState): InterventionFiel
 
         if (price != null && !Number.isFinite(price)) {
             errors.price = invalidEuroAmountMessage;
+        } else if (price != null && !Number.isInteger(price)) {
+            errors.price = wholeEurosOnlyMessage;
         } else if (price != null && price < 0) {
             errors.price = "Il prezzo non può essere negativo";
         }
@@ -401,6 +403,8 @@ const getLabValidationErrors = (values: InterventionFormState): InterventionFiel
 
         if (technicianPrice != null && !Number.isFinite(technicianPrice)) {
             errors.technicianPrice = invalidEuroAmountMessage;
+        } else if (technicianPrice != null && !Number.isInteger(technicianPrice)) {
+            errors.technicianPrice = wholeEurosOnlyMessage;
         } else if (technicianPrice != null && technicianPrice < 0) {
             errors.technicianPrice = "Il prezzo del tecnico deve essere maggiore o uguale a zero";
         }

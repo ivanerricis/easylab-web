@@ -165,7 +165,7 @@ describe("users router", () => {
     });
 
     it("elimina un altro utente e risponde 204", async () => {
-        vi.mocked(deleteUser).mockResolvedValue(undefined as never);
+        vi.mocked(deleteUser).mockResolvedValue("mario");
 
         const response = await request(buildApp(1)).delete("/api/users/2");
 

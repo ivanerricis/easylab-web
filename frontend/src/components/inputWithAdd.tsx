@@ -4,6 +4,8 @@ import { Input } from "./ui/input";
 import { Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { getApiErrorMessage } from "@/lib/api";
+import { toast } from "sonner";
 
 /**
  * Le voci dei clienti arrivano come "Nome Cognome - telefono" (`formatCustomerOption`): una
@@ -270,6 +272,9 @@ const InputWithAdd = ({
             await onCreate(trimmed);
             closeList();
             returnFocusToInput();
+        } catch (error) {
+            // La lista resta aperta con il testo scritto: si può correggere o riprovare.
+            toast.error(getApiErrorMessage(error, `Impossibile creare «${trimmed}»`));
         } finally {
             setIsCreating(false);
         }

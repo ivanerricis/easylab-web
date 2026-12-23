@@ -21,6 +21,14 @@ for dir in /app/data /app/logs /app/backups /app/update-signal; do
     fi
 done
 
+# Key files left to root by a restore run from the terminal before 1.25.1: Node could not read
+# them, and every backup failed.
+for key in /app/data/backup.key /app/data/backup.key.previous; do
+    if [ -e "$key" ] && [ "$(stat -c %u "$key")" != "$(id -u node)" ]; then
+        chown node:node "$key"
+    fi
+done
+
 # `exec` matters: SIGTERM must reach Node, not this script — that is what makes the clean
 # shutdown in src/index.ts happen at all.
 exec setpriv --reuid=node --regid=node --init-groups "$@"

@@ -94,8 +94,16 @@ case "$DUMP_PATH" in
             docker compose -f "$COMPOSE_FILE" exec -T backend rm -f /tmp/restore-encrypted.tar.gz /tmp/restore-decrypted.tar.gz </dev/null
             docker compose -f "$COMPOSE_FILE" cp "$DUMP_PATH" "backend:/tmp/restore-encrypted.tar.gz"
 
-            if ! docker compose -f "$COMPOSE_FILE" exec -T backend \
-                node decrypt-backup-archive.js /tmp/restore-encrypted.tar.gz /tmp/restore-decrypted.tar.gz "$BACKUP_KEY" </dev/null; then
+            DECRYPTED=true
+            docker compose -f "$COMPOSE_FILE" exec -T backend \
+                node decrypt-backup-archive.js /tmp/restore-encrypted.tar.gz /tmp/restore-decrypted.tar.gz "$BACKUP_KEY" </dev/null || DECRYPTED=false
+
+            # `exec` gira come root: la chiave creata o sostituita qui sopra non sarebbe leggibile dal
+            # backend (utente node), e i backup successivi fallirebbero.
+            docker compose -f "$COMPOSE_FILE" exec -T backend \
+                sh -c 'for key in data/backup.key data/backup.key.previous; do [ ! -e "$key" ] || chown node:node "$key"; done' </dev/null
+
+            if [ "$DECRYPTED" = false ]; then
                 docker compose -f "$COMPOSE_FILE" exec -T backend rm -f /tmp/restore-encrypted.tar.gz /tmp/restore-decrypted.tar.gz </dev/null
                 echo "" >&2
                 echo "Decifratura non riuscita: chiave di backup errata o file corrotto." >&2

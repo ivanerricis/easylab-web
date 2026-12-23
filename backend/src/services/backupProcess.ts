@@ -229,7 +229,9 @@ const removeLeftovers = async (outputDir: string) => {
 
     await removeEntries(
         settingsDir,
-        async (name) => name.startsWith("tmp-backup-") && (await isOld(path.join(settingsDir, name)))
+        // `.tmp-`: una scrittura di `writeFileAtomically` interrotta da uno spegnimento.
+        async (name) =>
+            (name.startsWith("tmp-backup-") || name.includes(".tmp-")) && (await isOld(path.join(settingsDir, name)))
     );
     await removeEntries(
         outputDir,

@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState, type FormEvent } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
 import InputWithAdd from "./inputWithAdd";
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
 
@@ -363,6 +364,19 @@ describe("InputWithAdd", () => {
 
             expect(onCreate).toHaveBeenCalledWith("Tastiera");
             expect(suggestionNames()).toEqual([]);
+        });
+
+        it("se il server rifiuta la voce nuova lo dice e lascia il testo scritto", async () => {
+            const toastError = vi.spyOn(toast, "error");
+            render(
+                <Harness options={issues} onCreate={vi.fn().mockRejectedValue(new Error("Difetto già presente"))} />
+            );
+
+            await userEvent.type(field(), "Tastiera");
+            await userEvent.keyboard("{ArrowUp}{Enter}");
+
+            await waitFor(() => expect(toastError).toHaveBeenCalledWith("Difetto già presente"));
+            expect(field()).toHaveValue("Tastiera");
         });
 
         it("freccia giù riapre la lista chiusa", async () => {

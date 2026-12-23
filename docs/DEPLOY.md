@@ -403,7 +403,7 @@ Gli script dell'host girano come root: nella cartella dei trigger si limitano a 
 sudo ./scripts/install-updater.sh
 ```
 
-Lo script installa ed abilita le unit systemd in `ops/systemd/` (`easylab-update.path`, `easylab-check-updates.path`, `easylab-check-updates.timer`), installa `jq` se mancante e imposta i permessi delle cartelle `ops/update/` e `ops/update-status/`. Le due cartelle si creano comunque da sole al primo avvio o controllo: dopo un aggiornamento le unit già installate le aggiorna `update-server.sh` da solo (dalla versione dopo la 1.25.2), quindi lo script va rilanciato solo se il changelog della versione lo chiede.
+Lo script installa ed abilita le unit systemd in `ops/systemd/` (`easylab-update.path`, `easylab-check-updates.path`, `easylab-check-updates.timer`), installa `jq` se mancante e imposta i permessi delle cartelle `ops/update/` e `ops/update-status/`. Le due cartelle si creano comunque da sole al primo avvio o controllo: dopo un aggiornamento le unit già installate le aggiorna `update-server.sh` da solo (dall'aggiornamento successivo alla 1.25.3), quindi lo script va rilanciato solo se il changelog della versione lo chiede.
 
 Da quel momento, in Impostazioni > Aggiornamenti sono disponibili:
 - **Verifica aggiornamenti**: esegue un `git fetch` e mostra la versione installata e, se c'è, quella disponibile (`v1.2.0`), senza modificare nulla. Un server non ancora passato alle versioni mostra il codice del commit.

@@ -17,6 +17,7 @@ import { renderPdf } from "../services/pdf/pdfPool";
 import { buildDateRangeLabel, formatDateTimeLabel } from "./formatting";
 import { createCrudRouter, listQuerySchema, printRangeQuerySchema } from "./crudRouter";
 import { summaryRowLimit } from "./summaryPrint";
+import { strictIdSchema } from "./fieldSchemas";
 import { validate } from "./validation";
 
 const maxRefIds = 50;
@@ -71,7 +72,7 @@ const interventionRefsQuerySchema = z.object({
         .string()
         .regex(/^(\d+(,\d+)*)?$/, "Elenco di numeri non valido")
         .transform((value) => (value === "" ? [] : value.split(",").map(Number)))
-        .refine((ids) => ids.length <= maxRefIds, { message: `Al massimo ${maxRefIds} numeri per volta` }),
+        .pipe(z.array(strictIdSchema).max(maxRefIds, `Al massimo ${maxRefIds} numeri per volta`)),
 });
 
 const kindLabels: Record<CashItem["kind"], string> = {

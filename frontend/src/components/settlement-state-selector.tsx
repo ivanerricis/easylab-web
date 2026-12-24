@@ -1,5 +1,6 @@
 import { useStatusColors } from "@/components/status-colors-context";
 import { interventionStateColorKeys, interventionStateLabels, type InterventionState } from "@/lib/interventionStates";
+import { handleRadioGroupKeyDown, radioTabIndex } from "@/lib/radioGroup";
 import { resolveStatusColor, statusStyles } from "@/lib/statusColors";
 import { cn } from "@/lib/utils";
 
@@ -36,9 +37,10 @@ const SettlementStateSelector = ({ value, onValueChange, states, className, id, 
             id={id}
             role="radiogroup"
             aria-label="Stato"
+            onKeyDown={handleRadioGroupKeyDown}
             className={cn(compact ? "flex flex-wrap gap-1.5" : "grid gap-2", className)}
         >
-            {states.map((state) => {
+            {states.map((state, index) => {
                 const isSelected = value === state;
                 const color = resolveStatusColor(colors, interventionStateColorKeys[state]) ?? "grey";
 
@@ -48,6 +50,7 @@ const SettlementStateSelector = ({ value, onValueChange, states, className, id, 
                         type="button"
                         role="radio"
                         aria-checked={isSelected}
+                        tabIndex={radioTabIndex(isSelected, states.includes(value), index)}
                         data-state={isSelected ? "checked" : "unchecked"}
                         onClick={() => onValueChange(state)}
                         className={cn(

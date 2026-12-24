@@ -135,7 +135,8 @@ export const restoreBackupFromExisting = async (
     fileName: string,
     resetSchema: boolean,
     password: string,
-    backupKey?: string
+    backupKey?: string,
+    allowUnencrypted = false
 ) =>
     (
         await api.post<RestoreBackupResult>("/settings/backup/restore", {
@@ -143,6 +144,7 @@ export const restoreBackupFromExisting = async (
             resetSchema,
             password,
             ...(backupKey ? { backupKey } : {}),
+            ...(allowUnencrypted ? { allowUnencrypted } : {}),
         })
     ).data;
 
@@ -150,7 +152,8 @@ export const restoreBackupFromUpload = async (
     file: File,
     resetSchema: boolean,
     password: string,
-    backupKey?: string
+    backupKey?: string,
+    allowUnencrypted = false
 ) => {
     const formData = new FormData();
     formData.append("dump", file);
@@ -159,6 +162,10 @@ export const restoreBackupFromUpload = async (
 
     if (backupKey) {
         formData.append("backupKey", backupKey);
+    }
+
+    if (allowUnencrypted) {
+        formData.append("allowUnencrypted", "true");
     }
 
     return (await api.post<RestoreBackupResult>("/settings/backup/restore/upload", formData)).data;

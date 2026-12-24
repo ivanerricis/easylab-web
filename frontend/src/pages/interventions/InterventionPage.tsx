@@ -14,16 +14,10 @@ import CustomDialog from "@/components/dialogs/customDialog";
 import EditInterventionDialog, {
     type EditInterventionSubmitValues,
 } from "@/components/dialogs/edit/editInterventionDialog";
-import {
-    getIntervention,
-    getInterventionPrintUrl,
-    updateIntervention,
-    deleteIntervention,
-    sendInterventionEmail,
-} from "@/lib/api";
+import { getIntervention, getInterventionPrintUrl, deleteIntervention, sendInterventionEmail } from "@/lib/api";
 import { cn, formatDate, formatDateTime, formatEuro, formatYesNo, openPrintWindow } from "@/lib/utils";
 import { formatDeviceLine } from "@/lib/customerDevices";
-import { toInterventionUpdatePayload } from "@/lib/interventionForm";
+import { submitInterventionUpdate } from "@/lib/interventionForm";
 import {
     formatInterventionState,
     formatInterventionTime,
@@ -82,7 +76,7 @@ const InterventionPage = () => {
     };
 
     const handleEditIntervention = async (values: EditInterventionSubmitValues) => {
-        await updateIntervention(values.interventionId, toInterventionUpdatePayload(values));
+        await submitInterventionUpdate(values);
 
         void reload();
     };

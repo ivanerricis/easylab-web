@@ -68,7 +68,8 @@ const currentMonthRange = () => {
     };
 };
 
-type SummaryState = { data: CashSummaryDto | null; isLoading: boolean };
+/** `period` dice di quale periodo sono i totali: vedi `isPeriodLoading`. */
+type SummaryState = { data: CashSummaryDto | null; isLoading: boolean; period: string };
 
 /**
  * La cassa dei contanti: gli interventi pagati in contanti entrano da soli, le aggiunte e
@@ -192,7 +193,10 @@ const CashPage = () => {
         });
 
     // --- Riquadri ---
-    const [summary, setSummary] = useState<SummaryState>({ data: null, isLoading: true });
+    const [summary, setSummary] = useState<SummaryState>({ data: null, isLoading: true, period: "" });
+    const period = `${dateFrom ?? ""}/${dateTo ?? ""}`;
+    // Cambiando periodo i totali di prima non valgono più, mentre il saldo di oggi sì.
+    const isPeriodLoading = summary.isLoading || summary.period !== period;
 
     // Cambia a ogni modifica: rifà la richiesta dei riquadri senza che l'effetto debba chiamare
     // uno `setState` da solo.
@@ -202,16 +206,16 @@ const CashPage = () => {
         const controller = new AbortController();
 
         getCashSummary({ dateFrom, dateTo }, controller.signal)
-            .then((data) => setSummary({ data, isLoading: false }))
+            .then((data) => setSummary({ data, isLoading: false, period }))
             .catch(() => {
                 // Un riquadro che non si legge mostra «—»: la tabella ha già il suo messaggio d'errore.
                 if (!controller.signal.aborted) {
-                    setSummary({ data: null, isLoading: false });
+                    setSummary({ data: null, isLoading: false, period });
                 }
             });
 
         return () => controller.abort();
-    }, [dateFrom, dateTo, summaryVersion]);
+    }, [dateFrom, dateTo, period, summaryVersion]);
 
     /** Dopo ogni modifica cambiano sia le righe (e i saldi) sia i riquadri. */
     const reloadAll = useCallback(async () => {
@@ -389,7 +393,7 @@ const CashPage = () => {
                             <div key={item.label} className="min-w-0">
                                 <dt className="text-xs text-muted-foreground">{item.label}</dt>
                                 <dd className={cn("truncate font-medium tabular-nums", item.className)}>
-                                    {summary.isLoading ? "…" : money(item.value)}
+                                    {isPeriodLoading ? "…" : money(item.value)}
                                 </dd>
                             </div>
                         ))}
@@ -413,7 +417,7 @@ const CashPage = () => {
                             mobileText="Incassi"
                             icon={Banknote}
                             number={money(incomeAmount)}
-                            isLoading={summary.isLoading}
+                            isLoading={isPeriodLoading}
                         />
                         <CardDashboard
                             text="Aggiunte del periodo"
@@ -421,7 +425,7 @@ const CashPage = () => {
                             icon={CirclePlus}
                             iconColor="text-emerald-600 dark:text-emerald-400"
                             number={money(totals?.deposit.amount)}
-                            isLoading={summary.isLoading}
+                            isLoading={isPeriodLoading}
                         />
                         <CardDashboard
                             text="Prelievi del periodo"
@@ -429,7 +433,7 @@ const CashPage = () => {
                             icon={CircleMinus}
                             iconColor="text-destructive"
                             number={money(totals?.withdrawal.amount)}
-                            isLoading={summary.isLoading}
+                            isLoading={isPeriodLoading}
                         />
                     </div>
                 </div>

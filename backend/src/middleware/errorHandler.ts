@@ -277,7 +277,7 @@ export const errorHandler = (
     // Postgres, che qui non hanno niente da riconoscere.
     if (error instanceof ApiError) {
         res.locals.apiErrorMessage = error.message;
-        res.status(error.statusCode).json({ message: error.message });
+        res.status(error.statusCode).json({ message: error.message, ...(error.field ? { field: error.field } : {}) });
         return;
     }
 

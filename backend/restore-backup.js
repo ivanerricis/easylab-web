@@ -47,10 +47,10 @@ async function receive(filePath) {
 }
 
 async function main() {
-    const [fileName, size, resetFlag] = process.argv.slice(2);
+    const [fileName, size, ...flags] = process.argv.slice(2);
 
     if (!fileName || !/^(.+)\.(sql|tar\.gz)$/i.test(fileName) || !/^\d+$/.test(size ?? "")) {
-        throw new Error("Uso: node restore-backup.js <nome.tar.gz|nome.sql> <byte> [--reset]");
+        throw new Error("Uso: node restore-backup.js <nome.tar.gz|nome.sql> <byte> [--reset] [--allow-unencrypted]");
     }
 
     // Il fuso del laboratorio, come il backend all'avvio: ci si basa il nome della copia di sicurezza.
@@ -68,7 +68,13 @@ async function main() {
             throw new Error("Il file non è arrivato per intero: il database non è stato toccato");
         }
 
-        const { message } = await performRestore(tempPath, resetFlag === "--reset", fileName, backupKey || undefined);
+        const { message } = await performRestore(
+            tempPath,
+            flags.includes("--reset"),
+            fileName,
+            backupKey || undefined,
+            flags.includes("--allow-unencrypted")
+        );
         console.log(message);
     } finally {
         await fs.promises.rm(tempPath, { force: true });

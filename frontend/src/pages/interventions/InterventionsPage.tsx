@@ -304,6 +304,9 @@ const InterventionsPage = () => {
                 <div className="flex min-h-0 flex-1 flex-col gap-4">
                     <div className="scroll-hint-y min-h-0 flex-1 overflow-y-auto">
                         <InterventionsTable
+                            // Le larghezze delle colonne si leggono quando la tabella nasce: senza una tabella
+                            // nuova, quelle di una vista finivano salvate nell'altra.
+                            key={isLabView ? "lab" : "all"}
                             isInitialLoading={isInitialLoading}
                             isRefetching={isRefetching}
                             skeletonRowCount={pageSize}

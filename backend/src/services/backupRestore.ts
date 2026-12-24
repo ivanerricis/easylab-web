@@ -64,6 +64,21 @@ const decryptArchive = async (sourcePath: string, targetPath: string, overrideKe
     }
 };
 
+/** Il campo dell'errore qui sotto: l'interfaccia lo riconosce e chiede la conferma. */
+export const allowUnencryptedField = "allowUnencrypted";
+
+// La firma della cifratura è l'unica prova che un archivio l'ha fatto questo programma e che nessuno
+// l'ha modificato. Uno in chiaro può contenere qualsiasi SQL: si carica solo se chi ripristina lo dice.
+const unencryptedBackupError = () =>
+    new BackupManagerError(
+        "Questo backup non è cifrato: chiunque può averlo modificato. Conferma che sai da dove viene.",
+        400,
+        allowUnencryptedField
+    );
+
+const isEncryptedBackup = async (filePath: string, sourceFileName: string) =>
+    isArchiveFileName(sourceFileName) && (await isEncryptedArchiveFile(filePath));
+
 // Estrae l'archivio e restituisce dove trovare dump e impostazioni. Per il formato
 // storico (.sql puro) non c'è nulla da estrarre e non ci sono impostazioni.
 const prepareRestoreSource = async (filePath: string, sourceFileName: string, backupKeyOverride?: string) => {
@@ -290,13 +305,19 @@ export const performRestore = async (
     filePath: string,
     resetSchema: boolean,
     sourceFileName: string,
-    backupKeyOverride?: string
+    backupKeyOverride?: string,
+    allowUnencrypted = false
 ) => {
     let state = await loadState();
 
     // L'aggiornamento riavvia il backend: un ripristino a metà resterebbe a metà.
     if ((await getUpdateStatus()).state === "running") {
         throw new BackupManagerError("È in corso un aggiornamento: ripristina quando è terminato", 409);
+    }
+
+    // Prima di cominciare: una conferma che manca non è un ripristino fallito.
+    if (!allowUnencrypted && !(await isEncryptedBackup(filePath, sourceFileName))) {
+        throw unencryptedBackupError();
     }
 
     // Da qui a `beginRestore` nessun `await`: due richieste non devono passare entrambe.
@@ -415,9 +436,14 @@ export const performRestore = async (
     }
 };
 
-export const restoreBackupFromExisting = async (fileName: string, resetSchema: boolean, backupKeyOverride?: string) => {
+export const restoreBackupFromExisting = async (
+    fileName: string,
+    resetSchema: boolean,
+    backupKeyOverride?: string,
+    allowUnencrypted = false
+) => {
     const filePath = await getBackupDumpPath(fileName);
-    return performRestore(filePath, resetSchema, fileName, backupKeyOverride);
+    return performRestore(filePath, resetSchema, fileName, backupKeyOverride, allowUnencrypted);
 };
 
 const uploadedDumpNamePattern = /\.(sql|tar\.gz)$/i;
@@ -426,7 +452,8 @@ export const restoreBackupFromUpload = async (
     buffer: Buffer,
     originalFileName: string,
     resetSchema: boolean,
-    backupKeyOverride?: string
+    backupKeyOverride?: string,
+    allowUnencrypted = false
 ) => {
     if (!uploadedDumpNamePattern.test(originalFileName)) {
         throw new BackupManagerError("Il file caricato deve avere estensione .sql o .tar.gz", 400);
@@ -440,7 +467,7 @@ export const restoreBackupFromUpload = async (
     await fs.promises.writeFile(tempFilePath, buffer);
 
     try {
-        return await performRestore(tempFilePath, resetSchema, originalFileName, backupKeyOverride);
+        return await performRestore(tempFilePath, resetSchema, originalFileName, backupKeyOverride, allowUnencrypted);
     } finally {
         await fs.promises.unlink(tempFilePath).catch(() => {});
     }

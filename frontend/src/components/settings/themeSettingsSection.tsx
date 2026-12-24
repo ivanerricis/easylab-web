@@ -21,6 +21,7 @@ import {
     type AppearancePreferenceName,
 } from "@/lib/theme";
 import { analyzeAccent, isAccentHex } from "@/lib/colorContrast";
+import { handleRadioGroupKeyDown, radioTabIndex } from "@/lib/radioGroup";
 import { cn } from "@/lib/utils";
 
 const modeOptions = [
@@ -120,6 +121,7 @@ const ThemeSettingsSection = () => {
     };
 
     const selectedAccent = themeAccentPresets.find((preset) => preset.key === selected.accent);
+    const hasAccent = selectedAccent !== undefined || selected.accent === "custom";
     const selectedIntensity = tableRowIntensities.find((intensity) => intensity.key === selected.rowIntensity);
 
     return (
@@ -158,8 +160,13 @@ const ThemeSettingsSection = () => {
                             label="Colore principale"
                             description={`${selected.accent === "custom" ? "Personalizzato" : (selectedAccent?.label ?? "Predefinito")}: pulsanti, barra laterale e accenti.`}
                         >
-                            <div role="radiogroup" aria-label="Colore principale" className="flex flex-wrap gap-1.5">
-                                {themeAccentPresets.map((preset) => {
+                            <div
+                                role="radiogroup"
+                                aria-label="Colore principale"
+                                onKeyDown={handleRadioGroupKeyDown}
+                                className="flex flex-wrap gap-1.5"
+                            >
+                                {themeAccentPresets.map((preset, index) => {
                                     const isSelected = selected.accent === preset.key;
 
                                     return (
@@ -168,6 +175,7 @@ const ThemeSettingsSection = () => {
                                             type="button"
                                             role="radio"
                                             aria-checked={isSelected}
+                                            tabIndex={radioTabIndex(isSelected, hasAccent, index)}
                                             aria-label={preset.label}
                                             title={`${preset.label} - ${preset.description}`}
                                             onClick={() => handleSelect("accent", preset.key)}
@@ -194,6 +202,7 @@ const ThemeSettingsSection = () => {
                                     type="button"
                                     role="radio"
                                     aria-checked={selected.accent === "custom"}
+                                    tabIndex={selected.accent === "custom" ? 0 : -1}
                                     aria-label="Personalizzato"
                                     title="Personalizzato - scegli un colore a piacere, con verifica del contrasto"
                                     onClick={handleSelectCustomAccent}

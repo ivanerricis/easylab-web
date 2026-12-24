@@ -113,6 +113,8 @@ const backupRestoreSchema = z
         // Serve solo quando l'archivio è cifrato con una chiave diversa da quella di questo
         // server (tipicamente: ripristino su una macchina nuova). Vedi services/backupKey.ts.
         backupKey: backupKeySchema.optional(),
+        // La conferma per un archivio non cifrato: vedi `performRestore`.
+        allowUnencrypted: z.boolean().optional(),
     })
     .strict();
 
@@ -137,7 +139,14 @@ const smbTestSchema = z
 const companySettingsSchema = z
     .object({
         name: z.string().trim().min(1).max(255),
-        email: z.string().trim().max(255),
+        // Vuota va bene; se c'è deve essere valida: ci arrivano gli avvisi (`alertEmail.ts`).
+        email: z
+            .string()
+            .trim()
+            .max(255)
+            .refine((value) => value === "" || z.string().email().safeParse(value).success, {
+                message: "L'email dell'azienda non è valida",
+            }),
         address: z.string().trim().max(512),
         // Facoltativo (può restare vuoto), ma se è compilato vale la regola dei telefoni.
         phone: z
@@ -519,15 +528,16 @@ settingsRouter.get("/backup/download/:fileName", async (req, res) => {
 });
 
 settingsRouter.post("/backup/restore", validate({ body: backupRestoreSchema }), async (req, res) => {
-    const { fileName, resetSchema, backupKey, password } = req.body as {
+    const { fileName, resetSchema, backupKey, password, allowUnencrypted } = req.body as {
         fileName: string;
         resetSchema: boolean;
         backupKey?: string;
         password: string;
+        allowUnencrypted?: boolean;
     };
 
     await assertOwnPassword(req.user!.id, password);
-    res.json(await restoreBackupFromExisting(fileName, resetSchema, backupKey));
+    res.json(await restoreBackupFromExisting(fileName, resetSchema, backupKey, allowUnencrypted));
 });
 
 settingsRouter.post("/backup/restore/upload", dumpUpload.single("dump"), async (req, res) => {
@@ -548,7 +558,15 @@ settingsRouter.post("/backup/restore/upload", dumpUpload.single("dump"), async (
     const resetSchema = req.body.resetSchema === "true";
     const backupKey = typeof req.body.backupKey === "string" ? req.body.backupKey.trim() || undefined : undefined;
 
-    res.json(await restoreBackupFromUpload(req.file.buffer, req.file.originalname, resetSchema, backupKey));
+    res.json(
+        await restoreBackupFromUpload(
+            req.file.buffer,
+            req.file.originalname,
+            resetSchema,
+            backupKey,
+            req.body.allowUnencrypted === "true"
+        )
+    );
 });
 
 // Le rotte di aggiornamento sono il caso più delicato di tutti: non modificano una

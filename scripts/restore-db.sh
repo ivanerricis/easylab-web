@@ -104,6 +104,14 @@ case "$DUMP_PATH" in
     *) echo "Contenuto: database, impostazioni, logo e contratti firmati" ;;
 esac
 [ "${#RESET_ARGS[@]}" -eq 0 ] || echo "Il database viene svuotato prima di caricare il backup."
+# I primi 4 byte dei backup cifrati da EasyLab (backend/src/services/backupCrypto.ts).
+if [ "$(head -c 4 "$DUMP_PATH" | tr -d '\0')" != "MWB1" ]; then
+    RESET_ARGS+=(--allow-unencrypted)
+    echo ""
+    echo "ATTENZIONE: questo backup NON è cifrato, quindi chiunque può averlo modificato."
+    echo "Continua solo se sai da dove viene: un file modificato può danneggiare i dati e il server."
+    echo ""
+fi
 echo "EasyLab resta spento durante il ripristino. I dati attuali vengono sostituiti; prima se ne fa una copia."
 echo ""
 

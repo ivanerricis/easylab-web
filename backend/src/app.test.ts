@@ -24,6 +24,9 @@ vi.mock("./services/authManager", async (importOriginal) => ({
     getTwoFactorStatus,
 }));
 
+const { isDatabaseReachable } = vi.hoisted(() => ({ isDatabaseReachable: vi.fn() }));
+vi.mock("./services/databaseHealth", () => ({ isDatabaseReachable }));
+
 // Il registro delle azioni scriverebbe nella vera cartella logs/.
 vi.mock("./services/logManager", async (importOriginal) => ({
     ...(await importOriginal<typeof import("./services/logManager")>()),
@@ -64,6 +67,7 @@ afterAll(() => {
 
 beforeEach(() => {
     vi.clearAllMocks();
+    isDatabaseReachable.mockResolvedValue(true);
     // Il log per richiesta va su stdout: qui è solo rumore.
     vi.spyOn(console, "log").mockImplementation(() => {});
 });
@@ -75,6 +79,12 @@ describe("rotte aperte", () => {
         expect(response.status).toBe(200);
         expect(response.body).toEqual({ status: "ok" });
         expect(getSessionUser).not.toHaveBeenCalled();
+    });
+
+    it("l'healthcheck risponde 503 se il database non risponde", async () => {
+        isDatabaseReachable.mockResolvedValue(false);
+
+        expect((await request(app).get("/api/health")).status).toBe(503);
     });
 
     it("il login è raggiungibile senza sessione", async () => {

@@ -198,7 +198,7 @@ describe("restoreBackupFromExisting", () => {
             new BackupManagerError("File di dump non trovato", 404)
         );
 
-        await expect(restoreBackupFromExisting("db-dump-20260101-000000.sql", false)).rejects.toThrow(
+        await expect(restoreBackupFromExisting("db-dump-20260101-000000.sql", false, undefined, true)).rejects.toThrow(
             "File di dump non trovato"
         );
         expect(backupLockMock.assertNoOperationInProgress).not.toHaveBeenCalled();
@@ -211,7 +211,7 @@ describe("restoreBackupFromExisting", () => {
             throw new BackupManagerError("E gia in corso un'operazione sul database", 409);
         });
 
-        await expect(restoreBackupFromExisting("db-dump-20260701-020000.sql", false)).rejects.toThrow(
+        await expect(restoreBackupFromExisting("db-dump-20260701-020000.sql", false, undefined, true)).rejects.toThrow(
             BackupManagerError
         );
         expect(backupLockMock.beginRestore).not.toHaveBeenCalled();
@@ -224,7 +224,7 @@ describe("restoreBackupFromExisting", () => {
         backupFilesMock.isArchiveFileName.mockReturnValueOnce(false);
         backupProcessMock.loadSqlDump.mockResolvedValueOnce(undefined);
 
-        const result = await restoreBackupFromExisting("db-dump-20260701-020000.sql", false);
+        const result = await restoreBackupFromExisting("db-dump-20260701-020000.sql", false, undefined, true);
 
         expect(backupLockMock.beginRestore).toHaveBeenCalledTimes(1);
         expect(restoreSqlMock.writeRestrictedSql).toHaveBeenCalledWith(
@@ -260,7 +260,7 @@ describe("restoreBackupFromExisting", () => {
         backupFilesMock.getBackupDumpPath.mockResolvedValueOnce("/backups/db-dump-20260701-020000.sql");
         backupFilesMock.isArchiveFileName.mockReturnValueOnce(false);
 
-        await restoreBackupFromExisting("db-dump-20260701-020000.sql", true);
+        await restoreBackupFromExisting("db-dump-20260701-020000.sql", true, undefined, true);
 
         expect(backupProcessMock.loadSqlDump).toHaveBeenCalledExactlyOnceWith(restrictedSqlPath, true);
     });
@@ -284,7 +284,7 @@ describe("restoreBackupFromExisting", () => {
         backupStateMock.loadState.mockResolvedValueOnce(makeState()).mockResolvedValueOnce(stateAfterRestore);
         backupStateMock.findSecretsToReconfigure.mockResolvedValueOnce(["Password NAS (SMB)"]);
 
-        const result = await restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false);
+        const result = await restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false, undefined, true);
 
         expect(backupProcessMock.runTar).toHaveBeenCalledWith([
             "-xzf",
@@ -323,7 +323,7 @@ describe("restoreBackupFromExisting", () => {
         backupProcessMock.loadSqlDump.mockResolvedValueOnce(undefined);
         authManagerMock.clearUnreadableTwoFactorSecrets.mockResolvedValueOnce(["admin", "mario"]);
 
-        const result = await restoreBackupFromExisting("db-dump-20260101-000000.sql", false);
+        const result = await restoreBackupFromExisting("db-dump-20260101-000000.sql", false, undefined, true);
 
         expect(authManagerMock.clearUnreadableTwoFactorSecrets).toHaveBeenCalledOnce();
         expect(backupProcessMock.loadSqlDump.mock.invocationCallOrder[0]).toBeLessThan(
@@ -337,7 +337,9 @@ describe("restoreBackupFromExisting", () => {
         backupFilesMock.isArchiveFileName.mockReturnValueOnce(false);
         backupProcessMock.loadSqlDump.mockRejectedValueOnce(new Error("psql: errore"));
 
-        await expect(restoreBackupFromExisting("db-dump-20260101-000000.sql", false)).rejects.toThrow("psql");
+        await expect(restoreBackupFromExisting("db-dump-20260101-000000.sql", false, undefined, true)).rejects.toThrow(
+            "psql"
+        );
 
         expect(authManagerMock.clearUnreadableTwoFactorSecrets).not.toHaveBeenCalled();
     });
@@ -348,7 +350,7 @@ describe("restoreBackupFromExisting", () => {
         backupProcessMock.loadSqlDump.mockResolvedValueOnce(undefined);
         migratorMock.migrate.mockResolvedValueOnce(undefined);
 
-        await restoreBackupFromExisting("db-dump-20260701-020000.sql", true);
+        await restoreBackupFromExisting("db-dump-20260701-020000.sql", true, undefined, true);
 
         expect(migratorMock.migrate).toHaveBeenCalledWith(dbMock.db, { migrationsFolder: path.resolve("drizzle") });
         expect(backupProcessMock.loadSqlDump.mock.invocationCallOrder[0]).toBeLessThan(
@@ -362,7 +364,7 @@ describe("restoreBackupFromExisting", () => {
         backupProcessMock.loadSqlDump.mockResolvedValueOnce(undefined);
         migratorMock.migrate.mockRejectedValueOnce(new Error("migrazione rotta"));
 
-        await expect(restoreBackupFromExisting("db-dump-20260701-020000.sql", true)).rejects.toThrow(
+        await expect(restoreBackupFromExisting("db-dump-20260701-020000.sql", true, undefined, true)).rejects.toThrow(
             "migrazione rotta"
         );
 
@@ -384,7 +386,9 @@ describe("restoreBackupFromExisting", () => {
         backupFilesMock.isArchiveFileName.mockReturnValueOnce(false);
         restoreSqlMock.writeRestrictedSql.mockRejectedValueOnce(new Error("disco pieno"));
 
-        await expect(restoreBackupFromExisting("db-dump-20260701-020000.sql", true)).rejects.toThrow("disco pieno");
+        await expect(restoreBackupFromExisting("db-dump-20260701-020000.sql", true, undefined, true)).rejects.toThrow(
+            "disco pieno"
+        );
 
         expect(backupProcessMock.loadSqlDump).not.toHaveBeenCalled();
         expect(fsPromisesMock.rm).toHaveBeenCalledWith(restrictedSqlDir, expect.anything());
@@ -401,9 +405,9 @@ describe("restoreBackupFromExisting", () => {
         backupProcessMock.runTar.mockResolvedValueOnce(symlinkListing);
         archiveSafetyMock.findUnsafeTarEntry.mockReturnValueOnce("lrwxrwxrwx 0/0 0 2026-09-15 data/logo/logo.png");
 
-        await expect(restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false)).rejects.toThrow(
-            "contiene un collegamento"
-        );
+        await expect(
+            restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false, undefined, true)
+        ).rejects.toThrow("contiene un collegamento");
 
         expect(backupProcessMock.runTar).toHaveBeenCalledTimes(1);
         expect(backupProcessMock.runTar).toHaveBeenCalledWith(["-tvzf", "/backups/db-backup-20260729-113813.tar.gz"]);
@@ -417,9 +421,9 @@ describe("restoreBackupFromExisting", () => {
         backupFilesMock.isArchiveFileName.mockReturnValueOnce(true);
         archiveSafetyMock.findNonPlainEntry.mockResolvedValueOnce("data/logo/logo.png");
 
-        await expect(restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false)).rejects.toThrow(
-            "(data/logo/logo.png)"
-        );
+        await expect(
+            restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false, undefined, true)
+        ).rejects.toThrow("(data/logo/logo.png)");
 
         expect(archiveSafetyMock.findNonPlainEntry).toHaveBeenCalledWith(expect.stringContaining("tmp-extract-"));
         expect(backupProcessMock.loadSqlDump).not.toHaveBeenCalled();
@@ -437,7 +441,7 @@ describe("restoreBackupFromExisting", () => {
         fsPromisesMock.access.mockRejectedValueOnce(enoent());
 
         try {
-            await restoreBackupFromExisting("db-backup-corrotto.tar.gz", false);
+            await restoreBackupFromExisting("db-backup-corrotto.tar.gz", false, undefined, true);
             expect.unreachable("doveva lanciare");
         } catch (error) {
             expect(error).toBeInstanceOf(BackupManagerError);
@@ -467,7 +471,7 @@ describe("restoreBackupFromExisting", () => {
         backupFilesMock.isArchiveFileName.mockReturnValueOnce(false);
         backupProcessMock.loadSqlDump.mockRejectedValueOnce(new Error("colonna mancante"));
 
-        await expect(restoreBackupFromExisting("db-dump-20260701-020000.sql", false)).rejects.toThrow(
+        await expect(restoreBackupFromExisting("db-dump-20260701-020000.sql", false, undefined, true)).rejects.toThrow(
             "colonna mancante"
         );
 
@@ -490,7 +494,7 @@ describe("restoreBackupFromExisting", () => {
         backupProcessMock.loadSqlDump.mockResolvedValueOnce(undefined);
         fsPromisesMock.access.mockRejectedValue(enoent()).mockResolvedValueOnce(undefined);
 
-        await restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false);
+        await restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false, undefined, true);
 
         expect(backupCryptoMock.decryptArchiveFile).toHaveBeenCalledWith(
             "/backups/db-backup-20260729-113813.tar.gz",
@@ -516,7 +520,7 @@ describe("restoreBackupFromExisting", () => {
         customerFileQueriesMock.resetNasCopyMarks.mockResolvedValueOnce(undefined);
 
         const pastedKey = "ab".repeat(32);
-        await restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false, pastedKey);
+        await restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false, pastedKey, true);
 
         expect(backupKeyMock.decodeBackupKeyOverride).toHaveBeenCalledWith(pastedKey);
         expect(backupCryptoMock.decryptArchiveFile).toHaveBeenCalledWith(
@@ -541,9 +545,9 @@ describe("restoreBackupFromExisting", () => {
         backupCryptoMock.isEncryptedArchiveFile.mockResolvedValueOnce(true);
         backupCryptoMock.decryptArchiveFile.mockRejectedValueOnce(new backupCryptoMock.BackupDecryptAuthError());
 
-        await expect(restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false)).rejects.toThrow(
-            "cifrato con una chiave diversa"
-        );
+        await expect(
+            restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false, undefined, true)
+        ).rejects.toThrow("cifrato con una chiave diversa");
 
         expect(backupProcessMock.runTar).not.toHaveBeenCalled();
         expect(backupProcessMock.loadSqlDump).not.toHaveBeenCalled();
@@ -557,10 +561,40 @@ describe("restoreBackupFromExisting", () => {
         backupCryptoMock.decryptArchiveFile.mockRejectedValueOnce(new backupCryptoMock.BackupDecryptAuthError());
 
         await expect(
-            restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false, "ab".repeat(32))
+            restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false, "ab".repeat(32), true)
         ).rejects.toThrow("La chiave di backup inserita non è corretta");
 
         expect(backupKeyMock.setBackupKey).not.toHaveBeenCalled();
+    });
+});
+
+describe("ripristino di un backup non cifrato", () => {
+    it.each([
+        ["un dump .sql", "db-dump-20260701-020000.sql", false],
+        ["un archivio in chiaro", "db-backup-20260729-113813.tar.gz", true],
+    ])("%s chiede la conferma prima di cominciare", async (_name, fileName, isArchive) => {
+        backupFilesMock.getBackupDumpPath.mockResolvedValueOnce(`/backups/${fileName}`);
+        backupFilesMock.isArchiveFileName.mockReturnValueOnce(isArchive);
+        backupCryptoMock.isEncryptedArchiveFile.mockResolvedValue(false);
+
+        await expect(restoreBackupFromExisting(fileName, true)).rejects.toMatchObject({
+            statusCode: 400,
+            field: "allowUnencrypted",
+        });
+
+        expect(backupLockMock.beginRestore).not.toHaveBeenCalled();
+        expect(backupStateMock.persistState).not.toHaveBeenCalled();
+    });
+
+    it("un archivio cifrato non chiede niente", async () => {
+        backupFilesMock.getBackupDumpPath.mockResolvedValueOnce("/backups/db-backup-20260729-113813.tar.gz");
+        backupFilesMock.isArchiveFileName.mockReturnValueOnce(true).mockReturnValueOnce(true);
+        backupCryptoMock.isEncryptedArchiveFile.mockResolvedValueOnce(true).mockResolvedValueOnce(true);
+        fsPromisesMock.access.mockRejectedValue(enoent()).mockResolvedValueOnce(undefined);
+
+        await restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false);
+
+        expect(backupLockMock.beginRestore).toHaveBeenCalledOnce();
     });
 });
 
@@ -581,7 +615,9 @@ describe("ripristino: sicurezza dei dati", () => {
         useSqlDump();
         updateManagerMock.getUpdateStatus.mockResolvedValueOnce({ state: "running" });
 
-        await expect(restoreBackupFromExisting(sqlName, true)).rejects.toMatchObject({ statusCode: 409 });
+        await expect(restoreBackupFromExisting(sqlName, true, undefined, true)).rejects.toMatchObject({
+            statusCode: 409,
+        });
 
         expect(backupLockMock.beginRestore).not.toHaveBeenCalled();
         expect(backupProcessMock.loadSqlDump).not.toHaveBeenCalled();
@@ -590,7 +626,7 @@ describe("ripristino: sicurezza dei dati", () => {
     it("salva il database di prima, poi carica, migra e rialza gli id dei file", async () => {
         useSqlDump();
 
-        await restoreBackupFromExisting(sqlName, true);
+        await restoreBackupFromExisting(sqlName, true, undefined, true);
 
         const order = [
             restoreSqlMock.writeRestrictedSql,
@@ -610,7 +646,7 @@ describe("ripristino: sicurezza dei dati", () => {
         fsPromisesMock.stat.mockResolvedValueOnce({});
 
         try {
-            await restoreBackupFromExisting(sqlName, false);
+            await restoreBackupFromExisting(sqlName, false, undefined, true);
         } finally {
             vi.useRealTimers();
         }
@@ -623,7 +659,7 @@ describe("ripristino: sicurezza dei dati", () => {
         backupProcessMock.createBackupArchive.mockRejectedValueOnce(new Error("pg_dump rotto"));
         vi.spyOn(console, "error").mockImplementationOnce(() => {});
 
-        const result = await restoreBackupFromExisting(sqlName, true);
+        const result = await restoreBackupFromExisting(sqlName, true, undefined, true);
 
         expect(backupProcessMock.loadSqlDump).toHaveBeenCalled();
         expect(result.message).toContain("non è stato possibile salvare una copia");
@@ -634,7 +670,9 @@ describe("ripristino: sicurezza dei dati", () => {
         useSqlDump();
         customerFileIdsMock.reserveCustomerFileIds.mockRejectedValueOnce(new Error("sequenza"));
 
-        await expect(restoreBackupFromExisting(sqlName, true)).rejects.toThrow(/sequenza\. .*safety-\d+\.tar\.gz/);
+        await expect(restoreBackupFromExisting(sqlName, true, undefined, true)).rejects.toThrow(
+            /sequenza\. .*safety-\d+\.tar\.gz/
+        );
     });
 
     it("se il ripristino fallisce la chiave incollata non sostituisce quella locale", async () => {
@@ -643,7 +681,7 @@ describe("ripristino: sicurezza dei dati", () => {
         backupProcessMock.loadSqlDump.mockRejectedValueOnce(new Error("psql: errore"));
 
         await expect(
-            restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", true, "ab".repeat(32))
+            restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", true, "ab".repeat(32), true)
         ).rejects.toThrow("psql");
 
         expect(backupKeyMock.setBackupKey).not.toHaveBeenCalled();
@@ -657,7 +695,7 @@ describe("ripristino: sicurezza dei dati", () => {
         backupKeyMock.readPreviousBackupKeys.mockResolvedValueOnce([previousKey]);
         fsPromisesMock.access.mockRejectedValue(enoent()).mockResolvedValueOnce(undefined);
 
-        await restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false);
+        await restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false, undefined, true);
 
         expect(backupCryptoMock.decryptArchiveFile).toHaveBeenLastCalledWith(
             "/backups/db-backup-20260729-113813.tar.gz",
@@ -671,9 +709,9 @@ describe("ripristino: sicurezza dei dati", () => {
         useArchive();
         fsPromisesMock.cp.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("disco pieno"));
 
-        await expect(restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false)).rejects.toThrow(
-            "disco pieno"
-        );
+        await expect(
+            restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false, undefined, true)
+        ).rejects.toThrow("disco pieno");
 
         expect(fsPromisesMock.rename).not.toHaveBeenCalled();
     });
@@ -682,7 +720,7 @@ describe("ripristino: sicurezza dei dati", () => {
         useArchive();
         fsPromisesMock.lstat.mockRejectedValueOnce(enoent());
 
-        await restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false);
+        await restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false, undefined, true);
 
         const target = path.join("/fake/data", "email-settings.json");
         expect(fsPromisesMock.rename.mock.calls[0]).toEqual([`${target}.restore-old`, target]);
@@ -698,7 +736,9 @@ describe("ripristino: sicurezza dei dati", () => {
         useArchive();
         fsPromisesMock.rename.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("EBUSY"));
 
-        await expect(restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false)).rejects.toThrow("EBUSY");
+        await expect(
+            restoreBackupFromExisting("db-backup-20260729-113813.tar.gz", false, undefined, true)
+        ).rejects.toThrow("EBUSY");
 
         const target = path.join("/fake/data", "email-settings.json");
         expect(fsPromisesMock.rename).toHaveBeenLastCalledWith(`${target}.restore-old`, target);
@@ -710,7 +750,7 @@ describe("restoreBackupFromUpload", () => {
         backupFilesMock.isArchiveFileName.mockReturnValueOnce(false);
         backupProcessMock.loadSqlDump.mockResolvedValueOnce(undefined);
 
-        await restoreBackupFromUpload(Buffer.from("dump sql"), "vecchio-dump.sql", false);
+        await restoreBackupFromUpload(Buffer.from("dump sql"), "vecchio-dump.sql", false, undefined, true);
 
         expect(fsPromisesMock.writeFile).toHaveBeenCalledWith(
             expect.stringMatching(/upload-\d+\.sql$/),
@@ -725,7 +765,7 @@ describe("restoreBackupFromUpload", () => {
         backupProcessMock.loadSqlDump.mockResolvedValueOnce(undefined);
         fsPromisesMock.access.mockResolvedValueOnce(undefined).mockRejectedValue(enoent());
 
-        await restoreBackupFromUpload(Buffer.from("archivio"), "caricato.tar.gz", false);
+        await restoreBackupFromUpload(Buffer.from("archivio"), "caricato.tar.gz", false, undefined, true);
 
         expect(fsPromisesMock.writeFile).toHaveBeenCalledWith(
             expect.stringMatching(/upload-\d+\.tar\.gz$/),
@@ -738,7 +778,7 @@ describe("restoreBackupFromUpload", () => {
         backupFilesMock.isArchiveFileName.mockReturnValueOnce(false);
         backupProcessMock.loadSqlDump.mockRejectedValueOnce(new Error("database non raggiungibile"));
 
-        await expect(restoreBackupFromUpload(Buffer.from("x"), "upload.sql", false)).rejects.toThrow(
+        await expect(restoreBackupFromUpload(Buffer.from("x"), "upload.sql", false, undefined, true)).rejects.toThrow(
             "database non raggiungibile"
         );
 

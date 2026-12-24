@@ -1,10 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const createIntervention = vi.fn();
+const updateIntervention = vi.fn();
 const resolveCustomerId = vi.fn();
 
 vi.mock("@/lib/api", () => ({
     createIntervention: (payload: unknown) => createIntervention(payload) as Promise<unknown>,
+    updateIntervention: (...args: unknown[]) => updateIntervention(...args) as Promise<unknown>,
 }));
 
 vi.mock("@/lib/customerLookup", () => ({
@@ -16,6 +18,7 @@ import {
     contractLinkWarning,
     emptyInterventionFormState,
     type InterventionFormState,
+    submitInterventionUpdate,
     submitNewIntervention,
     toInterventionCreatePayload,
     toInterventionSubmitFields,
@@ -104,6 +107,44 @@ describe("interventionForm", () => {
 
     it("una nota tolta arriva come null, così il server la cancella", () => {
         expect(toInterventionUpdatePayload({ ...shared, interventionId: 9, note: null }).note).toBeNull();
+    });
+});
+
+describe("submitInterventionUpdate", () => {
+    const values = { ...shared, interventionId: 9 };
+
+    beforeEach(() => {
+        updateIntervention.mockReset();
+    });
+
+    it("manda solo i campi cambiati, così non annulla quello che un altro ha salvato nel frattempo", async () => {
+        await submitInterventionUpdate({ ...values, saved: { ...shared, note: "Vecchia" } });
+
+        expect(updateIntervention).toHaveBeenCalledExactlyOnceWith(9, { note: shared.note });
+    });
+
+    it("stato, prezzo e fattura vanno insieme", async () => {
+        await submitInterventionUpdate({ ...values, saved: { ...shared, price: 50 } });
+
+        expect(updateIntervention).toHaveBeenCalledExactlyOnceWith(9, {
+            settlement: "paid",
+            paymentMethod: "cash",
+            price: 80,
+            invoiceNumber: null,
+            invoiceDate: null,
+        });
+    });
+
+    it("con un altro tipo manda tutto il modulo", async () => {
+        await submitInterventionUpdate({ ...values, saved: { ...shared, type: "remote" } });
+
+        expect(updateIntervention).toHaveBeenCalledExactlyOnceWith(9, toInterventionUpdatePayload(values));
+    });
+
+    it("senza modifiche non chiama il server", async () => {
+        await submitInterventionUpdate({ ...values, saved: { ...shared } });
+
+        expect(updateIntervention).not.toHaveBeenCalled();
     });
 });
 

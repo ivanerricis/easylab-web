@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/components/use-auth";
 import { useBusyGuard } from "@/components/use-busy-guard";
 import {
+    getApiErrorField,
     getApiErrorMessage,
     getBackupDumpDownloadUrl,
     getBackupKey,
@@ -291,6 +292,8 @@ export const useBackupPanel = ({ onDirtyChange }: Options = {}) => {
     const [restoreConfirmText, setRestoreConfirmText] = useState("");
     const [restoreBackupKeyInput, setRestoreBackupKeyInput] = useState("");
     const [restorePassword, setRestorePassword] = useState("");
+    // `null` finché il server non dice che il backup non è cifrato; poi se la conferma è spuntata.
+    const [unencryptedTrust, setUnencryptedTrust] = useState<boolean | null>(null);
     const [backupKey, setBackupKey] = useState<string | null>(null);
     const [isLoadingBackupKey, setIsLoadingBackupKey] = useState(false);
     const [isBackupKeyDialogOpen, setIsBackupKeyDialogOpen] = useState(false);
@@ -492,6 +495,7 @@ Il dump è comunque salvato sul server.`.trim(),
         setRestoreConfirmText("");
         setRestoreBackupKeyInput("");
         setRestorePassword("");
+        setUnencryptedTrust(null);
     };
 
     const closeRestoreConfirm = () => {
@@ -503,6 +507,7 @@ Il dump è comunque salvato sul server.`.trim(),
         setRestoreConfirmText("");
         setRestoreBackupKeyInput("");
         setRestorePassword("");
+        setUnencryptedTrust(null);
     };
 
     const openBackupKeyDialog = () => {
@@ -563,13 +568,15 @@ Il dump è comunque salvato sul server.`.trim(),
                           pendingRestore.fileName,
                           resetSchemaOnRestore,
                           restorePassword,
-                          backupKeyOverride
+                          backupKeyOverride,
+                          unencryptedTrust === true
                       )
                     : await restoreBackupFromUpload(
                           pendingRestore.file,
                           resetSchemaOnRestore,
                           restorePassword,
-                          backupKeyOverride
+                          backupKeyOverride,
+                          unencryptedTrust === true
                       );
 
             setSettings(result);
@@ -583,6 +590,7 @@ Il dump è comunque salvato sul server.`.trim(),
             setPendingRestore(null);
             setRestoreConfirmText("");
             setRestorePassword("");
+            setUnencryptedTrust(null);
             setRestoreUploadFile(null);
             setIsRestoring(false);
             // Un attimo con l'esito a schermo, poi alla pagina di accesso: senza, la pagina
@@ -617,6 +625,14 @@ Il dump è comunque salvato sul server.`.trim(),
             // L'errore resta nella finestra finché non si chiude; il dialogo di conferma resta
             // aperto sotto, per correggere (es. la chiave) e riprovare.
             setIsRestoring(false);
+
+            if (getApiErrorField(error) === "allowUnencrypted") {
+                // Non è un errore: il dialogo sotto chiede la conferma in più.
+                setBusy(null);
+                setUnencryptedTrust(false);
+                return;
+            }
+
             setBusy((prev) => ({
                 ...(prev ?? { kind: "restore", title: "Ripristino database in corso...", description: "" }),
                 outcome: {
@@ -676,6 +692,8 @@ Il dump è comunque salvato sul server.`.trim(),
         setRestoreBackupKeyInput,
         restorePassword,
         setRestorePassword,
+        unencryptedTrust,
+        setUnencryptedTrust,
         backupKey,
         isLoadingBackupKey,
         isBackupKeyDialogOpen,

@@ -74,7 +74,7 @@ const getFolderSubtreeIds = async (executor: Executor, customerId: number, folde
     const result = await executor.execute(sql`
         WITH RECURSIVE subtree AS (
             SELECT id FROM customer_folder WHERE id = ${folderId} AND customer_id = ${customerId}
-            UNION ALL
+            UNION
             SELECT child.id FROM customer_folder child JOIN subtree ON child.parent_id = subtree.id
         )
         SELECT id FROM subtree
@@ -188,6 +188,13 @@ export const updateFolder = (
         }
 
         if (changes.parentId != null) {
+            // Uno spostamento alla volta per cliente: due incrociati (A in B, B in A) passavano entrambi
+            // il controllo e chiudevano le cartelle in un cerchio.
+            await tx
+                .select({ id: customerTable.id })
+                .from(customerTable)
+                .where(eq(customerTable.id, customerId))
+                .for("no key update");
             const subtree = await getFolderSubtreeIds(tx, customerId, folderId);
 
             if (subtree.includes(changes.parentId)) {

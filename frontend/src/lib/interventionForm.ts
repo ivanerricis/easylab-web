@@ -1,6 +1,6 @@
 import type { CreateInterventionSubmitValues } from "@/components/dialogs/create/createInterventionDialog";
 import type { EditInterventionSubmitValues } from "@/components/dialogs/edit/editInterventionDialog";
-import { createIntervention, type InterventionCreateInput } from "@/lib/api";
+import { createIntervention, updateIntervention, type InterventionCreateInput } from "@/lib/api";
 import { resolveCustomerId } from "@/lib/customerLookup";
 import {
     interventionStateLabels,
@@ -487,6 +487,9 @@ export const toLabSubmitFields = (values: InterventionFormState) => {
     };
 };
 
+/** Quello che il modulo consegna a chi salva. */
+export type InterventionSubmitFields = ReturnType<typeof toInterventionSubmitFields>;
+
 /** I campi del laboratorio come li trasportano i dialoghi (`ReturnType` di `toLabSubmitFields`). */
 export type InterventionLabSubmitFields = ReturnType<typeof toLabSubmitFields>;
 
@@ -572,3 +575,29 @@ export const toInterventionUpdatePayload = (
     endTime: values.endTime,
     ...pickLabFields(values),
 });
+
+/** Dipendono l'uno dall'altro (il prezzo c'è solo se pagato, la fattura solo se fatturato): vanno insieme. */
+const settlementFields = new Set(["settlement", "paymentMethod", "price", "invoiceNumber", "invoiceDate"]);
+
+/**
+ * Salva le modifiche di un intervento mandando solo i campi cambiati da quando il modulo è stato
+ * aperto (il PUT è parziale). Mandandoli tutti, chi correggeva una nota rimetteva anche lo stato e il
+ * prezzo che vedeva all'apertura, e annullava il pagamento segnato nel frattempo da un collega.
+ */
+export const submitInterventionUpdate = async (values: EditInterventionSubmitValues) => {
+    const saved: Record<string, unknown> = values.saved ?? {};
+    const payload = Object.entries(toInterventionUpdatePayload(values));
+    const isChanged = ([field, value]: [string, unknown]) => !(field in saved) || saved[field] !== value;
+    // Con un altro tipo cambiano le regole di quasi tutti i campi: si manda il modulo intero.
+    const isTypeChanged = payload.some((entry) => entry[0] === "type" && isChanged(entry));
+    const isSettlementChanged = payload.some((entry) => settlementFields.has(entry[0]) && isChanged(entry));
+    const changed = Object.fromEntries(
+        payload.filter(
+            (entry) => isTypeChanged || (isSettlementChanged && settlementFields.has(entry[0])) || isChanged(entry)
+        )
+    );
+
+    if (Object.keys(changed).length > 0) {
+        await updateIntervention(values.interventionId, changed);
+    }
+};

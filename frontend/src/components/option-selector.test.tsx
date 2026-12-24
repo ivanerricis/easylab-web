@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Ban, CircleCheck } from "lucide-react";
@@ -10,6 +11,40 @@ const yesNoOptions = [
 ];
 
 describe("OptionSelector", () => {
+    it("si entra con Tab sulla voce scelta e si sceglie con le frecce, in cerchio", async () => {
+        const user = userEvent.setup();
+        const Harness = () => {
+            const [value, setValue] = useState("b");
+
+            return (
+                <OptionSelector
+                    value={value}
+                    onValueChange={setValue}
+                    options={[
+                        { value: "a", label: "A" },
+                        { value: "b", label: "B" },
+                        { value: "c", label: "C" },
+                    ]}
+                    ariaLabel="Lettere"
+                />
+            );
+        };
+        render(<Harness />);
+
+        await user.tab();
+        expect(screen.getByRole("radio", { name: "B" })).toHaveFocus();
+
+        await user.keyboard("{ArrowRight}");
+        expect(screen.getByRole("radio", { name: "C" })).toBeChecked();
+
+        await user.keyboard("{ArrowRight}");
+        expect(screen.getByRole("radio", { name: "A" })).toHaveFocus();
+        expect(screen.getByRole("radio", { name: "A" })).toBeChecked();
+
+        await user.tab();
+        expect(document.body).toHaveFocus();
+    });
+
     /** Un campo obbligatorio non deve partire già risposto: con `null` nessuna voce è scelta. */
     it("con valore null nessuna voce è selezionata", () => {
         render(

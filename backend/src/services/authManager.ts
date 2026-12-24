@@ -17,6 +17,7 @@ import {
     isLoginRateLimited,
     isUsernameLoginRateLimited,
     rateLimitSubject,
+    registerFailedAccountAttempt,
     registerFailedLogin,
     registerSuccessfulLogin,
     reserveLoginAttempts,
@@ -301,7 +302,7 @@ const assertCurrentPassword = async (user: UserRow, password: string, errorMessa
 
     try {
         if (!(await verifyPassword(password, user.passwordHash))) {
-            registerFailedLogin(rateLimitKey);
+            registerFailedAccountAttempt(rateLimitKey);
             throw new AuthManagerError(errorMessage, 400);
         }
 
@@ -445,7 +446,8 @@ export const login = async (
         if (!user || !isPasswordValid) {
             registerFailedLogin(subject);
             registerFailedLogin(accountRateLimitKey);
-            registerFailedLogin(usernameRateLimitKey(username));
+            // Un nome inventato va nella mappa con il tetto: quella degli account non deve crescere.
+            (user ? registerFailedAccountAttempt : registerFailedLogin)(usernameRateLimitKey(username));
             throw invalidCredentialsError;
         }
     } finally {
@@ -987,7 +989,7 @@ const verifySecondFactor = async (user: UserRow, code: string): Promise<SecondFa
         if (result.valid) {
             registerSuccessfulLogin(rateLimitKey);
         } else {
-            registerFailedLogin(rateLimitKey);
+            registerFailedAccountAttempt(rateLimitKey);
         }
 
         return result;

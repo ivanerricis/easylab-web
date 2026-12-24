@@ -14,10 +14,13 @@
  */
 export class ApiError extends Error {
     statusCode: number;
+    /** Il campo a cui si riferisce, come nelle validazioni delle rotte: lo legge `getApiErrorField`. */
+    field?: string;
 
-    constructor(message: string, statusCode = 500) {
+    constructor(message: string, statusCode = 500, field?: string) {
         super(message);
         this.name = new.target.name;
         this.statusCode = statusCode;
+        this.field = field;
     }
 }

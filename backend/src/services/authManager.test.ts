@@ -99,6 +99,8 @@ const isIpLoginRateLimited = vi.fn<(ip: string) => boolean>(() => false);
 const isUsernameLoginRateLimited = vi.fn<(key: string) => boolean>(() => false);
 const isKnownLoginSource = vi.fn<(username: string, subject: string) => boolean>(() => false);
 const registerFailedLogin = vi.fn();
+/** Solo le chiavi degli account che esistono, contate fuori dal tetto di memoria. */
+const registerFailedAccountAttempt = vi.fn();
 const registerSuccessfulLogin = vi.fn();
 const rememberLoginSource = vi.fn();
 
@@ -117,6 +119,10 @@ vi.mock("./loginRateLimit", async () => {
         isUsernameLoginRateLimited: (key: string) => isUsernameLoginRateLimited(key) as boolean,
         isKnownLoginSource: (username: string, subject: string) => isKnownLoginSource(username, subject) as boolean,
         registerFailedLogin: (key: string) => registerFailedLogin(key),
+        registerFailedAccountAttempt: (key: string) => {
+            registerFailedAccountAttempt(key);
+            registerFailedLogin(key);
+        },
         registerSuccessfulLogin: (key: string) => registerSuccessfulLogin(key),
         rememberLoginSource: (username: string, subject: string) => rememberLoginSource(username, subject),
     };
@@ -318,6 +324,7 @@ describe("login", () => {
         expect(registerFailedLogin).toHaveBeenCalledWith("1.2.3.4");
         expect(registerFailedLogin).toHaveBeenCalledWith(accountKey);
         expect(registerFailedLogin).toHaveBeenCalledWith(usernameKey);
+        expect(registerFailedAccountAttempt).toHaveBeenCalledWith(usernameKey);
     });
 
     /**
@@ -410,6 +417,8 @@ describe("login", () => {
         expect(registerFailedLogin).toHaveBeenCalledTimes(6);
         expect(registerFailedLogin).toHaveBeenCalledWith("accesso:nessuno@1.2.3.4");
         expect(registerFailedLogin).toHaveBeenCalledWith("nome:nessuno");
+        // Un nome inventato non deve far crescere la mappa degli account.
+        expect(registerFailedAccountAttempt).not.toHaveBeenCalledWith("nome:nessuno");
 
         scrypt.mockRestore();
     });

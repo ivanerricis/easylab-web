@@ -355,7 +355,8 @@ test("la lista filtrata si ritrova tornando dal dettaglio, e modifica ed elimina
     await expect(editDialog).toBeHidden();
     await expect(page.getByText("Graffio sul retro")).toBeVisible();
     expect(api.calls("PUT /api/interventions/40")).toEqual([
-        expect.objectContaining({ password: "1234", note: "Graffio sul retro", deviceId: 1, issueId: 1 }),
+        // Solo i campi cambiati: gli altri potrebbe averli toccati un collega nel frattempo.
+        { password: "1234", note: "Graffio sul retro" },
     ]);
     // Il dialogo ha consumato la sua voce di cronologia: siamo ancora sulla scheda.
     await expect(page).toHaveURL(/\/interventions\/40$/);

@@ -4,8 +4,8 @@ import CustomDialog from "@/components/dialogs/customDialog";
 import type { EditInterventionSubmitValues } from "@/components/dialogs/edit/editInterventionDialog";
 import type { RowAction } from "@/components/row-actions";
 import { usePendingAction } from "@/hooks/usePendingAction";
-import { deleteIntervention, getInterventionPrintUrl, sendInterventionEmail, updateIntervention } from "@/lib/api";
-import { toInterventionUpdatePayload } from "@/lib/interventionForm";
+import { deleteIntervention, getInterventionPrintUrl, sendInterventionEmail } from "@/lib/api";
+import { submitInterventionUpdate } from "@/lib/interventionForm";
 import { lazyWithPrefetch, useHasBeenOpen } from "@/lib/lazyDialog";
 import { openPrintWindow } from "@/lib/utils";
 import type { InterventionDto } from "@/types/dtos";
@@ -61,7 +61,7 @@ export const useInterventionRowActions = ({ onChanged }: InterventionRowActionsO
     });
 
     const handleEditIntervention = async (values: EditInterventionSubmitValues) => {
-        await updateIntervention(values.interventionId, toInterventionUpdatePayload(values));
+        await submitInterventionUpdate(values);
         // Niente ritocco della riga in pagina prima di ricaricare: la lista si ricarica subito
         // comunque (la riga può anche uscire dal filtro), e il ritocco copiava sul client regole
         // del server, mostrando per un istante una riga a metà.

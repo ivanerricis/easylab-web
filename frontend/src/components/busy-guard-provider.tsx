@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { FocusScope } from "@radix-ui/react-focus-scope";
+import { hideOthers } from "aria-hidden";
 import {
     Circle,
     CircleCheck,
@@ -187,7 +190,7 @@ const BusyCard = ({
                 ) : null}
                 <p className="mt-2 text-xs text-muted-foreground">Durata totale {formatElapsed(elapsed)}</p>
                 {outcome.dismissible ? (
-                    <Button type="button" variant="outline" className="mt-3" onClick={onClose}>
+                    <Button type="button" variant="outline" className="mt-3" onClick={onClose} autoFocus>
                         Chiudi
                     </Button>
                 ) : null}
@@ -250,7 +253,7 @@ const BusyCard = ({
                         <Copy className="size-4" />
                         Copia dettagli
                     </Button>
-                    <Button type="button" onClick={onClose}>
+                    <Button type="button" onClick={onClose} autoFocus>
                         Chiudi
                     </Button>
                 </div>
@@ -261,6 +264,46 @@ const BusyCard = ({
                 </p>
             ) : null}
         </div>
+    );
+};
+
+/** Quello che uno screen reader deve sentire da solo: la fase e l'esito, non il cronometro. */
+const getAnnouncement = ({ outcome, steps, activeStepKey }: BusyGuardState) =>
+    outcome
+        ? [outcome.title, outcome.message].filter(Boolean).join(". ")
+        : (steps?.find((step) => step.key === activeStepKey)?.label ?? "");
+
+/**
+ * La finestra sopra a tutto. È modale come i dialoghi dell'app (`ui/dialog.tsx`): il focus ci entra e
+ * non ne esce, e il resto della pagina è nascosto agli screen reader. Sta in un portale perché un
+ * dialogo aperto (la conferma del ripristino) nasconde tutto `#root`, e dentro lì sparirebbe con lui.
+ * `data-slot` e `data-state` sono quelli dei dialoghi: Ctrl+K e i clic la riconoscono come tale.
+ */
+const BusyOverlay = ({ busy, children }: { busy: BusyGuardState; children: ReactNode }) => {
+    const overlayRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => (overlayRef.current ? hideOthers(overlayRef.current) : undefined), []);
+
+    return createPortal(
+        <FocusScope asChild loop trapped>
+            <div
+                ref={overlayRef}
+                data-slot="dialog-content"
+                data-state="open"
+                role="alertdialog"
+                aria-modal="true"
+                aria-label={busy.outcome?.title ?? busy.title}
+                className="fixed inset-0 z-[60] flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm outline-none"
+            >
+                <div className="w-full max-w-md rounded-2xl border bg-card p-6 text-card-foreground shadow-lg">
+                    {children}
+                </div>
+                <div className="sr-only" aria-live="assertive">
+                    {getAnnouncement(busy)}
+                </div>
+            </div>
+        </FocusScope>,
+        document.body
     );
 };
 
@@ -369,21 +412,15 @@ export const BusyGuardProvider = ({ children }: { children: ReactNode }) => {
         <BusyGuardContext.Provider value={{ setBusy }}>
             {children}
             {view ? (
-                <div
-                    className="fixed inset-0 z-[60] flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm"
-                    role="alert"
-                    aria-live="assertive"
-                >
-                    <div className="w-full max-w-md rounded-2xl border bg-card p-6 text-card-foreground shadow-lg">
-                        <BusyCard
-                            busy={view.busy}
-                            elapsed={clock - view.startedAt}
-                            stepTimes={view.stepTimes}
-                            now={clock}
-                            onClose={() => setBusy(null)}
-                        />
-                    </div>
-                </div>
+                <BusyOverlay busy={view.busy}>
+                    <BusyCard
+                        busy={view.busy}
+                        elapsed={clock - view.startedAt}
+                        stepTimes={view.stepTimes}
+                        now={clock}
+                        onClose={() => setBusy(null)}
+                    />
+                </BusyOverlay>
             ) : null}
         </BusyGuardContext.Provider>
     );

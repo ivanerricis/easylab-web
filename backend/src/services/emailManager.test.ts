@@ -333,7 +333,7 @@ describe("testEmailConnection", () => {
         );
         expect(sendMail).toHaveBeenCalledWith(
             expect.objectContaining({
-                from: `"Laboratorio" <lab@easylab.it>`,
+                from: { name: "Laboratorio", address: "lab@easylab.it" },
                 to: config.fromEmail,
                 subject: expect.stringContaining("test"),
             })
@@ -363,7 +363,9 @@ describe("testEmailConnection", () => {
     it("usa solo l'indirizzo quando manca il nome mittente", async () => {
         await testEmailConnection({ ...config, fromName: "" });
 
-        expect(sendMail).toHaveBeenCalledWith(expect.objectContaining({ from: config.fromEmail }));
+        expect(sendMail).toHaveBeenCalledWith(
+            expect.objectContaining({ from: { name: "", address: config.fromEmail } })
+        );
     });
 
     it("traduce l'errore SMTP in EmailManagerError 502", async () => {
@@ -455,7 +457,11 @@ describe("sendEmail", () => {
             expect.objectContaining({ auth: { user: "lab@easylab.it", pass: "segreta" } })
         );
         expect(sendMail).toHaveBeenCalledWith(
-            expect.objectContaining({ from: `"Laboratorio" <lab@easylab.it>`, to: input.to, subject: input.subject })
+            expect.objectContaining({
+                from: { name: "Laboratorio", address: "lab@easylab.it" },
+                to: input.to,
+                subject: input.subject,
+            })
         );
     });
 

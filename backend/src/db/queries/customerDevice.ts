@@ -141,16 +141,6 @@ export const findCustomerDeviceIdsOfCustomer = async (customerId: number, ids: n
     return rows.map((row) => row.id);
 };
 
-/** Gli id dei dispositivi collegati a un contratto. */
-export const listContractDeviceIds = async (contractId: number) => {
-    const rows = await db
-        .select({ id: contractDeviceTable.customerDeviceId })
-        .from(contractDeviceTable)
-        .where(eq(contractDeviceTable.contractId, contractId));
-
-    return rows.map((row) => row.id);
-};
-
 /**
  * I dispositivi di più contratti in una query sola, per la lista: `Map` dal contratto ai suoi
  * dispositivi, in ordine di nome. Sarebbe una query per riga altrimenti.

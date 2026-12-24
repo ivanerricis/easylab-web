@@ -159,8 +159,8 @@ export const deleteCustomerById = (id: number) =>
         }
 
         // Restano solo cartelle vuote e righe di file già eliminati: spariscono con il cliente. La
-        // copia sul NAS di quei file eliminati resta (senza riga non la toglie più nessuno): è
-        // cifrata, e il caso è raro (vedi BACKLOG).
+        // copia sul NAS di quei file, rimasta senza riga, la toglie la pulizia giornaliera
+        // (`purgeDeletedCustomerFiles`).
         await tx.delete(customerFileTable).where(eq(customerFileTable.customerId, id));
         await tx.delete(customerFolderTable).where(eq(customerFolderTable.customerId, id));
 

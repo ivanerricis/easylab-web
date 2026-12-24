@@ -19,6 +19,7 @@ jobs:
   frontend:
     name: Frontend (lint, format, typecheck, test, build)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: frontend
@@ -54,6 +55,7 @@ jobs:
   frontend-e2e:
     name: Frontend (browser tests)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: frontend
@@ -73,6 +75,7 @@ jobs:
   backend:
     name: Backend (lint, format, typecheck, test, build)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: backend
@@ -137,6 +140,7 @@ jobs:
   images:
     name: Production images (docker compose build)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # docker compose interpola le variabili del compose file anche per `build`.
@@ -217,3 +221,37 @@ jobs:
             echo "la 8081 è attiva senza il template" >&2
             exit 1
           fi
+
+  # Gli script girano come root sul server e nessun altro job li guarda. shellcheck è già nel
+  # runner; solo gli errori fermano, gli avvisi di stile no. L'aggiornatore si prova in un
+  # container Debian, con docker e chiavi finti (vedi l'intestazione dello script).
+  scripts:
+    name: Server scripts (shellcheck, updater)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: shellcheck -x -S error -P SCRIPTDIR scripts/*.sh scripts/dev/*.sh backend/docker-entrypoint.sh
+      - name: Updater
+        run: docker run --rm -v "$PWD:/src:ro" debian:12-slim bash /src/scripts/dev/test-updater.sh
+
+  # Solo le dipendenze che arrivano in produzione: gli strumenti di sviluppo hanno avvisi senza
+  # correzione (drizzle-kit porta un esbuild vecchio) e terrebbero il job sempre rosso. Non è fra i
+  # controlli obbligatori: un avviso nuovo non deve bloccare una PR che non c'entra.
+  audit:
+    name: Production dependencies (npm audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [backend, frontend]
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm audit --omit=dev --audit-level=high

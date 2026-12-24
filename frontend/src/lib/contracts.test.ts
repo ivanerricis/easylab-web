@@ -10,7 +10,7 @@ import {
     hoursUsagePercent,
     interventionTypesForAssistance,
     explainNoLinkableContract,
-    formatContractOption,
+    contractOptionParts,
     formatPackageHours,
     formatPackagePriority,
     formatPackagePrice,
@@ -111,9 +111,10 @@ describe("formattazione", () => {
     });
 
     it("scrive il contratto nel menu dell'intervento", () => {
-        expect(formatContractOption(contract({ id: 4 }))).toBe(
-            "#4 Assistenza Remota Pack 20 - NAS (fino al 01/03/2027)"
-        );
+        expect(contractOptionParts(contract({ id: 4 }))).toEqual({
+            name: "#4 Assistenza Remota Pack 20 - NAS",
+            until: "fino al 01/03/2027",
+        });
     });
 
     it("colora gli stati", () => {

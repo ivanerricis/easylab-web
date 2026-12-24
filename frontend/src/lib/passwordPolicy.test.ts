@@ -32,8 +32,8 @@ describe("passwordPolicy", () => {
 
     it("considera speciale anche uno spazio o una lettera accentata", () => {
         // Sono fuori da [A-Za-z0-9], come nella regola del backend.
-        expect(isPasswordCompliant("password 1")).toBe(true);
-        expect(isPasswordCompliant("passwordè1")).toBe(true);
+        expect(isPasswordCompliant("sedia blu 1")).toBe(true);
+        expect(isPasswordCompliant("sediaè1x")).toBe(true);
     });
 
     it("rifiuta la password vuota", () => {

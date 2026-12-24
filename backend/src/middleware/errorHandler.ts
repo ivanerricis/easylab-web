@@ -43,10 +43,9 @@ const findPgError = (error: unknown): PgError => {
     return { message: fallback?.message };
 };
 
-// Foreign key constraint names follow drizzle-kit's default convention:
-// <childTable>_<column>_<parentTable>_<parentColumn>_fk
-// Kept as an explicit map (rather than parsed from the name) so wording stays
-// natural in Italian and independent of Postgres' own error text/locale.
+// I vincoli di chiave esterna hanno il nome di drizzle-kit (<tabella>_<colonna>_<tabella
+// riferita>_<colonna>_fk) oppure uno dato a mano in `schema.ts`: per questo c'è una mappa esplicita,
+// con testi in italiano che non dipendono dal messaggio di Postgres.
 const FK_MESSAGES: Record<string, { onDeleteParent: string; onInvalidReference: string }> = {
     // Dispositivo, difetto e tecnico esterno sono i campi del laboratorio (interventi `lab`, 0066).
     intervention_device_id_device_id_fk: {
@@ -110,7 +109,8 @@ const FK_MESSAGES: Record<string, { onDeleteParent: string; onInvalidReference: 
         onInvalidReference: "Il dispositivo selezionato non esiste o non appartiene al cliente del contratto.",
     },
     // In cascata verso il contratto (l'eliminazione non la raggiunge mai): resta il cambio del
-    // cliente di un contratto con dispositivi, che la rotta rifiuta prima con un messaggio suo.
+    // cliente con dispositivi ancora collegati. La rotta lo accetta solo insieme all'elenco dei
+    // dispositivi del nuovo cliente, e altrimenti lo rifiuta prima con un messaggio suo.
     contract_device_contract_fk: {
         onDeleteParent: "Il cliente del contratto non si può cambiare: ha dei dispositivi collegati.",
         onInvalidReference: "Il contratto selezionato non esiste.",

@@ -1,7 +1,7 @@
 import { act, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
-import { MemoryRouter, useNavigate } from "react-router-dom";
+import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { readDateParam, readEnumParam, useListUrlState, useUrlSearchText } from "./useListUrlState";
 import { currentLocation } from "@/test/currentLocation";
@@ -62,6 +62,53 @@ describe("useListUrlState", () => {
 
         act(() => result.current.setCurrentPage(1));
         expect(result.current.searchParams.toString()).toBe("q=rossi");
+    });
+});
+
+/** Due liste sulla stessa pagina, come nella scheda del cliente. */
+const renderTwoLists = (route: string) =>
+    renderHook(
+        () => ({
+            first: useListUrlState(),
+            second: useListUrlState({ pageKey: "contractPage" }),
+            navigate: useNavigate(),
+            location: useLocation(),
+        }),
+        { wrapper: routerAt(route) }
+    );
+
+describe("useListUrlState con più liste", () => {
+    it("ogni lista riporta alla prima solo la propria pagina", () => {
+        const { result } = renderTwoLists("/x?page=3&contractPage=2");
+
+        act(() => result.current.second.updateParams({ contractStatus: "expired" }));
+
+        expect(result.current.location.search).toBe("?page=3&contractStatus=expired");
+        expect(result.current.first.currentPage).toBe(3);
+        expect(result.current.second.currentPage).toBe(1);
+    });
+
+    it("due scritture nello stesso giro si sommano", () => {
+        const { result } = renderTwoLists("/x?page=3&contractPage=4");
+
+        act(() => {
+            result.current.first.setCurrentPage(2);
+            result.current.second.setCurrentPage(1);
+        });
+
+        expect(result.current.location.search).toBe("?page=2");
+    });
+
+    it("una funzione presa prima non annulla le scritture successive né il cambio di percorso", () => {
+        const { result } = renderTwoLists("/x?page=3");
+        const oldSetPage = result.current.second.setCurrentPage;
+
+        act(() => result.current.first.setCurrentPage(5));
+        act(() => void result.current.navigate(`/x/contracts${result.current.location.search}`));
+        act(() => oldSetPage(2));
+
+        expect(result.current.location.pathname).toBe("/x/contracts");
+        expect(result.current.location.search).toBe("?page=5&contractPage=2");
     });
 });
 

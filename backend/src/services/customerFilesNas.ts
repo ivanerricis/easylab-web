@@ -174,6 +174,9 @@ let lastSync: NasSyncOutcome | null = null;
 let lastRecover: NasRecoverOutcome | null = null;
 let lastPurgeAt = 0;
 
+/** L'esito dell'ultima copia da quando il server è acceso. */
+export const getLastCustomerFilesSync = () => lastSync;
+
 /** Solo per i test. */
 export const resetCustomerFilesNasForTests = () => {
     activity = null;

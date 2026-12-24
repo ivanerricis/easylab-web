@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ApiError } from "./apiError";
+import { deleteExpiredEmailLog } from "../db/queries/emailLog";
+import { recordJobRun } from "./jobStatus";
 import { createJsonSettingsStore } from "./jsonSettingsStore";
 
 const logDir = path.join(process.cwd(), "logs");
@@ -95,7 +97,10 @@ export const cleanupOldDailyLogs = async (now = new Date()) => {
 const runLogCleanup = async () => {
     try {
         await cleanupOldDailyLogs();
+        await deleteExpiredEmailLog();
+        recordJobRun("logs");
     } catch (error) {
+        recordJobRun("logs", error);
         console.error("Errore pulizia dei log vecchi:", error);
     }
 };

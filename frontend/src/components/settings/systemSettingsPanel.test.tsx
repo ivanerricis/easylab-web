@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
     getSystemStatus: vi.fn(),
+    listJobs: vi.fn(),
     getPurchaseRetention: vi.fn(),
     updatePurchaseRetention: vi.fn(),
     getLogRetention: vi.fn(),
@@ -43,6 +44,7 @@ const status = {
 beforeEach(() => {
     vi.clearAllMocks();
     api.getSystemStatus.mockResolvedValue(status);
+    api.listJobs.mockResolvedValue([]);
     api.getPurchaseRetention.mockResolvedValue({ historyDays: 90 });
     api.updatePurchaseRetention.mockImplementation(async (historyDays: number) => ({ historyDays }));
     api.getLogRetention.mockResolvedValue({ maxDays: 7 });
@@ -50,6 +52,38 @@ beforeEach(() => {
 });
 
 describe("SystemSettingsPanel", () => {
+    it("elenca gli automatismi con l'esito dell'ultimo giro e l'errore", async () => {
+        api.listJobs.mockResolvedValue([
+            {
+                key: "sessions",
+                label: "Pulizia delle sessioni scadute",
+                schedule: "Ogni ora",
+                status: "success",
+                lastRunAt: "2026-12-24T10:00:00.000Z",
+                lastSuccessAt: "2026-12-24T10:00:00.000Z",
+                nextRunAt: null,
+                error: null,
+            },
+            {
+                key: "backup-nas",
+                label: "Copia dei backup sul NAS",
+                schedule: "Dopo ogni backup",
+                status: "failed",
+                lastRunAt: "2026-12-24T02:00:00.000Z",
+                lastSuccessAt: null,
+                nextRunAt: null,
+                error: "NAS spento",
+            },
+        ]);
+        renderWithProviders(<SystemSettingsPanel />);
+
+        const sessions = (await screen.findByText("Pulizia delle sessioni scadute")).closest("li");
+        expect(sessions).toHaveTextContent(/Ogni ora · ultimo: 24\/12\/2026/);
+        expect(sessions).toHaveTextContent("Riuscito");
+        expect(screen.getByText("Copia dei backup sul NAS").closest("li")).toHaveTextContent(/Fallito/);
+        expect(screen.getByText("NAS spento")).toBeInTheDocument();
+    });
+
     it("mostra disco, database e ultimo controllo", async () => {
         renderWithProviders(<SystemSettingsPanel />);
 

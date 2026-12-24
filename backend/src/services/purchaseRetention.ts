@@ -1,5 +1,6 @@
 import { deletePurchasesRemovedBefore } from "../db/queries/purchase";
 import { ApiError } from "./apiError";
+import { recordJobRun } from "./jobStatus";
 import { createJsonSettingsStore } from "./jsonSettingsStore";
 
 const minHistoryDays = 1;
@@ -59,11 +60,13 @@ let cleanupTimer: NodeJS.Timeout | null = null;
 const runCleanup = async () => {
     try {
         const removed = await purgeExpiredPurchases();
+        recordJobRun("purchases");
 
         if (removed > 0) {
             console.log(`Voci «Da acquistare» scadute rimosse dallo storico: ${removed}`);
         }
     } catch (error) {
+        recordJobRun("purchases", error);
         console.error("Errore pulizia dello storico «Da acquistare»:", error);
     }
 };

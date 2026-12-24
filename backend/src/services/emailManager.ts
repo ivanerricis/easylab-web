@@ -1,5 +1,7 @@
 import nodemailer from "nodemailer";
 import { z } from "zod";
+import { insertEmailLog } from "../db/queries/emailLog";
+import type { EmailKind } from "../db/schema";
 import { decryptSecret, encryptSecret } from "./secretCrypto";
 import { ApiError } from "./apiError";
 import { createJsonSettingsStore } from "./jsonSettingsStore";
@@ -253,6 +255,10 @@ type EmailAttachment = {
 };
 
 type SendEmailInput = {
+    /** A chi è diretta: decide anche se il registro ne conserva il testo (vedi `emailLogTable`). */
+    kind: EmailKind;
+    /** La scheda a cui si riferisce, per il registro delle email. */
+    link?: string;
     to: string;
     /**
      * Dove vanno le risposte, quando non devono tornare al mittente SMTP: l'email al cliente
@@ -266,6 +272,33 @@ type SendEmailInput = {
     attachments?: EmailAttachment[];
 };
 
+/** Un errore qui resta nei log del server: un'email partita non deve sembrare fallita, né il contrario. */
+const logEmail = async (input: SendEmailInput, error: string | null) => {
+    try {
+        await insertEmailLog({
+            kind: input.kind,
+            recipient: input.to,
+            subject: input.subject,
+            body: input.kind === "customer" ? null : input.text,
+            error: error?.slice(0, 1000) ?? null,
+            link: input.link ?? null,
+        });
+    } catch (logError) {
+        console.error("Registrazione dell'email non riuscita:", logError);
+    }
+};
+
+const readStoredPassword = async (passwordEncrypted: string) => {
+    try {
+        return await decryptSecret(passwordEncrypted);
+    } catch {
+        throw new EmailManagerError(
+            "La password dell'account email salvata non è più leggibile: riscrivila in Impostazioni → Email",
+            502
+        );
+    }
+};
+
 export const sendEmail = async (input: SendEmailInput) => {
     const state = await loadState();
 
@@ -277,16 +310,15 @@ export const sendEmail = async (input: SendEmailInput) => {
         throw new EmailManagerError("Le impostazioni email non sono configurate correttamente", 400);
     }
 
-    const password = await decryptSecret(state.passwordEncrypted);
-    const transporter = buildTransporter({
-        host: state.host,
-        port: state.port,
-        secure: state.secure,
-        username: state.username,
-        password,
-    });
-
     try {
+        const transporter = buildTransporter({
+            host: state.host,
+            port: state.port,
+            secure: state.secure,
+            username: state.username,
+            password: await readStoredPassword(state.passwordEncrypted),
+        });
+
         await transporter.sendMail({
             from: { name: state.fromName, address: state.fromEmail },
             to: input.to,
@@ -304,6 +336,9 @@ export const sendEmail = async (input: SendEmailInput) => {
         });
     } catch (error) {
         const message = error instanceof Error ? error.message : "Invio email non riuscito";
+        await logEmail(input, message);
         throw new EmailManagerError(message, 502);
     }
+
+    await logEmail(input, null);
 };

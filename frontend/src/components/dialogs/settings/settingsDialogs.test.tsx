@@ -71,7 +71,7 @@ describe("ChangePasswordDialog", () => {
     it("mostra i requisiti neutri finché non si scrive la nuova password", async () => {
         renderWithProviders(<ChangePasswordDialog open onOpenChange={() => {}} />);
 
-        expect(requirementStates()).toEqual(["idle", "idle", "idle"]);
+        expect(requirementStates()).toEqual(["idle", "idle", "idle", "idle"]);
         expect(requirementItems()[0]).toHaveTextContent("non ancora verificato");
 
         await userEvent.type(screen.getByLabelText(/^Nuova password/), "a");
@@ -86,11 +86,12 @@ describe("ChangePasswordDialog", () => {
 
         await userEvent.type(screen.getByLabelText(/^Nuova password/), "abcdefgh1");
 
-        expect(requirementStates()).toEqual(["met", "met", "unmet"]);
+        expect(requirementStates()).toEqual(["met", "met", "unmet", "met"]);
         const met = requirementItems().filter((item) => item.getAttribute("data-state") === "met");
         expect(met.map((item) => item.textContent)).toEqual([
             "Almeno 8 caratterisoddisfatto",
             "Almeno un numerosoddisfatto",
+            "Non una password troppo comunesoddisfatto",
         ]);
         expect(requirementItems()[2]).toHaveTextContent("Almeno un carattere specialenon soddisfatto");
         expect(requirementItems().some((item) => item.className.includes("line-through"))).toBe(false);

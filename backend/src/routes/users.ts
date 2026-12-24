@@ -144,8 +144,8 @@ usersRouter.post(
 const collaboratorBodySchema = z.object({ collaboratorId: strictIdSchema.nullable() }).strict();
 
 /**
- * Collega l'account a un collaboratore (o lo scollega con `null`). Un collaboratore corrisponde al
- * più a un account: il secondo collegamento risponde 409, un collaboratore inesistente 400.
+ * Collega l'account a un collaboratore (o lo scollega con `null`). Lo stesso collaboratore può
+ * stare su più account (migration 0061); un collaboratore inesistente risponde 400.
  */
 usersRouter.put(
     "/:id/collaborator",

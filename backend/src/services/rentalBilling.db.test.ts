@@ -217,7 +217,9 @@ describe("avvisi non conclusi", () => {
         vi.mocked(sendEmail).mockRejectedValueOnce(new Error("SMTP spento"));
         vi.mocked(recordNotification).mockResolvedValueOnce(false);
 
-        expect(await checkRentalBillings(at("2027-03-30"))).toBe(0);
+        const onFailure = vi.fn();
+        expect(await checkRentalBillings(at("2027-03-30"), onFailure)).toBe(0);
+        expect(onFailure).toHaveBeenCalledTimes(1);
         expect(await sentAt()).toEqual([null]);
     });
 

@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Shared by check-updates.sh and update-server.sh (sourced, not executed). Both run as root on
 # the VM host; this file is where the rule separating them from the backend container lives.
 #

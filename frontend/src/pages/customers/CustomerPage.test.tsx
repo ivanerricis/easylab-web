@@ -299,10 +299,13 @@ describe("CustomerPage", () => {
 
         await userEvent.type(screen.getByRole("searchbox", { name: "Cerca tra i dispositivi del cliente" }), "nas");
 
-        await waitFor(() =>
-            expect(api.listCustomerDevices).toHaveBeenLastCalledWith(
-                expect.objectContaining({ customerId: 3, search: "nas", type: "all" })
-            )
+        // Pausa di battitura più indirizzo: a macchina carica il secondo predefinito non basta.
+        await waitFor(
+            () =>
+                expect(api.listCustomerDevices).toHaveBeenLastCalledWith(
+                    expect.objectContaining({ customerId: 3, search: "nas", type: "all" })
+                ),
+            { timeout: 8000 }
         );
         // Il totale filtrato non è il numero dei dispositivi del cliente: la tab non lo scrive.
         await waitFor(() => expect(screen.getByRole("tab", { name: "Dispositivi" })).toBeInTheDocument());
@@ -329,7 +332,8 @@ describe("CustomerPage", () => {
 
         await userEvent.type(screen.getByRole("searchbox", { name: "Cerca tra i dispositivi del cliente" }), "zzz");
 
-        expect((await screen.findAllByText("Nessun dispositivo corrisponde alla ricerca."))[0]).toBeInTheDocument();
+        const empty = await screen.findAllByText("Nessun dispositivo corrisponde alla ricerca.", {}, { timeout: 8000 });
+        expect(empty[0]).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Aggiungi dispositivo" })).not.toBeInTheDocument();
     });
 

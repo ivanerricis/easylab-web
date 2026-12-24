@@ -1,6 +1,6 @@
 import type { InterventionDto, InterventionStatus, InterventionType } from "@/types/dtos";
 import { interventionStateColorKeys, interventionStateLabels, interventionStateOf } from "@/lib/interventionStates";
-import { formatDateISO, formatYesNo } from "@/lib/utils";
+import { formatDateISO } from "@/lib/utils";
 import type { StatusKey } from "@/lib/statusColors";
 
 export const interventionTypeOptions: { value: InterventionType; label: string }[] = [
@@ -8,11 +8,6 @@ export const interventionTypeOptions: { value: InterventionType; label: string }
     { value: "customer_site", label: "Intervento in sede" },
     { value: "remote", label: "Intervento da remoto" },
     { value: "lab", label: "Intervento in laboratorio" },
-];
-
-export const interventionStatusOptions: { value: InterventionStatus; label: string }[] = [
-    { value: "scheduled", label: "Aperto" },
-    { value: "completed", label: "Completato" },
 ];
 
 /**
@@ -65,9 +60,6 @@ export const formatInterventionState = (row: Pick<InterventionDto, "settlement">
 
 export const formatInterventionType = (value: InterventionType) =>
     interventionTypeOptions.find((option) => option.value === value)?.label ?? value;
-
-export const formatInterventionStatus = (value: InterventionStatus) =>
-    interventionStatusOptions.find((option) => option.value === value)?.label ?? value;
 
 /**
  * Un intervento di assistenza, in sede, da remoto o in laboratorio, contrapposto alla consegna di materiale: è
@@ -172,7 +164,5 @@ export const interventionDateLabel = (value: InterventionType) =>
     value === "material_delivery" ? "Data consegna" : "Data intervento";
 
 export const formatInterventionTime = (value: string | null) => (value ? value.slice(0, 5) : "-");
-
-export const formatToInvoiceStatus = formatYesNo;
 
 export const getTodayDateString = () => formatDateISO(new Date());

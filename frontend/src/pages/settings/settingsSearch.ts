@@ -99,6 +99,12 @@ export const settingsSearchEntries = [
     { section: "email", label: "Server SMTP", anchor: "search-smtp", keywords: "email host porta tls password invio" },
     { section: "email", label: "Mittente delle email", anchor: "search-sender", keywords: "nome indirizzo" },
     { section: "email", label: "Email per gli avvisi tecnici", anchor: "search-alerts", keywords: "notifiche avvisi" },
+    {
+        section: "email",
+        label: "Email inviate",
+        anchor: "search-email-log",
+        keywords: "registro esito errore reinvia fallite",
+    },
     { section: "export", label: "Esporta clienti", anchor: "search-export-customers", keywords: "csv excel scarica" },
     {
         section: "export",
@@ -128,6 +134,12 @@ export const settingsSearchEntries = [
     },
     { section: "backup", label: "Ripristino", anchor: "search-backup-restore", keywords: "restore dump archivio file" },
     { section: "system", label: "Spazio su disco", anchor: "search-disk", keywords: "database dimensione" },
+    {
+        section: "system",
+        label: "Automatismi",
+        anchor: "search-jobs",
+        keywords: "controlli automatici pulizia avvisi noleggi promemoria ultimo prossimo errore",
+    },
     {
         section: "system",
         label: "Conservazione dati",

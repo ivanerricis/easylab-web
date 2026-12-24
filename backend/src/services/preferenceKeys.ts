@@ -5,7 +5,8 @@ import { z } from "zod";
  *
  * Sono le chiavi di localStorage che il frontend già usa per tema, colori, tabelle, calendario e
  * barra laterale. Lo specchio per il frontend è `frontend/src/lib/preferenceKeys.ts`: le due
- * liste vanno tenute uguali a mano (non c'è codice condiviso fra i due pacchetti).
+ * liste vanno tenute uguali (non c'è codice condiviso fra i due pacchetti; lo controlla
+ * `sharedRules.test.ts`).
  *
  * Una whitelist e non "qualunque chiave": l'endpoint è aperto a ogni utente autenticato, e senza
  * un elenco chiuso la colonna diventerebbe uno spazio di archiviazione libero. Restano fuori di

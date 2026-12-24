@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
+import { BrowserRouter, MemoryRouter, Route, Routes, useNavigate, useSearchParams } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { useGoBack } from "./useGoBack";
 import { LocationProbe } from "@/test/locationProbe";
@@ -46,5 +46,38 @@ describe("useGoBack", () => {
         await userEvent.click(screen.getByRole("button", { name: "Indietro" }));
 
         expect(screen.getByTestId("location")).toHaveTextContent(/^\/reports$/);
+    });
+
+    /** Un filtro scritto con `replace` cambia la chiave della prima voce: resta comunque la prima. */
+    it("porta all'elenco anche dopo un replace sulla prima pagina aperta", async () => {
+        window.history.replaceState(null, "", "/reports/5");
+        const Detail = () => {
+            const [, setSearchParams] = useSearchParams();
+
+            return <button onClick={() => setSearchParams({ page: "2" }, { replace: true })}>Pagina 2</button>;
+        };
+        render(
+            <BrowserRouter>
+                <Routes>
+                    <Route
+                        path="/reports/:id"
+                        element={
+                            <>
+                                <Detail />
+                                <BackButton />
+                            </>
+                        }
+                    />
+                    <Route path="*" element={null} />
+                </Routes>
+                <LocationProbe />
+            </BrowserRouter>
+        );
+
+        await userEvent.click(screen.getByRole("button", { name: "Pagina 2" }));
+        await userEvent.click(screen.getByRole("button", { name: "Indietro" }));
+
+        expect(await screen.findByTestId("location")).toHaveTextContent(/^\/reports$/);
+        window.history.replaceState(null, "", "/");
     });
 });

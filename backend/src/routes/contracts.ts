@@ -630,6 +630,8 @@ contractsRouter.post(
         });
 
         await sendEmail({
+            kind: "customer",
+            link: `/contracts/${id}`,
             to: customerEmail,
             // La risposta del cliente deve arrivare al laboratorio, come per gli interventi.
             replyTo: labEmail.trim() || undefined,

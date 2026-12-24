@@ -62,7 +62,7 @@ import { useCustomerDeviceRowActions } from "@/hooks/useCustomerDeviceRowActions
  * destra e impaginazione in fondo — più il riquadro con i dati di contatto. L'indirizzo segue il tab:
  * `/clients/:id` apre gli interventi (anche `/clients/:id/interventions`), poi `/contracts` e
  * `/devices`, così i collegamenti già salvati portano dove portavano e ricaricare la pagina non fa
- * perdere il tab.
+ * perdere il tab. Filtri e pagina di ogni lista stanno nei parametri, che il cambio di tab conserva.
  *
  * Filtro e impaginazione sono del server: l'elenco completo senza paginazione si ferma a 5000 righe.
  */
@@ -117,9 +117,8 @@ const CustomerPage = () => {
     const handleBack = useGoBack("/clients");
 
     const handleTabChange = (value: InterventionsTab) => {
-        navigate(value === "interventions" ? `/clients/${customerId}` : `/clients/${customerId}/${value}`, {
-            replace: true,
-        });
+        const path = value === "interventions" ? `/clients/${customerId}` : `/clients/${customerId}/${value}`;
+        navigate(`${path}${location.search}`, { replace: true });
     };
 
     // La stampa segue il tab: gli interventi chiedono prima l'intervallo di date, i contratti

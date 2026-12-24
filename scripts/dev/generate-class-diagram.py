@@ -485,6 +485,17 @@ cls("notification", "Notification", C5, 430, [
     "+ updated_at: datetime",
 ], color=AUTH)
 enum("severity", "NotificationSeverity", C5, 730, ["info", "warning"])
+cls("emaillog", "EmailLog", C5, 830, [
+    "+ id: int PK",
+    "+ kind: EmailKind [1]",
+    "+ recipient: text [1]",
+    "+ subject: text [1]",
+    "+ body: text  {NULL per customer}",
+    "+ error: text  {NULL = inviata}",
+    "+ link: text",
+    "+ sent_at: datetime [1]  {si tengono 90 giorni}",
+], color=AUTH, new_rows=tuple(range(8)))
+enum("emailkind", "EmailKind", C5, 1070, ["alert", "provider", "customer"])
 
 # ================= Associazioni (tutte segmenti dritti) =================
 # Device e Issue stanno in C1 (dove c'era Report): i due gomiti passano nel corridoio fra C1 e C2.

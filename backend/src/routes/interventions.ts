@@ -732,6 +732,8 @@ interventionsRouter.post(
         });
 
         await sendEmail({
+            kind: "customer",
+            link: `/interventions/${id}`,
             to: context.customerEmail,
             // Il testo invita a rispondere: la risposta deve arrivare al laboratorio, anche quando
             // il mittente SMTP è un'altra casella. Senza email del laboratorio si torna al mittente.

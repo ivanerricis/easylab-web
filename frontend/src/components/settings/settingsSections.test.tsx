@@ -27,6 +27,9 @@ const api = vi.hoisted(() => ({
     getEmailSettings: vi.fn(),
     updateEmailSettings: vi.fn(),
     testEmailConnection: vi.fn(),
+    sendTestAlert: vi.fn(),
+    listEmailLog: vi.fn(),
+    resendLoggedEmail: vi.fn(),
 }));
 
 vi.mock("@/lib/api", async () => {
@@ -1065,12 +1068,77 @@ describe("EmailSettingsPanel", () => {
 
     beforeEach(() => {
         api.getEmailSettings.mockResolvedValue(saved);
+        api.listEmailLog.mockResolvedValue({ items: [], totalItems: 0, totalPages: 1, page: 1, pageSize: 10 });
         api.updateEmailSettings.mockImplementation(async (payload: Record<string, unknown>) => {
             // Come il server: la password non torna mai indietro.
             const response: Record<string, unknown> = { ...payload, passwordSet: true };
             delete response.password;
             return response;
         });
+    });
+
+    it("mostra le email inviate: reinvia quelle di sistema dopo una conferma, per i clienti apre la scheda", async () => {
+        const base = { sentAt: "2026-12-24T10:00:00.000Z", error: null, link: null, canResend: true };
+        api.listEmailLog.mockResolvedValue({
+            items: [
+                {
+                    ...base,
+                    id: 2,
+                    kind: "provider",
+                    recipient: "fornitore@example.com",
+                    subject: "Ore quasi finite",
+                    error: "Timeout",
+                },
+                {
+                    ...base,
+                    id: 1,
+                    kind: "customer",
+                    recipient: "mario@example.com",
+                    subject: "Il tuo intervento",
+                    link: "/interventions/4",
+                    canResend: false,
+                },
+            ],
+            totalItems: 2,
+            totalPages: 1,
+            page: 1,
+            pageSize: 10,
+        });
+        api.resendLoggedEmail.mockResolvedValue({ message: "Email reinviata a fornitore@example.com" });
+        renderWithUser(<EmailSettingsPanel />);
+
+        expect((await screen.findByText("Ore quasi finite")).closest("li")).toHaveTextContent(/Timeout.*Non inviata/);
+        expect(screen.getByRole("link", { name: "Apri la scheda di «Il tuo intervento»" })).toHaveAttribute(
+            "href",
+            "/interventions/4"
+        );
+
+        await userEvent.click(screen.getByRole("button", { name: "Reinvia «Ore quasi finite»" }));
+        expect(api.resendLoggedEmail).not.toHaveBeenCalled();
+        await userEvent.click(screen.getByRole("button", { name: "Reinvia" }));
+
+        await waitFor(() => {
+            expect(toast.success).toHaveBeenCalledWith("Email reinviata a fornitore@example.com");
+        });
+        expect(api.resendLoggedEmail).toHaveBeenCalledWith(2);
+        await waitFor(() => {
+            expect(api.listEmailLog).toHaveBeenCalledTimes(2);
+        });
+    });
+
+    it("«Prova avviso» usa le impostazioni salvate: con modifiche in sospeso è spento", async () => {
+        api.sendTestAlert.mockResolvedValue({ message: "Avviso di prova inviato a tecnico@example.com" });
+        renderWithUser(<EmailSettingsPanel />);
+        const button = await screen.findByRole("button", { name: "Prova avviso" });
+
+        await userEvent.click(button);
+        await waitFor(() => {
+            expect(toast.success).toHaveBeenCalledWith("Avviso di prova inviato a tecnico@example.com");
+        });
+
+        await userEvent.type(screen.getByLabelText(/^Email per gli avvisi tecnici/), "x");
+        expect(button).toBeDisabled();
+        expect(screen.getByText(/Salva prima le modifiche/)).toBeInTheDocument();
     });
 
     it("la barra con Salva compare solo quando qualcosa è cambiato", async () => {
@@ -1196,6 +1264,7 @@ describe("EmailSettingsPanel", () => {
     it("se il caricamento fallisce lo dice e offre «Riprova» al posto del modulo", async () => {
         api.getEmailSettings.mockRejectedValueOnce(new Error("Server irraggiungibile"));
         api.getEmailSettings.mockResolvedValue(saved);
+        api.listEmailLog.mockResolvedValue({ items: [], totalItems: 0, totalPages: 1, page: 1, pageSize: 10 });
         renderWithUser(<EmailSettingsPanel />);
 
         await waitFor(() => {

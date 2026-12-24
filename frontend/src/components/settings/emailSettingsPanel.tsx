@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LoadErrorState } from "@/components/entity-card-list";
 import { FieldError, RequiredMark } from "@/components/form-field";
+import EmailLogCard from "@/components/settings/emailLogCard";
 import {
     SettingsUnsavedBar,
     SettingsCard,
@@ -19,6 +20,7 @@ import {
 import {
     getApiErrorMessage,
     getEmailSettings,
+    sendTestAlert,
     testEmailConnection,
     updateEmailSettings,
     type EmailSettingsDto,
@@ -162,6 +164,9 @@ const EmailSettingsPanel = ({ onDirtyChange }: Props) => {
         },
     });
     const [isTesting, setIsTesting] = useState(false);
+    const [isTestingAlert, setIsTestingAlert] = useState(false);
+    // Cambia a ogni avviso di prova: il registro qui sotto si ricarica e lo mostra.
+    const [alertTests, setAlertTests] = useState(0);
     const [isPasswordVisible, setIsPasswordVisible] = useState(false);
     const passwordSet = settings?.passwordSet ?? false;
     // Quello che si è scritto nel campo Porta: con `Number(...)` svuotarlo mostrava "0" e non si
@@ -178,6 +183,20 @@ const EmailSettingsPanel = ({ onDirtyChange }: Props) => {
 
     // Obbligatori solo con l'invio attivo: da spento i campi sono disattivati e non si validano.
     const isRequired = formValues.enabled;
+
+    const handleTestAlert = async () => {
+        setIsTestingAlert(true);
+
+        try {
+            const { message } = await sendTestAlert();
+            toast.success(message);
+        } catch (error) {
+            toast.error(getApiErrorMessage(error, "Impossibile inviare l'avviso di prova"));
+        } finally {
+            setIsTestingAlert(false);
+            setAlertTests((count) => count + 1);
+        }
+    };
 
     const handleTestConnection = async () => {
         if (isTesting) {
@@ -474,9 +493,26 @@ const EmailSettingsPanel = ({ onDirtyChange }: Props) => {
                             </SettingsFieldRow>
 
                             <p className="text-xs text-muted-foreground">
-                                Accessi da nuovi dispositivi, backup falliti e spazio su disco in esaurimento. Se la
-                                lasci vuota, gli avvisi vanno all'email dell'azienda.
+                                Accessi da nuovi dispositivi, password cambiate, verifica in due passaggi tolta, codici
+                                sbagliati più volte, backup falliti e spazio su disco in esaurimento. Se la lasci vuota,
+                                gli avvisi vanno all'email dell'azienda.
                             </p>
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    disabled={!settings?.enabled || isDirty || isTestingAlert}
+                                    onClick={() => void handleTestAlert()}
+                                >
+                                    <Send className="size-4" />
+                                    {isTestingAlert ? "Invio avviso..." : "Prova avviso"}
+                                </Button>
+                                {isDirty ? (
+                                    <p className="min-w-0 flex-1 basis-64 text-xs text-muted-foreground">
+                                        Salva prima le modifiche: la prova usa le impostazioni salvate.
+                                    </p>
+                                ) : null}
+                            </div>
                         </SettingsGroup>
 
                         {/* La spiegazione sta accanto al pulsante: in fondo alla scheda nessuno
@@ -500,6 +536,7 @@ const EmailSettingsPanel = ({ onDirtyChange }: Props) => {
                     </>
                 )}
             </SettingsCard>
+            <EmailLogCard key={alertTests} />
             <SettingsUnsavedBar
                 isDirty={isDirty}
                 isSaving={isSaving}

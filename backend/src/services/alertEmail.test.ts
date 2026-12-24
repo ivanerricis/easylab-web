@@ -35,7 +35,7 @@ describe("sendAlertEmail", () => {
 
         await sendAlertEmail(message);
 
-        expect(sendEmail).toHaveBeenCalledWith({ to: "tecnico@example.com", ...message });
+        expect(sendEmail).toHaveBeenCalledWith({ kind: "alert", to: "tecnico@example.com", ...message });
     });
 
     it("ricade sull'email dell'azienda se quella degli avvisi è vuota", async () => {
@@ -43,7 +43,7 @@ describe("sendAlertEmail", () => {
 
         await sendAlertEmail(message);
 
-        expect(sendEmail).toHaveBeenCalledWith({ to: "lab@example.com", ...message });
+        expect(sendEmail).toHaveBeenCalledWith({ kind: "alert", to: "lab@example.com", ...message });
     });
 
     it("non invia se mancano entrambe le email", async () => {

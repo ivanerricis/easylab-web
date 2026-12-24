@@ -1,4 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
@@ -25,12 +26,14 @@ describe("useInterventionsOf", () => {
     it("espone l'errore della lista", async () => {
         listInterventions.mockRejectedValue(new Error("rete"));
 
-        const { result } = renderHook(() =>
-            useInterventionsOf({
-                owner: { customerId: 1 },
-                tableKeyPrefix: "customer",
-                ownerLabel: "del cliente",
-            })
+        const { result } = renderHook(
+            () =>
+                useInterventionsOf({
+                    owner: { customerId: 1 },
+                    tableKeyPrefix: "customer",
+                    ownerLabel: "del cliente",
+                }),
+            { wrapper: MemoryRouter }
         );
 
         await waitFor(() => {
@@ -41,12 +44,14 @@ describe("useInterventionsOf", () => {
     it("riporta la pagina degli interventi all'ultima valida quando la richiesta la supera", async () => {
         listInterventions.mockResolvedValue({ items: [], totalItems: 4, page: 5, pageSize: 10, totalPages: 1 });
 
-        const { result } = renderHook(() =>
-            useInterventionsOf({
-                owner: { collaboratorId: 1 },
-                tableKeyPrefix: "collaborator",
-                ownerLabel: "del collaboratore",
-            })
+        const { result } = renderHook(
+            () =>
+                useInterventionsOf({
+                    owner: { collaboratorId: 1 },
+                    tableKeyPrefix: "collaborator",
+                    ownerLabel: "del collaboratore",
+                }),
+            { wrapper: MemoryRouter }
         );
 
         act(() => {

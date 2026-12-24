@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Shared by install-updater.sh and update-server.sh (sourced, not executed): the systemd units of
 # the updater, copied from ops/systemd/ with the path of this repository.
 UPDATER_UNITS=(easylab-update.path easylab-update.service easylab-check-updates.path easylab-check-updates.service easylab-check-updates.timer)

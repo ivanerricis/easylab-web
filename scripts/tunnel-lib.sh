@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Shared by install-tunnel.sh and update-server.sh (sourced, not executed).
 #
 # cert.pem authorizes the whole Cloudflare account zone: whoever holds it can create tunnels and DNS

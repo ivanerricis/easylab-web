@@ -647,7 +647,12 @@ describe("settings router: esecuzione e ripristino del backup", () => {
 
         expect(response.status).toBe(200);
         expect(assertOwnPassword).toHaveBeenCalledWith(1, "segreta");
-        expect(restoreBackupFromExisting).toHaveBeenCalledWith("db-backup-20260101-120000.tar.gz", true, key, undefined);
+        expect(restoreBackupFromExisting).toHaveBeenCalledWith(
+            "db-backup-20260101-120000.tar.gz",
+            true,
+            key,
+            undefined
+        );
     });
 
     /**

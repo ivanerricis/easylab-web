@@ -258,22 +258,24 @@ export type CustomerSummaryHeaderData = {
     rangeLabel?: string;
 };
 
-const buildCustomerSummaryMetaBlock = (customer: CustomerSummaryHeaderData, countLabel: string) => ({
+/** Indirizzo, email e telefono del laboratorio, una riga ciascuno. */
+export const labContactText = (lab: { labAddress: string; labEmail: string; labPhone: string }) =>
+    `${lab.labAddress}\n${lab.labEmail}\n${lab.labPhone}`;
+
+/** Il logo in testa ai PDF; senza logo lo spazio resta, così il testo accanto non si sposta. */
+export const logoCell = (logoDataUrl: string | null) =>
+    logoDataUrl ? { width: 56, image: logoDataUrl, fit: [52, 52] } : { width: 56, text: "" };
+
+/** Il riquadro in alto a destra: il titolo in evidenza e sotto le altre righe. */
+export const buildMetaBlock = (width: number, title: string, lines: string[]) => ({
     table: {
-        widths: [140],
+        widths: [width],
         body: [
             [
                 {
                     stack: [
-                        {
-                            text: `${customer.subjectLabel ?? "Cliente"} #${customer.customerId}`,
-                            style: "metaTitle",
-                            alignment: "right",
-                        },
-                        ...(customer.rangeLabel
-                            ? [{ text: customer.rangeLabel, style: "metaDate", alignment: "right" as const }]
-                            : []),
-                        { text: countLabel, style: "metaDate", alignment: "right" },
+                        { text: title, style: "metaTitle", alignment: "right" as const },
+                        ...lines.map((text) => ({ text, style: "metaDate", alignment: "right" as const })),
                     ],
                 },
             ],
@@ -289,7 +291,40 @@ const buildCustomerSummaryMetaBlock = (customer: CustomerSummaryHeaderData, coun
         paddingTop: () => 4,
         paddingBottom: () => 4,
     },
-    margin: [0, 0, 0, 0],
+});
+
+/** L'intestazione comune ai PDF: logo, nome e recapiti a sinistra, il riquadro (`meta`) a destra. */
+export const buildPdfHeader = ({
+    logoDataUrl,
+    name,
+    info,
+    meta,
+    marginBottom,
+}: {
+    logoDataUrl: string | null;
+    name: string;
+    info: string;
+    meta: ReturnType<typeof buildMetaBlock>;
+    marginBottom: number;
+}) => ({
+    columns: [
+        {
+            width: "*",
+            columns: [
+                logoCell(logoDataUrl),
+                {
+                    width: "*",
+                    stack: [
+                        { text: name, style: "brandName" },
+                        { text: info, style: "brandInfo" },
+                    ],
+                },
+            ],
+        },
+        { width: "auto", ...meta },
+    ],
+    columnGap: 12,
+    margin: [0, 0, 0, marginBottom],
 });
 
 /**
@@ -300,35 +335,18 @@ export const buildCustomerSummaryHeader = (
     customer: CustomerSummaryHeaderData,
     logoDataUrl: string | null,
     countLabel: string
-) => ({
-    columns: [
-        {
-            width: "*",
-            columns: [
-                ...(logoDataUrl
-                    ? [{ width: 56, image: logoDataUrl, fit: [52, 52], margin: [0, 0, 0, 0] }]
-                    : [{ width: 56, text: "" }]),
-                {
-                    width: "*",
-                    stack: [
-                        { text: customer.labName, style: "brandName" },
-                        {
-                            text: `${customer.labAddress}\n${customer.labEmail}\n${customer.labPhone}`,
-                            style: "brandInfo",
-                        },
-                    ],
-                    margin: [0, 0, 0, 0],
-                },
-            ],
-        },
-        {
-            width: "auto",
-            ...buildCustomerSummaryMetaBlock(customer, countLabel),
-        },
-    ],
-    columnGap: 12,
-    margin: [0, 0, 0, 8],
-});
+) =>
+    buildPdfHeader({
+        logoDataUrl,
+        name: customer.labName,
+        info: labContactText(customer),
+        meta: buildMetaBlock(
+            140,
+            `${customer.subjectLabel ?? "Cliente"} #${customer.customerId}`,
+            customer.rangeLabel ? [customer.rangeLabel, countLabel] : [countLabel]
+        ),
+        marginBottom: 8,
+    });
 
 export const buildCustomerSummaryInfoSection = (customer: CustomerSummaryHeaderData) => {
     const subjectLabel = customer.subjectLabel ?? "Cliente";

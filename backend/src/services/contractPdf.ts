@@ -2,13 +2,15 @@ import pdfmake from "pdfmake";
 import {
     buildCustomerSummaryHeader,
     buildCustomerSummaryInfoSection,
+    buildMetaBlock,
+    buildPdfHeader,
     dualFieldRow,
     labelColumnWidth,
     loadLogoDataUrl,
     sectionBarRow,
     tableLayout,
-    wrapPdfDocument,
     type CustomerSummaryHeaderData,
+    wrapPdfDocument,
 } from "./pdf/shared";
 import type { ContractStatus, ContractType } from "../db/schema";
 import { resolvePackage, type AssistancePackageRow, type AssistancePeriod } from "./assistancePackages";
@@ -72,64 +74,19 @@ export type ContractPrintData = {
     }[];
 };
 
-const brandColor = "#2A75B9";
 const alertColor = "#B3261E";
 
-const buildHeader = (contract: ContractPrintData, logoDataUrl: string | null) => ({
-    columns: [
-        {
-            width: "*",
-            columns: [
-                logoDataUrl ? { width: 56, image: logoDataUrl, fit: [52, 52] } : { width: 56, text: "" },
-                {
-                    width: "*",
-                    stack: [
-                        // L'intestazione appartiene al fornitore: nome, referente, email e telefono, senza indirizzo.
-                        { text: contract.providerName, style: "brandName" },
-                        {
-                            text: [contract.providerContact, contract.providerEmail, contract.providerPhone]
-                                .filter(Boolean)
-                                .join("\n"),
-                            style: "brandInfo",
-                        },
-                    ],
-                },
-            ],
-        },
-        {
-            width: "auto",
-            table: {
-                widths: [140],
-                body: [
-                    [
-                        {
-                            stack: [
-                                {
-                                    text: `${contract.kind === "quote" ? "Preventivo" : "Contratto"} #${contract.id}`,
-                                    style: "metaTitle",
-                                    alignment: "right",
-                                },
-                                { text: `Emesso il ${contract.issuedAtLabel}`, style: "metaDate", alignment: "right" },
-                            ],
-                        },
-                    ],
-                ],
-            },
-            layout: {
-                hLineWidth: () => 1,
-                vLineWidth: () => 1,
-                hLineColor: () => brandColor,
-                vLineColor: () => brandColor,
-                paddingLeft: () => 8,
-                paddingRight: () => 8,
-                paddingTop: () => 4,
-                paddingBottom: () => 4,
-            },
-        },
-    ],
-    columnGap: 12,
-    margin: [0, 0, 0, 10],
-});
+const buildHeader = (contract: ContractPrintData, logoDataUrl: string | null) =>
+    buildPdfHeader({
+        logoDataUrl,
+        // L'intestazione appartiene al fornitore: nome, referente, email e telefono, senza indirizzo.
+        name: contract.providerName,
+        info: [contract.providerContact, contract.providerEmail, contract.providerPhone].filter(Boolean).join("\n"),
+        meta: buildMetaBlock(140, `${contract.kind === "quote" ? "Preventivo" : "Contratto"} #${contract.id}`, [
+            `Emesso il ${contract.issuedAtLabel}`,
+        ]),
+        marginBottom: 10,
+    });
 
 /** Riga ben visibile sotto l'intestazione per un contratto annullato o scaduto. */
 const buildStatusBanner = (contract: ContractPrintData) => {

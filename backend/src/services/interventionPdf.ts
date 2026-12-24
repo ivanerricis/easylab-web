@@ -4,8 +4,10 @@ import {
     buildCustomerSummaryInfoSection,
     dualFieldRow,
     formatEuro,
+    labContactText,
     labelColumnWidth,
     loadLogoDataUrl,
+    logoCell,
     sectionBarRow,
     tableLayout,
     wrapPdfDocument,
@@ -116,14 +118,14 @@ const formatHoursWorked = (startTime: string | null, endTime: string | null) => 
 
 const buildHeader = (intervention: InterventionPrintData, logoDataUrl: string | null) => ({
     columns: [
-        logoDataUrl ? { width: 56, image: logoDataUrl, fit: [52, 52] } : { width: 56, text: "" },
+        logoCell(logoDataUrl),
         {
             width: "*",
             alignment: "right",
             stack: [
                 { text: intervention.labName, style: "brandName", alignment: "right" },
                 {
-                    text: `${intervention.labAddress}\n${intervention.labEmail}\n${intervention.labPhone}`,
+                    text: labContactText(intervention),
                     style: "brandInfo",
                     alignment: "right",
                 },

@@ -1,12 +1,13 @@
 /**
  * Le chiavi di localStorage che si sincronizzano sul server (`user.preferences`): tema, colori,
  * tabelle, filtri predefiniti degli elenchi, calendario, barra laterale. È lo specchio di `backend/src/services/preferenceKeys.ts`,
- * che è la whitelist vera (il server rifiuta il resto): le due liste vanno tenute uguali a mano.
+ * che è la whitelist vera (il server rifiuta il resto): le due liste vanno tenute uguali
+ * (lo controlla `backend/src/sharedRules.test.ts`).
  *
  * Fuori di proposito: `notifications-dismissed` (le notifiche chiuse hanno già la loro tabella sul
  * server) e le posizioni di scorrimento (sessionStorage, per scheda).
  */
-const exactKeys: readonly string[] = [
+export const exactKeys: readonly string[] = [
     "vite-ui-theme",
     "easylab-web-theme-accent",
     "easylab-web-theme-accent-custom",
@@ -21,7 +22,7 @@ const exactKeys: readonly string[] = [
     "easylab-web-table-rows-per-page",
 ];
 
-const keyPrefixes: readonly string[] = [
+export const keyPrefixes: readonly string[] = [
     "easylab-web-table-rows-per-page:",
     "easylab-web-table-column-widths:",
     "easylab-web-table-hidden-columns:",

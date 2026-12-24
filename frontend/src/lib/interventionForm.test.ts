@@ -142,7 +142,13 @@ describe("submitInterventionUpdate", () => {
     });
 
     it("senza modifiche non chiama il server", async () => {
-        await submitInterventionUpdate({ ...values, saved: { ...shared } });
+        // Contratto e dispositivo non toccati arrivano come `undefined`, vedi il dialogo di modifica.
+        await submitInterventionUpdate({
+            ...values,
+            contractId: undefined,
+            customerDeviceId: undefined,
+            saved: { ...shared, contractId: 4 },
+        });
 
         expect(updateIntervention).not.toHaveBeenCalled();
     });

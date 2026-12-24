@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { FocusScope } from "@radix-ui/react-focus-scope";
 import { hideOthers } from "aria-hidden";
@@ -279,10 +279,38 @@ const getAnnouncement = ({ outcome, steps, activeStepKey }: BusyGuardState) =>
  * dialogo aperto (la conferma del ripristino) nasconde tutto `#root`, e dentro lì sparirebbe con lui.
  * `data-slot` e `data-state` sono quelli dei dialoghi: Ctrl+K e i clic la riconoscono come tale.
  */
-const BusyOverlay = ({ busy, children }: { busy: BusyGuardState; children: ReactNode }) => {
+const BusyOverlay = ({
+    busy,
+    onClose,
+    children,
+}: {
+    busy: BusyGuardState;
+    onClose: () => void;
+    children: ReactNode;
+}) => {
     const overlayRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => (overlayRef.current ? hideOthers(overlayRef.current) : undefined), []);
+
+    const handleEscape = useEffectEvent((event: KeyboardEvent) => {
+        if (event.key !== "Escape") {
+            return;
+        }
+
+        event.stopPropagation();
+
+        if (busy.outcome?.dismissible) {
+            onClose();
+        }
+    });
+
+    // Su `window` e in cattura, prima di Radix che ascolta su `document`: altrimenti Esc chiudeva il
+    // dialogo rimasto sotto, o vi apriva la domanda sulle modifiche non salvate, dietro la finestra.
+    useEffect(() => {
+        const listener = (event: KeyboardEvent) => handleEscape(event);
+        window.addEventListener("keydown", listener, true);
+        return () => window.removeEventListener("keydown", listener, true);
+    }, []);
 
     return createPortal(
         <FocusScope asChild loop trapped>
@@ -412,7 +440,7 @@ export const BusyGuardProvider = ({ children }: { children: ReactNode }) => {
         <BusyGuardContext.Provider value={{ setBusy }}>
             {children}
             {view ? (
-                <BusyOverlay busy={view.busy}>
+                <BusyOverlay busy={view.busy} onClose={() => setBusy(null)}>
                     <BusyCard
                         busy={view.busy}
                         elapsed={clock - view.startedAt}

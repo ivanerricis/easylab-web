@@ -34,8 +34,8 @@ describe("BusyGuardProvider", () => {
 
         await userEvent.click(screen.getByRole("button", { name: "Blocca" }));
 
-        expect(screen.getByRole("alert")).toHaveTextContent("Ripristino in corso");
-        expect(screen.getByRole("alert")).toHaveTextContent("Attendere");
+        expect(screen.getByRole("alertdialog")).toHaveTextContent("Ripristino in corso");
+        expect(screen.getByRole("alertdialog")).toHaveTextContent("Attendere");
     });
 
     /**
@@ -61,7 +61,7 @@ describe("BusyGuardProvider", () => {
 
         act(() => setBusy(null));
         expect(dispatchBeforeUnload().defaultPrevented).toBe(false);
-        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     });
 
     it("fuori dal provider l'hook fallisce con un messaggio chiaro", () => {
@@ -108,8 +108,8 @@ describe("BusyGuardProvider", () => {
             })
         );
 
-        expect(screen.getByText("Passo B").closest("li")).toHaveAttribute("aria-current", "step");
-        expect(screen.getByText("Passo A").closest("li")).not.toHaveAttribute("aria-current");
+        expect(screen.getByText("Passo B", { selector: "li *" }).closest("li")).toHaveAttribute("aria-current", "step");
+        expect(screen.getByText("Passo A", { selector: "li *" }).closest("li")).not.toHaveAttribute("aria-current");
         expect(screen.getByText("Passo C").closest("li")).not.toHaveAttribute("aria-current");
     });
 
@@ -142,9 +142,9 @@ describe("BusyGuardProvider", () => {
             })
         );
 
-        expect(screen.getByText("Passo A").closest("li")).toHaveAttribute("data-status", "done");
-        expect(screen.getByText("Passo B").closest("li")).toHaveAttribute("data-status", "done");
-        expect(screen.queryByText("Passo A")?.closest("li")).not.toHaveAttribute("aria-current");
+        expect(screen.getByText("Passo A", { selector: "li *" }).closest("li")).toHaveAttribute("data-status", "done");
+        expect(screen.getByText("Passo B", { selector: "li *" }).closest("li")).toHaveAttribute("data-status", "done");
+        expect(screen.queryByText("Passo A", { selector: "li *" })?.closest("li")).not.toHaveAttribute("aria-current");
     });
 });
 

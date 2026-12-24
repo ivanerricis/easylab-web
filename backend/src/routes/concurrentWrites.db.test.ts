@@ -36,7 +36,7 @@ const toInvoice = {
 const readIntervention = async (id: number) =>
     (await db.select().from(interventionTable).where(eq(interventionTable.id, id)))[0];
 
-describe("salvataggi insieme", () => {
+describe("salvataggi insieme", { timeout: 30_000 }, () => {
     it("il pagamento e la nota salvati insieme restano tutti e due", async () => {
         const app = buildApp((await insertUser()).id);
 

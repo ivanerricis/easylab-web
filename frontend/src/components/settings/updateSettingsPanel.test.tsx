@@ -330,11 +330,12 @@ describe("UpdateSettingsPanel", () => {
         api.getUpdateStatus.mockResolvedValue({ ...status, state: "running", phase: "build" });
         await nextPoll();
 
-        expect(within(overlay).getByText("Ricostruzione dei container").closest("li")).toHaveAttribute(
-            "aria-current",
-            "step"
-        );
-        expect(within(overlay).getByText("Aggiornamento del codice").closest("li")).not.toHaveAttribute("aria-current");
+        expect(
+            within(overlay).getByText("Ricostruzione dei container", { selector: "li *" }).closest("li")
+        ).toHaveAttribute("aria-current", "step");
+        expect(
+            within(overlay).getByText("Aggiornamento del codice", { selector: "li *" }).closest("li")
+        ).not.toHaveAttribute("aria-current");
 
         api.getUpdateStatus.mockResolvedValue({
             ...status,

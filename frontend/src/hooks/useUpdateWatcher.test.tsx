@@ -58,7 +58,7 @@ describe("useUpdateWatcher", () => {
         await renderWatcher();
         await nextPoll();
 
-        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
         expect(reload).not.toHaveBeenCalled();
     });
 
@@ -67,12 +67,12 @@ describe("useUpdateWatcher", () => {
 
         await renderWatcher();
 
-        expect(screen.getByRole("alert")).toHaveTextContent("Aggiornamento in corso...");
+        expect(screen.getByRole("alertdialog")).toHaveTextContent("Aggiornamento in corso...");
 
         getUpdateState.mockResolvedValue({ state: "success" });
         await nextPoll();
 
-        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
         expect(reload).toHaveBeenCalledTimes(1);
     });
 
@@ -86,8 +86,8 @@ describe("useUpdateWatcher", () => {
 
         await renderWatcher();
 
-        expect(screen.getByText("Ricostruzione dei container")).toBeInTheDocument();
-        expect(screen.getByText("Verifica della firma del commit")).toBeInTheDocument();
+        expect(screen.getByText("Ricostruzione dei container", { selector: "li *" })).toBeInTheDocument();
+        expect(screen.getByText("Verifica della firma del commit", { selector: "li *" })).toBeInTheDocument();
     });
 
     it("tiene il blocco quando il backend non risponde", async () => {
@@ -98,7 +98,7 @@ describe("useUpdateWatcher", () => {
         await nextPoll();
         await nextPoll();
 
-        expect(screen.getByRole("alert")).toBeInTheDocument();
+        expect(screen.getByRole("alertdialog")).toBeInTheDocument();
         expect(reload).not.toHaveBeenCalled();
     });
 
@@ -109,7 +109,7 @@ describe("useUpdateWatcher", () => {
         getUpdateState.mockResolvedValue({ state: "failed" });
         await nextPoll();
 
-        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
         expect(reload).not.toHaveBeenCalled();
     });
 
@@ -204,7 +204,7 @@ describe("useUpdateWatcher: aggiornamento programmato", () => {
     it("lascia il blocco a schermo e il reload com'erano durante l'aggiornamento", async () => {
         getUpdateState.mockResolvedValue({ state: "running", scheduledAt: null });
         await renderWatcher();
-        expect(screen.getByRole("alert")).toHaveTextContent("Aggiornamento in corso...");
+        expect(screen.getByRole("alertdialog")).toHaveTextContent("Aggiornamento in corso...");
 
         getUpdateState.mockResolvedValue({ state: "success", scheduledAt: null });
         await nextPoll();

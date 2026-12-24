@@ -758,6 +758,8 @@ describe("EditInterventionDialog", () => {
                 pickedUp: false,
                 technicianId: null,
                 technicianPrice: null,
+                // Com'era all'apertura: chi salva manda al server solo le differenze.
+                saved: expect.objectContaining({ settlement: "to_invoice", note: null }) as unknown,
             });
         });
         expect(toastSuccess).toHaveBeenCalledWith("Intervento aggiornato con successo");

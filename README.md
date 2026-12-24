@@ -74,8 +74,8 @@ npm run build
 Sono gli stessi comandi che la CI (`.github/workflows/ci.yml`) esegue a ogni push, insieme alla build delle immagini Docker di produzione. `npm test` non ha bisogno di un database: le chiamate al database (backend) e all'API (frontend) sono simulate. L'SQL vero lo provano i test sul database, a parte (vedi sotto).
 
 - **Frontend**: Vitest + Testing Library su jsdom. I test stanno accanto al file che provano (`*.test.ts(x)`); `src/test/setup.ts` completa jsdom con le API che non ha (matchMedia, ResizeObserver, pointer capture...) e `src/test/render.tsx` monta un componente dentro gli stessi provider di `App.tsx` (tooltip, router, blocco a schermo).
-- **Backend**: Vitest + Supertest, con il livello delle query simulato. `app.test.ts` monta l'app intera per verificare l'ordine delle guardie su `/api`; `reportPdf.render.test.ts` usa pdfmake vero per controllare che la ricevuta riempia esattamente un foglio.
-- **Backend sul database vero**: i file `*.db.test.ts` eseguono le query di `src/db/queries/` su Postgres. Oggi coprono `listReports` e `listInterventions` (ricerca, filtri, fusi orari, ordinamento, paginazione, join). Servono dove i test simulati non arrivano: un SQL sbagliato con un database finto resta verde. Si lanciano a parte, con lo stack di sviluppo acceso:
+- **Backend**: Vitest + Supertest, con il livello delle query simulato. `app.test.ts` monta l'app intera per verificare l'ordine delle guardie su `/api`; `labReceiptPdf.render.test.ts` usa pdfmake vero per controllare che la ricevuta riempia esattamente un foglio.
+- **Backend sul database vero**: i file `*.db.test.ts` girano su Postgres. Coprono le query di `src/db/queries/` (liste con ricerca, filtri, fusi orari, ordinamento e paginazione; vincoli ed eliminazioni), le scritture contemporanee e i file dei clienti dalle rotte, e alcuni servizi (accesso e 2FA, backup e ripristino, copia sul NAS, promemoria, preferenze), oltre alla migrazione 0066. Servono dove i test simulati non arrivano: un SQL sbagliato con un database finto resta verde. Si lanciano a parte, con lo stack di sviluppo acceso:
 
   ```bash
   cd backend

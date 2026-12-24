@@ -526,7 +526,7 @@ export const measureReceiptContentBottom = async (
  * di padding in meno), e una ricevuta costava tre impaginazioni invece di due. Su tutte le
  * varianti provate il risultato è sempre stato 54 — logo o no, testi corti o lunghi, con o senza
  * descrizione del lavoro — perché dipende da quante righe ha la struttura, non da cosa c'è
- * scritto. Il test con pdfmake vero (`reportPdf.render.test.ts`) lo rimisura su più varianti: se
+ * scritto. Il test con pdfmake vero (`labReceiptPdf.render.test.ts`) lo rimisura su più varianti: se
  * l'impaginato cambia, è lui a dire di aggiornare questo numero.
  */
 export const PADDING_COST_PER_POINT = 54;

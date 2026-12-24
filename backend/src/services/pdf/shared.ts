@@ -100,8 +100,8 @@ export const pdfStyles = {
 };
 
 /**
- * Il formattatore euro di pdfmake: creato una volta qui, non a ogni chiamata. `reportPdf.ts` e
- * `interventionPdf.ts` avevano ciascuno la propria copia di `formatEuro`, e ciascuna ricreava
+ * Il formattatore euro di pdfmake: creato una volta qui, non a ogni chiamata. La ricevuta del
+ * laboratorio e `interventionPdf.ts` avevano ciascuno la propria copia di `formatEuro`, e ciascuna ricreava
  * `Intl.NumberFormat` — che secondo ICU compila le regole di formattazione della locale — a ogni
  * chiamata: misurato 0,25–0,35 ms l'una, 240–500 ms su un resoconto da 2000 righe (vedi
  * CHANGELOG). Il costruttore va fatto una volta sola a livello di modulo.
@@ -142,7 +142,7 @@ export const labelColumnWidth = 66;
 
 /**
  * L'involucro del documento pdfmake comune a tutti i PDF "semplici" (senza l'hook di misura
- * della ricevuta, che resta a parte in reportPdf.ts): pagina A4, margini, font/colore di
+ * della ricevuta, che resta a parte in labReceiptPdf.ts): pagina A4, margini, font/colore di
  * default, stili condivisi.
  */
 export const wrapPdfDocument = (
@@ -195,7 +195,7 @@ export const sectionBarRow = (title: string, colSpan: number) => {
 
 /**
  * `valueFontSize` sostituisce il corpo dello stile "value": la ricevuta lo riduce quando il
- * contenuto non entra in un foglio (vedi `reportPdf.ts`). Senza, vale quello dello stile.
+ * contenuto non entra in un foglio (vedi `labReceiptPdf.ts`). Senza, vale quello dello stile.
  */
 export const dualFieldRow = (
     label1: string,

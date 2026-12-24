@@ -14,7 +14,6 @@ import {
     createCustomerDevice,
     deleteCustomerDeviceById,
     findCustomerDeviceIdsOfCustomer,
-    listContractDeviceIds,
     listCustomerDevices,
     listDevicesOfContracts,
     updateCustomerDeviceById,
@@ -42,6 +41,10 @@ const violation = async (action: () => Promise<unknown>) => {
 };
 
 const timeZone = "UTC";
+
+/** Gli id collegati a un contratto, letti con la stessa query che usano le liste. */
+const linkedDeviceIds = async (contractId: number) =>
+    ((await listDevicesOfContracts([contractId])).get(contractId) ?? []).map((device) => device.id);
 
 describe("customer_device", () => {
     it("rifiuta un tipo sconosciuto", async () => {
@@ -239,7 +242,7 @@ describe("contract_device", () => {
 
         await linkContractDevice(contract.id, device.id, contract.customerId);
 
-        expect(await listContractDeviceIds(contract.id)).toEqual([device.id]);
+        expect(await linkedDeviceIds(contract.id)).toEqual([device.id]);
     });
 
     it("rifiuta il dispositivo di un altro cliente", async () => {
@@ -315,7 +318,7 @@ describe("createContract / updateContractById con i dispositivi", () => {
 
         const created = await createContract(data, undefined, [mine.id]);
 
-        expect(await listContractDeviceIds(created.id)).toEqual([mine.id]);
+        expect(await linkedDeviceIds(created.id)).toEqual([mine.id]);
 
         await expect(createContract(data, undefined, [mine.id, foreign.id])).rejects.toBeDefined();
         // Il contratto del tentativo fallito non è rimasto: solo `base` e `created`.
@@ -336,11 +339,11 @@ describe("createContract / updateContractById con i dispositivi", () => {
 
         await updateContractById(contract.id, {}, undefined, [b.id, c.id]);
 
-        expect((await listContractDeviceIds(contract.id)).sort()).toEqual([b.id, c.id].sort());
+        expect((await linkedDeviceIds(contract.id)).sort()).toEqual([b.id, c.id].sort());
 
         await updateContractById(contract.id, {}, undefined, []);
 
-        expect(await listContractDeviceIds(contract.id)).toEqual([]);
+        expect(await linkedDeviceIds(contract.id)).toEqual([]);
     });
 
     it("senza `deviceIds` i collegamenti non si toccano", async () => {
@@ -350,7 +353,7 @@ describe("createContract / updateContractById con i dispositivi", () => {
 
         await updateContractById(contract.id, { note: "x" });
 
-        expect(await listContractDeviceIds(contract.id)).toEqual([device.id]);
+        expect(await linkedDeviceIds(contract.id)).toEqual([device.id]);
     });
 
     it("cambiando cliente i dispositivi vecchi vanno via e quelli del nuovo si collegano", async () => {
@@ -365,7 +368,7 @@ describe("createContract / updateContractById con i dispositivi", () => {
 
         const [row] = await getContractById(contract.id, timeZone);
         expect(row.customerId).toBe(newCustomer.id);
-        expect(await listContractDeviceIds(contract.id)).toEqual([newDevice.id]);
+        expect(await linkedDeviceIds(contract.id)).toEqual([newDevice.id]);
     });
 
     it("togliere dal contratto un dispositivo indicato da un intervento è permesso: l'intervento lo tiene", async () => {
@@ -380,7 +383,7 @@ describe("createContract / updateContractById con i dispositivi", () => {
 
         await updateContractById(contract.id, { note: "nuova" }, undefined, []);
 
-        expect(await listContractDeviceIds(contract.id)).toEqual([]);
+        expect(await linkedDeviceIds(contract.id)).toEqual([]);
         expect(
             (await db.select().from(interventionTable).where(eq(interventionTable.id, intervention.id)))[0]
                 .customerDeviceId

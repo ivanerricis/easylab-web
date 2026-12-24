@@ -68,8 +68,8 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
     avvisare il cliente). Il nome del cliente come link è già fatto (CHANGELOG del 2026-09-16), il
     telefono come link `tel:` dal 2026-12-16.
   - **Menu "Colonne" e ordinamento nelle altre tabelle.** Fatti per interventi e
-    clienti (CHANGELOG del 2026-09-16). Restano fuori le quattro anagrafiche, che hanno poche
-    colonne e un server che non le ordina, e le tabelle dentro le schede di cliente,
+    clienti (CHANGELOG del 2026-09-16). Le quattro anagrafiche oggi si ordinano dalle
+    intestazioni ma non hanno il menu "Colonne"; restano fuori anche le tabelle dentro le schede di cliente,
     collaboratore e tecnico.
   - **Selezione multipla nelle liste.** Per esempio chiudere o stampare più interventi insieme.
     Priorità bassa: ha senso solo se capita spesso.
@@ -138,25 +138,16 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
 - Dalla revisione di qualità del 2026-09-23 (il resto è nel CHANGELOG dello stesso giorno):
   - **Colonne delle tabelle** (proposta "Q6", rimandata). Cinque file di colonne
     (`collaborator-columns`, `collaborator-detail-columns`, `device-columns`, `issue-columns`,
-    `technician-columns`) riscrivono a mano il tipo di `EntityColumn` e perdono `sortKey` e
-    `hideable`, cioè proprio quello che serve al menu "Colonne" nelle anagrafiche (vedi
-    Interfaccia). E le stesse colonne degli interventi sono copiate in più array (lista, schede di
+    `technician-columns`) riscrivono a mano il tipo di `EntityColumn` e non hanno `hideable`,
+    cioè quello che serve al menu "Colonne" nelle anagrafiche (vedi Interfaccia). E le stesse colonne degli interventi sono copiate in più array (lista, schede di
     cliente, collaboratore e tecnico). La strada: definizioni per chiave in
     `intervention-columns.tsx`, da cui ogni tabella sceglie (i `report-columns.tsx` non esistono più dal 2026-12-10).
-  - **Le etichette del registro azioni stanno in una tabella di percorsi separata dalle
-    rotte** (`userActionLogger.ts`), da tenere allineata a mano: si era già disallineata
-    (l'export della chiave, corretto). La strada per unificarla resta un middleware
-    `auditAs("...")` dichiarato da ogni rotta, rimandata: sono solo 13 voci su 67 rotte, e non
-    si sono disallineate di nuovo dopo la correzione. Il buco che contava — **export CSV e
-    resoconti PDF invisibili nel registro**, compreso l'export dei report (oggi interventi) con la colonna
-    Password (vedi "Password del dispositivo in chiaro" in Interfaccia) — è stato colmato il
-    2026-09-23 con sette voci dedicate, senza il rifacimento generale.
   - **Il giorno "AAAA-MM-GG" nel fuso del laboratorio è ricostruito a mano** in
     `backupState.ts` (l'altra copia, in `routes/interventions.ts`, è sparita il 2026-09-23
-    insieme al ripiego che la usava, vedi CHANGELOG). Un `localDayKey(date, timeZone)` accanto a
-    `currentMonthKey`, da fare insieme alla voce `process.env.TZ` qui sopra.
-- [Test sul database vero, seconda parte](#test-sul-database-vero-seconda-parte): fatta per intero
-  il 2026-09-21, tranne la 2FA di `authManager`, ancora provata solo con un `db` finto.
+    insieme al ripiego che la usava, vedi CHANGELOG). Basta riusare `currentLocalDay(timeZone, date)`
+    di `db/queries/timeZone.ts`, da fare insieme alla voce `process.env.TZ` qui sopra.
+- [Test sul database vero, seconda parte](#test-sul-database-vero-seconda-parte): fatta il
+  2026-09-21; della 2FA di `authManager` restano avvio, nuovi codici di recupero e disattivazione.
 
 **Sicurezza e messa in produzione**
 - 2FA, collaudo a mano prima di considerarla in produzione: attivazione con un'app reale, login
@@ -182,7 +173,8 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
 
 **Il problema.** Le tabelle di interventi (e in passato di report) colorano l'intera riga in base allo stato
 (rosso aperto/programmato, giallo in lavorazione, verde chiuso/completato) e ci scrivono sopra
-in bianco. Sul rosso va bene; sul giallo il testo bianco si legge a fatica, e sul verde poco
+in bianco. (Dal 2026-09-24 di serie è colorata solo la cella dell'ID, stile «Cella ID»; la riga
+intera resta con le intensità «Media» e «Intensa», e gli stati di oggi sono altri.) Sul rosso va bene; sul giallo il testo bianco si legge a fatica, e sul verde poco
 meglio. Stessa cosa, ancora più marcata, sugli eventi del calendario della dashboard. Riguarda
 chiunque, non solo chi ha problemi di vista: il giallo con il bianco sopra, al sole o su un
 monitor economico, sparisce.
@@ -192,21 +184,20 @@ grande 3:1). Calcolate nel browser dai colori reali, tema chiaro:
 
 | Dove | Rosso | Giallo | Verde |
 |---|---|---|---|
-| Tabelle, intensità "Media" (quella di default) | 4,77 ✓ | **1,91** ✗ | **3,22** ✗ |
+| Tabelle, intensità "Media" | 4,77 ✓ | **1,91** ✗ | **3,22** ✗ |
 | Tabelle, intensità "Intensa" | 6,42 ✓ | **2,50** ✗ | 4,95 ✓ |
-| Calendario della dashboard | **3,81** ✗ | **1,57** ✗ | **2,22** ✗ |
+| Calendario della dashboard (CHANGELOG del dicembre 2026) | **3,82** ✗ | **1,91** ✗ | **3,22** ✗ |
 
 L'intensità "Tenue" non ha il problema: sfondo velato e testo scuro.
 
 **Dove stanno i colori.**
 - Tabelle: `frontend/src/index.css`, variabili `--table-row-*` nei blocchi
-  `[data-table-row-intensity="default" | "soft" | "strong"]` (e i corrispondenti `.dark`). Il
-  colore del testo è **uno solo per intensità** (`--table-row-foreground`), quindi oggi non si
+  `[data-table-row-intensity="default" | "medium" | "soft" | "strong"]` (e i corrispondenti `.dark`). Il
+  colore del testo delle righe è **uno solo per intensità** (`--table-row-foreground`; la cella
+  dell'ID ha `--table-row-id-foreground`), quindi oggi non si
   può dare testo scuro al giallo e bianco al rosso senza aggiungere una variabile.
 - Calendario: `frontend/src/pages/calendar/components/interventions-calendar.tsx`,
-  `statusEventStyle`, che usa colori Tailwind grezzi (`red-500`, `yellow-400`, `green-500`)
-  invece dei token di `index.css`. Andrebbe allineato ai `--table-row-*` in ogni caso, così
-  calendario e tabelle cambiano insieme.
+  `statusEventStyle`: usa i token `--status-*` di `index.css`, con il testo bianco.
 
 **Le due strade.**
 
@@ -221,7 +212,7 @@ L'intensità "Tenue" non ha il problema: sfondo velato e testo scuro.
    dal rosso, che è proprio la distinzione che il colore deve dare; andrebbe verificato a occhio
    su tutte e tre le intensità e in tema scuro.
 
-**Raccomandazione:** la 1, con il calendario portato sugli stessi token. Tiene i colori
+**Raccomandazione:** la 1, applicata anche al calendario. Tiene i colori
 riconoscibili e risolve il contrasto con una variabile in più.
 
 **Come verificare** (a lavoro fatto): misurare il contrasto nel browser leggendo
@@ -338,7 +329,6 @@ scelta.*
 - **Frontend: caricamenti che non servono subito.**
   - la scheda cliente o collaboratore carica tutte le liste, anche quelle delle tab nascoste: serve un'opzione `enabled` in `usePaginatedRows`;
   - `useUpdateWatcher` interroga il server ogni 5 secondi anche da schede nascoste: pausa su `document.hidden` e intervallo di 30-60 secondi;
-  - la misura delle colonne in `entity-table.tsx` si rifà a ogni blocco di righe (`dataVersion: rows`): passare a `allRows`;
   - i dialoghi grandi sono importati staticamente e i cataloghi (dispositivi, difetti, collaboratori) vengono riscaricati a ogni apertura.
 - **`frontend/icon-candidates/`.** Archivio di design tenuto di proposito: da decidere se tenerlo nel repository o toglierlo.
 
@@ -356,11 +346,10 @@ README, "Test e controlli".*
 esterne, le statistiche della dashboard, le liste delle cinque anagrafiche, e login/sessioni di
 `authManager` (`login`, `getSessionUser`, `deleteSession`, la scadenza e la pulizia).*
 
-**Cosa resta scoperto.** Solo la 2FA di `authManager` — `startTwoFactorSetup`,
-`confirmTwoFactorSetup`, `regenerateRecoveryCodes`, `disableTwoFactor` — gira ancora solo contro il
-`db` finto a catena di `authManager.test.ts`. Lasciata fuori il 2026-09-21 per il tempo che
-richiede tradurre in query reali il contratto di quei test finti (segreto TOTP cifrato, codici di
-recupero monouso, sessioni da invalidare) senza indovinarlo.
+**Cosa resta scoperto.** Della 2FA di `authManager`, `startTwoFactorSetup`,
+`regenerateRecoveryCodes` e `disableTwoFactor` girano ancora solo contro il `db` finto a catena di
+`authManager.test.ts`. La conferma (`confirmTwoFactorSetup`) e l'accesso col codice sono già in
+`authManager.db.test.ts`.
 
 Come aggiungerne: un file `*.db.test.ts` accanto alla query, righe create con gli helper di
 `backend/src/test/db/fixtures.ts` (da estendere se serve), tabelle già vuote a ogni test.

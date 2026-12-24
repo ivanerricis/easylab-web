@@ -197,17 +197,11 @@ const toCsvLine = <TRow>(row: TRow, columns: CsvColumn<TRow>[], options: CsvOpti
 const headerLine = <TRow>(columns: CsvColumn<TRow>[]) =>
     columns.map((column) => escapeCsvField(column.header)).join(separator);
 
-export const toCsv = <TRow>(rows: TRow[], columns: CsvColumn<TRow>[], options: CsvOptions = {}): string => {
-    const lines = [headerLine(columns), ...rows.map((row) => toCsvLine(row, columns, options))];
-
-    return `${byteOrderMark}${lines.join("\r\n")}\r\n`;
-};
-
 const csvChunkRows = 1000;
 
 /**
- * Lo stesso file di `toCsv`, composto a blocchi di righe: fra un blocco e l'altro il thread torna
- * libero per le altre richieste. È quello che usano gli export: 20.000 righe in un colpo solo
+ * Il file CSV (BOM, intestazione, righe terminate da CRLF), composto a blocchi di righe: fra un
+ * blocco e l'altro il thread torna libero per le altre richieste. 20.000 righe in un colpo solo
  * erano centinaia di millisecondi in cui il server non rispondeva a nessuno.
  */
 export const toCsvInChunks = async <TRow>(

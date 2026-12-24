@@ -9,10 +9,6 @@ import { customerTable } from "../schema";
 export const personName = (firstName: SQLWrapper, lastName: SQLWrapper) =>
     sql<string | null>`nullif(concat_ws(' ', ${firstName}, ${lastName}), '')`;
 
-/** Come `personName`, ma con "-" al posto del vuoto: la forma delle colonne delle liste. */
-export const personNameOrDash = (firstName: SQLWrapper, lastName: SQLWrapper) =>
-    sql<string>`coalesce(${personName(firstName, lastName)}, '-')`;
-
 /** Come `personName`, in JS: per chi ha già la riga in mano e non serve una query. */
 export const personDisplayName = (firstName: string | null | undefined, lastName: string | null | undefined) =>
     [firstName, lastName].filter(Boolean).join(" ");

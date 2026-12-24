@@ -38,10 +38,6 @@ export const onLocalDays = (
     return conditions.length > 0 ? and(...conditions) : undefined;
 };
 
-/** Il timestamp UTC della colonna portato all'ora del laboratorio (sempre `timestamp` senza fuso). */
-export const toLocalTimestamp = (column: SQLWrapper, timeZone: string): SQL =>
-    sql`(((${column}) AT TIME ZONE 'UTC') AT TIME ZONE ${timeZone})`;
-
 /**
  * Anno e mese correnti nel fuso indicato, come `YYYY-MM`: il "mese corrente" dei totali della
  * dashboard è quello del laboratorio, non quello del processo.

@@ -2,7 +2,7 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { interventionTable } from "../schema";
-import { currentMonthKey, localDayStartUtc, onLocalDays, toLocalTimestamp } from "./timeZone";
+import { currentMonthKey, localDayStartUtc, onLocalDays } from "./timeZone";
 
 /**
  * L'SQL che queste funzioni producono, com'è mandato a Postgres. Che Postgres lo calcoli come
@@ -40,14 +40,12 @@ describe("onLocalDays", () => {
     });
 });
 
-describe("localDayStartUtc e toLocalTimestamp", () => {
-    it("passano il fuso come parametro, mai dentro il testo della query", () => {
+describe("localDayStartUtc", () => {
+    it("passa il fuso come parametro, mai dentro il testo della query", () => {
         const start = render(localDayStartUtc("2026-09-01", "Europe/Rome"));
-        const local = render(toLocalTimestamp(interventionTable.created_at, "Europe/Rome"));
 
         expect(start.sql).not.toContain("Europe/Rome");
-        expect(local.sql).toBe(`((("intervention"."created_at") AT TIME ZONE 'UTC') AT TIME ZONE $1)`);
-        expect(local.params).toEqual(["Europe/Rome"]);
+        expect(start.params).toEqual(["2026-09-01", "Europe/Rome"]);
     });
 });
 

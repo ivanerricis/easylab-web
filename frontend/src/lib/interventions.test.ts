@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
     formatInterventionCardStatus,
-    formatInterventionStatus,
     fromLegacyInterventionValue,
     formatInterventionTime,
     formatInterventionType,
@@ -63,10 +62,8 @@ describe("valori italiani dei vecchi link", () => {
 });
 
 describe("etichette degli interventi", () => {
-    it("traduce tipo e stato, lasciando passare un valore sconosciuto", () => {
+    it("traduce il tipo, lasciando passare un valore sconosciuto", () => {
         expect(formatInterventionType("remote")).toBe("Intervento da remoto");
-        expect(formatInterventionStatus("scheduled")).toBe("Aperto");
-        expect(formatInterventionStatus("completed")).toBe("Completato");
         expect(formatInterventionType("sconosciuto" as never)).toBe("sconosciuto");
     });
 

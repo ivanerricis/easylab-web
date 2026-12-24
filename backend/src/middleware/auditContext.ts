@@ -6,8 +6,8 @@ import type { NextFunction, Request, Response } from "express";
  * due moduli oltre a queste due chiavi.
  *
  * - `auditAction`: l'etichetta dell'azione ("eliminato cliente"). Dichiarata dalla rotta
- *   stessa, accanto al suo codice, invece che in una tabella di percorsi da tenere allineata
- *   a mano (vedi BACKLOG).
+ *   stessa, accanto al suo codice. La tabella di percorsi di `userActionLogger` resta per le
+ *   rotte che non la dichiarano (accesso, stampe, download e poche altre).
  * - `auditSubject`: su cosa ha agito ("#7 Mario Rossi"). Dopo un'eliminazione la riga non c'è
  *   più, e con il solo numero il registro non dice di chi o di cosa si parlava.
  */

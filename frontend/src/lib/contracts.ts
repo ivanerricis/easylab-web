@@ -264,13 +264,6 @@ export const contractOptionParts = (contract: ContractDto) => ({
     until: `fino al ${formatDate(contract.endDate)}`,
 });
 
-/** Come un contratto compare in una riga di testo: "#4 Pronti Via 20 - Notebook (fino al 01/12/2026)". */
-export const formatContractOption = (contract: ContractDto) => {
-    const { name, until } = contractOptionParts(contract);
-
-    return `${name} (${until})`;
-};
-
 /** I nomi dei dispositivi coperti, separati da virgola, con un prefisso solo se ce n'è qualcuno. */
 export const formatDeviceNames = (devices: ContractDto["devices"], prefix = "") =>
     devices.length > 0 ? `${prefix}${devices.map((device) => device.name).join(", ")}` : "";

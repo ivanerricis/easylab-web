@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useEffectEvent, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useLocation, useSearchParams, type Location } from "react-router-dom";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 
 /** I nomi dei parametri comuni a tutte le liste: stanno qui perché li scrive più di una pagina. */
@@ -13,6 +13,12 @@ export const listUrlParams = {
 
 /** Un valore da scrivere nell'indirizzo; `null` (o stringa vuota) toglie il parametro. */
 type ParamChanges = Record<string, string | null | undefined>;
+
+/**
+ * I parametri appena scritti e non ancora mostrati dal router, per indirizzo di partenza: due liste
+ * che scrivono nello stesso giro si sommano invece di sovrascriversi.
+ */
+const pendingParams = new WeakMap<Location, URLSearchParams>();
 
 const parsePage = (value: string | null) => {
     const page = Number(value);
@@ -58,47 +64,56 @@ export const readDateParam = (searchParams: URLSearchParams, key: string) => {
  *
  * Ogni modifica che non riguarda la pagina la riporta alla prima, nella stessa scrittura: è la
  * regola che prima applicava `useTablePagination` durante il render, ma l'indirizzo non si
- * può cambiare durante il render, e due scritture separate si sovrascriverebbero (il
- * `setSearchParams` di React Router non accoda gli aggiornamenti come `setState`).
+ * può cambiare durante il render.
+ *
+ * Una pagina con più liste (la scheda del cliente) dà a ciascuna il suo `pageKey` e i suoi nomi
+ * dei filtri: ogni lista riporta alla prima solo la propria pagina. Il `setSearchParams` di React
+ * Router non accoda gli aggiornamenti come `setState` e riparte dall'indirizzo del render in cui è
+ * stato creato, percorso compreso: qui si scrive sempre a partire dall'ultimo (vedi
+ * `pendingParams`), così una lista non annulla la scrittura di un'altra né il cambio di tab.
  */
-export const useListUrlState = () => {
+export const useListUrlState = ({ pageKey = listUrlParams.page }: { pageKey?: string } = {}) => {
     const [searchParams, setSearchParams] = useSearchParams();
+    const location = useLocation();
+    // Letti da una ref: anche una funzione presa in un render precedente (il blocco di righe che
+    // arriva tardi) scrive sull'indirizzo di adesso.
+    const latestRef = useRef({ location, setSearchParams });
+    useLayoutEffect(() => {
+        latestRef.current = { location, setSearchParams };
+    });
 
     const updateParams = useCallback(
         (changes: ParamChanges) => {
-            setSearchParams(
-                (previous) => {
-                    const next = new URLSearchParams(previous);
+            const { location, setSearchParams } = latestRef.current;
+            const next = new URLSearchParams(pendingParams.get(location) ?? location.search);
 
-                    for (const [key, value] of Object.entries(changes)) {
-                        if (value == null || value === "") {
-                            next.delete(key);
-                        } else {
-                            next.set(key, value);
-                        }
-                    }
+            for (const [key, value] of Object.entries(changes)) {
+                if (value == null || value === "") {
+                    next.delete(key);
+                } else {
+                    next.set(key, value);
+                }
+            }
 
-                    if (!(listUrlParams.page in changes)) {
-                        next.delete(listUrlParams.page);
-                    }
+            if (!(pageKey in changes)) {
+                next.delete(pageKey);
+            }
 
-                    return next;
-                },
-                { replace: true }
-            );
+            pendingParams.set(location, next);
+            setSearchParams(next, { replace: true });
         },
-        [setSearchParams]
+        [pageKey]
     );
 
     const setCurrentPage = useCallback(
-        (page: number) => updateParams({ [listUrlParams.page]: page > 1 ? String(page) : null }),
-        [updateParams]
+        (page: number) => updateParams({ [pageKey]: page > 1 ? String(page) : null }),
+        [updateParams, pageKey]
     );
 
     return {
         searchParams,
         updateParams,
-        currentPage: parsePage(searchParams.get(listUrlParams.page)),
+        currentPage: parsePage(searchParams.get(pageKey)),
         setCurrentPage,
         /** Per chi cambia qualcosa che non sta nell'indirizzo (le righe per pagina). */
         resetPage: useCallback(() => updateParams({}), [updateParams]),

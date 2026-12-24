@@ -1,24 +1,40 @@
-import { useState } from "react";
 import { listContracts } from "@/lib/api";
 import type { ContractDto, ContractEffectiveStatus } from "@/types/dtos";
 import { usePaginatedRows } from "@/hooks/usePaginatedRows";
 import { useListAccumulation } from "@/hooks/useListAccumulation";
-import { useTablePagination } from "@/hooks/useTablePagination";
+import { readEnumParam, useListUrlState } from "@/hooks/useListUrlState";
+import { contractEffectiveStatusOptions } from "@/lib/contracts";
 import { useTableRowsPerPage } from "@/hooks/useTableRowsPerPage";
 
 export type CustomerContractStatusFilter = "all" | ContractEffectiveStatus;
 
+const statusFilters: CustomerContractStatusFilter[] = [
+    "all",
+    ...contractEffectiveStatusOptions.map((option) => option.value),
+];
+
 /**
  * I contratti di un cliente per la terza tab della sua scheda, con filtro per stato e impaginazione
  * del server come gli interventi accanto (vedi `useInterventionsOf`): stando nella
- * stessa riga di tab devono comportarsi allo stesso modo. Dal più recente.
+ * stessa riga di tab devono comportarsi allo stesso modo. Dal più recente. Nell'indirizzo con
+ * nomi suoi (`contractStatus`, `contractPage`).
  */
 export const useCustomerContracts = (customerId: number) => {
-    const [statusFilter, setStatusFilter] = useState<CustomerContractStatusFilter>("all");
-    const [pageSize, setPageSize] = useTableRowsPerPage("customer-contracts");
-    const { currentPage: page, setCurrentPage: setPage } = useTablePagination({
-        resetDependencies: [statusFilter, pageSize],
-    });
+    const {
+        searchParams,
+        updateParams,
+        currentPage: page,
+        setCurrentPage: setPage,
+        resetPage,
+    } = useListUrlState({ pageKey: "contractPage" });
+    const statusFilter = readEnumParam(searchParams, "contractStatus", statusFilters, "all");
+    const setStatusFilter = (value: CustomerContractStatusFilter) =>
+        updateParams({ contractStatus: value === "all" ? null : value });
+    const [pageSize, setStoredPageSize] = useTableRowsPerPage("customer-contracts");
+    const setPageSize = (value: typeof pageSize) => {
+        setStoredPageSize(value);
+        resetPage();
+    };
 
     // Con «Tutte» le righe si accumulano scorrendo, a blocchi: vedi `useListAccumulation`.
     const { fetchPage, fetchPageSize, accumulate } = useListAccumulation(page, pageSize, setPage);

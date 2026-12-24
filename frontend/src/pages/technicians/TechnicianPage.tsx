@@ -27,7 +27,7 @@ import { useEntityDetail } from "@/hooks/useEntityDetail";
 import { entityPaths } from "@/lib/entityPaths";
 import { usePaginatedRows } from "@/hooks/usePaginatedRows";
 import { useListAccumulation } from "@/hooks/useListAccumulation";
-import { useTablePagination } from "@/hooks/useTablePagination";
+import { readEnumParam, useListUrlState } from "@/hooks/useListUrlState";
 import { useTableRowsPerPage } from "@/hooks/useTableRowsPerPage";
 import { technicianInterventionColumns } from "./components/technician-detail-columns";
 import FilterSelect from "@/components/filters/filter-select";
@@ -41,12 +41,13 @@ import FilterSelect from "@/components/filters/filter-select";
  * quanto va pagato per ciascun intervento.
  *
  * Filtro e impaginazione sono del server (`technicianId` sulla lista degli interventi): l'elenco
- * completo senza paginazione si ferma a 5000 righe.
+ * completo senza paginazione si ferma a 5000 righe. Stanno nell'indirizzo (`status`, `page`).
  */
 const interventionStateOptions = allInterventionStates.map((state) => ({
     value: state,
     label: interventionStateLabels[state],
 }));
+const statusFilters: InterventionStatusFilter[] = ["all", ...allInterventionStates];
 
 const TechnicianPage = () => {
     const navigate = useNavigate();
@@ -67,7 +68,11 @@ const TechnicianPage = () => {
     });
     const technicianName = technician ? formatPersonName(technician) : "Tecnico";
     useDocumentTitle(technicianName);
-    const [statusFilter, setStatusFilter] = useState<InterventionStatusFilter>("open");
+    const { searchParams, updateParams, currentPage, setCurrentPage, resetPage } = useListUrlState();
+    // Si parte dagli aperti: «open» non si scrive nell'indirizzo, «all» sì.
+    const statusFilter = readEnumParam(searchParams, "status", statusFilters, "open");
+    const setStatusFilter = (value: InterventionStatusFilter) =>
+        updateParams({ status: value === "open" ? null : value });
     const [isEditTechnicianDialogOpen, setIsEditTechnicianDialogOpen] = useState(false);
 
     const handleBack = useGoBack("/technicians");
@@ -76,10 +81,11 @@ const TechnicianPage = () => {
         navigate(entityPaths.intervention(interventionId));
     };
 
-    const [pageSize, setPageSize] = useTableRowsPerPage("technician-interventions");
-    const { currentPage, setCurrentPage } = useTablePagination({
-        resetDependencies: [statusFilter, pageSize],
-    });
+    const [pageSize, setStoredPageSize] = useTableRowsPerPage("technician-interventions");
+    const setPageSize = (value: typeof pageSize) => {
+        setStoredPageSize(value);
+        resetPage();
+    };
 
     // Con «Tutte» le righe si accumulano scorrendo, a blocchi: vedi `useListAccumulation`.
     const { fetchPage, fetchPageSize, accumulate } = useListAccumulation(currentPage, pageSize, setCurrentPage);

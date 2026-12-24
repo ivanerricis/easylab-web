@@ -1,11 +1,13 @@
-import { useState } from "react";
 import { listInterventions } from "@/lib/api";
 import type { InterventionDto } from "@/types/dtos";
 import type { InterventionStatusFilter } from "@/pages/interventions/components/types";
 import { usePaginatedRows } from "@/hooks/usePaginatedRows";
 import { useListAccumulation } from "@/hooks/useListAccumulation";
-import { useTablePagination } from "@/hooks/useTablePagination";
+import { readEnumParam, useListUrlState } from "@/hooks/useListUrlState";
+import { allInterventionStates } from "@/lib/interventionStates";
 import { useTableRowsPerPage } from "@/hooks/useTableRowsPerPage";
+
+const statusFilters: InterventionStatusFilter[] = ["all", ...allInterventionStates];
 
 type UseInterventionsOfParams = {
     /** Di chi sono le due liste: il filtro che il server applica. */
@@ -18,7 +20,8 @@ type UseInterventionsOfParams = {
 
 /**
  * Gli interventi di un cliente o di un collaboratore (quelli in laboratorio compresi), con il loro
- * filtro e la loro impaginazione. Filtro e impaginazione sono del server.
+ * filtro e la loro impaginazione. Filtro e impaginazione sono del server; stanno nell'indirizzo
+ * (`status`, `page`), così restano dopo «Indietro» (vedi `useListUrlState`).
  *
  * Le schede di cliente e collaboratore avevano la stessa sessantina di righe copiate, con solo
  * `customerId` al posto di `collaboratorId`: la modifica del 2026-09-17 ("tab e filtro sulla
@@ -26,12 +29,22 @@ type UseInterventionsOfParams = {
  */
 export const useInterventionsOf = ({ owner, tableKeyPrefix, ownerLabel }: UseInterventionsOfParams) => {
     const ownerId = "customerId" in owner ? owner.customerId : owner.collaboratorId;
-    const [interventionStatusFilter, setInterventionStatusFilter] = useState<InterventionStatusFilter>("all");
+    const {
+        searchParams,
+        updateParams,
+        currentPage: interventionsPage,
+        setCurrentPage: setInterventionsPage,
+        resetPage,
+    } = useListUrlState();
+    const interventionStatusFilter = readEnumParam(searchParams, "status", statusFilters, "all");
+    const setInterventionStatusFilter = (value: InterventionStatusFilter) =>
+        updateParams({ status: value === "all" ? null : value });
 
-    const [interventionsPageSize, setInterventionsPageSize] = useTableRowsPerPage(`${tableKeyPrefix}-interventions`);
-    const { currentPage: interventionsPage, setCurrentPage: setInterventionsPage } = useTablePagination({
-        resetDependencies: [interventionStatusFilter, interventionsPageSize],
-    });
+    const [interventionsPageSize, setStoredPageSize] = useTableRowsPerPage(`${tableKeyPrefix}-interventions`);
+    const setInterventionsPageSize = (value: typeof interventionsPageSize) => {
+        setStoredPageSize(value);
+        resetPage();
+    };
 
     // Con «Tutte» le righe si accumulano scorrendo, a blocchi: vedi `useListAccumulation`.
     const { fetchPage, fetchPageSize, accumulate } = useListAccumulation(

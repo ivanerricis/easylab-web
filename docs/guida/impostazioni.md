@@ -105,11 +105,13 @@ Più sotto c'è il **Logo**: premi **Scegli file…** e carica un'immagine (JPG,
 1. accendi l'interruttore **Abilita invio email**;
 2. scrivi i dati del tuo provider di posta in **Server SMTP**: **Host**, **Porta**, **Connessione sicura (TLS/SSL)**, **Utente** e **Password** (te li dà chi gestisce la tua casella di posta);
 3. in **Mittente** scrivi il **Nome** e l'**Email** che i clienti vedranno come mittente;
-4. in **Avvisi** scrivi l'indirizzo che riceve gli **avvisi tecnici** (accessi da nuovi dispositivi, backup falliti, spazio su disco in esaurimento). Se lo lasci vuoto, vanno all'email dell'azienda;
+4. in **Avvisi** scrivi l'indirizzo che riceve gli **avvisi tecnici** (accessi da nuovi dispositivi, password cambiate, verifica in due passaggi tolta, codici sbagliati più volte, backup falliti, spazio su disco in esaurimento). Se lo lasci vuoto, vanno all'email dell'azienda. **Prova avviso** manda un messaggio di prova;
 5. premi **Testa connessione**: invia **una vera email di prova** all'indirizzo del mittente, così verifichi che l'invio funzioni prima di salvare. Se la password è già salvata puoi lasciare il campo vuoto: la prova usa quella salvata, ma solo con lo stesso host e lo stesso utente;
 6. premi **Salva**.
 
 La password viene salvata **cifrata**. Se la lasci vuota nei salvataggi successivi, resta quella già impostata.
+
+Sotto, **Email inviate** elenca le email partite dall'app negli ultimi **90 giorni**, con l'esito e l'eventuale errore. **Reinvia** manda di nuovo un avviso o un'email a un fornitore. Quelle ai clienti si reinviano dalla scheda: **Apri scheda** ti ci porta.
 
 ![La sezione Email](img/settings-email.png)
 
@@ -173,6 +175,8 @@ Se qualcosa va storto, l'errore **resta nella finestra** (con la fase in cui si 
 ## Sistema
 
 *(Amministratore)* La scheda **Spazio su disco** mostra l'occupazione dei **dischi del server** (dati e backup), ognuno con una barra e i GB usati sul totale, più la **dimensione del database** e lo spazio dei **Contratti firmati** caricati (con il numero di PDF). In fondo c'è l'ora dell'**ultimo controllo**; il pulsante con le due frecce lo ripete. Se un disco sta per riempirsi (meno del 10% o di 2 GB liberi), la scheda lo segnala, l'avviso compare nella campanella e arriva via email all'indirizzo degli [avvisi tecnici](#email).
+
+La scheda **Automatismi** elenca quello che il server fa da solo (backup, copie sul NAS, avvisi, pulizie), con l'ultima volta che è stato eseguito e l'errore, se non è riuscito.
 
 ![La sezione Sistema (i valori sono d'esempio)](img/settings-system.png)
 

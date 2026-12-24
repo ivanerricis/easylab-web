@@ -11,7 +11,7 @@ const jobTimes = (job: JobOverviewDto) =>
         job.schedule,
         job.lastRunAt ? `ultimo: ${formatDateTime(job.lastRunAt)}` : null,
         job.nextRunAt ? `prossimo: ${formatDateTime(job.nextRunAt)}` : null,
-        job.status === "failed" && job.lastSuccessAt ? `riuscito: ${formatDateTime(job.lastSuccessAt)}` : null,
+        job.status === "failed" && job.lastSuccessAt ? `ultimo riuscito: ${formatDateTime(job.lastSuccessAt)}` : null,
     ]
         .filter(Boolean)
         .join(" · ");

@@ -153,8 +153,8 @@ qui sotto le raccoglie; quelle con una sezione propria sono spiegate più in bas
 - 2FA, collaudo a mano prima di considerarla in produzione: attivazione con un'app reale, login
   da telefono, ripristino di un backup con una `secret.key` diversa. Dal CHANGELOG del
   2026-09-08.
-- `npm audit` sul backend segnala 4 vulnerabilità moderate, tutte in `drizzle-kit` →
-  `@esbuild-kit` → `esbuild` ≤ 0.24.2 (GHSA-67mh-4wv8-2f99). Il bug riguarda il dev server di
+- `npm audit` sul backend segnala 5 vulnerabilità, solo negli strumenti di sviluppo: 4 moderate in `drizzle-kit` →
+  `@esbuild-kit` → `esbuild` ≤ 0.24.2 (GHSA-67mh-4wv8-2f99) e una alta in `brace-expansion`. Il bug riguarda il dev server di
   esbuild, e `drizzle-kit` è una devDependency che in produzione non gira, quindi il rischio
   reale è nullo. `npm audit fix --force` non è la soluzione: installerebbe `drizzle-kit`
   0.18.1, cioè una versione più vecchia e incompatibile. Va risolto con un aggiornamento di

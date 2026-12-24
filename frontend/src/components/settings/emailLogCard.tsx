@@ -71,7 +71,7 @@ const EmailLogCard = () => {
                     <ul className="divide-y rounded-md border">
                         {rows.map((entry) => (
                             <li key={entry.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
-                                <div className="grid min-w-0 flex-1 basis-56 gap-0.5">
+                                <div className="grid min-w-0 flex-1 basis-44 gap-0.5">
                                     <span className="text-sm font-medium wrap-anywhere">{entry.subject}</span>
                                     <span className="text-xs wrap-anywhere text-muted-foreground">
                                         {formatDateTime(entry.sentAt)} · {kindLabels[entry.kind]} · {entry.recipient}

@@ -69,7 +69,7 @@ La prima volta che l'amministratore entra, l'app non lo lascia proseguire finch�
 
 Premi il tuo **pulsante account** (le iniziali, in alto a destra) e scegli **Cambia password**. Ti viene chiesta la password attuale e quella nuova.
 
-La nuova password deve essere **diversa da quella attuale** e avere **almeno 8 caratteri**, **un numero** e **un carattere speciale** (come `!`, `?`, `#`, `@`).
+La nuova password deve essere **diversa da quella attuale** e avere **almeno 8 caratteri**, **un numero** e **un carattere speciale** (come `!`, `?`, `#`, `@`). Non può essere una password **troppo comune**, come «Password1!».
 
 Se un amministratore ti ha creato l'account o ha rigenerato la tua password, la prima volta che entri l'app ti chiede di sceglierne una tua.
 

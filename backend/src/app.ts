@@ -25,6 +25,7 @@ import issuesRouter from "./routes/issues";
 import purchasesRouter from "./routes/purchases";
 import cashRouter from "./routes/cash";
 import { rejectDuringRestore } from "./middleware/rejectDuringRestore";
+import { isDatabaseReachable } from "./services/databaseHealth";
 import { clearInterventionStatsOnWrite } from "./services/interventionStatsCache";
 import interventionsRouter from "./routes/interventions";
 import notificationsRouter from "./routes/notifications";
@@ -117,8 +118,10 @@ app.use(userActionLogger);
 // router, login compreso. Vedi middleware/requireSameOrigin.ts.
 app.use("/api", requireSameOrigin);
 
-app.get("/api/health", (_, res) => {
-    res.json({ status: "ok" });
+app.get("/api/health", async (_, res) => {
+    const healthy = await isDatabaseReachable();
+
+    res.status(healthy ? 200 : 503).json({ status: healthy ? "ok" : "database non raggiungibile" });
 });
 
 // Dopo la salute (il container resta "healthy" durante un ripristino), prima di login e sessione.

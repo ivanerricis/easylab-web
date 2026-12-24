@@ -71,8 +71,9 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
-      # `restart: always` copre il processo morto; l'healthcheck serve per il processo vivo
-      # ma bloccato, e per far partire il frontend solo quando le API rispondono davvero.
+      # Fa partire il frontend solo quando le API e il database rispondono, e mostra «unhealthy» in
+      # `docker compose ps`. Docker Compose non riavvia un container unhealthy: `restart: always`
+      # vale solo per il processo morto.
       start_period: 30s
     depends_on:
       db:

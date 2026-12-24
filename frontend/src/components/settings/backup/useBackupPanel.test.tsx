@@ -348,7 +348,7 @@ describe("useBackupPanel: NAS e backup manuale", () => {
             running = result.current.handleRunBackup();
         });
 
-        const overlay = await screen.findByRole("alert");
+        const overlay = await screen.findByRole("alertdialog");
         expect(overlay).toHaveTextContent("Backup in corso...");
         expect(overlay).toHaveTextContent("Esportazione del database");
 
@@ -357,8 +357,8 @@ describe("useBackupPanel: NAS e backup manuale", () => {
         });
 
         // L'esito resta nella finestra, con un riepilogo e il pulsante per chiuderla.
-        expect(screen.getByRole("alert")).toHaveTextContent("Backup completato");
-        expect(screen.getByRole("alert")).toHaveTextContent("2 KB");
+        expect(screen.getByRole("alertdialog")).toHaveTextContent("Backup completato");
+        expect(screen.getByRole("alertdialog")).toHaveTextContent("2 KB");
         expect(result.current.lastRunStatus).toBe("success");
         await waitFor(() => {
             expect(api.listBackupDumps).toHaveBeenCalledTimes(2);
@@ -367,7 +367,7 @@ describe("useBackupPanel: NAS e backup manuale", () => {
         act(() => {
             screen.getByRole("button", { name: "Chiudi" }).click();
         });
-        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     });
 
     /** Il dump locale è riuscito ma la copia sul NAS no: è un avviso, non un successo pieno. */
@@ -386,7 +386,7 @@ describe("useBackupPanel: NAS e backup manuale", () => {
             await result.current.handleRunBackup();
         });
 
-        const overlay = screen.getByRole("alert");
+        const overlay = screen.getByRole("alertdialog");
         expect(overlay).toHaveTextContent("Copia sul NAS non riuscita");
         expect(overlay).toHaveTextContent("Il dump è comunque salvato sul server");
         expect(overlay).not.toHaveTextContent("Backup completato");
@@ -424,13 +424,19 @@ describe("useBackupPanel: ripristino", () => {
             await result.current.handleConfirmRestore();
         });
 
-        expect(api.restoreBackupFromExisting).toHaveBeenCalledWith("db-backup-1.tar.gz", true, "segreta", undefined);
+        expect(api.restoreBackupFromExisting).toHaveBeenCalledWith(
+            "db-backup-1.tar.gz",
+            true,
+            "segreta",
+            undefined,
+            false
+        );
         expect(result.current.restorePassword).toBe("");
         expect(toast.success).toHaveBeenCalledWith("Ripristino completato");
         expect(navigate).toHaveBeenCalledWith("/login", { replace: true });
         expect(logout).toHaveBeenCalled();
         expect(result.current.pendingRestore).toBeNull();
-        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     });
 
     /** La chiave di backup incollata (ripristino su un server diverso) va passata solo se compilata. */
@@ -452,7 +458,8 @@ describe("useBackupPanel: ripristino", () => {
             "db-backup-1.tar.gz",
             false,
             "segreta",
-            "ab".repeat(32)
+            "ab".repeat(32),
+            false
         );
     });
 
@@ -489,7 +496,7 @@ describe("useBackupPanel: ripristino", () => {
             await result.current.handleConfirmRestore();
         });
 
-        expect(api.restoreBackupFromUpload).toHaveBeenCalledWith(file, false, "segreta", undefined);
+        expect(api.restoreBackupFromUpload).toHaveBeenCalledWith(file, false, "segreta", undefined, false);
         expect(navigate).toHaveBeenCalledWith("/login", { replace: true });
     });
 
@@ -525,8 +532,8 @@ describe("useBackupPanel: ripristino", () => {
         });
 
         // L'errore resta nella finestra finché non si chiude.
-        expect(screen.getByRole("alert")).toHaveTextContent("Ripristino non riuscito");
-        expect(screen.getByRole("alert")).toHaveTextContent("Archivio non valido");
+        expect(screen.getByRole("alertdialog")).toHaveTextContent("Ripristino non riuscito");
+        expect(screen.getByRole("alertdialog")).toHaveTextContent("Archivio non valido");
         expect(navigate).not.toHaveBeenCalled();
         expect(logout).not.toHaveBeenCalled();
         expect(result.current.isRestoring).toBe(false);
@@ -534,7 +541,7 @@ describe("useBackupPanel: ripristino", () => {
         act(() => {
             screen.getByRole("button", { name: "Chiudi" }).click();
         });
-        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     });
 
     it("non si lascia chiudere la conferma a ripristino in corso", async () => {
@@ -683,8 +690,8 @@ describe("useBackupPanel: casi limite", () => {
             await result.current.handleRunBackup();
         });
 
-        expect(screen.getByRole("alert")).toHaveTextContent("Impossibile avviare il backup");
-        expect(screen.getByRole("alert")).toHaveTextContent("Spazio su disco esaurito");
+        expect(screen.getByRole("alertdialog")).toHaveTextContent("Impossibile avviare il backup");
+        expect(screen.getByRole("alertdialog")).toHaveTextContent("Spazio su disco esaurito");
         expect(result.current.isRunningBackup).toBe(false);
         expect(api.listBackupDumps).toHaveBeenCalledTimes(1);
     });
@@ -700,7 +707,7 @@ describe("useBackupPanel: casi limite", () => {
             running = result.current.handleRunBackup();
         });
 
-        expect(await screen.findByRole("alert")).toHaveTextContent("Copia sul NAS");
+        expect(await screen.findByRole("alertdialog")).toHaveTextContent("Copia sul NAS");
 
         await act(async () => {
             await result.current.handleRunBackup();
@@ -711,7 +718,7 @@ describe("useBackupPanel: casi limite", () => {
             finishBackup(backupRun({ status: "success", smbEnabled: true, smbStatus: "success" }));
             await running;
         });
-        expect(screen.getByRole("alert")).toHaveTextContent("copiato sul NAS");
+        expect(screen.getByRole("alertdialog")).toHaveTextContent("copiato sul NAS");
     });
 
     it("se il server perde il dump in corso (riavvio) lo dice", async () => {
@@ -723,7 +730,7 @@ describe("useBackupPanel: casi limite", () => {
             await result.current.handleRunBackup();
         });
 
-        expect(screen.getByRole("alert")).toHaveTextContent("Backup interrotto");
+        expect(screen.getByRole("alertdialog")).toHaveTextContent("Backup interrotto");
         expect(result.current.isRunningBackup).toBe(false);
     });
 

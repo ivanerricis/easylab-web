@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { handleRadioGroupKeyDown, radioTabIndex } from "@/lib/radioGroup";
 import { cn } from "@/lib/utils";
 import type { LucideIcon } from "lucide-react";
 
@@ -87,6 +88,8 @@ const OptionSelector = <TValue extends string | number | boolean>({
               ? "grid-cols-1"
               : (horizontalColumnsClassName[options.length] ?? "grid-cols-1");
 
+    const hasSelection = options.some((option) => option.value === value);
+
     const handleGroupFocus = (event: React.FocusEvent<HTMLDivElement>) => {
         if (event.target !== event.currentTarget) {
             return;
@@ -106,6 +109,7 @@ const OptionSelector = <TValue extends string | number | boolean>({
             aria-disabled={disabled ? true : undefined}
             tabIndex={id ? -1 : undefined}
             onFocus={id ? handleGroupFocus : undefined}
+            onKeyDown={handleRadioGroupKeyDown}
             className={cn("grid gap-2 outline-none", isSegmented && "isolate gap-0", columnsClassName, className)}
         >
             {options.map((option, index) => {
@@ -121,6 +125,7 @@ const OptionSelector = <TValue extends string | number | boolean>({
                         type="button"
                         role="radio"
                         aria-checked={isSelected}
+                        tabIndex={radioTabIndex(isSelected, hasSelection, index)}
                         disabled={disabled}
                         data-state={isSelected ? "checked" : "unchecked"}
                         onClick={() => onValueChange(option.value)}

@@ -1,3 +1,4 @@
+import { handleRadioGroupKeyDown, radioTabIndex } from "@/lib/radioGroup";
 import { cn } from "@/lib/utils";
 
 type SegmentedControlProps<TValue extends string> = {
@@ -32,6 +33,7 @@ const SegmentedControl = <TValue extends string>({
         id={id}
         role="radiogroup"
         aria-label={rest["aria-label"]}
+        onKeyDown={handleRadioGroupKeyDown}
         className={cn("inline-grid auto-cols-fr grid-flow-col items-stretch", className)}
     >
         {options.map((option, index) => {
@@ -44,30 +46,13 @@ const SegmentedControl = <TValue extends string>({
                     role="radio"
                     aria-checked={isSelected}
                     // Un solo elemento del gruppo è raggiungibile con Tab: le frecce fanno il resto.
-                    tabIndex={isSelected ? 0 : -1}
+                    tabIndex={radioTabIndex(
+                        isSelected,
+                        options.some((item) => item.value === value),
+                        index
+                    )}
                     disabled={disabled}
                     onClick={() => onChange(option.value)}
-                    onKeyDown={(event) => {
-                        const step =
-                            event.key === "ArrowRight" || event.key === "ArrowDown"
-                                ? 1
-                                : event.key === "ArrowLeft" || event.key === "ArrowUp"
-                                  ? -1
-                                  : 0;
-
-                        if (step === 0 || disabled) {
-                            return;
-                        }
-
-                        event.preventDefault();
-                        const next = options[(index + step + options.length) % options.length];
-
-                        onChange(next.value);
-                        (
-                            event.currentTarget.parentElement?.querySelectorAll("button")[options.indexOf(next)] as
-                                HTMLElement | undefined
-                        )?.focus();
-                    }}
                     className={cn(
                         // Lo stesso disegno dei tab dell'app (`ui/tabs.tsx`): bottoni uniti con il bordo, e la
                         // scelta in colore principale, quello che si imposta in Impostazioni.

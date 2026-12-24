@@ -163,6 +163,16 @@ describe("CashPage", () => {
         );
     });
 
+    it("cambiando mese non lascia i totali di quello di prima mentre carica", async () => {
+        renderPage("/cash?from=2026-01-01&to=2026-01-31");
+        expect(await screen.findByText(/333/)).toBeInTheDocument();
+        getCashSummary.mockReturnValue(new Promise(() => {}));
+
+        await userEvent.click(screen.getByRole("button", { name: "Mese precedente" }));
+
+        await waitFor(() => expect(screen.queryByText(/333/)).not.toBeInTheDocument());
+    });
+
     it("con un periodo libero le frecce partono dal mese della data «Dal»", async () => {
         renderPage("/cash?from=2026-03-10&to=2026-05-20");
         await within(table()).findByText("Fondo cassa per il resto");

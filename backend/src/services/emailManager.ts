@@ -229,7 +229,7 @@ export const testEmailConnection = async (config: EmailConnectionTestConfig) => 
 
     try {
         await transporter.sendMail({
-            from: config.fromName ? `"${config.fromName}" <${config.fromEmail}>` : config.fromEmail,
+            from: { name: config.fromName, address: config.fromEmail },
             to: config.fromEmail,
             subject: "Email di test - EasyLab",
             text: "Questa è una email di test per verificare le impostazioni SMTP configurate in EasyLab. Se la ricevi, la configurazione funziona correttamente.",
@@ -288,7 +288,7 @@ export const sendEmail = async (input: SendEmailInput) => {
 
     try {
         await transporter.sendMail({
-            from: state.fromName ? `"${state.fromName}" <${state.fromEmail}>` : state.fromEmail,
+            from: { name: state.fromName, address: state.fromEmail },
             to: input.to,
             replyTo: input.replyTo,
             subject: input.subject,

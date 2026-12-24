@@ -27,6 +27,7 @@ const toast = vi.hoisted(() => ({
     success: vi.fn(),
     warning: vi.fn(),
     loading: vi.fn(() => "toast-id"),
+    dismiss: vi.fn(),
 }));
 
 vi.mock("sonner", () => ({ toast }));
@@ -65,10 +66,11 @@ const nextPoll = async (ms = 3000) => {
 };
 
 const renderPanel = async () => {
-    renderWithProviders(<UpdateSettingsPanel />);
+    const view = renderWithProviders(<UpdateSettingsPanel />);
     await act(async () => {
         await vi.advanceTimersByTimeAsync(0);
     });
+    return view;
 };
 
 beforeEach(() => {
@@ -170,6 +172,17 @@ describe("UpdateSettingsPanel", () => {
         expect(screen.getByRole("button", { name: "Verifica aggiornamenti" })).toBeEnabled();
     });
 
+    it("lasciando la pagina durante la verifica toglie l'avviso «in corso»", async () => {
+        api.checkForUpdates.mockResolvedValue(status);
+        const { unmount } = await renderPanel();
+        await click(screen.getByRole("button", { name: "Verifica aggiornamenti" }));
+
+        unmount();
+        await nextPoll();
+
+        expect(toast.dismiss).toHaveBeenCalledWith("toast-id");
+    });
+
     /**
      * La conferma dice che il server fa un backup prima di aggiornare, e mostra quando è stato
      * fatto l'ultimo.
@@ -195,7 +208,7 @@ describe("UpdateSettingsPanel", () => {
         await click(screen.getByRole("button", { name: "Aggiorna adesso" }));
         await click(within(screen.getByRole("dialog")).getByRole("button", { name: "Aggiorna adesso" }));
 
-        expect(screen.getByRole("alert")).toHaveTextContent("Aggiornamento in corso...");
+        expect(screen.getByRole("alertdialog")).toHaveTextContent("Aggiornamento in corso...");
 
         // Mentre i container si ricostruiscono il backend non risponde: si ritenta.
         api.getUpdateStatus.mockRejectedValueOnce(new Error("Network Error"));
@@ -210,7 +223,7 @@ describe("UpdateSettingsPanel", () => {
         });
         await nextPoll();
         // L'esito resta nella finestra con il conto alla rovescia, poi la pagina si ricarica.
-        expect(screen.getByRole("alert")).toHaveTextContent("Ricarico la pagina tra 3 s");
+        expect(screen.getByRole("alertdialog")).toHaveTextContent("Ricarico la pagina tra 3 s");
         expect(reload).not.toHaveBeenCalled();
 
         await nextPoll(3000);
@@ -261,7 +274,7 @@ describe("UpdateSettingsPanel", () => {
 
         // Durante il conto alla rovescia l'aggiornamento è finito: non c'è più niente da
         // interrompere, e il ricaricamento non va bloccato.
-        expect(screen.getByRole("alert")).toHaveTextContent("Ricarico la pagina tra");
+        expect(screen.getByRole("alertdialog")).toHaveTextContent("Ricarico la pagina tra");
         expect(dispatchBeforeUnload().defaultPrevented).toBe(false);
 
         await nextPoll(3000);
@@ -290,7 +303,7 @@ describe("UpdateSettingsPanel", () => {
         });
         await nextPoll();
         // L'esito resta nella finestra con il conto alla rovescia, poi la pagina si ricarica.
-        expect(screen.getByRole("alert")).toHaveTextContent("Ricarico la pagina tra 3 s");
+        expect(screen.getByRole("alertdialog")).toHaveTextContent("Ricarico la pagina tra 3 s");
         expect(reload).not.toHaveBeenCalled();
 
         await nextPoll(3000);
@@ -309,20 +322,20 @@ describe("UpdateSettingsPanel", () => {
         await click(screen.getByRole("button", { name: "Aggiorna adesso" }));
         await click(within(screen.getByRole("dialog")).getByRole("button", { name: "Aggiorna adesso" }));
 
-        const overlay = screen.getByRole("alert");
-        expect(within(overlay).getByText("Verifica della firma del commit").closest("li")).toHaveAttribute(
-            "aria-current",
-            "step"
-        );
+        const overlay = screen.getByRole("alertdialog");
+        expect(
+            within(overlay).getByText("Verifica della firma del commit", { selector: "li *" }).closest("li")
+        ).toHaveAttribute("aria-current", "step");
 
         api.getUpdateStatus.mockResolvedValue({ ...status, state: "running", phase: "build" });
         await nextPoll();
 
-        expect(within(overlay).getByText("Ricostruzione dei container").closest("li")).toHaveAttribute(
-            "aria-current",
-            "step"
-        );
-        expect(within(overlay).getByText("Aggiornamento del codice").closest("li")).not.toHaveAttribute("aria-current");
+        expect(
+            within(overlay).getByText("Ricostruzione dei container", { selector: "li *" }).closest("li")
+        ).toHaveAttribute("aria-current", "step");
+        expect(
+            within(overlay).getByText("Aggiornamento del codice", { selector: "li *" }).closest("li")
+        ).not.toHaveAttribute("aria-current");
 
         api.getUpdateStatus.mockResolvedValue({
             ...status,
@@ -351,7 +364,7 @@ describe("UpdateSettingsPanel", () => {
         api.getUpdateStatus.mockResolvedValue({ ...status, state: "running", phase: "backup" });
         await nextPoll();
 
-        expect(screen.getByRole("alert")).toHaveTextContent("Backup prima dell'aggiornamento");
+        expect(screen.getByRole("alertdialog")).toHaveTextContent("Backup prima dell'aggiornamento");
     });
 
     it("se l'aggiornamento fallisce lo dice nella finestra, che si chiude con Chiudi", async () => {
@@ -370,13 +383,13 @@ describe("UpdateSettingsPanel", () => {
         await nextPoll();
 
         // L'errore resta a schermo finché non si chiude: un toast spariva prima di leggerlo.
-        const overlay = screen.getByRole("alert");
+        const overlay = screen.getByRole("alertdialog");
         expect(overlay).toHaveTextContent("Aggiornamento non riuscito");
         expect(overlay).toHaveTextContent("docker compose build fallito");
         expect(reload).not.toHaveBeenCalled();
 
         await click(within(overlay).getByRole("button", { name: "Chiudi" }));
-        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     });
 });
 

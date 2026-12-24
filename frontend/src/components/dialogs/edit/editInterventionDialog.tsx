@@ -22,6 +22,7 @@ import {
     interventionFieldOrder,
     isLabIntervention,
     toInterventionSubmitFields,
+    type InterventionSubmitFields,
     validateInterventionForm,
     type InterventionFieldErrors,
     type InterventionFormState,
@@ -63,6 +64,8 @@ export type EditInterventionSubmitValues = {
     interventionDate: string | null;
     startTime: string | null;
     endTime: string | null;
+    /** Gli stessi campi com'erano all'apertura: si mandano solo quelli cambiati (`submitInterventionUpdate`). */
+    saved?: Partial<InterventionSubmitFields>;
 } & InterventionLabSubmitFields;
 
 type EditInterventionDialogProps = {
@@ -229,6 +232,7 @@ const EditInterventionDialog = ({
                     formValues.customerDeviceId === savedFormValues?.customerDeviceId
                         ? undefined
                         : fields.customerDeviceId,
+                saved: savedFormValues ? toInterventionSubmitFields(savedFormValues) : undefined,
             });
 
             toast.success("Intervento aggiornato con successo");

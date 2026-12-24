@@ -1,5 +1,5 @@
 import { auditAs, describeSubject, setAuditSubject } from "../middleware/auditContext";
-import { Router } from "express";
+import { Router, type Request, type RequestHandler, type Response } from "express";
 import { z } from "zod";
 import {
     createIntervention,
@@ -16,6 +16,7 @@ import { formatDeviceLine } from "../services/customerDeviceLabels";
 import { consumingInterventionTypes, recheckAssistanceHours } from "../services/assistanceHours";
 import { resolvePackage, type AssistancePackageRow } from "../services/assistancePackages";
 import { sendEmail } from "../services/emailManager";
+import { runExclusive } from "../services/exclusive";
 import { consumeEmailSendSlot } from "../services/emailSendRateLimit";
 import { buildInterventionEmail } from "../services/interventionEmail";
 import { renderPdf } from "../services/pdf/pdfPool";
@@ -825,11 +826,21 @@ const isCatchAllIssueId = async (issueId: number | null | undefined) => {
     return issue != null && isCatchAllIssueDescription(issue.description);
 };
 
+/**
+ * Creazioni e modifiche una alla volta: la modifica unisce il corpo alla riga letta prima, e il
+ * controllo del numero di fattura guarda le altre righe. Due salvataggi insieme partivano dagli
+ * stessi dati, e il secondo annullava il primo o ripeteva la fattura.
+ */
+const oneAtATime =
+    (handler: (req: Request, res: Response) => Promise<void>): RequestHandler =>
+    (req, res) =>
+        runExclusive("interventions", () => handler(req, res));
+
 interventionsRouter.post(
     "/",
     auditAs("creato intervento"),
     validate({ body: interventionBodySchema }),
-    async (req, res) => {
+    oneAtATime(async (req, res) => {
         const isOnSite = onSiteInterventionTypes.has(req.body.type);
         const isTimed = timedInterventionTypes.has(req.body.type);
         const lab = req.body.type === "lab";
@@ -932,14 +943,14 @@ interventionsRouter.post(
 
         setAuditSubject(res, describeSubject(createdIntervention[0].id));
         res.status(201).json(createdIntervention[0]);
-    }
+    })
 );
 
 interventionsRouter.put(
     "/:id",
     auditAs("modificato intervento"),
     validate({ params: idParamsSchema, body: interventionUpdateBodySchema }),
-    async (req, res) => {
+    oneAtATime(async (req, res) => {
         const id = getIdParam(req);
         const existingRows = await getInterventionById(id);
 
@@ -1095,7 +1106,7 @@ interventionsRouter.put(
 
         setAuditSubject(res, describeSubject(updatedIntervention[0].id));
         res.json(updatedIntervention[0]);
-    }
+    })
 );
 
 interventionsRouter.delete(

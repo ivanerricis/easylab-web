@@ -455,6 +455,12 @@ const ContractPage = () => {
                                 isInitialLoading={interventions.isInitialLoading}
                                 isRefetching={interventions.isRefetching}
                             />
+                            {interventions.rows.length > 0 && interventions.totalItems > interventions.rows.length ? (
+                                <p className="mt-3 text-sm text-muted-foreground">
+                                    Sono mostrati i {interventions.rows.length} interventi più recenti su{" "}
+                                    {interventions.totalItems}. Le ore del contratto li contano tutti.
+                                </p>
+                            ) : null}
                             {/* Senza paginazione: la legenda sta sotto la tabella. */}
                             <StatusLegend items={interventionLegend} className="mt-3 max-sm:hidden" />
                         </DetailSection>

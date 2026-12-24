@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getApiErrorMessage } from "@/lib/api";
 import { listCustomerFolders, type CustomerFolderNode, type UploadConflictChoice } from "@/lib/api/customerFiles";
+import { handleRadioGroupKeyDown, radioTabIndex } from "@/lib/radioGroup";
 import { cn } from "@/lib/utils";
 
 const invalidNameMessage = (name: string) => {
@@ -196,6 +197,8 @@ export const MoveDialog = ({
 
     const rows = useMemo(() => (folders ? flattenFolders(folders, movingFolderIds) : []), [folders, movingFolderIds]);
 
+    const enabledRows = rows.filter((row) => row.id !== currentFolderId);
+
     const handleConfirm = async () => {
         if (target === undefined || isSaving) {
             return;
@@ -225,7 +228,12 @@ export const MoveDialog = ({
             onConfirm={() => void handleConfirm()}
             preventOutsideClose={isSaving}
             content={
-                <div role="radiogroup" aria-label="Cartella di destinazione" className="grid gap-0.5 pb-4">
+                <div
+                    role="radiogroup"
+                    aria-label="Cartella di destinazione"
+                    onKeyDown={handleRadioGroupKeyDown}
+                    className="grid gap-0.5 pb-4"
+                >
                     {folders === null ? (
                         <p className="py-2 text-muted-foreground">Caricamento delle cartelle...</p>
                     ) : null}
@@ -239,6 +247,7 @@ export const MoveDialog = ({
                                 type="button"
                                 role="radio"
                                 aria-checked={isSelected}
+                                tabIndex={radioTabIndex(isSelected, target !== undefined, enabledRows.indexOf(row))}
                                 disabled={isCurrent}
                                 onClick={() => setTarget(row.id)}
                                 style={{ paddingLeft: `${0.5 + row.depth * 1.25}rem` }}

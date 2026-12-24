@@ -114,6 +114,8 @@ const UpdateSettingsPanel = ({ readOnly = false }: { readOnly?: boolean }) => {
             for (let attempt = 0; attempt < CHECK_MAX_ATTEMPTS; attempt += 1) {
                 await sleep(POLL_INTERVAL_MS);
                 if (cancelledRef.current) {
+                    // Un avviso «in corso» non sparisce da solo: usciti dalla pagina, nessuno lo aggiorna più.
+                    toast.dismiss(toastId);
                     return;
                 }
 

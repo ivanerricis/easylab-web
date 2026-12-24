@@ -283,6 +283,30 @@ describe("ContractPage", () => {
         await screen.findByRole("heading", { level: 1 });
     };
 
+    it("se gli interventi sono più di quelli caricati dice quanti ne mostra", async () => {
+        api.getContract.mockResolvedValue(contract());
+        api.listInterventions.mockResolvedValue({
+            ...page([
+                {
+                    id: 9,
+                    type: "remote",
+                    status: "completed",
+                    customer: "Mario Rossi",
+                    collaborator: "Luca",
+                    interventionDate: "2026-10-02",
+                    startTime: null,
+                    endTime: null,
+                    contractId: 21,
+                    createdAt: "2026-10-02T10:00:00.000Z",
+                },
+            ]),
+            totalItems: 1200,
+        });
+        await renderPage();
+
+        expect(await screen.findByText(/interventi più recenti su 1200/)).toBeInTheDocument();
+    });
+
     it("mostra i dati, la barra delle ore, lo storico e gli interventi collegati", async () => {
         api.getContract.mockResolvedValue(
             contract({
@@ -326,6 +350,7 @@ describe("ContractPage", () => {
         await waitFor(() => {
             expect(api.listInterventions).toHaveBeenCalledWith(expect.objectContaining({ contractId: 21 }));
         });
+        expect(screen.queryByText(/interventi più recenti su/)).not.toBeInTheDocument();
         // La riga dell'intervento collegato (non quelle dello storico) si apre da sola con Invio.
         await waitFor(() => {
             const linkedRows = screen

@@ -20,6 +20,7 @@ import {
     type StatusKey,
 } from "@/lib/statusColors";
 import { contractLegend, interventionLegend, type StatusLegendItem } from "@/lib/statusLegends";
+import { handleRadioGroupKeyDown, radioTabIndex } from "@/lib/radioGroup";
 import { cn } from "@/lib/utils";
 
 const groups: { title: string; legend: StatusLegendItem[] }[] = [
@@ -39,13 +40,14 @@ const SwatchPicker = ({
     disabled: boolean;
     onChange: (color: StatusColor) => void;
 }) => (
-    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5">
-        {statusColorNames.map((color) => (
+    <div role="radiogroup" aria-label={label} onKeyDown={handleRadioGroupKeyDown} className="flex flex-wrap gap-1.5">
+        {statusColorNames.map((color, index) => (
             <button
                 key={color}
                 type="button"
                 role="radio"
                 aria-checked={value === color}
+                tabIndex={radioTabIndex(value === color, true, index)}
                 aria-label={statusColorLabels[color]}
                 title={statusColorLabels[color]}
                 disabled={disabled}

@@ -102,6 +102,13 @@ type Attempt = { count: number; resetAt: number };
 
 const attemptsByKey = new Map<string, Attempt>();
 
+/**
+ * I contatori degli account che esistono davvero, fuori dal tetto di memoria: sono al massimo pochi
+ * per utente. Nella mappa comune, più di 10.000 tentativi su nomi inventati facevano scartare
+ * proprio quello del bersaglio, e si ricominciava a provare password da zero.
+ */
+const accountAttemptsByKey = new Map<string, Attempt>();
+
 const prune = (now: number): void =>
     pruneExpiring(attemptsByKey, loginRateLimitMaxEntries, now, (entry) => entry.resetAt);
 
@@ -116,7 +123,7 @@ const prune = (now: number): void =>
 const inflightByKey = new Map<string, number>();
 
 const hasReachedLimit = (key: string, maxAttempts: number, now: number): boolean => {
-    const entry = attemptsByKey.get(key);
+    const entry = accountAttemptsByKey.get(key) ?? attemptsByKey.get(key);
     const failed = entry && entry.resetAt > now ? entry.count : 0;
 
     return failed + (inflightByKey.get(key) ?? 0) >= maxAttempts;
@@ -187,6 +194,21 @@ export const rememberLoginSource = (username: string, subject: string, now = Dat
     }
 
     knownLoginSources.set(key, now + knownLoginSourceTtlMs);
+    onKnownLoginSourcesChange?.();
+};
+
+let onKnownLoginSourcesChange: (() => void) | null = null;
+
+/** Per `knownLoginSources.ts`, che li conserva fra un riavvio e l'altro. */
+export const exportKnownLoginSources = (now = Date.now()): [string, number][] =>
+    [...knownLoginSources].filter(([, expiresAt]) => expiresAt > now);
+
+export const restoreKnownLoginSources = (entries: [string, number][], onChange: () => void): void => {
+    for (const [key, expiresAt] of entries.slice(-knownLoginSourcesMaxEntries)) {
+        knownLoginSources.set(key, expiresAt);
+    }
+
+    onKnownLoginSourcesChange = onChange;
 };
 
 export const isKnownLoginSource = (username: string, subject: string, now = Date.now()): boolean =>
@@ -207,13 +229,28 @@ export const registerFailedLogin = (key: string, now = Date.now()): void => {
     entry.count += 1;
 };
 
+/** Come `registerFailedLogin`, per le chiavi di un account che esiste: vedi `accountAttemptsByKey`. */
+export const registerFailedAccountAttempt = (key: string, now = Date.now()): void => {
+    const entry = accountAttemptsByKey.get(key);
+
+    if (!entry || entry.resetAt <= now) {
+        accountAttemptsByKey.set(key, { count: 1, resetAt: now + loginRateLimitWindowMs });
+        return;
+    }
+
+    entry.count += 1;
+};
+
 export const registerSuccessfulLogin = (key: string): void => {
+    accountAttemptsByKey.delete(key);
     attemptsByKey.delete(key);
 };
 
 /** Solo per i test: riporta il limitatore allo stato iniziale. */
 export const resetLoginRateLimit = (): void => {
+    accountAttemptsByKey.clear();
     attemptsByKey.clear();
+    onKnownLoginSourcesChange = null;
     inflightByKey.clear();
     knownLoginSources.clear();
 };

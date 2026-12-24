@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { fieldProps } from "@/lib/formField";
 import { restoreConfirmKeyword, type BackupPanel } from "./useBackupPanel";
-import { ArchiveRestore } from "lucide-react";
+import { ArchiveRestore, TriangleAlert } from "lucide-react";
 
 const BackupRestoreDialog = ({ panel }: { panel: BackupPanel }) => {
     const { pendingRestore } = panel;
@@ -98,6 +98,36 @@ const BackupRestoreDialog = ({ panel }: { panel: BackupPanel }) => {
                             Solo se richiesta: ripristino da un server diverso da quello che ha creato questo backup.
                         </p>
                     </FormField>
+
+                    {panel.unencryptedTrust !== null ? (
+                        <div
+                            role="alert"
+                            className="grid gap-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm"
+                        >
+                            <p className="flex gap-2 font-medium">
+                                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                                Questo backup non è cifrato
+                            </p>
+                            <p className="text-muted-foreground">
+                                I backup di EasyLab lo sono sempre: questo può essere molto vecchio, oppure qualcuno può
+                                averlo modificato. Un file modificato può danneggiare i dati e il server.
+                            </p>
+                            <div className="flex items-start gap-3">
+                                <Checkbox
+                                    id="trustUnencrypted"
+                                    checked={panel.unencryptedTrust}
+                                    disabled={panel.isRestoring}
+                                    onCheckedChange={(checked) => panel.setUnencryptedTrust(Boolean(checked))}
+                                />
+                                <Label
+                                    htmlFor="trustUnencrypted"
+                                    className="cursor-pointer text-sm leading-snug font-normal"
+                                >
+                                    So da dove viene questo file e mi fido
+                                </Label>
+                            </div>
+                        </div>
+                    ) : null}
                 </div>
             }
             confirmLabel={panel.isRestoring ? "Ripristino in corso..." : "Ripristina"}
@@ -109,7 +139,8 @@ const BackupRestoreDialog = ({ panel }: { panel: BackupPanel }) => {
             confirmDisabled={
                 panel.isRestoring ||
                 panel.restoreConfirmText !== restoreConfirmKeyword ||
-                panel.restorePassword.length === 0
+                panel.restorePassword.length === 0 ||
+                panel.unencryptedTrust === false
             }
             preventOutsideClose={panel.isRestoring}
             destructive

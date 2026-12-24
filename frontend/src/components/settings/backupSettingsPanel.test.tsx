@@ -232,7 +232,8 @@ describe("BackupSettingsPanel", () => {
                 "db-backup-1.tar.gz",
                 true,
                 "segreta",
-                undefined
+                undefined,
+                false
             );
         });
         // Prima un attimo con l'esito a schermo, poi alla pagina di accesso.
@@ -258,8 +259,42 @@ describe("BackupSettingsPanel", () => {
         await userEvent.click(within(dialog).getByRole("button", { name: "Ripristina" }));
 
         await waitFor(() => {
-            expect(api.restoreBackupFromUpload).toHaveBeenCalledWith(file, false, "segreta", undefined);
+            expect(api.restoreBackupFromUpload).toHaveBeenCalledWith(file, false, "segreta", undefined, false);
         });
+    });
+
+    it("un backup non cifrato chiede una conferma in più, poi riparte con quella", async () => {
+        api.restoreBackupFromExisting.mockRejectedValueOnce(
+            Object.assign(new Error("400"), {
+                isAxiosError: true,
+                response: { status: 400, data: { message: "Non cifrato", field: "allowUnencrypted" } },
+            })
+        );
+        await renderPanel();
+
+        await userEvent.click(restoreDumpButton());
+        const dialog = screen.getByRole("dialog", { name: "Conferma ripristino database" });
+        await userEvent.type(within(dialog).getByLabelText(/per confermare/), "RESTORE");
+        await userEvent.type(within(dialog).getByLabelText(/^La tua password/), "segreta");
+        const confirm = within(dialog).getByRole("button", { name: "Ripristina" });
+        await userEvent.click(confirm);
+
+        expect(await within(dialog).findByText("Questo backup non è cifrato")).toBeInTheDocument();
+        expect(screen.queryByText("Ripristino non riuscito")).not.toBeInTheDocument();
+        expect(confirm).toBeDisabled();
+
+        await userEvent.click(within(dialog).getByLabelText(/mi fido/));
+        await userEvent.click(confirm);
+
+        await waitFor(() =>
+            expect(api.restoreBackupFromExisting).toHaveBeenLastCalledWith(
+                "db-backup-1.tar.gz",
+                false,
+                "segreta",
+                undefined,
+                true
+            )
+        );
     });
 
     it("annullando la conferma non ripristina nulla", async () => {

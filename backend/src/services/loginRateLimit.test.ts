@@ -13,8 +13,11 @@ import {
     loginRateLimitSize,
     loginRateLimitWindowMs,
     rateLimitSubject,
+    exportKnownLoginSources,
+    registerFailedAccountAttempt,
     registerFailedLogin,
     registerSuccessfulLogin,
+    restoreKnownLoginSources,
     rememberLoginSource,
     reserveLoginAttempts,
     resetLoginRateLimit,
@@ -92,6 +95,57 @@ describe("tetto per nome utente e indirizzi già usati", () => {
         expect(isKnownLoginSource("mario", "0.0.0.0")).toBe(true);
         expect(isKnownLoginSource("anna", "0.0.0.0")).toBe(false);
         expect(isKnownLoginSource("nuovo", "9.9.9.9")).toBe(true);
+    });
+});
+
+describe("contatori degli account che esistono", () => {
+    beforeEach(() => {
+        resetLoginRateLimit();
+    });
+
+    it("restano anche dopo una raffica di nomi inventati oltre il tetto di memoria", () => {
+        for (let attempt = 0; attempt < loginRateLimitMaxAttemptsPerUsername; attempt += 1) {
+            registerFailedAccountAttempt("nome:mario");
+        }
+
+        for (let index = 0; index <= loginRateLimitMaxEntries; index += 1) {
+            registerFailedLogin(`nome:inventato${index}`);
+        }
+
+        expect(isUsernameLoginRateLimited("nome:mario")).toBe(true);
+
+        registerSuccessfulLogin("nome:mario");
+        expect(isUsernameLoginRateLimited("nome:mario")).toBe(false);
+    });
+
+    it("scadono con la finestra", () => {
+        const now = 1_000_000;
+
+        for (let attempt = 0; attempt < loginRateLimitMaxAttemptsPerUsername; attempt += 1) {
+            registerFailedAccountAttempt("nome:mario", now);
+        }
+
+        expect(isUsernameLoginRateLimited("nome:mario", now + loginRateLimitWindowMs + 1)).toBe(false);
+    });
+});
+
+describe("indirizzi conosciuti fra un riavvio e l'altro", () => {
+    it("si esportano, si ricaricano e avvisano a ogni accesso", () => {
+        resetLoginRateLimit();
+        rememberLoginSource("mario", "1.2.3.4");
+        const saved = exportKnownLoginSources();
+
+        resetLoginRateLimit();
+        expect(isKnownLoginSource("mario", "1.2.3.4")).toBe(false);
+
+        let changes = 0;
+        restoreKnownLoginSources(saved, () => (changes += 1));
+        expect(isKnownLoginSource("mario", "1.2.3.4")).toBe(true);
+        expect(changes).toBe(0);
+
+        rememberLoginSource("anna", "5.6.7.8");
+        expect(changes).toBe(1);
+        resetLoginRateLimit();
     });
 });
 

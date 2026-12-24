@@ -21,6 +21,7 @@ Ogni backup produce un archivio `db-backup-YYYYMMDD-HHMMSS.tar.gz`, **cifrato** 
 
 - **`data/backup.key`**, la chiave che cifra l'archivio stesso. Includerla vorrebbe dire spedire, nello stesso file copiato anche su una condivisione di rete, sia i dati sia la chiave per leggerli. Va invece **esportata una volta da Impostazioni > Backup** ("Chiave di cifratura dei backup") e conservata altrove (un password manager, per esempio): senza una copia esterna, un disastro che porta via server e disco insieme rende illeggibile anche l'ultimo backup sul NAS.
 - **`data/secret.key`**, la chiave che cifra i segreti dell'applicazione *dentro* l'archivio — una chiave diversa dalla precedente. Sono tre: la password SMTP (in `email-settings.json`), la password del NAS (in `backup-settings.json`) e il segreto della verifica in due passaggi di ogni utente che l'ha attiva (nel database, quindi in `dump.sql`). Conseguenza: ripristinando su una macchina diversa nessuno dei tre è più leggibile — le due password vanno reinserite a mano (l'app dice quali) e la 2FA va riattivata (vedi il passo 7 della migrazione).
+- **`data/known-login-sources.json`**, gli indirizzi da cui ogni utente è già entrato (dal 24/12/2026): vale solo per questo server, e senza si riparte da zero.
 - **`data/initial-admin-password.txt`**, credenziale in chiaro utile solo al primo avvio: l'app la cancella appena l'amministratore cambia la password generata.
 - **`.env`**, che non è scritto dall'applicazione: va ricreato a mano sul server nuovo. Conviene tenerne una copia nel proprio gestore di password.
 
@@ -61,6 +62,8 @@ Con il NAS attivo vanno **a parte sul NAS**, nella stessa cartella dei backup:
 Il ripristino è disponibile da Impostazioni > Backup (solo per utenti amministratore): si può scegliere un backup già presente sul server oppure caricarne uno da file, con l'opzione per svuotare prima lo schema `public`. Richiede di digitare `RESTORE` e **la propria password** per confermare, essendo un'operazione irreversibile (la password la chiede il server: una sessione rubata, o una pagina di un altro sito che la sfrutta, non basta a sostituire il database). Un archivio cifrato con la chiave di *questo* server viene decifrato da solo; se invece proviene da un altro server (vedi [Migrazione su un nuovo server](#migrazione-su-un-nuovo-server)), il dialogo di conferma ha un campo facoltativo per incollare la chiave esportata da lì.
 
 Dal 23/12/2026 il ripristino **riesce per intero o non cambia il database**: svuotamento e caricamento sono una transazione sola. Dall'interfaccia un dump troncato viene rifiutato e, prima di caricare, si crea un backup dei dati attuali; il messaggio finale ne dice il nome, e avvisa se non è stato possibile farlo. Se si incolla una chiave di backup diversa, quella di prima resta in `data/backup.key.previous` e serve ad aprire i backup precedenti.
+
+I backup di EasyLab sono **sempre cifrati**. Un file non cifrato (i `.sql`, gli archivi molto vecchi, o uno preparato da altri) può essere stato modificato da chiunque: dal 24/12/2026 il server si ferma e chiede di confermare che si sa da dove viene. Da terminale lo script lo scrive prima di chiedere `RESTORE`. Confermare solo per un file di cui ci si fida davvero.
 
 Il ripristino si fida solo di ciò che un backup contiene davvero (dal 15/09/2026):
 

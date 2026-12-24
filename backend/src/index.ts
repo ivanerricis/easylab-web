@@ -20,6 +20,7 @@ import { checkCustomerFilesOnStartup } from "./services/customerFiles";
 import { reserveCustomerFileIdsOnStartup } from "./services/customerFileIds";
 import { installConsoleFormat } from "./middleware/consoleFormat";
 import { destroyPdfPool } from "./services/pdf/pdfPool";
+import { loadKnownLoginSources } from "./services/knownLoginSources";
 import { removeLeftoverTempFiles } from "./services/startupCleanup";
 
 installConsoleFormat();
@@ -27,7 +28,15 @@ installConsoleFormat();
 // Sincrona e prima di ascoltare: nessuna richiesta o scheduler sta ancora usando quelle cartelle.
 removeLeftoverTempFiles();
 
-const server = app.listen(3000, "0.0.0.0", () => {
+loadKnownLoginSources();
+
+const server = app.listen(3000, "0.0.0.0", (error?: Error) => {
+    // Express 5 chiama questa funzione anche quando l'ascolto fallisce (porta occupata).
+    if (error) {
+        console.error("Il server non può ascoltare sulla porta 3000:", error.message);
+        process.exit(1);
+    }
+
     // I dati azienda portano il fuso orario del laboratorio, e caricarli lo fa adottare al
     // processo (`companyManager.applyTimeZone`): va fatto subito, non alla prima richiesta.
     void getCompanySettings().catch((error: unknown) => {

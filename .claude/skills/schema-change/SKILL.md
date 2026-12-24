@@ -10,8 +10,8 @@ Lo schema è in `backend/src/db/schema.ts` (Drizzle). Le migrazioni stanno in `b
 ## Passi
 
 1. Modificare `schema.ts`.
-2. Generare la migrazione con drizzle-kit (config in `backend/drizzle.config.ts`: schema `./src/db/schema.ts`, uscita `./drizzle`), poi **leggere l'SQL generato**: una colonna `NOT NULL` su una tabella con dati ha bisogno di un valore di default o di un riempimento, altrimenti la migrazione fallisce sulla VM di produzione.
-3. Applicarla in sviluppo con `npm run db:migrate` (cartella `backend`).
+2. Scrivere a mano la migrazione `backend/drizzle/NNNN_nome.sql` (`--> statement-breakpoint` fra un'istruzione e l'altra) e la sua voce in `meta/_journal.json`, con `when` **più alto** di quello precedente (di solito +86400000): con uno più basso i database esistenti la saltano in silenzio, e `migrationsJournal.test.ts` fallisce. `drizzle-kit generate` non funziona qui: in `meta/` c'è solo lo snapshot 0000. Attenzione ai dati: una colonna `NOT NULL` su una tabella con dati ha bisogno di un valore di default o di un riempimento, altrimenti la migrazione fallisce sulla VM di produzione.
+3. Applicarla in sviluppo con `docker exec backend_dev node migrate.js`, lo stesso comando della produzione. `npm run db:migrate` usa lo stesso registro dal 24/12/2026.
 4. **Aggiornare il diagramma delle classi nello stesso commit della migrazione.** Il file `docs/diagrams/class-diagram.drawio` è **generato**: modificare i blocchi classe/enum di `scripts/dev/generate-class-diagram.py`, rigenerare con `python scripts/dev/generate-class-diagram.py` e committare entrambi. Vale anche per una sola colonna.
 5. Guardare il risultato: esportare un PNG (draw.io desktop: `draw.io.exe -x -f png -s 1 -o <png> <drawio>`) e controllare che scatole e linee non si sovrappongano e che le linee siano dritte e non si incrocino. Aprire il PNG sullo schermo dell'utente.
 6. Test: `npm test` e anche **`npm run test:db`** in `backend` (test su un database vero, non su mock).

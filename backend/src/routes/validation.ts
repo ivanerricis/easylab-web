@@ -1,5 +1,5 @@
 import type { NextFunction, Request, RequestHandler, Response } from "express";
-import type { ZodType } from "zod";
+import type { z, ZodType } from "zod";
 
 // La localizzazione italiana di zod (`z.config(z.locales.it())`) è impostata una volta sola
 // in app.ts, prima di qualunque rotta: qui sotto i messaggi di zod arrivano già in italiano.
@@ -85,8 +85,14 @@ export const validate = ({ params, query, body }: ValidationSchemas): RequestHan
 };
 
 /**
- * L'`id` numerico di una rotta `/:id` già passata da `validate({ params: idParamsSchema })`:
- * `validate` sostituisce `req.params` con i dati di zod (il numero), ma il tipo di Express resta
- * quello delle stringhe. Un solo cast qui invece che uno in ogni rotta.
+ * La query e i parametri di una rotta già passata da `validate`, con il tipo dello schema:
+ * `validatedQuery<typeof schema>(req)`, con lo **stesso** schema dato a `validate`. `validate`
+ * sostituisce i valori della richiesta con quelli di zod (numeri, elenchi), ma i tipi di Express
+ * restano le stringhe: i cast stanno solo qui, così una rotta non riscrive a mano la forma dei dati.
  */
-export const getIdParam = (req: Request) => (req.params as unknown as { id: number }).id;
+export const validatedQuery = <TSchema extends ZodType>(req: Request) => req.query as z.output<TSchema>;
+
+export const validatedParams = <TSchema extends ZodType>(req: Request) => req.params as z.output<TSchema>;
+
+/** L'`id` numerico di una rotta `/:id` già passata da `validate({ params: idParamsSchema })`. */
+export const getIdParam = (req: Request) => validatedParams<ZodType<{ id: number }>>(req).id;

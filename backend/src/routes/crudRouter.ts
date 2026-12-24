@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from "express";
 import { z, type ZodType } from "zod";
-import { getIdParam, validate } from "./validation";
+import { getIdParam, validate, validatedQuery } from "./validation";
 import { maxPageSize } from "../db/queries/pagination";
 import { auditAs, setAuditSubject } from "../middleware/auditContext";
 import { daySchema, idSchema } from "./fieldSchemas";
@@ -83,7 +83,7 @@ type CreateCrudRouterOptions<TRow, TCreate, TUpdate, TList extends ListParams> =
      * Lo schema della query di lista, se oltre a pagina, ricerca e ordinamento ha filtri propri
      * (es. `customerId`): deve estendere `listQuerySchema`, e l'intero oggetto arriva a `list`.
      */
-    listQuerySchema?: ZodType;
+    listQuerySchema?: ZodType<TList>;
     createBodySchema: ZodType;
     updateBodySchema: ZodType;
     /**
@@ -103,7 +103,7 @@ type CreateCrudRouterOptions<TRow, TCreate, TUpdate, TList extends ListParams> =
 export const createCrudRouter = <TRow, TCreate, TUpdate, TList extends ListParams = ListParams>({
     notFoundMessage,
     queries,
-    listQuerySchema: customListQuerySchema = listQuerySchema,
+    listQuerySchema: customListQuerySchema,
     createBodySchema,
     updateBodySchema,
     extraRoutes,
@@ -111,8 +111,8 @@ export const createCrudRouter = <TRow, TCreate, TUpdate, TList extends ListParam
 }: CreateCrudRouterOptions<TRow, TCreate, TUpdate, TList>): Router => {
     const router = Router();
 
-    router.get("/", validate({ query: customListQuerySchema }), async (req, res) => {
-        const params = req.query as unknown as TList;
+    router.get("/", validate({ query: customListQuerySchema ?? listQuerySchema }), async (req, res) => {
+        const params = validatedQuery<ZodType<TList>>(req);
 
         sendListResponse(res, await queries.list(params), params.page, params.pageSize);
     });

@@ -44,7 +44,7 @@ import {
 } from "../services/customerFiles";
 import { planCustomerFilesZip } from "../services/customerFilesZip";
 import { cleanNameSegment, cleanUploadedFileName } from "../services/uploadedFileName";
-import { validate } from "./validation";
+import { validate, validatedParams, validatedQuery } from "./validation";
 import { idSchema, strictIdSchema } from "./fieldSchemas";
 
 /**
@@ -92,11 +92,9 @@ const nameSchema = z
 
 const optionalFolderId = idSchema.nullable().optional();
 const customerParamsSchema = z.object({ customerId: idSchema });
+const folderQuerySchema = z.object({ folderId: optionalFolderId });
 const folderParamsSchema = customerParamsSchema.extend({ folderId: idSchema });
 const fileParamsSchema = customerParamsSchema.extend({ fileId: idSchema });
-
-type Params = { customerId: number; folderId?: number; fileId?: number };
-const paramsOf = (req: Request) => req.params as unknown as Params;
 
 /**
  * Un percorso relativo di un file caricato con la sua cartella ("Foto/2024/a.jpg"), in segmenti.
@@ -119,7 +117,7 @@ export const parseRelativePath = (relativePath: string): string[] | null => {
 
 /** Il cliente esiste? Il suo nome serve al registro attività. */
 const requireCustomer = async (req: Request) => {
-    const label = await getCustomerLabel(paramsOf(req).customerId);
+    const label = await getCustomerLabel(validatedParams<typeof customerParamsSchema>(req).customerId);
 
     if (label === null) {
         throw new ApiError("Cliente non trovato", 404);
@@ -141,35 +139,31 @@ const requireFolder = async (customerId: number, folderId: number | null | undef
 };
 
 const subject = (req: Request, customerLabel: string, what: string) =>
-    describeSubject(paramsOf(req).customerId, customerLabel, "·", what);
+    describeSubject(validatedParams<typeof customerParamsSchema>(req).customerId, customerLabel, "·", what);
 
-customerFilesRouter.get(
-    "/",
-    validate({ params: customerParamsSchema, query: z.object({ folderId: optionalFolderId }) }),
-    async (req, res) => {
-        await requireCustomer(req);
-        const { customerId } = paramsOf(req);
-        const folderId = await requireFolder(customerId, (req.query as { folderId?: number | null }).folderId);
-        const contents = await listFolderContents(customerId, folderId);
-        const filePath = folderId === null ? [] : await getFolderPath(customerId, folderId);
-        // Un file senza byte su disco (ripristino di un backup più vecchio dei file): si mostra
-        // come "non disponibile" invece di rispondere errore allo scaricamento.
-        const files = await Promise.all(
-            contents.files.map(async (file) => ({ ...file, missing: (await statCustomerFile(file.id)) === null }))
-        );
+customerFilesRouter.get("/", validate({ params: customerParamsSchema, query: folderQuerySchema }), async (req, res) => {
+    await requireCustomer(req);
+    const { customerId } = validatedParams<typeof customerParamsSchema>(req);
+    const folderId = await requireFolder(customerId, validatedQuery<typeof folderQuerySchema>(req).folderId);
+    const contents = await listFolderContents(customerId, folderId);
+    const filePath = folderId === null ? [] : await getFolderPath(customerId, folderId);
+    // Un file senza byte su disco (ripristino di un backup più vecchio dei file): si mostra
+    // come "non disponibile" invece di rispondere errore allo scaricamento.
+    const files = await Promise.all(
+        contents.files.map(async (file) => ({ ...file, missing: (await statCustomerFile(file.id)) === null }))
+    );
 
-        // `nasBackup`: senza copia sul NAS i file stanno solo sul disco del server, e il tab lo dice.
-        res.json({ path: filePath, folders: contents.folders, files, nasBackup: await isNasEnabled() });
-    }
-);
+    // `nasBackup`: senza copia sul NAS i file stanno solo sul disco del server, e il tab lo dice.
+    res.json({ path: filePath, folders: contents.folders, files, nasBackup: await isNasEnabled() });
+});
 
 customerFilesRouter.get("/folders", validate({ params: customerParamsSchema }), async (req, res) => {
     await requireCustomer(req);
-    res.json(await listAllFolders(paramsOf(req).customerId));
+    res.json(await listAllFolders(validatedParams<typeof customerParamsSchema>(req).customerId));
 });
 
 customerFilesRouter.get("/count", validate({ params: customerParamsSchema }), async (req, res) => {
-    res.json({ count: await countActiveFiles(paramsOf(req).customerId) });
+    res.json({ count: await countActiveFiles(validatedParams<typeof customerParamsSchema>(req).customerId) });
 });
 
 customerFilesRouter.post(
@@ -181,7 +175,7 @@ customerFilesRouter.post(
     }),
     async (req, res) => {
         const customerLabel = await requireCustomer(req);
-        const { customerId } = paramsOf(req);
+        const { customerId } = validatedParams<typeof customerParamsSchema>(req);
         const body = req.body as { name: string; parentId?: number | null };
         const parentId = await requireFolder(customerId, body.parentId);
         const folder = await createFolder(customerId, parentId, body.name);
@@ -203,14 +197,14 @@ customerFilesRouter.patch(
     }),
     async (req, res) => {
         const customerLabel = await requireCustomer(req);
-        const { customerId, folderId } = paramsOf(req);
+        const { customerId, folderId } = validatedParams<typeof folderParamsSchema>(req);
         const changes = req.body as { name?: string; parentId?: number | null };
 
         if (changes.parentId !== undefined) {
             await requireFolder(customerId, changes.parentId);
         }
 
-        const folder = await updateFolder(customerId, folderId!, changes);
+        const folder = await updateFolder(customerId, folderId, changes);
 
         if (!folder) {
             throw new ApiError(folderNotFoundMessage, 404);
@@ -227,8 +221,8 @@ customerFilesRouter.delete(
     validate({ params: folderParamsSchema }),
     async (req, res) => {
         const customerLabel = await requireCustomer(req);
-        const { customerId, folderId } = paramsOf(req);
-        const deleted = await deleteFolder(customerId, folderId!);
+        const { customerId, folderId } = validatedParams<typeof folderParamsSchema>(req);
+        const deleted = await deleteFolder(customerId, folderId);
 
         if (!deleted) {
             throw new ApiError(folderNotFoundMessage, 404);
@@ -248,7 +242,7 @@ customerFilesRouter.post(
     }),
     async (req, res) => {
         await requireCustomer(req);
-        const { customerId } = paramsOf(req);
+        const { customerId } = validatedParams<typeof customerParamsSchema>(req);
         const body = req.body as { folderId?: number | null; paths: string[] };
         const folderId = await requireFolder(customerId, body.folderId);
         const parsed = body.paths.map(parseRelativePath);
@@ -300,7 +294,7 @@ customerFilesRouter.post(
 
         try {
             const customerLabel = await requireCustomer(req);
-            const { customerId } = paramsOf(req);
+            const { customerId } = validatedParams<typeof customerParamsSchema>(req);
             const parsedBody = uploadBodySchema.safeParse(req.body);
 
             if (!parsedBody.success) {
@@ -415,7 +409,7 @@ customerFilesRouter.post(
     }),
     async (req, res) => {
         const customerLabel = await requireCustomer(req);
-        const { customerId } = paramsOf(req);
+        const { customerId } = validatedParams<typeof customerParamsSchema>(req);
         const body = req.body as { kind: keyof typeof newFileKinds; name: string; folderId?: number | null };
         const folderId = await requireFolder(customerId, body.folderId);
         const kind = newFileKinds[body.kind];
@@ -442,8 +436,8 @@ customerFilesRouter.post(
 );
 
 const requireFile = async (req: Request) => {
-    const { customerId, fileId } = paramsOf(req);
-    const file = await getFile(customerId, fileId!);
+    const { customerId, fileId } = validatedParams<typeof fileParamsSchema>(req);
+    const file = await getFile(customerId, fileId);
 
     if (!file) {
         throw new ApiError(fileNotFoundMessage, 404);
@@ -483,8 +477,8 @@ customerFilesRouter.get(
     validate({ params: customerParamsSchema, query: zipQuerySchema }),
     async (req, res: Response) => {
         const customerLabel = await requireCustomer(req);
-        const { customerId } = paramsOf(req);
-        const { files: fileIds, folders: folderIds } = req.query as unknown as { files: number[]; folders: number[] };
+        const { customerId } = validatedParams<typeof customerParamsSchema>(req);
+        const { files: fileIds, folders: folderIds } = validatedQuery<typeof zipQuerySchema>(req);
         const [folders, files] = await Promise.all([listAllFolders(customerId), listActiveFilesForZip(customerId)]);
         const plan = planCustomerFilesZip(folders, files, fileIds, folderIds);
 
@@ -619,7 +613,7 @@ customerFilesRouter.put(
     express.text({ type: "text/plain", limit: editableTextMaxBytes }),
     async (req, res) => {
         const customerLabel = await requireCustomer(req);
-        const { customerId, fileId } = paramsOf(req);
+        const { customerId, fileId } = validatedParams<typeof fileParamsSchema>(req);
 
         if (typeof req.body !== "string") {
             throw new ApiError("Il contenuto deve essere testo", 400);
@@ -628,7 +622,7 @@ customerFilesRouter.put(
         const content = Buffer.from(req.body, "utf8");
 
         const row = await db.transaction(async (tx) => {
-            const old = await getFile(customerId, fileId!, tx);
+            const old = await getFile(customerId, fileId, tx);
 
             if (!old) {
                 throw new ApiError(fileNotFoundMessage, 404);
@@ -652,7 +646,7 @@ customerFilesRouter.put(
             return inserted;
         });
 
-        await removeCustomerFiles([fileId!]);
+        await removeCustomerFiles([fileId]);
         setAuditSubject(res, subject(req, customerLabel, row.fileName));
         res.json(row);
     }
@@ -670,14 +664,14 @@ customerFilesRouter.patch(
     }),
     async (req, res) => {
         const customerLabel = await requireCustomer(req);
-        const { customerId, fileId } = paramsOf(req);
+        const { customerId, fileId } = validatedParams<typeof fileParamsSchema>(req);
         const changes = req.body as { fileName?: string; folderId?: number | null };
 
         if (changes.folderId !== undefined) {
             await requireFolder(customerId, changes.folderId);
         }
 
-        const file = await updateFile(customerId, fileId!, changes);
+        const file = await updateFile(customerId, fileId, changes);
 
         if (!file) {
             throw new ApiError(fileNotFoundMessage, 404);
@@ -694,8 +688,8 @@ customerFilesRouter.delete(
     validate({ params: fileParamsSchema }),
     async (req, res) => {
         const customerLabel = await requireCustomer(req);
-        const { customerId, fileId } = paramsOf(req);
-        const file = await softDeleteFile(customerId, fileId!);
+        const { customerId, fileId } = validatedParams<typeof fileParamsSchema>(req);
+        const file = await softDeleteFile(customerId, fileId);
 
         if (!file) {
             throw new ApiError(fileNotFoundMessage, 404);

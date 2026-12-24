@@ -4,7 +4,7 @@ import multer from "multer";
 import { z } from "zod";
 import { idParamsSchema, sendListResponse } from "./crudRouter";
 import { isValidPhoneNumber, PHONE_INVALID_MESSAGE } from "./phone";
-import { getIdParam, validate } from "./validation";
+import { getIdParam, validate, validatedParams, validatedQuery } from "./validation";
 import { requireAdmin } from "../middleware/requireAuth";
 import { getAlertRecipient } from "../services/alertEmail";
 import { assertOwnPassword } from "../services/authManager";
@@ -361,7 +361,7 @@ settingsRouter.put(
 
 // Anche questa prima di "/logs/:dayKey", per lo stesso motivo di "retention" qui sopra.
 settingsRouter.get("/logs/failed-logins", validate({ query: failedLoginsQuerySchema }), async (req, res) => {
-    const { limit } = req.query as unknown as { limit?: number };
+    const { limit } = validatedQuery<typeof failedLoginsQuerySchema>(req);
 
     res.json(await listRecentFailedLogins(limit));
 });
@@ -370,16 +370,8 @@ settingsRouter.get(
     "/logs/:dayKey",
     validate({ params: logDayKeyParamsSchema, query: logEntriesQuerySchema }),
     async (req, res) => {
-        const { dayKey } = req.params as { dayKey: string };
-        const {
-            page = 1,
-            pageSize = 50,
-            search,
-        } = req.query as {
-            page?: number;
-            pageSize?: number;
-            search?: string;
-        };
+        const { dayKey } = validatedParams<typeof logDayKeyParamsSchema>(req);
+        const { page = 1, pageSize = 50, search } = validatedQuery<typeof logEntriesQuerySchema>(req);
 
         const allEntries = await readLogEntries(dayKey);
         const normalizedSearch = search?.toLowerCase();
@@ -400,7 +392,7 @@ settingsRouter.get(
 );
 
 settingsRouter.get("/logs/:dayKey/download", validate({ params: logDayKeyParamsSchema }), async (req, res) => {
-    const { dayKey } = req.params as { dayKey: string };
+    const { dayKey } = validatedParams<typeof logDayKeyParamsSchema>(req);
     const filePath = getLogFilePath(dayKey);
 
     res.download(filePath, path.basename(filePath), (error) => {

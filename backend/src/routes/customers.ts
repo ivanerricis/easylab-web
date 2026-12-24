@@ -18,7 +18,7 @@ import { renderPdf } from "../services/pdf/pdfPool";
 import { registerSummaryPrintRoutes } from "./summaryPrint";
 import { loadContractsSummary } from "./contractsSummaryPrint";
 import { phoneNumberSchema } from "./phone";
-import { getIdParam, validate } from "./validation";
+import { getIdParam, validate, validatedQuery } from "./validation";
 
 const customerExportQuerySchema = z.object({
     search: z.string().trim().max(255).optional(),
@@ -119,7 +119,7 @@ const customersRouter = createCrudRouter({
         // resterebbe comunque fuori (le due rotte sotto hanno due segmenti), ma l'ordine è
         // la stessa convenzione di tutte le altre rotte letterali di questo router.
         router.get("/export.csv", validate({ query: customerExportQuerySchema }), async (req, res) => {
-            const { search } = req.query as unknown as { search?: string };
+            const { search } = validatedQuery<typeof customerExportQuerySchema>(req);
             const customersResult = await listCustomers({ search, unpaginatedLimit: exportRowLimit });
             const customers = Array.isArray(customersResult) ? customersResult : customersResult.items;
 

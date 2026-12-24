@@ -928,6 +928,27 @@ describe("CreateContractDialog", () => {
             expect(screen.queryByText("Impossibile caricare i dispositivi.")).not.toBeInTheDocument();
         });
 
+        it("un dispositivo creato prima che arrivi l'elenco si salva, e l'elenco si richiede da capo", async () => {
+            listCustomerDevices.mockReturnValue(new Promise(() => {}));
+            createCustomerDevice.mockResolvedValue({ ...clientDevices[0], id: 9, name: "Ricoh sala", customerId: 3 });
+            const onSubmit = renderEdit();
+            await waitFor(() => expect(listCustomerDevices).toHaveBeenCalled());
+            const requests = listCustomerDevices.mock.calls.length;
+
+            await userEvent.click(screen.getByRole("button", { name: "Nuovo dispositivo" }));
+            const dialog = await screen.findByRole("dialog", { name: "Nuovo dispositivo" });
+            await userEvent.type(within(dialog).getByLabelText(/^Nome/), "Ricoh sala");
+            await userEvent.click(within(dialog).getByRole("combobox", { name: /^Tipo/ }));
+            await userEvent.click(await screen.findByRole("option", { name: "Fotocopiatrice" }));
+            await userEvent.click(within(dialog).getByRole("button", { name: "Salva" }));
+
+            await waitFor(() => expect(listCustomerDevices.mock.calls.length).toBe(requests + 1));
+            await saveWhenReady();
+            await waitFor(() => {
+                expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ customerId: 3, deviceIds: [5, 6, 9] }));
+            });
+        });
+
         it("cambiando cliente non manda i dispositivi di quello di prima", async () => {
             const onSubmit = renderEdit();
             await screen.findByRole("checkbox", { name: /Server NAS/ });

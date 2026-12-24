@@ -23,7 +23,8 @@ import { useAuth } from "@/components/use-auth";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import InputWithAdd from "@/components/inputWithAdd";
-import { createCustomer, createCustomerDevice, getApiErrorMessage, listCollaborators, listCustomers } from "@/lib/api";
+import { useCustomerLookup } from "@/hooks/useCustomerLookup";
+import { createCustomer, createCustomerDevice, getApiErrorMessage, listCollaborators } from "@/lib/api";
 import CreateCustomerDeviceDialog from "@/components/dialogs/create/createCustomerDeviceDialog";
 import {
     applyInterventionPatch,
@@ -49,7 +50,7 @@ import type {
     PaymentMethod,
 } from "@/types/dtos";
 import { Plus, Save } from "lucide-react";
-import { startTransition, useCallback, useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 export type CreateInterventionSubmitValues = {
@@ -191,7 +192,8 @@ const CreateInterventionDialog = ({
         initialFormValues
     );
     const [collaborators, setCollaborators] = useState<CollaboratorDto[]>([]);
-    const [customerIdByOption, setCustomerIdByOption] = useState<Record<string, number>>({});
+    const customerLookup = useCustomerLookup();
+    const { reset: resetCustomerLookup } = customerLookup;
     const [isCreateCustomerDialogOpen, setIsCreateCustomerDialogOpen] = useState(false);
     const [isCreateDeviceDialogOpen, setIsCreateDeviceDialogOpen] = useState(false);
     const [errors, setErrors] = useState<FieldErrors>({});
@@ -212,7 +214,7 @@ const CreateInterventionDialog = ({
 
     // I contratti collegabili dipendono da cliente, tipo e data: il cliente conta solo se è già stato scelto
     // dai suggerimenti (altrimenti il suo id si risolve solo al salvataggio, e non c'è niente da offrire).
-    const selectedCustomerId = customerIdByOption[formValues.customer] ?? null;
+    const selectedCustomerId = customerLookup.idOf(formValues.customer);
     const linkableContracts = useLinkableContracts({
         customerId: selectedCustomerId,
         type: formValues.type,
@@ -314,7 +316,7 @@ const CreateInterventionDialog = ({
             setInitialFormValues(emptyFormValues);
             setAutoContractId(null);
             setDeclinedContractIds([]);
-            setCustomerIdByOption(initialCustomerId == null ? {} : { [initialCustomerOption]: initialCustomerId });
+            resetCustomerLookup(initialCustomerId == null ? {} : { [initialCustomerOption]: initialCustomerId });
         });
 
         const loadCollaborators = async () => {
@@ -327,22 +329,15 @@ const CreateInterventionDialog = ({
         };
 
         void loadCollaborators();
-    }, [open, initialDate, initialType, initialCustomerId, initialCustomerOption, defaultCollaboratorId]);
-
-    const searchCustomers = useCallback(async (query: string, signal: AbortSignal) => {
-        const customers = await listCustomers({ pageSize: 8, search: query || undefined, signal });
-        const options = customers.items.map((customer) => ({
-            id: customer.id,
-            label: formatCustomerOption(customer),
-        }));
-
-        setCustomerIdByOption((prev) => ({
-            ...prev,
-            ...Object.fromEntries(options.map((item) => [item.label, item.id])),
-        }));
-
-        return options.map((item) => item.label);
-    }, []);
+    }, [
+        open,
+        initialDate,
+        initialType,
+        initialCustomerId,
+        initialCustomerOption,
+        defaultCollaboratorId,
+        resetCustomerLookup,
+    ]);
 
     useEffect(() => {
         if (pendingFocusRef.current) {
@@ -373,7 +368,7 @@ const CreateInterventionDialog = ({
     const checkCustomerExists = async (): Promise<string | undefined> => {
         const rawValue = formValues.customer;
 
-        if (customerIdByOption[rawValue] != null) {
+        if (customerLookup.idOf(rawValue) != null) {
             return undefined;
         }
 
@@ -385,7 +380,7 @@ const CreateInterventionDialog = ({
                 return "Seleziona un cliente esistente o creane uno nuovo.";
             }
 
-            setCustomerIdByOption((prev) => ({ ...prev, [rawValue]: customer.id }));
+            customerLookup.remember(rawValue, customer.id);
             return undefined;
         } catch (error) {
             return getApiErrorMessage(error, "Impossibile verificare il cliente");
@@ -440,7 +435,7 @@ const CreateInterventionDialog = ({
             await onSubmit({
                 ...toInterventionSubmitFields(formValues),
                 customer: formValues.customer,
-                customerId: customerIdByOption[formValues.customer] ?? null,
+                customerId: customerLookup.idOf(formValues.customer),
             });
             // Niente avviso di successo qui: lo dà chi ha creato, che conosce il numero
             // assegnato e offre di aprire o stampare (vedi `showCreatedToast`).
@@ -480,8 +475,8 @@ const CreateInterventionDialog = ({
                             placeholder="Cliente"
                             inputClassName="rounded-r-none"
                             value={formValues.customer}
-                            onSearch={searchCustomers}
-                            isSelectedOption={customerIdByOption[formValues.customer] != null}
+                            onSearch={customerLookup.search}
+                            isSelectedOption={customerLookup.idOf(formValues.customer) != null}
                             onChange={(customer) => handleChange({ customer })}
                             required
                         />
@@ -668,7 +663,7 @@ const CreateInterventionDialog = ({
                     const createdCustomer = await createCustomer(toCustomerPayload(values));
 
                     const customerOption = formatCustomerOption(createdCustomer);
-                    setCustomerIdByOption((prev) => ({ ...prev, [customerOption]: createdCustomer.id }));
+                    customerLookup.remember(customerOption, createdCustomer.id);
                     handleChange({ customer: customerOption });
                 }}
             />

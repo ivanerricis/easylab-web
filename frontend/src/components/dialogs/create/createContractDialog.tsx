@@ -1,3 +1,6 @@
+import ContractFormSection from "@/components/dialogs/contract-form-section";
+import ContractSummary from "@/components/dialogs/contract-summary";
+import CustomPackageFields from "@/components/dialogs/custom-package-fields";
 import CustomDialog from "@/components/dialogs/customDialog";
 import StepProgress from "@/components/dialogs/step-progress";
 import DatePickerField from "@/components/date-picker-field";
@@ -10,10 +13,7 @@ import CreateCustomerDialog from "@/components/dialogs/create/createCustomerDial
 import CreateProviderDialog from "@/components/dialogs/create/createProviderDialog";
 import CreateCustomerDeviceDialog from "@/components/dialogs/create/createCustomerDeviceDialog";
 import DeviceMultiSelect from "@/components/device-multi-select";
-import EuroInput from "@/components/euro-input";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -23,59 +23,44 @@ import {
     createProvider,
     getApiErrorField,
     getApiErrorMessage,
-    listContractPackages,
-    listCustomerDevices,
-    listCustomers,
     listProviders,
     type CustomPackageInput,
 } from "@/lib/api";
+import { useContractDevices } from "@/hooks/useContractDevices";
+import { useContractPackages } from "@/hooks/useContractPackages";
+import { useCustomerLookup } from "@/hooks/useCustomerLookup";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
     contractEndDate,
     contractStatusOptions,
     contractTypeOptions,
-    coveredTypesOptionValue,
-    coveredTypesOptions,
     customPackageKey,
-    formatBillingPeriod,
-    formatCoveredTypes,
     formatPackageHours,
     formatPackagePrice,
     formatPackagePriority,
-    labHoursNote,
-    packagePriorityOptions,
     supportTermMonths,
 } from "@/lib/contracts";
 import {
     contractFieldOrder,
     emptyContractFormState,
-    emptyCustomPackageFormState,
+    toContractFormState,
     toContractSubmitValues,
+    toCustomPackageDto,
     validateContractForm,
     type ContractFieldErrors,
     type ContractFormField,
     type ContractFormState,
     type CustomPackageFormState,
 } from "@/lib/contractForm";
-import { parseEuroAmount } from "@/lib/euroAmount";
 import { resolveCustomerId } from "@/lib/customerLookup";
 import { formatCustomerOption, toCustomerPayload } from "@/lib/customers";
 import { fieldErrorAria, hasFormChanged, reportFieldErrors } from "@/lib/formField";
-import { formatDeviceLine } from "@/lib/customerDevices";
 import { getTodayDateString } from "@/lib/interventions";
 import { toProviderPayload } from "@/lib/providers";
-import { cn, formatDate } from "@/lib/utils";
-import type {
-    AssistancePackage,
-    ContractDto,
-    ContractPackageDto,
-    ContractStatus,
-    ContractType,
-    CustomerDeviceDto,
-    CustomerDto,
-} from "@/types/dtos";
+import { formatDate } from "@/lib/utils";
+import type { AssistancePackage, ContractDto, ContractStatus, ContractType, CustomerDto } from "@/types/dtos";
 import { Plus, Save } from "lucide-react";
-import { startTransition, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 /** I valori che questo dialogo consegna a chi lo apre, con cliente e fornitore già risolti in id. */
@@ -106,77 +91,6 @@ type Props = {
     initialCustomer?: CustomerDto | null;
 };
 
-const formatInitialCustomer = (customer: CustomerDto) => formatCustomerOption(customer);
-
-/**
- * Un gruppo di campi con il suo titolo, per le sezioni affiancate del dialogo su desktop. Un
- * `section` con `h3` (il titolo del dialogo è l'`h2`): chi naviga per titoli salta da un gruppo
- * all'altro.
- */
-const ContractFormSection = ({
-    title,
-    className,
-    children,
-}: {
-    title: string;
-    className?: string;
-    children: ReactNode;
-}) => {
-    const titleId = useId();
-
-    return (
-        <section aria-labelledby={titleId} className={cn("grid content-start gap-3 rounded-lg border p-3", className)}>
-            <h3 id={titleId} className="text-sm font-semibold text-muted-foreground">
-                {title}
-            </h3>
-            {children}
-        </section>
-    );
-};
-
-/** Dal contratto ai campi del modulo: l'inverso di `toContractSubmitValues`. */
-const toFormState = (contract: ContractDto): ContractFormState => ({
-    type: contract.type,
-    status: contract.status,
-    termMonths: String(contract.termMonths),
-    billingMonths: contract.billingMonths != null ? String(contract.billingMonths) : "3",
-    deviceIds: contract.devices.map((device) => device.id),
-    note: contract.note ?? "",
-    startDate: contract.startDate,
-    customer: contract.customerName,
-    provider: contract.providerName,
-    package: contract.assistance?.package ?? emptyContractFormState("").package,
-    custom:
-        contract.assistance?.package === customPackageKey
-            ? {
-                  hours: contract.assistance.includedHours === null ? "" : String(contract.assistance.includedHours),
-                  unlimitedHours: contract.assistance.includedHours === null,
-                  price: (contract.assistance.priceCents / 100).toFixed(2).replace(".", ","),
-                  priority: String(contract.assistance.priority),
-                  typology: contract.assistance.typology,
-                  coveredTypes: contract.assistance.coveredInterventionTypes,
-              }
-            : emptyCustomPackageFormState(),
-});
-
-/**
- * Il pacchetto personalizzato visto come una voce del listino, per la descrizione e il riepilogo:
- * ore e prezzo letti dalle caselle, `null`/0 finché non sono validi.
- */
-const toCustomPackageDto = (custom: CustomPackageFormState): ContractPackageDto => {
-    const price = parseEuroAmount(custom.price);
-
-    return {
-        key: customPackageKey,
-        name: "Personalizzato",
-        includedHours: custom.unlimitedHours ? null : Number(custom.hours) || 0,
-        priceCents: price && price > 0 ? Math.round(price * 100) : 0,
-        period: "contract",
-        priority: Number(custom.priority),
-        typology: custom.typology.trim(),
-    };
-};
-
 const CreateContractDialog = ({
     open,
     onOpenChange,
@@ -192,27 +106,16 @@ const CreateContractDialog = ({
     // Lo stato si aggiorna solo al render successivo, e cliente e fornitore si risolvono in attesa:
     // la ref ferma subito un secondo clic, che altrimenti creerebbe un altro contratto.
     const isSubmittingRef = useRef(false);
-    // Il listino dei pacchetti arriva dal server all'apertura: `packagesAttempt` serve a riprovare.
-    const [packages, setPackages] = useState<ContractPackageDto[]>([]);
-    const [packagesStatus, setPackagesStatus] = useState<"loading" | "ready" | "error">("loading");
-    const [packagesAttempt, setPackagesAttempt] = useState(0);
+    const { packages, status: packagesStatus, retry: retryPackages } = useContractPackages(open);
     // Etichetta della casella -> id, per i valori scelti dai suggerimenti (e per quelli di partenza):
     // vedi lo stesso meccanismo in `CreateInterventionDialog`.
-    const [customerIdByOption, setCustomerIdByOption] = useState<Record<string, number>>({});
+    const customerLookup = useCustomerLookup();
+    const { reset: resetCustomerLookup } = customerLookup;
     const [providerIdByOption, setProviderIdByOption] = useState<Record<string, number>>({});
     // I dialoghi annidati per creare al volo un cliente o un fornitore, come in `CreateInterventionDialog`.
     const [isCreateCustomerDialogOpen, setIsCreateCustomerDialogOpen] = useState(false);
     const [isCreateProviderDialogOpen, setIsCreateProviderDialogOpen] = useState(false);
     const [isCreateDeviceDialogOpen, setIsCreateDeviceDialogOpen] = useState(false);
-    // I dispositivi del cliente scelto, e di quale cliente sono: le caselle spuntate valgono solo se il
-    // cliente risolto al salvataggio è lo stesso (vedi `saveContract`).
-    const [customerDevices, setCustomerDevices] = useState<CustomerDeviceDto[]>([]);
-    const [devicesOwnerId, setDevicesOwnerId] = useState<number | null>(null);
-    // Il cliente la cui richiesta è fallita, per dirlo e riprovare (`devicesAttempt`).
-    const [devicesErrorId, setDevicesErrorId] = useState<number | null>(null);
-    const [devicesAttempt, setDevicesAttempt] = useState(0);
-    // I dispositivi creati da qui: vanno salvati anche se l'elenco del cliente non è ancora arrivato.
-    const [createdDevices, setCreatedDevices] = useState<CustomerDeviceDto[]>([]);
     const isDirty = hasFormChanged(formValues, initialFormValues);
     const isEdit = mode === "edit";
     // Sotto `sm` il modulo diventa a passi, come il report e l'intervento; da `sm` in su è una colonna sola.
@@ -232,108 +135,36 @@ const CreateContractDialog = ({
 
     useEffect(() => {
         if (!open) {
-            // L'elenco di un'apertura precedente non vale per la prossima: si azzera chiudendo, quando
-            // nessuna richiesta è in corso.
-            startTransition(() => {
-                setDevicesOwnerId(null);
-                setCreatedDevices([]);
-            });
             return;
         }
 
         startTransition(() => {
             const nextFormValues = initialValues
-                ? toFormState(initialValues)
+                ? toContractFormState(initialValues)
                 : emptyContractFormState(
                       getTodayDateString(),
-                      initialCustomer ? formatInitialCustomer(initialCustomer) : ""
+                      initialCustomer ? formatCustomerOption(initialCustomer) : ""
                   );
 
             setErrors({});
             setStep(0);
             setFormValues(nextFormValues);
             setInitialFormValues(nextFormValues);
-            setCustomerIdByOption(
+            resetCustomerLookup(
                 initialValues
                     ? { [initialValues.customerName]: initialValues.customerId }
                     : initialCustomer
-                      ? { [formatInitialCustomer(initialCustomer)]: initialCustomer.id }
+                      ? { [formatCustomerOption(initialCustomer)]: initialCustomer.id }
                       : {}
             );
             setProviderIdByOption(initialValues ? { [initialValues.providerName]: initialValues.providerId } : {});
         });
-    }, [open, initialValues, initialCustomer]);
-
-    useEffect(() => {
-        if (!open) {
-            return;
-        }
-
-        const controller = new AbortController();
-
-        startTransition(() => setPackagesStatus("loading"));
-
-        listContractPackages(controller.signal)
-            .then((items) => {
-                setPackages(items);
-                setPackagesStatus("ready");
-            })
-            .catch((error) => {
-                if (controller.signal.aborted) {
-                    return;
-                }
-
-                setPackagesStatus("error");
-                toast.error(getApiErrorMessage(error, "Impossibile caricare i pacchetti di assistenza"));
-            });
-
-        return () => controller.abort();
-    }, [open, packagesAttempt]);
+    }, [open, initialValues, initialCustomer, resetCustomerLookup]);
 
     // Il cliente scelto fra i suggerimenti (o creato qui, o di partenza): senza, i dispositivi non hanno
     // un proprietario e la scelta resta spenta. Un cliente scritto a mano si risolve solo al salvataggio.
-    const selectedCustomerId = customerIdByOption[formValues.customer] ?? null;
-
-    // Carica i dispositivi del cliente scelto. Le spunte non si toccano: quelle di un altro cliente non
-    // compaiono nel suo elenco e si scartano al salvataggio, e tornando indietro si ritrovano.
-    useEffect(() => {
-        if (!open || selectedCustomerId == null) {
-            return;
-        }
-
-        const controller = new AbortController();
-
-        startTransition(() => setDevicesErrorId(null));
-
-        listCustomerDevices({ customerId: selectedCustomerId, page: 1, pageSize: 1000, signal: controller.signal })
-            .then(({ items }) => {
-                // Una risposta del cliente di prima non deve toccare le caselle di quello di adesso.
-                if (controller.signal.aborted) {
-                    return;
-                }
-
-                setCustomerDevices(items);
-                setDevicesOwnerId(selectedCustomerId);
-            })
-            .catch((error) => {
-                if (!controller.signal.aborted) {
-                    setDevicesErrorId(selectedCustomerId);
-                    toast.error(getApiErrorMessage(error, "Impossibile caricare i dispositivi del cliente"));
-                }
-            });
-
-        return () => controller.abort();
-    }, [open, selectedCustomerId, devicesAttempt]);
-
-    /**
-     * I dispositivi da tenere per un cliente il cui elenco non è arrivato: quelli che il contratto
-     * aveva già, se il cliente è il suo, più quelli creati da qui. Mandare un elenco vuoto li
-     * scollegherebbe tutti senza che nessuno l'abbia chiesto; quelli di un altro cliente mai.
-     */
-    const unloadedDevices = (customerId: number) => [
-        ...(initialValues && initialValues.customerId === customerId ? initialValues.devices : []),
-        ...createdDevices.filter((device) => device.customerId === customerId),
-    ];
+    const selectedCustomerId = customerLookup.idOf(formValues.customer);
+    const contractDevices = useContractDevices({ open, customerId: selectedCustomerId, contract: initialValues });
 
     /** Applica i campi cambiati e toglie l'errore a quelli toccati. */
     const handleChange = (patch: Partial<ContractFormState>) => {
@@ -377,21 +208,6 @@ const CreateContractDialog = ({
             });
         }
     };
-
-    const searchCustomers = useCallback(async (query: string, signal: AbortSignal) => {
-        const customers = await listCustomers({ pageSize: 8, search: query || undefined, signal });
-        const options = customers.items.map((customer) => ({
-            id: customer.id,
-            label: formatInitialCustomer(customer),
-        }));
-
-        setCustomerIdByOption((prev) => ({
-            ...prev,
-            ...Object.fromEntries(options.map((item) => [item.label, item.id])),
-        }));
-
-        return options.map((item) => item.label);
-    }, []);
 
     const searchProviders = useCallback(async (query: string, signal: AbortSignal) => {
         const providers = await listProviders({ pageSize: 8, search: query || undefined, signal });
@@ -498,10 +314,7 @@ const CreateContractDialog = ({
         // Cliente e fornitore si risolvono solo se il testo c'è: quello vuoto ha già il suo errore.
         if (!nextErrors.customer) {
             try {
-                customerId = await resolveCustomerId(
-                    customerIdByOption[formValues.customer] ?? null,
-                    formValues.customer
-                );
+                customerId = await resolveCustomerId(customerLookup.idOf(formValues.customer), formValues.customer);
             } catch (error) {
                 nextErrors.customer = getApiErrorMessage(error, "Impossibile verificare il cliente");
             }
@@ -524,12 +337,7 @@ const CreateContractDialog = ({
         }
 
         try {
-            // Le caselle spuntate solo se l'elenco è del cliente risolto: se si è cambiato cliente a mano
-            // senza sceglierlo dall'elenco, quelle di prima non valgono più.
-            const deviceIds =
-                devicesOwnerId === customerId
-                    ? formValues.deviceIds.filter((id) => customerDevices.some((device) => device.id === id))
-                    : unloadedDevices(customerId).map((device) => device.id);
+            const deviceIds = contractDevices.toSave(customerId, formValues.deviceIds).map((device) => device.id);
 
             await onSubmit(toContractSubmitValues(formValues, customerId, providerId, deviceIds));
             onOpenChange(false);
@@ -552,7 +360,6 @@ const CreateContractDialog = ({
     const isAssistance = formValues.type === "assistance";
     const isDraft = formValues.status === "draft";
     const endDate = contractEndDate(formValues.startDate, Number(formValues.termMonths));
-    const documentLabel = isDraft ? "Preventivo" : "Contratto";
 
     // I campi sono gli stessi a tutte le larghezze: cambia solo come si dispongono. Da `sm` in su
     // stanno tutti in una colonna (il tipo per primo, che decide cosa compare dopo); sotto `sm` si
@@ -583,8 +390,8 @@ const CreateContractDialog = ({
                     placeholder="Cliente"
                     inputClassName="rounded-r-none"
                     value={formValues.customer}
-                    onSearch={searchCustomers}
-                    isSelectedOption={customerIdByOption[formValues.customer] != null}
+                    onSearch={customerLookup.search}
+                    isSelectedOption={customerLookup.idOf(formValues.customer) != null}
                     onChange={(customer) => handleChange({ customer })}
                     required
                 />
@@ -640,9 +447,6 @@ const CreateContractDialog = ({
         </FormField>
     );
 
-    const devicesLoaded = selectedCustomerId != null && devicesOwnerId === selectedCustomerId;
-    const devicesFailed = selectedCustomerId != null && devicesErrorId === selectedCustomerId && !devicesLoaded;
-
     // L'elenco dispositivi è un gruppo di caselle, non un campo con un `id` a cui legare l'etichetta
     // (un `htmlFor` qui non puntava a niente): l'etichetta dà il nome al gruppo dell'elenco con
     // `aria-labelledby` e, cliccata, porta il focus sulla prima casella, come farebbe con un campo.
@@ -657,23 +461,23 @@ const CreateContractDialog = ({
             >
                 Dispositivi coperti
             </Label>
-            {devicesFailed ? (
+            {contractDevices.failed ? (
                 <div className="flex flex-wrap items-center gap-2">
                     <span role="alert" className="text-sm text-destructive">
                         Impossibile caricare i dispositivi.
                     </span>
-                    <Button type="button" variant="outline" size="sm" onClick={() => setDevicesAttempt((n) => n + 1)}>
+                    <Button type="button" variant="outline" size="sm" onClick={contractDevices.retry}>
                         Riprova
                     </Button>
                 </div>
             ) : (
                 <DeviceMultiSelect
                     aria-labelledby="devices-label"
-                    devices={devicesLoaded ? customerDevices : []}
+                    devices={contractDevices.devices}
                     selectedIds={formValues.deviceIds}
                     onChange={(deviceIds) => handleChange({ deviceIds })}
                     disabled={selectedCustomerId == null}
-                    isLoading={selectedCustomerId != null && !devicesLoaded}
+                    isLoading={selectedCustomerId != null && !contractDevices.loaded}
                     onCreate={() => setIsCreateDeviceDialogOpen(true)}
                 />
             )}
@@ -706,7 +510,7 @@ const CreateContractDialog = ({
             {packagesStatus === "error" ? (
                 <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm text-destructive">Impossibile caricare i pacchetti.</span>
-                    <Button type="button" variant="outline" size="sm" onClick={() => setPackagesAttempt((n) => n + 1)}>
+                    <Button type="button" variant="outline" size="sm" onClick={retryPackages}>
                         Riprova
                     </Button>
                 </div>
@@ -738,118 +542,7 @@ const CreateContractDialog = ({
 
     const customPackageFields =
         isAssistance && isCustomPackage ? (
-            // Su desktop una griglia regolare di campi della stessa altezza (etichetta più un controllo su
-            // una riga): prezzo, ore e priorità sopra; interventi coperti e tipologia (larga) sotto.
-            <ContractFormSection
-                title="Pacchetto personalizzato"
-                className="sm:grid-cols-2 lg:grid-cols-3 [&>h3]:col-span-full"
-            >
-                <FormField
-                    id="customHours"
-                    label="Ore incluse"
-                    className="gap-1"
-                    error={errors.customHours}
-                    description="Obbligatorie se non sono illimitate."
-                >
-                    {/* «Ore illimitate» accanto alla casella e non sotto: sotto la copriva il messaggio d'errore. */}
-                    <div className="flex items-center gap-3">
-                        <Input
-                            id="customHours"
-                            {...fieldErrorAria("customHours", errors.customHours)}
-                            className="min-w-0 flex-1"
-                            inputMode="numeric"
-                            value={formValues.custom.unlimitedHours ? "" : formValues.custom.hours}
-                            disabled={formValues.custom.unlimitedHours}
-                            placeholder={formValues.custom.unlimitedHours ? "Illimitate" : "Es. 30"}
-                            onChange={(event) => handleCustomChange({ hours: event.target.value }, "customHours")}
-                        />
-                        <label className="flex shrink-0 items-center gap-2 text-sm whitespace-nowrap">
-                            <Checkbox
-                                checked={formValues.custom.unlimitedHours}
-                                onCheckedChange={(checked) =>
-                                    handleCustomChange({ unlimitedHours: checked === true }, "customHours")
-                                }
-                            />
-                            Illimitate
-                        </label>
-                    </div>
-                </FormField>
-                <FormField
-                    id="customPrice"
-                    label="Prezzo (IVA esclusa)"
-                    className="gap-1"
-                    required
-                    error={errors.customPrice}
-                >
-                    <EuroInput
-                        id="customPrice"
-                        {...fieldErrorAria("customPrice", errors.customPrice)}
-                        value={formValues.custom.price}
-                        placeholder="0,00"
-                        onChange={(event) => handleCustomChange({ price: event.target.value }, "customPrice")}
-                    />
-                </FormField>
-                <FormField id="customPriority" label="Priorità d'intervento" className="gap-1">
-                    <Select
-                        value={formValues.custom.priority}
-                        onValueChange={(priority) => priority && handleCustomChange({ priority })}
-                    >
-                        <SelectTrigger id="customPriority" className="w-full">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {packagePriorityOptions.map((priority) => (
-                                <SelectItem key={priority} value={String(priority)}>
-                                    {formatPackagePriority(priority)}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </FormField>
-                <FormField
-                    id="customCoveredTypes"
-                    label="Interventi coperti"
-                    description={formValues.custom.coveredTypes.includes("lab") ? labHoursNote : undefined}
-                    className="gap-1"
-                    required
-                    error={errors.customCoveredTypes}
-                >
-                    <Select
-                        value={coveredTypesOptionValue(formValues.custom.coveredTypes)}
-                        onValueChange={(value) => {
-                            const option = coveredTypesOptions.find((item) => item.value === value);
-
-                            if (option) {
-                                handleCustomChange({ coveredTypes: option.types }, "customCoveredTypes");
-                            }
-                        }}
-                    >
-                        <SelectTrigger
-                            id="customCoveredTypes"
-                            {...fieldErrorAria("customCoveredTypes", errors.customCoveredTypes)}
-                            className="w-full"
-                        >
-                            <SelectValue placeholder="Scegli gli interventi coperti" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {coveredTypesOptions.map((option) => (
-                                <SelectItem key={option.value} value={option.value}>
-                                    {option.label}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </FormField>
-                <FormField id="customTypology" label="Tipologia" className="gap-1 lg:col-span-2">
-                    <Input
-                        id="customTypology"
-                        value={formValues.custom.typology}
-                        maxLength={500}
-                        placeholder="Es. Teleassistenza e interventi in laboratorio"
-                        onChange={(event) => handleCustomChange({ typology: event.target.value })}
-                    />
-                </FormField>
-            </ContractFormSection>
+            <CustomPackageFields custom={formValues.custom} errors={errors} onChange={handleCustomChange} />
         ) : null;
 
     const startDateField = (
@@ -937,74 +630,6 @@ const CreateContractDialog = ({
         </div>
     );
 
-    /** L'ultimo passo su telefono: tutto quello che si sta per salvare, da rileggere. */
-    const summaryRows: { label: string; value: string }[] = [
-        {
-            label: "Documento",
-            value: `${documentLabel} · ${contractStatusOptions.find((o) => o.value === formValues.status)?.label ?? ""}`,
-        },
-        { label: "Cliente", value: formValues.customer || "-" },
-        { label: "Fornitore", value: formValues.provider || "-" },
-        {
-            label: "Tipo",
-            value: contractTypeOptions.find((o) => o.value === formValues.type)?.label ?? "",
-        },
-        {
-            label: "Dispositivi",
-            // Una riga per dispositivo con tipo e seriale (come nella scheda del contratto): il solo nome
-            // non distingue due stampanti uguali. A capo con `whitespace-pre-line` sul valore.
-            // Senza l'elenco si mostrano quelli che il salvataggio manderà.
-            value:
-                (devicesLoaded
-                    ? formValues.deviceIds
-                          .map((id) => customerDevices.find((device) => device.id === id))
-                          .filter((device) => device !== undefined)
-                    : selectedCustomerId != null
-                      ? unloadedDevices(selectedCustomerId)
-                      : []
-                )
-                    .map(formatDeviceLine)
-                    .join("\n") || "-",
-        },
-        {
-            label: "Periodo",
-            value: endDate ? `${formatDate(formValues.startDate)} → ${formatDate(endDate)}` : "-",
-        },
-        ...(formValues.type === "rental"
-            ? [{ label: "Fatturazione", value: formatBillingPeriod(Number(formValues.billingMonths)) }]
-            : []),
-        ...(isAssistance
-            ? [
-                  {
-                      label: "Pacchetto",
-                      value: selectedPackage
-                          ? `${selectedPackage.name}, ${formatPackageHours(selectedPackage, Number(formValues.termMonths))}, ${formatPackagePrice(selectedPackage)}`
-                          : "-",
-                  },
-                  ...(selectedPackage
-                      ? [
-                            {
-                                label: "Priorità d'intervento",
-                                value: formatPackagePriority(selectedPackage.priority),
-                            },
-                        ]
-                      : []),
-                  // Quello che il cliente ha davvero scelto nel pacchetto personalizzato: nel listino li
-                  // decide il pacchetto, qui no e prima il riepilogo non li mostrava.
-                  ...(isCustomPackage
-                      ? [
-                            {
-                                label: "Interventi coperti",
-                                value: formatCoveredTypes(formValues.custom.coveredTypes),
-                            },
-                            { label: "Tipologia", value: formValues.custom.typology.trim() || "-" },
-                        ]
-                      : []),
-              ]
-            : []),
-        { label: "Note", value: formValues.note.trim() || "-" },
-    ];
-
     // "Salva" resta spento finché il listino non è arrivato, ma l'errore sta nel passo Pacchetto: chi è
     // già al Riepilogo vedrebbe un pulsante spento senza sapere perché. Qui si dice il motivo e si offre
     // di riprovare o di tornare al passo del pacchetto.
@@ -1016,12 +641,7 @@ const CreateContractDialog = ({
                         Non puoi salvare: il listino dei pacchetti non si è caricato.
                     </p>
                     <div className="flex flex-wrap gap-2">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setPackagesAttempt((n) => n + 1)}
-                        >
+                        <Button type="button" variant="outline" size="sm" onClick={retryPackages}>
                             Riprova
                         </Button>
                         <Button type="button" variant="ghost" size="sm" onClick={() => setStep(stepOfField("package"))}>
@@ -1037,14 +657,13 @@ const CreateContractDialog = ({
     const summary = (
         <div className="grid gap-3">
             {packagesBlockHint}
-            <dl className="grid gap-3">
-                {summaryRows.map((row) => (
-                    <div key={row.label} className="grid gap-0.5 border-b pb-2 last:border-b-0">
-                        <dt className="text-sm text-muted-foreground">{row.label}</dt>
-                        <dd className="text-base font-medium break-words whitespace-pre-line">{row.value}</dd>
-                    </div>
-                ))}
-            </dl>
+            <ContractSummary
+                formValues={formValues}
+                selectedPackage={selectedPackage}
+                devices={
+                    selectedCustomerId == null ? [] : contractDevices.toSave(selectedCustomerId, formValues.deviceIds)
+                }
+            />
         </div>
     );
 
@@ -1146,16 +765,16 @@ const CreateContractDialog = ({
             />
 
             {/* Il cliente o il fornitore appena creato è già risolto: lo si registra con la stessa etichetta
-            dei suggerimenti (`formatInitialCustomer`), così vale come scelto dall'elenco e al
+            dei suggerimenti (`formatCustomerOption`), così vale come scelto dall'elenco e al
             salvataggio non serve nessuna ricerca. */}
             <CreateCustomerDialog
                 open={isCreateCustomerDialogOpen}
                 onOpenChange={setIsCreateCustomerDialogOpen}
                 onSubmit={async (values) => {
                     const createdCustomer = await createCustomer(toCustomerPayload(values));
-                    const customerOption = formatInitialCustomer(createdCustomer);
+                    const customerOption = formatCustomerOption(createdCustomer);
 
-                    setCustomerIdByOption((prev) => ({ ...prev, [customerOption]: createdCustomer.id }));
+                    customerLookup.remember(customerOption, createdCustomer.id);
                     handleChange({ customer: customerOption });
                 }}
             />
@@ -1172,16 +791,7 @@ const CreateContractDialog = ({
 
                     const created = await createCustomerDevice({ ...values, customerId: selectedCustomerId });
 
-                    setCreatedDevices((prev) => [...prev, created]);
-
-                    // Con l'elenco non ancora arrivato si richiede da capo: la risposta in corso è di prima
-                    // della creazione e toglierebbe la spunta al nuovo dispositivo.
-                    if (devicesLoaded) {
-                        setCustomerDevices((prev) => [...prev, created]);
-                    } else {
-                        setDevicesAttempt((n) => n + 1);
-                    }
-
+                    contractDevices.addCreated(created);
                     handleChange({ deviceIds: [...formValues.deviceIds, created.id] });
                 }}
             />

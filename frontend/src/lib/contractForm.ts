@@ -3,7 +3,14 @@ import type { ContractCreateInput, ContractUpdateInput } from "@/lib/api";
 import { customPackageKey, defaultAssistancePackage, maxContractMonths, supportTermMonths } from "@/lib/contracts";
 import { invalidEuroAmountMessage, parseEuroAmount } from "@/lib/euroAmount";
 import { trimOrNull } from "@/lib/utils";
-import type { AssistancePackage, ContractStatus, ContractType, CoverableInterventionType } from "@/types/dtos";
+import type {
+    AssistancePackage,
+    ContractDto,
+    ContractPackageDto,
+    ContractStatus,
+    ContractType,
+    CoverableInterventionType,
+} from "@/types/dtos";
 
 /**
  * I campi del pacchetto personalizzato (card 95, una tantum e senza nome: si chiama sempre
@@ -218,3 +225,46 @@ export const toContractCreatePayload = (values: ContractSubmitValues): ContractC
 });
 
 export const toContractUpdatePayload = (values: ContractSubmitValues): ContractUpdateInput => toContractBody(values);
+
+/** Dal contratto ai campi del modulo: l'inverso di `toContractSubmitValues`. */
+export const toContractFormState = (contract: ContractDto): ContractFormState => ({
+    type: contract.type,
+    status: contract.status,
+    termMonths: String(contract.termMonths),
+    billingMonths: contract.billingMonths != null ? String(contract.billingMonths) : "3",
+    deviceIds: contract.devices.map((device) => device.id),
+    note: contract.note ?? "",
+    startDate: contract.startDate,
+    customer: contract.customerName,
+    provider: contract.providerName,
+    package: contract.assistance?.package ?? emptyContractFormState("").package,
+    custom:
+        contract.assistance?.package === customPackageKey
+            ? {
+                  hours: contract.assistance.includedHours === null ? "" : String(contract.assistance.includedHours),
+                  unlimitedHours: contract.assistance.includedHours === null,
+                  price: (contract.assistance.priceCents / 100).toFixed(2).replace(".", ","),
+                  priority: String(contract.assistance.priority),
+                  typology: contract.assistance.typology,
+                  coveredTypes: contract.assistance.coveredInterventionTypes,
+              }
+            : emptyCustomPackageFormState(),
+});
+
+/**
+ * Il pacchetto personalizzato visto come una voce del listino, per la descrizione e il riepilogo:
+ * ore e prezzo letti dalle caselle, `null`/0 finché non sono validi.
+ */
+export const toCustomPackageDto = (custom: CustomPackageFormState): ContractPackageDto => {
+    const price = parseEuroAmount(custom.price);
+
+    return {
+        key: customPackageKey,
+        name: "Personalizzato",
+        includedHours: custom.unlimitedHours ? null : Number(custom.hours) || 0,
+        priceCents: price && price > 0 ? Math.round(price * 100) : 0,
+        period: "contract",
+        priority: Number(custom.priority),
+        typology: custom.typology.trim(),
+    };
+};

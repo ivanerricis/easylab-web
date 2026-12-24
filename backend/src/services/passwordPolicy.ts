@@ -24,10 +24,53 @@ const digitPattern = /\d/;
 const specialCharacterPattern = /[^A-Za-z0-9]/;
 
 export const passwordRequirementsMessage =
-    "La password deve avere almeno 8 caratteri e contenere almeno un numero e un carattere speciale";
+    "La password deve avere almeno 8 caratteri, contenere almeno un numero e un carattere speciale, e non essere troppo comune";
+
+/**
+ * Le parole con cui si comincia a indovinare: con un numero e un simbolo in fondo («Password1!»)
+ * rispettano i requisiti, ma sono fra le prime che un attacco prova. L'elenco è corto di proposito,
+ * e vale per la parola intera: «password» dentro una frase più lunga va bene.
+ */
+const commonPasswordWords: ReadonlySet<string> = new Set(
+    (
+        "password passwords passw pass psw pwd qwerty qwertyui qwertyuiop asdfgh asdfghjkl zxcvb zxcvbn zxcvbnm " +
+        "abc abcd abcde abcdef admin administrator amministratore amministrazione root user utente test prova " +
+        "guest ospite login accesso benvenuto benvenuta benvenuti welcome ciao ciaociao buongiorno segreto secret " +
+        "easylab laboratorio assistenza computer informatica tecnico italia roma milano napoli torino juventus juve " +
+        "inter milan calcio amore tiamo iloveyou estate inverno primavera autunno gennaio febbraio marzo aprile " +
+        "maggio giugno luglio agosto settembre ottobre novembre dicembre natale changeme cambiami letmein monkey " +
+        "dragon master superman batman sunshine princess football"
+    ).split(" ")
+);
+
+const trimStart = (text: string) => text.replace(/^[^a-z]+/, "");
+const trimEnd = (text: string) => text.replace(/[^a-z]+$/, "");
+
+/** I simboli al posto delle lettere, come in «P@ssw0rd». */
+const lettersForSymbols: Record<string, string> = { "@": "a", "4": "a", "3": "e", "0": "o", $: "s", "5": "s" };
+const undoSymbols = (text: string) => text.replace(/[@430$5]/g, (symbol) => lettersForSymbols[symbol]);
+
+/** true se, tolti numeri e simboli ai lati, resta una parola ovvia, o se ci sono solo numeri in fila (12345678). */
+export const isCommonPassword = (password: string): boolean => {
+    const lower = password.toLowerCase();
+
+    if (!/\p{L}/u.test(lower)) {
+        const digits = lower.replace(/\D/g, "");
+
+        return /^(\d)\1*$/.test(digits) || "01234567890123456789".includes(digits) || "9876543210".includes(digits);
+    }
+
+    // Due letture, perché un simbolo all'inizio può essere una lettera («@dmin1!») o no («!!admin1»).
+    const word = trimEnd(lower);
+
+    return commonPasswordWords.has(undoSymbols(word)) || commonPasswordWords.has(undoSymbols(trimStart(word)));
+};
 
 export const isPasswordCompliant = (password: string): boolean =>
-    password.length >= passwordMinLength && digitPattern.test(password) && specialCharacterPattern.test(password);
+    password.length >= passwordMinLength &&
+    digitPattern.test(password) &&
+    specialCharacterPattern.test(password) &&
+    !isCommonPassword(password);
 
 // Alfabeti senza caratteri ambigui (0/O, 1/l/I, ecc.) per password leggibili a schermo.
 // Fra i simboli mancano virgolette e barre, che complicano la trascrizione a mano e

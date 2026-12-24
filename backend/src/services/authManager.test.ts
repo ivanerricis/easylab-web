@@ -100,7 +100,7 @@ const isUsernameLoginRateLimited = vi.fn<(key: string) => boolean>(() => false);
 const isKnownLoginSource = vi.fn<(username: string, subject: string) => boolean>(() => false);
 const registerFailedLogin = vi.fn();
 /** Solo le chiavi degli account che esistono, contate fuori dal tetto di memoria. */
-const registerFailedAccountAttempt = vi.fn();
+const registerFailedAccountAttempt = vi.fn<(key: string) => number>(() => 1);
 const registerSuccessfulLogin = vi.fn();
 const rememberLoginSource = vi.fn();
 
@@ -120,8 +120,8 @@ vi.mock("./loginRateLimit", async () => {
         isKnownLoginSource: (username: string, subject: string) => isKnownLoginSource(username, subject) as boolean,
         registerFailedLogin: (key: string) => registerFailedLogin(key),
         registerFailedAccountAttempt: (key: string) => {
-            registerFailedAccountAttempt(key);
             registerFailedLogin(key);
+            return registerFailedAccountAttempt(key);
         },
         registerSuccessfulLogin: (key: string) => registerSuccessfulLogin(key),
         rememberLoginSource: (username: string, subject: string) => rememberLoginSource(username, subject),
@@ -1743,6 +1743,72 @@ describe("adminDisableTwoFactor", () => {
         await expect(adminDisableTwoFactor(99)).rejects.toMatchObject({ statusCode: 404 });
 
         expect(deleteRecoveryCodes).not.toHaveBeenCalled();
+    });
+});
+
+describe("avvisi di sicurezza", () => {
+    beforeEach(() => {
+        decryptSecret.mockResolvedValue(totpSecret);
+    });
+
+    /** Prima del quinto errore, che blocca: chi prova si può fermare prima. */
+    it("avvisa al terzo codice di verifica sbagliato, una volta sola", async () => {
+        for (const count of [1, 2, 3, 4]) {
+            registerFailedAccountAttempt.mockReturnValueOnce(count);
+            queueRows("select", userTable, [buildTwoFactorUser()]);
+            await expect(disableTwoFactor(7, "password-giusta", wrongTotpCode())).rejects.toMatchObject({
+                statusCode: 400,
+            });
+            expect(recordNotification).toHaveBeenCalledTimes(count < 3 ? 0 : 1);
+        }
+
+        expect(recordNotification).toHaveBeenCalledWith(
+            expect.objectContaining({ dedupeKey: "two-factor-errors:7", severity: "warning" })
+        );
+    });
+
+    it("avvisa quando la password viene cambiata, ma non al cambio obbligatorio del primo accesso", async () => {
+        queueRows("select", userTable, [buildUser({ mustChangePassword: true })]);
+        await changeOwnPassword(7, "password-giusta", "Nuova-password-1!", "token-corrente");
+        expect(recordNotification).not.toHaveBeenCalled();
+
+        queueRows("select", userTable, [buildUser()]);
+        await changeOwnPassword(7, "password-giusta", "Nuova-password-1!", "token-corrente");
+        expect(recordNotification).toHaveBeenCalledWith(expect.objectContaining({ dedupeKey: "password-changed:7" }));
+    });
+
+    it("avvisa quando un amministratore rigenera la password, senza scriverla nell'avviso", async () => {
+        queueRows("select", userTable, [buildUser()]);
+
+        const { generatedPassword } = await regeneratePassword(7);
+
+        expect(recordNotification).toHaveBeenCalledWith(expect.objectContaining({ title: "Password rigenerata" }));
+        expect(JSON.stringify(recordNotification.mock.calls)).not.toContain(generatedPassword);
+    });
+
+    it("avvisa quando la verifica in due passaggi viene tolta, dall'utente o da un amministratore", async () => {
+        queueRows("select", userTable, [buildTwoFactorUser()]);
+        await disableTwoFactor(7, "password-giusta", generateTotpCode(totpSecret));
+
+        queueRows("select", userTable, [buildTwoFactorUser()]);
+        await adminDisableTwoFactor(7);
+
+        const keys = recordNotification.mock.calls.map(([input]) => (input as { dedupeKey: string }).dedupeKey);
+        expect(keys).toEqual(["two-factor-disabled:7", "two-factor-disabled:7"]);
+    });
+
+    it("un errore di posta non fa fallire l'operazione", async () => {
+        const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        isEmailConfigured.mockResolvedValueOnce(true);
+        getEmailSettings.mockResolvedValueOnce({ alertEmail: "avvisi@example.com" });
+        sendEmail.mockRejectedValueOnce(new Error("SMTP spento"));
+        queueRows("select", userTable, [buildUser()]);
+
+        await expect(regeneratePassword(7)).resolves.toBeDefined();
+        await vi.waitFor(() => expect(sendEmail).toHaveBeenCalled());
+        await vi.waitFor(() => expect(consoleError).toHaveBeenCalled());
+
+        consoleError.mockRestore();
     });
 });
 

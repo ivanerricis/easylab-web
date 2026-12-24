@@ -229,16 +229,20 @@ export const registerFailedLogin = (key: string, now = Date.now()): void => {
     entry.count += 1;
 };
 
-/** Come `registerFailedLogin`, per le chiavi di un account che esiste: vedi `accountAttemptsByKey`. */
-export const registerFailedAccountAttempt = (key: string, now = Date.now()): void => {
+/**
+ * Come `registerFailedLogin`, per le chiavi di un account che esiste: vedi `accountAttemptsByKey`.
+ * Restituisce quanti errori ha la chiave nella finestra corrente, questo compreso.
+ */
+export const registerFailedAccountAttempt = (key: string, now = Date.now()): number => {
     const entry = accountAttemptsByKey.get(key);
 
     if (!entry || entry.resetAt <= now) {
         accountAttemptsByKey.set(key, { count: 1, resetAt: now + loginRateLimitWindowMs });
-        return;
+        return 1;
     }
 
     entry.count += 1;
+    return entry.count;
 };
 
 export const registerSuccessfulLogin = (key: string): void => {

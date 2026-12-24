@@ -37,6 +37,12 @@ import { decryptSecret, encryptSecret } from "./secretCrypto";
 import { getCompanySettings } from "./companyManager";
 import { sendAlertEmail } from "./alertEmail";
 import { recordNotification } from "./notificationManager";
+import {
+    alertPasswordChanged,
+    alertSecondFactorErrors,
+    alertTwoFactorDisabled,
+    secondFactorAlertThreshold,
+} from "./securityAlerts";
 import { ApiError } from "./apiError";
 
 const dataDir = path.join(process.cwd(), "data");
@@ -718,6 +724,7 @@ export const regeneratePassword = async (userId: number) => {
     // La vecchia password smette di funzionare: chiunque fosse loggato con quell'account
     // (incluso un eventuale ladro di sessione) deve rifare il login con quella nuova.
     await deleteAllSessionsForUser(userId);
+    await alertPasswordChanged(user, "admin");
 
     return {
         user: { ...(await buildPublicUser(user)), mustChangePassword: true },
@@ -796,6 +803,11 @@ export const changeOwnPassword = async (
 
     if (userId === (await getAdminUserId())) {
         await removeInitialAdminPasswordFile();
+    }
+
+    // Il cambio obbligatorio al primo accesso è atteso: avvisare sarebbe solo rumore.
+    if (!user.mustChangePassword) {
+        await alertPasswordChanged(user, "user");
     }
 };
 
@@ -989,7 +1001,10 @@ const verifySecondFactor = async (user: UserRow, code: string): Promise<SecondFa
         if (result.valid) {
             registerSuccessfulLogin(rateLimitKey);
         } else {
-            registerFailedAccountAttempt(rateLimitKey);
+            // Uguale e non «almeno»: un avviso per finestra, non uno per ogni errore successivo.
+            if (registerFailedAccountAttempt(rateLimitKey) === secondFactorAlertThreshold) {
+                await alertSecondFactorErrors(user);
+            }
         }
 
         return result;
@@ -1200,8 +1215,9 @@ const assertPasswordAndSecondFactor = async (userId: number, password: string, c
 };
 
 export const disableTwoFactor = async (userId: number, password: string, code: string): Promise<void> => {
-    await assertPasswordAndSecondFactor(userId, password, code);
+    const user = await assertPasswordAndSecondFactor(userId, password, code);
     await clearTwoFactor(userId);
+    await alertTwoFactorDisabled(user, "user");
 };
 
 export const regenerateRecoveryCodes = async (
@@ -1234,6 +1250,10 @@ export const adminDisableTwoFactor = async (userId: number): Promise<PublicUser>
     // Se si è arrivati qui è perché l'account era irraggiungibile: eventuali sessioni ancora
     // aperte da qualche parte non sono più fidate.
     await deleteAllSessionsForUser(userId);
+
+    if (isTwoFactorActive(user)) {
+        await alertTwoFactorDisabled(user, "admin");
+    }
 
     return buildPublicUser({ ...user, totpConfirmedAt: null });
 };

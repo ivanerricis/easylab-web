@@ -118,7 +118,7 @@ services:
     # l'avesse decisa e senza comparire in nessun diff. cloudflared usa versioni a data e
     # non ha un tag "minore" a cui agganciarsi, quindi aggiornarlo è per forza una modifica
     # esplicita di questa riga: è il comportamento voluto, non un effetto collaterale.
-    image: cloudflare/cloudflared:2026.8.3
+    image: cloudflare/cloudflared:2026.12.2
     container_name: cloudflared
     restart: always
     logging: *default-logging

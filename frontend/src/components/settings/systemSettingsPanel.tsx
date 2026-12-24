@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { LoadErrorState } from "@/components/entity-card-list";
 import RefreshButton from "@/components/refresh-button";
 import DataRetentionCard from "@/components/settings/dataRetentionCard";
+import JobsCard from "@/components/settings/jobsCard";
 import {
     SettingsCard,
     SettingsLoadingBox,
@@ -159,6 +160,8 @@ const SystemSettingsPanel = () => {
                     </>
                 ) : null}
             </SettingsCard>
+
+            <JobsCard />
 
             <DataRetentionCard />
         </SettingsSection>

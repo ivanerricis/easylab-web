@@ -166,7 +166,13 @@ const notifyThreshold = async (input: {
             });
 
         if (await isEmailConfigured()) {
-            void sendEmail({ to: context.providerEmail, subject: content.subject, text: content.text })
+            void sendEmail({
+                kind: "provider",
+                link: `/contracts/${input.contractId}`,
+                to: context.providerEmail,
+                subject: content.subject,
+                text: content.text,
+            })
                 .catch((error: unknown) => {
                     console.error("Impossibile inviare l'avviso delle ore di assistenza:", error);
                     return recordInApp("invio non riuscito");

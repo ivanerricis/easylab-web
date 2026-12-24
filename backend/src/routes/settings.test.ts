@@ -28,8 +28,15 @@ vi.mock("../services/companyManager", async (importOriginal) => ({
 }));
 vi.mock("../services/emailManager", () => ({
     getEmailSettings: vi.fn().mockResolvedValue({}),
+    sendEmail: vi.fn(),
     testEmailConnection: vi.fn(),
     updateEmailSettings: vi.fn(),
+}));
+vi.mock("../services/alertEmail", () => ({ getAlertRecipient: vi.fn() }));
+vi.mock("../services/jobsOverview", () => ({ getJobsOverview: vi.fn().mockResolvedValue([]) }));
+vi.mock("../db/queries/emailLog", () => ({
+    getEmailLogById: vi.fn(),
+    listEmailLog: vi.fn().mockResolvedValue({ items: [], totalItems: 0 }),
 }));
 vi.mock("../services/setupChecklist", () => ({
     getSetupChecklist: vi.fn().mockResolvedValue({ steps: [{ key: "company", done: false }], dismissed: false }),
@@ -107,7 +114,10 @@ import {
 import { getBackupRun, startBackupRun } from "../services/backupRun";
 import { updateCompanySettings } from "../services/companyManager";
 import { markCompanySaved } from "../services/setupChecklist";
-import { testEmailConnection, updateEmailSettings } from "../services/emailManager";
+import { getEmailLogById, listEmailLog } from "../db/queries/emailLog";
+import { getAlertRecipient } from "../services/alertEmail";
+import { sendEmail, testEmailConnection, updateEmailSettings } from "../services/emailManager";
+import { emailSendMaxPerWindow, resetEmailSendRateLimit } from "../services/emailSendRateLimit";
 import { resetLogo, saveLogo } from "../services/logoManager";
 import {
     getLogFilePath,
@@ -173,6 +183,10 @@ describe("settings router: permessi", () => {
         ["put", "/api/settings/status-colors"],
         ["get", "/api/settings/logs/failed-logins"],
         ["get", "/api/settings/email"],
+        ["get", "/api/settings/email/log"],
+        ["post", "/api/settings/email/log/1/resend"],
+        ["post", "/api/settings/email/test-alert"],
+        ["get", "/api/settings/jobs"],
         ["get", "/api/settings/update"],
         ["get", "/api/settings/system"],
         ["put", "/api/settings/company"],
@@ -738,6 +752,81 @@ describe("settings router: esecuzione e ripristino del backup", () => {
         const [, , resetSchema, backupKey] = vi.mocked(restoreBackupFromUpload).mock.calls[0];
         expect(resetSchema).toBe(false);
         expect(backupKey).toBe("ef".repeat(32));
+    });
+});
+
+describe("settings router: registro delle email", () => {
+    const entry = {
+        id: 4,
+        kind: "provider" as const,
+        recipient: "fornitore@example.com",
+        subject: "Ore quasi finite",
+        body: "Testo",
+        error: "Timeout",
+        link: "/contracts/3",
+        sentAt: new Date("2026-12-24T10:00:00.000Z"),
+    };
+
+    beforeEach(() => {
+        resetEmailSendRateLimit();
+        vi.mocked(sendEmail).mockReset().mockResolvedValue(undefined);
+        vi.mocked(getAlertRecipient).mockReset().mockResolvedValue("avvisi@example.com");
+        vi.mocked(getEmailLogById).mockReset().mockResolvedValue([entry]);
+    });
+
+    it("elenca le email a pagine", async () => {
+        const response = await request(buildApp(true)).get("/api/settings/email/log?page=2&pageSize=10");
+
+        expect(response.body).toEqual({ items: [], totalItems: 0, page: 2, pageSize: 10, totalPages: 1 });
+        expect(listEmailLog).toHaveBeenCalledWith({ page: 2, pageSize: 10 });
+    });
+
+    it("reinvia un'email al fornitore così com'era", async () => {
+        const response = await request(buildApp(true)).post("/api/settings/email/log/4/resend");
+
+        expect(response.status).toBe(200);
+        expect(sendEmail).toHaveBeenCalledWith({
+            kind: "provider",
+            link: "/contracts/3",
+            to: "fornitore@example.com",
+            subject: "Ore quasi finite",
+            text: "Testo",
+        });
+    });
+
+    it("un avviso si reinvia all'indirizzo di oggi, non a quello di allora", async () => {
+        vi.mocked(getEmailLogById).mockResolvedValue([{ ...entry, kind: "alert", recipient: "sbagliato@example.com" }]);
+
+        await request(buildApp(true)).post("/api/settings/email/log/4/resend");
+
+        expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: "avvisi@example.com" }));
+    });
+
+    it("rifiuta un'email a un cliente, una voce che non esiste e chi supera il tetto orario", async () => {
+        vi.mocked(getEmailLogById).mockResolvedValueOnce([{ ...entry, kind: "customer", body: null }]);
+        expect((await request(buildApp(true)).post("/api/settings/email/log/4/resend")).status).toBe(400);
+
+        vi.mocked(getEmailLogById).mockResolvedValueOnce([]);
+        expect((await request(buildApp(true)).post("/api/settings/email/log/4/resend")).status).toBe(404);
+        expect(sendEmail).not.toHaveBeenCalled();
+
+        for (let sent = 0; sent < emailSendMaxPerWindow; sent += 1) {
+            await request(buildApp(true)).post("/api/settings/email/test-alert");
+        }
+
+        expect((await request(buildApp(true)).post("/api/settings/email/log/4/resend")).status).toBe(429);
+        expect((await request(buildApp(true)).post("/api/settings/email/test-alert")).status).toBe(429);
+        expect(sendEmail).toHaveBeenCalledTimes(emailSendMaxPerWindow);
+    });
+
+    it("manda l'avviso di prova, o dice che manca un indirizzo", async () => {
+        const sent = await request(buildApp(true)).post("/api/settings/email/test-alert");
+        expect(sent.body).toEqual({ message: "Avviso di prova inviato a avvisi@example.com" });
+
+        vi.mocked(getAlertRecipient).mockResolvedValue("");
+        const missing = await request(buildApp(true)).post("/api/settings/email/test-alert");
+        expect(missing.status).toBe(400);
+        expect(sendEmail).toHaveBeenCalledTimes(1);
     });
 });
 

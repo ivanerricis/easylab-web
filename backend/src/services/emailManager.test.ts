@@ -32,6 +32,14 @@ vi.mock("./secretCrypto", () => ({
     encryptSecret: (value: string) => encryptSecret(value) as Promise<string>,
 }));
 
+const insertEmailLog = vi.fn<(data: unknown) => Promise<void>>();
+const deleteEmailLogBefore = vi.fn<(threshold: Date) => Promise<void>>();
+
+vi.mock("../db/queries/emailLog", () => ({
+    insertEmailLog: (data: unknown) => insertEmailLog(data),
+    deleteEmailLogBefore: (threshold: Date) => deleteEmailLogBefore(threshold),
+}));
+
 const sendMail = vi.fn();
 const createTransport = vi.fn<(config: unknown) => { sendMail: typeof sendMail }>(() => ({ sendMail }));
 
@@ -434,7 +442,7 @@ describe("testEmailConnection", () => {
 });
 
 describe("sendEmail", () => {
-    const input = { to: "cliente@example.com", subject: "Oggetto", text: "Corpo" };
+    const input = { kind: "alert" as const, to: "cliente@example.com", subject: "Oggetto", text: "Corpo" };
 
     it("rifiuta con 400 quando l'invio non è abilitato", async () => {
         await expect(sendEmail(input)).rejects.toMatchObject({ statusCode: 400 });
@@ -496,5 +504,55 @@ describe("sendEmail", () => {
         sendMail.mockRejectedValue(new Error("Timeout"));
 
         await expect(sendEmail(input)).rejects.toMatchObject({ statusCode: 502, message: "Timeout" });
+    });
+
+    describe("registro delle email", () => {
+        beforeEach(() => {
+            sendMail.mockResolvedValue(undefined);
+            readFile.mockResolvedValue(JSON.stringify(storedState({ passwordEncrypted: "cifrato:segreta" })));
+        });
+
+        it("registra un invio riuscito con il testo, e toglie le voci di oltre 90 giorni", async () => {
+            await sendEmail({ ...input, link: "/contracts/3" });
+
+            expect(insertEmailLog).toHaveBeenCalledWith({
+                kind: "alert",
+                recipient: "cliente@example.com",
+                subject: "Oggetto",
+                body: "Corpo",
+                error: null,
+                link: "/contracts/3",
+            });
+            const threshold = deleteEmailLogBefore.mock.calls[0][0].getTime();
+            expect(Math.round((Date.now() - threshold) / 86_400_000)).toBe(90);
+        });
+
+        it("di un'email a un cliente non conserva il testo", async () => {
+            await sendEmail({ ...input, kind: "customer" });
+
+            expect(insertEmailLog).toHaveBeenCalledWith(expect.objectContaining({ kind: "customer", body: null }));
+        });
+
+        it("registra l'errore, anche quando è la password salvata a non essere più leggibile", async () => {
+            sendMail.mockRejectedValueOnce(new Error("Timeout"));
+            await expect(sendEmail(input)).rejects.toMatchObject({ statusCode: 502 });
+            expect(insertEmailLog).toHaveBeenLastCalledWith(expect.objectContaining({ error: "Timeout" }));
+
+            decryptSecret.mockRejectedValueOnce(new Error("Unsupported state"));
+            await expect(sendEmail(input)).rejects.toMatchObject({ statusCode: 502 });
+            expect(insertEmailLog).toHaveBeenLastCalledWith(
+                expect.objectContaining({ error: expect.stringContaining("non è più leggibile") as unknown })
+            );
+        });
+
+        it("se il registro non si scrive, un'email partita resta partita", async () => {
+            const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+            insertEmailLog.mockRejectedValueOnce(new Error("database spento"));
+
+            await expect(sendEmail(input)).resolves.toBeUndefined();
+            expect(sendMail).toHaveBeenCalledTimes(1);
+
+            consoleError.mockRestore();
+        });
     });
 });

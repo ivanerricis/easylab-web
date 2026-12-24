@@ -1,3 +1,5 @@
+import { recordJobRun, type HourlyJobKey } from "./jobStatus";
+
 /**
  * Lo scheletro degli scheduler orari degli avvisi (noleggi, promemoria di fatturazione): un
  * controllo subito all'avvio, perché una scadenza arrivata a server spento si avvisa alla
@@ -5,13 +7,15 @@
  */
 const checkIntervalMs = 60 * 60 * 1000;
 
-export const createHourlyScheduler = (label: string, check: () => Promise<unknown>) => {
+export const createHourlyScheduler = (key: HourlyJobKey, label: string, check: () => Promise<unknown>) => {
     let timer: NodeJS.Timeout | null = null;
 
     const run = async () => {
         try {
             await check();
+            recordJobRun(key);
         } catch (error) {
+            recordJobRun(key, error);
             console.error(`Errore ${label}:`, error);
         }
     };

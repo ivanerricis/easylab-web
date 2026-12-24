@@ -91,7 +91,13 @@ const notifyDue = async (due: RentalBillingDue): Promise<boolean> => {
         }
 
         try {
-            await sendEmail({ to: context.providerEmail, subject: content.subject, text: content.text });
+            await sendEmail({
+                kind: "provider",
+                link: `/contracts/${due.contractId}`,
+                to: context.providerEmail,
+                subject: content.subject,
+                text: content.text,
+            });
         } catch (error) {
             console.error("Impossibile inviare l'avviso di fatturazione del noleggio:", error);
             return await recordInApp("invio non riuscito");
@@ -130,7 +136,9 @@ export const checkRentalBillings = async (now = new Date()): Promise<number> => 
     return notified;
 };
 
-const scheduler = createHourlyScheduler("controllo fatturazione noleggi", () => checkRentalBillings());
+const scheduler = createHourlyScheduler("rental-billing", "controllo fatturazione noleggi", () =>
+    checkRentalBillings()
+);
 
 /** Ogni ora, e subito all'avvio: una scadenza arrivata a server spento si avvisa alla ripartenza. */
 export const startRentalBillingScheduler = scheduler.start;

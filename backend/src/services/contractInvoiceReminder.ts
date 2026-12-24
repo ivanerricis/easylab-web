@@ -147,7 +147,13 @@ const notifyReminder = async (reminder: ReminderDue): Promise<boolean> => {
         }
 
         try {
-            await sendEmail({ to: context.providerEmail, subject: content.subject, text: content.text });
+            await sendEmail({
+                kind: "provider",
+                link: `/contracts/${reminder.contractId}`,
+                to: context.providerEmail,
+                subject: content.subject,
+                text: content.text,
+            });
         } catch (error) {
             console.error("Impossibile inviare il promemoria di fatturazione del contratto:", error);
             return await recordInApp("invio non riuscito");
@@ -196,7 +202,7 @@ export const checkContractInvoiceReminders = async (now = new Date()): Promise<n
     return notified;
 };
 
-const scheduler = createHourlyScheduler("controllo promemoria fatturazione contratti", () =>
+const scheduler = createHourlyScheduler("contract-invoices", "controllo promemoria fatturazione contratti", () =>
     checkContractInvoiceReminders()
 );
 

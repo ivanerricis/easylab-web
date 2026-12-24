@@ -533,6 +533,13 @@
             "when": 1778357228000,
             "tag": "0075_reminder_sent_at",
             "breakpoints": true
+        },
+        {
+            "idx": 76,
+            "version": "7",
+            "when": 1778443628000,
+            "tag": "0076_email_log",
+            "breakpoints": true
         }
     ]
 }

@@ -2,11 +2,14 @@ import path from "node:path";
 import { Router } from "express";
 import multer from "multer";
 import { z } from "zod";
-import { sendListResponse } from "./crudRouter";
+import { idParamsSchema, sendListResponse } from "./crudRouter";
 import { isValidPhoneNumber, PHONE_INVALID_MESSAGE } from "./phone";
-import { validate } from "./validation";
+import { getIdParam, validate } from "./validation";
 import { requireAdmin } from "../middleware/requireAuth";
+import { getAlertRecipient } from "../services/alertEmail";
 import { assertOwnPassword } from "../services/authManager";
+import { consumeEmailSendSlot } from "../services/emailSendRateLimit";
+import { getJobsOverview } from "../services/jobsOverview";
 import {
     exportBackupKey,
     getBackupDumpPath,
@@ -18,6 +21,7 @@ import {
     testSmbConnection,
     updateBackupSettings,
 } from "../services/backupManager";
+import { getEmailLogById, listEmailLog } from "../db/queries/emailLog";
 import { maxPageSize } from "../db/queries/pagination";
 import { getBackupRun, startBackupRun } from "../services/backupRun";
 import {
@@ -27,7 +31,7 @@ import {
 } from "../services/customerFilesNas";
 import { smbPathPattern, smbPathRequirementsMessage } from "../services/backupSmb";
 import { canonicalTimeZone, getCompanySettings, updateCompanySettings } from "../services/companyManager";
-import { getEmailSettings, testEmailConnection, updateEmailSettings } from "../services/emailManager";
+import { getEmailSettings, sendEmail, testEmailConnection, updateEmailSettings } from "../services/emailManager";
 import { dismissSetupChecklist, getSetupChecklist, markCompanySaved } from "../services/setupChecklist";
 import { getLogoStatus, resetLogo, saveLogo } from "../services/logoManager";
 import {
@@ -49,7 +53,7 @@ import {
     runUpdateNow,
     scheduleUpdate,
 } from "../services/updateSchedule";
-import { auditAs } from "../middleware/auditContext";
+import { auditAs, setAuditSubject } from "../middleware/auditContext";
 import { daySchema } from "./fieldSchemas";
 
 // Le rotte qui sotto non hanno try/catch: i servizi sollevano `ApiError` (messaggio e
@@ -572,6 +576,92 @@ settingsRouter.post("/backup/restore/upload", dumpUpload.single("dump"), async (
 // Le rotte di aggiornamento sono il caso più delicato di tutti: non modificano una
 // preferenza, eseguono sull'host il codice dell'ultima versione firmata (tag vX.Y.Z) e
 // ricostruiscono lo stack. Come il resto del router, sono coperte dal requireAdmin qui sopra.
+const sendSlotMessage = "Troppe email inviate nell'ultima ora. Riprova più tardi.";
+
+/** Un avviso di prova, con le impostazioni salvate: dice se gli avvisi arrivano davvero a qualcuno. */
+settingsRouter.post("/email/test-alert", auditAs("inviata prova all'indirizzo degli avvisi"), async (req, res) => {
+    const to = await getAlertRecipient();
+
+    if (!to) {
+        res.status(400).json({ message: "Manca un indirizzo: scrivi l'email per gli avvisi o quella dell'azienda" });
+        return;
+    }
+
+    if (!consumeEmailSendSlot(String(req.user!.id))) {
+        res.status(429).json({ message: sendSlotMessage });
+        return;
+    }
+
+    await sendEmail({
+        kind: "alert",
+        to,
+        subject: "Avviso di prova - EasyLab",
+        text: "Questo è un avviso di prova. A questo indirizzo arrivano gli avvisi di EasyLab: accessi da nuovi dispositivi, sicurezza degli account, backup falliti e spazio su disco.",
+    });
+    res.json({ message: `Avviso di prova inviato a ${to}` });
+});
+
+const emailLogQuerySchema = z
+    .object({
+        page: z.coerce.number().int().min(1).default(1),
+        pageSize: z.coerce.number().int().min(1).max(maxPageSize).default(10),
+    })
+    .strict();
+
+settingsRouter.get("/email/log", validate({ query: emailLogQuerySchema }), async (req, res) => {
+    const { page, pageSize } = emailLogQuerySchema.parse(req.query);
+
+    sendListResponse(res, await listEmailLog({ page, pageSize }), page, pageSize);
+});
+
+/**
+ * Rimanda un'email di sistema così com'era, come invio nuovo nel registro: gli avvisi già segnati
+ * come conclusi (noleggi, promemoria) non cambiano. Un avviso del laboratorio va all'indirizzo di
+ * oggi, che può essere stato corretto proprio perché quello di allora era sbagliato.
+ */
+settingsRouter.post(
+    "/email/log/:id/resend",
+    auditAs("reinviata email"),
+    validate({ params: idParamsSchema }),
+    async (req, res) => {
+        const [entry] = await getEmailLogById(getIdParam(req));
+
+        if (!entry) {
+            res.status(404).json({ message: "Email non trovata nel registro" });
+            return;
+        }
+
+        if (entry.body === null) {
+            res.status(400).json({
+                message: "Le email ai clienti si reinviano dalla scheda dell'intervento o del contratto",
+            });
+            return;
+        }
+
+        if (!consumeEmailSendSlot(String(req.user!.id))) {
+            res.status(429).json({ message: sendSlotMessage });
+            return;
+        }
+
+        const to = (entry.kind === "alert" && (await getAlertRecipient())) || entry.recipient;
+
+        setAuditSubject(res, `#${entry.id} ${entry.subject}`);
+        await sendEmail({
+            kind: entry.kind,
+            link: entry.link ?? undefined,
+            to,
+            subject: entry.subject,
+            text: entry.body,
+        });
+        res.json({ message: `Email reinviata a ${to}` });
+    }
+);
+
+// Gli automatismi del server (backup, avvisi, pulizie) e com'è andato l'ultimo giro.
+settingsRouter.get("/jobs", async (_req, res) => {
+    res.json(await getJobsOverview());
+});
+
 settingsRouter.get("/update", async (_req, res) => {
     res.json({ ...(await getUpdateStatus()), schedule: await getUpdateSchedule() });
 });

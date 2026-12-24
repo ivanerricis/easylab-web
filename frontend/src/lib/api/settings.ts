@@ -358,6 +358,46 @@ type EmailConnectionTestInput = {
 export const testEmailConnection = async (payload: EmailConnectionTestInput) =>
     (await api.post<{ message: string }>("/settings/email/test", payload)).data;
 
+/** Un avviso di prova all'indirizzo degli avvisi, con le impostazioni salvate. */
+export const sendTestAlert = async () => (await api.post<{ message: string }>("/settings/email/test-alert")).data;
+
+export type EmailLogEntryDto = {
+    id: number;
+    kind: "alert" | "provider" | "customer";
+    recipient: string;
+    subject: string;
+    /** `null`: inviata. */
+    error: string | null;
+    link: string | null;
+    sentAt: string;
+    /** Falso per le email ai clienti: si reinviano dalla scheda (`link`). */
+    canResend: boolean;
+};
+
+export const listEmailLog = async (params: { page: number; pageSize: number; signal?: AbortSignal }) =>
+    (
+        await api.get<PaginatedResponse<EmailLogEntryDto>>("/settings/email/log", {
+            params: { page: params.page, pageSize: params.pageSize },
+            signal: params.signal,
+        })
+    ).data;
+
+export const resendLoggedEmail = async (id: number) =>
+    (await api.post<{ message: string }>(`/settings/email/log/${id}/resend`)).data;
+
+export type JobOverviewDto = {
+    key: string;
+    label: string;
+    schedule: string;
+    status: "idle" | "success" | "failed";
+    lastRunAt: string | null;
+    lastSuccessAt: string | null;
+    nextRunAt: string | null;
+    error: string | null;
+};
+
+export const listJobs = async () => (await api.get<JobOverviewDto[]>("/settings/jobs")).data;
+
 export type SystemDiskDto = {
     key: "data" | "backups";
     label: string;

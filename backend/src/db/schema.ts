@@ -320,6 +320,38 @@ export const notificationTable = pgTable(
     (table) => [index("notification_last_occurred_at_idx").on(table.lastOccurredAt)]
 );
 
+/** Chi riceve: l'indirizzo degli avvisi del laboratorio, il fornitore di un contratto, un cliente. */
+export const emailKinds = ["alert", "provider", "customer"] as const;
+export type EmailKind = (typeof emailKinds)[number];
+
+/**
+ * Le email partite dall'app, riuscite o no (`error` valorizzato). Si tengono 90 giorni, vedi
+ * `services/emailManager.ts`.
+ */
+export const emailLogTable = pgTable(
+    "email_log",
+    {
+        id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+        kind: varchar("kind", { length: 20 }).$type<EmailKind>().notNull(),
+        recipient: text("recipient").notNull(),
+        subject: text("subject").notNull(),
+        /**
+         * Il testo, per poterla reinviare. Mai per i clienti: quelle email portano un PDF, che può
+         * contenere la password del dispositivo, e si reinviano dalla scheda.
+         */
+        body: text("body"),
+        error: text("error"),
+        /** Rotta dell'app della scheda a cui si riferisce. */
+        link: varchar("link", { length: 512 }),
+        sentAt: timestamp("sent_at").defaultNow().notNull(),
+    },
+    (table) => [
+        index("email_log_sent_at_idx").on(table.sentAt),
+        check("email_log_kind_check", sql`${table.kind} IN ('alert', 'provider', 'customer')`),
+        check("email_log_customer_body_check", sql`${table.kind} <> 'customer' OR ${table.body} IS NULL`),
+    ]
+);
+
 /**
  * Contratti fra un cliente del laboratorio e un fornitore. Due specializzazioni disgiunte e
  * totali: `assistance` (pacchetti di ore) e `rental` (noleggio, senza dati propri per

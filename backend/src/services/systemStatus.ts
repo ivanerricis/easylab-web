@@ -5,6 +5,7 @@ import { db } from "../db";
 import { sendAlertEmail } from "./alertEmail";
 import { getConfiguredOutputDir, toAbsoluteOutputDir } from "./backupFiles";
 import { getCompanySettings } from "./companyManager";
+import { recordJobRun } from "./jobStatus";
 import { recordNotification } from "./notificationManager";
 
 // Due soglie, basta una per far scattare l'avviso: la percentuale protegge i dischi grandi,
@@ -201,7 +202,10 @@ export const checkDiskSpace = async (): Promise<void> => {
             reportedLowDisks.add(disk.key);
             await alertLowDisk(disk);
         }
+
+        recordJobRun("disk-space");
     } catch (error) {
+        recordJobRun("disk-space", error);
         // Un timer che lancia abbatterebbe il processo: qui un errore vale solo un log.
         console.error("Controllo dello spazio su disco non riuscito:", error);
     }

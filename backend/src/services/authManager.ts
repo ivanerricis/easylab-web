@@ -36,6 +36,7 @@ import {
 import { decryptSecret, encryptSecret } from "./secretCrypto";
 import { getCompanySettings } from "./companyManager";
 import { sendAlertEmail } from "./alertEmail";
+import { recordJobRun } from "./jobStatus";
 import { recordNotification } from "./notificationManager";
 import {
     alertPasswordChanged,
@@ -565,10 +566,12 @@ let sessionCleanupTimer: NodeJS.Timeout | null = null;
 const runSessionCleanup = async () => {
     try {
         const removed = await deleteExpiredSessions();
+        recordJobRun("sessions");
         if (removed > 0) {
             console.log(`Sessioni scadute rimosse: ${removed}`);
         }
     } catch (error) {
+        recordJobRun("sessions", error);
         console.error("Errore pulizia sessioni scadute:", error);
     }
 };

@@ -63,6 +63,34 @@ describe("stato degli automatismi", () => {
         consoleError.mockRestore();
     });
 
+    it("un avviso fallito dentro un giro finito lo fa risultare fallito, non riuscito", async () => {
+        const scheduler = createHourlyScheduler("contract-invoices", "prova", (onFailure) => {
+            onFailure();
+            return Promise.resolve(0);
+        });
+
+        scheduler.start();
+        await vi.advanceTimersByTimeAsync(0);
+        scheduler.stop();
+
+        expect(getJobRun("contract-invoices")).toMatchObject({
+            lastSuccessAt: null,
+            lastError: "Avvisi non riusciti: 1. Si riprova in automatico.",
+        });
+    });
+
+    it("di un errore del database mostra la causa, mai la query né i suoi valori", () => {
+        const query = new Error("Failed query: select * from customer\nparams: Mario Rossi", {
+            cause: new Error("connect ECONNREFUSED"),
+        });
+
+        recordJobRun("sessions", query);
+        expect(getJobRun("sessions").lastError).toBe("connect ECONNREFUSED");
+
+        recordJobRun("sessions", new Error("Failed query: select 1\nparams: Mario Rossi"));
+        expect(getJobRun("sessions").lastError).not.toContain("Mario");
+    });
+
     it("mette insieme i controlli a ore, i backup, il NAS e l'aggiornamento programmato", async () => {
         recordJobRun("sessions");
         vi.mocked(getLastCustomerFilesSync).mockReturnValue({

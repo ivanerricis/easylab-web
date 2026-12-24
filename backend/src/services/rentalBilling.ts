@@ -112,32 +112,41 @@ const notifyDue = async (due: RentalBillingDue): Promise<boolean> => {
 
 /**
  * Manda gli avvisi delle scadenze vicine non ancora avvisate. "Oggi" è il giorno del
- * laboratorio; `now` si può passare nei test. Restituisce quanti avvisi ha concluso.
+ * laboratorio; `now` si può passare nei test. Restituisce quanti avvisi ha concluso, e chiama
+ * `onFailure` per ognuno che resta da ritentare.
  */
-export const checkRentalBillings = async (now = new Date()): Promise<number> => {
+export const checkRentalBillings = async (now = new Date(), onFailure = () => {}): Promise<number> => {
     const today = currentLocalDay(await getAppTimeZone(), now);
     const dues = await listDueRentalBillings(today, rentalBillingLeadDays);
     let notified = 0;
 
     for (const due of dues) {
         // Prima la presa in carico, poi l'email: solo chi la ottiene avvisa.
-        if ((await claimRentalBillingAlert(due.contractId, due.dueDate)) && (await notifyDue(due))) {
-            notified += 1;
+        if (!(await claimRentalBillingAlert(due.contractId, due.dueDate))) {
+            continue;
+        }
 
-            try {
-                await markRentalBillingAlertSent(due.contractId, due.dueDate);
-            } catch (error) {
-                // Caso raro: l'email è partita ma la riga resta aperta, quindi può ripartire.
-                console.error("Impossibile chiudere l'avviso di fatturazione del noleggio:", error);
-            }
+        if (!(await notifyDue(due))) {
+            onFailure();
+            continue;
+        }
+
+        notified += 1;
+
+        try {
+            await markRentalBillingAlertSent(due.contractId, due.dueDate);
+        } catch (error) {
+            // Caso raro: l'email è partita ma la riga resta aperta, quindi può ripartire.
+            console.error("Impossibile chiudere l'avviso di fatturazione del noleggio:", error);
+            onFailure();
         }
     }
 
     return notified;
 };
 
-const scheduler = createHourlyScheduler("rental-billing", "controllo fatturazione noleggi", () =>
-    checkRentalBillings()
+const scheduler = createHourlyScheduler("rental-billing", "controllo fatturazione noleggi", (onFailure) =>
+    checkRentalBillings(new Date(), onFailure)
 );
 
 /** Ogni ora, e subito all'avvio: una scadenza arrivata a server spento si avvisa alla ripartenza. */

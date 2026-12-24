@@ -1,3 +1,5 @@
+import { rootErrorMessage } from "../middleware/describeError";
+
 /**
  * L'ultimo giro dei controlli automatici che non hanno uno stato salvato su file: quando sono
  * girati, se è andata bene e l'ultimo errore. In memoria: girano tutti all'avvio (il disco dopo un
@@ -30,7 +32,7 @@ export const recordJobRun = (key: HourlyJobKey, error?: unknown) => {
             : {
                   lastRunAt: now,
                   lastSuccessAt: getJobRun(key).lastSuccessAt,
-                  lastError: error instanceof Error ? error.message : "Errore sconosciuto",
+                  lastError: rootErrorMessage(error),
               }
     );
 };

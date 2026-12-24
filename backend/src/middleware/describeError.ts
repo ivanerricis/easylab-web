@@ -14,6 +14,22 @@ type LoggableError = {
 export const withoutParams = (message: string): string => message.split(/\r?\nparams:/)[0];
 
 /**
+ * Una riga da mostrare in pagina: il messaggio della causa più interna, perché quello di
+ * `DrizzleQueryError` è la query intera.
+ */
+export const rootErrorMessage = (error: unknown): string => {
+    let current = error;
+
+    for (let depth = 0; depth < 10 && current instanceof Error && current.cause instanceof Error; depth += 1) {
+        current = current.cause;
+    }
+
+    const message = current instanceof Error ? withoutParams(current.message).trim() : "";
+
+    return message || "Errore sconosciuto";
+};
+
+/**
  * L'errore per i log: solo campi scelti, mai l'oggetto intero (`params`, `detail` e `body`
  * contengono i dati della richiesta). Segue la catena di `cause`.
  */

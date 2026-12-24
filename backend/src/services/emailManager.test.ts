@@ -33,11 +33,9 @@ vi.mock("./secretCrypto", () => ({
 }));
 
 const insertEmailLog = vi.fn<(data: unknown) => Promise<void>>();
-const deleteEmailLogBefore = vi.fn<(threshold: Date) => Promise<void>>();
 
 vi.mock("../db/queries/emailLog", () => ({
     insertEmailLog: (data: unknown) => insertEmailLog(data),
-    deleteEmailLogBefore: (threshold: Date) => deleteEmailLogBefore(threshold),
 }));
 
 const sendMail = vi.fn();
@@ -512,7 +510,7 @@ describe("sendEmail", () => {
             readFile.mockResolvedValue(JSON.stringify(storedState({ passwordEncrypted: "cifrato:segreta" })));
         });
 
-        it("registra un invio riuscito con il testo, e toglie le voci di oltre 90 giorni", async () => {
+        it("registra un invio riuscito con il testo", async () => {
             await sendEmail({ ...input, link: "/contracts/3" });
 
             expect(insertEmailLog).toHaveBeenCalledWith({
@@ -523,8 +521,6 @@ describe("sendEmail", () => {
                 error: null,
                 link: "/contracts/3",
             });
-            const threshold = deleteEmailLogBefore.mock.calls[0][0].getTime();
-            expect(Math.round((Date.now() - threshold) / 86_400_000)).toBe(90);
         });
 
         it("di un'email a un cliente non conserva il testo", async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { db } from "../index";
 import { emailLogTable } from "../schema";
-import { deleteEmailLogBefore, getEmailLogById, insertEmailLog, listEmailLog } from "./emailLog";
+import { deleteExpiredEmailLog, getEmailLogById, insertEmailLog, listEmailLog } from "./emailLog";
 
 const entry = (overrides: Partial<Parameters<typeof insertEmailLog>[0]> = {}) => ({
     kind: "alert" as const,
@@ -30,13 +30,13 @@ describe("registro delle email", () => {
         expect((await getEmailLogById(secondPage.items[0].id))[0].body).toBe("Testo");
     });
 
-    it("toglie solo le voci più vecchie della soglia", async () => {
+    it("toglie solo le voci di oltre 90 giorni", async () => {
         await db.insert(emailLogTable).values([
             { ...entry({ subject: "vecchia" }), sentAt: new Date("2026-01-01T00:00:00Z") },
             { ...entry({ subject: "nuova" }), sentAt: new Date("2026-06-01T00:00:00Z") },
         ]);
 
-        await deleteEmailLogBefore(new Date("2026-03-01T00:00:00Z"));
+        await deleteExpiredEmailLog(new Date("2026-06-10T00:00:00Z"));
 
         expect((await listEmailLog({ page: 1, pageSize: 10 })).items.map((item) => item.subject)).toEqual(["nuova"]);
     });

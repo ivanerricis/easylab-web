@@ -1,6 +1,6 @@
 import nodemailer from "nodemailer";
 import { z } from "zod";
-import { deleteEmailLogBefore, insertEmailLog } from "../db/queries/emailLog";
+import { insertEmailLog } from "../db/queries/emailLog";
 import type { EmailKind } from "../db/schema";
 import { decryptSecret, encryptSecret } from "./secretCrypto";
 import { ApiError } from "./apiError";
@@ -272,8 +272,6 @@ type SendEmailInput = {
     attachments?: EmailAttachment[];
 };
 
-const emailLogRetentionMs = 90 * 24 * 60 * 60 * 1000;
-
 /** Un errore qui resta nei log del server: un'email partita non deve sembrare fallita, né il contrario. */
 const logEmail = async (input: SendEmailInput, error: string | null) => {
     try {
@@ -285,7 +283,6 @@ const logEmail = async (input: SendEmailInput, error: string | null) => {
             error: error?.slice(0, 1000) ?? null,
             link: input.link ?? null,
         });
-        await deleteEmailLogBefore(new Date(Date.now() - emailLogRetentionMs));
     } catch (logError) {
         console.error("Registrazione dell'email non riuscita:", logError);
     }

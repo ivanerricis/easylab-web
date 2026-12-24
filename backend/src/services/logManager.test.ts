@@ -13,6 +13,10 @@ vi.mock("./atomicFile", () => ({
     writeFileAtomically: (filePath: string, content: unknown) => writeFile(filePath, content, "utf-8") as Promise<void>,
 }));
 
+const deleteExpiredEmailLog = vi.fn<() => Promise<void>>();
+
+vi.mock("../db/queries/emailLog", () => ({ deleteExpiredEmailLog: () => deleteExpiredEmailLog() }));
+
 vi.mock("node:fs", () => {
     const promises = {
         mkdir: (...args: unknown[]) => mkdir(...args),

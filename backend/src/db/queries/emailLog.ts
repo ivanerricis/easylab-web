@@ -13,8 +13,11 @@ type EmailLogInsert = {
 
 export const insertEmailLog = (data: EmailLogInsert) => db.insert(emailLogTable).values(data);
 
-export const deleteEmailLogBefore = (threshold: Date) =>
-    db.delete(emailLogTable).where(lt(emailLogTable.sentAt, threshold));
+const retentionMs = 90 * 24 * 60 * 60 * 1000;
+
+/** Toglie le voci di oltre 90 giorni. `now` si può passare nei test. */
+export const deleteExpiredEmailLog = (now = new Date()) =>
+    db.delete(emailLogTable).where(lt(emailLogTable.sentAt, new Date(now.getTime() - retentionMs)));
 
 const { body, ...listColumns } = getTableColumns(emailLogTable);
 

@@ -326,7 +326,7 @@ export type EmailKind = (typeof emailKinds)[number];
 
 /**
  * Le email partite dall'app, riuscite o no (`error` valorizzato). Si tengono 90 giorni, vedi
- * `services/emailManager.ts`.
+ * `deleteExpiredEmailLog`.
  */
 export const emailLogTable = pgTable(
     "email_log",

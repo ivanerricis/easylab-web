@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-24 — File grandi divisi e tipi delle richieste ricavati dagli schemi](changelog/2026-12.md#2026-12-24-file-grandi-divisi-e-tipi-delle-richieste-ricavati-dagli-schemi)
 - [2026-12-24 — Sesto gruppo dall'audit: avvisi, email inviate, automatismi, filtri](changelog/2026-12.md#2026-12-24-sesto-gruppo-dallaudit-avvisi-email-inviate-automatismi-filtri)
 - [2026-12-24 — Quinto gruppo dall'audit: salvataggi insieme, tastiera, ripristino, avvio](changelog/2026-12.md#2026-12-24-quinto-gruppo-dallaudit-salvataggi-insieme-tastiera-ripristino-avvio)
 - [2026-12-23 — Quarto gruppo dall'audit: controlli sui dati, 2FA, log, script del server](changelog/2026-12.md#2026-12-23-quarto-gruppo-dallaudit-controlli-sui-dati-2fa-log-script-del-server)

@@ -16,6 +16,7 @@ import {
 import { sessionCookieName } from "../middleware/requireAuth";
 import { idParamsSchema } from "./crudRouter";
 import { getIdParam, validate } from "./validation";
+import { strictIdSchema } from "./fieldSchemas";
 
 const usersRouter = Router();
 
@@ -140,7 +141,7 @@ usersRouter.post(
     }
 );
 
-const collaboratorBodySchema = z.object({ collaboratorId: z.number().int().positive().nullable() }).strict();
+const collaboratorBodySchema = z.object({ collaboratorId: strictIdSchema.nullable() }).strict();
 
 /**
  * Collega l'account a un collaboratore (o lo scollega con `null`). Un collaboratore corrisponde al

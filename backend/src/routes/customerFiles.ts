@@ -45,6 +45,7 @@ import {
 import { planCustomerFilesZip } from "../services/customerFilesZip";
 import { cleanNameSegment, cleanUploadedFileName } from "../services/uploadedFileName";
 import { validate } from "./validation";
+import { idSchema, strictIdSchema } from "./fieldSchemas";
 
 /**
  * File e cartelle di un cliente (carta Trello 102), montata su `/api/customers/:customerId/files`.
@@ -89,10 +90,10 @@ const nameSchema = z
         return cleaned;
     });
 
-const optionalFolderId = z.coerce.number().int().positive().nullable().optional();
-const customerParamsSchema = z.object({ customerId: z.coerce.number().int().positive() });
-const folderParamsSchema = customerParamsSchema.extend({ folderId: z.coerce.number().int().positive() });
-const fileParamsSchema = customerParamsSchema.extend({ fileId: z.coerce.number().int().positive() });
+const optionalFolderId = idSchema.nullable().optional();
+const customerParamsSchema = z.object({ customerId: idSchema });
+const folderParamsSchema = customerParamsSchema.extend({ folderId: idSchema });
+const fileParamsSchema = customerParamsSchema.extend({ fileId: idSchema });
 
 type Params = { customerId: number; folderId?: number; fileId?: number };
 const paramsOf = (req: Request) => req.params as unknown as Params;
@@ -466,7 +467,7 @@ const idListSchema = z
     .string()
     .optional()
     .transform((value) => (value ? value.split(",") : []))
-    .pipe(z.array(z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().positive())).max(1000));
+    .pipe(z.array(z.string().regex(/^\d+$/).transform(Number).pipe(strictIdSchema)).max(1000));
 
 const zipQuerySchema = z
     .object({ files: idListSchema, folders: idListSchema })

@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:16
+    image: postgres:16-trixie
     container_name: postgres_db_dev
     restart: always
     environment:

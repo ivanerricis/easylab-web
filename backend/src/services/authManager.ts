@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import QRCode from "qrcode";
-import { and, asc, desc, eq, gt, isNotNull, lt, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { db } from "../db";
 import { sessionTable, userDeviceTable, userTable } from "../db/schema";
 import {
@@ -823,11 +823,13 @@ const requireUserById = async (userId: number): Promise<UserRow> => {
 const isTwoFactorActive = (user: Pick<UserRow, "totpConfirmedAt">): boolean => user.totpConfirmedAt !== null;
 
 const clearTwoFactor = async (userId: number): Promise<void> => {
-    await db
-        .update(userTable)
-        .set({ totpSecret: null, totpConfirmedAt: null, totpLastStep: null })
-        .where(eq(userTable.id, userId));
-    await deleteRecoveryCodes(userId);
+    await db.transaction(async (tx) => {
+        await tx
+            .update(userTable)
+            .set({ totpSecret: null, totpConfirmedAt: null, totpLastStep: null })
+            .where(eq(userTable.id, userId));
+        await deleteRecoveryCodes(userId, tx);
+    });
 };
 
 /**
@@ -942,10 +944,23 @@ const checkSecondFactorCode = async (user: UserRow, code: string): Promise<Secon
         return { valid: false };
     }
 
-    // Salvato subito: è questo a rendere il codice monouso dentro i suoi trenta secondi.
-    await db.update(userTable).set({ totpLastStep: result.step }).where(eq(userTable.id, user.id));
+    // Salvato subito: è questo a rendere il codice monouso dentro i suoi trenta secondi. A decidere è
+    // il database, come in `consumeRecoveryCode`: `user` è stato letto prima, e di due richieste
+    // insieme con lo stesso codice ne passa una sola. Il segreto è nella condizione perché nel
+    // frattempo la 2FA può essere stata tolta o rifatta.
+    const accepted = await db
+        .update(userTable)
+        .set({ totpLastStep: result.step })
+        .where(
+            and(
+                eq(userTable.id, user.id),
+                eq(userTable.totpSecret, user.totpSecret ?? ""),
+                or(isNull(userTable.totpLastStep), lt(userTable.totpLastStep, result.step))
+            )
+        )
+        .returning({ id: userTable.id });
 
-    return { valid: true, usedRecoveryCode: false };
+    return accepted.length > 0 ? { valid: true, usedRecoveryCode: false } : { valid: false };
 };
 
 /**
@@ -1130,14 +1145,31 @@ export const confirmTwoFactorSetup = async (
 
     const recoveryCodes = generateRecoveryCodes();
 
-    await db
-        .update(userTable)
-        .set({ totpConfirmedAt: new Date(), totpLastStep: result.step })
-        .where(eq(userTable.id, userId));
-    await replaceRecoveryCodes(
-        userId,
-        recoveryCodes.map((recoveryCode) => hashRecoveryCode(recoveryCode))
-    );
+    // Tutto o niente: con la 2FA attiva e i codici non salvati, perso il telefono non si rientra più.
+    // La condizione ferma la seconda di due conferme insieme, che mostrerebbe codici già sostituiti.
+    await db.transaction(async (tx) => {
+        const confirmed = await tx
+            .update(userTable)
+            .set({ totpConfirmedAt: new Date(), totpLastStep: result.step })
+            .where(
+                and(
+                    eq(userTable.id, userId),
+                    eq(userTable.totpSecret, user.totpSecret ?? ""),
+                    isNull(userTable.totpConfirmedAt)
+                )
+            )
+            .returning({ id: userTable.id });
+
+        if (confirmed.length === 0) {
+            throw noSetupInProgressError;
+        }
+
+        await replaceRecoveryCodes(
+            userId,
+            recoveryCodes.map((recoveryCode) => hashRecoveryCode(recoveryCode)),
+            tx
+        );
+    });
     // Come il cambio password: da adesso l'account ha una protezione in più, e le sessioni
     // aperte altrove sono nate senza. Resta viva solo quella da cui è stata attivata.
     await deleteOtherSessionsForUser(userId, currentSessionToken);

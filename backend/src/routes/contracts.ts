@@ -76,6 +76,7 @@ import { formatInterventionType } from "../services/interventionLabels";
 import { formatDateLabel, formatDayLabel, formatPhoneLabel } from "./formatting";
 import { idParamsSchema, listQuerySchema, sendListResponse } from "./crudRouter";
 import { getIdParam, validate } from "./validation";
+import { daySchema, idSchema } from "./fieldSchemas";
 
 const contractsRouter = Router();
 
@@ -98,16 +99,6 @@ const isPdf = (content: Buffer) => content.subarray(0, 1024).includes("%PDF-");
 const supportTermMessage = "Il pacchetto di assistenza dura sempre 12 mesi";
 const deviceNotOfCustomerMessage = "Uno o più dispositivi non esistono o non sono del cliente del contratto";
 
-const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
-
-// Il formato non basta: "2026-02-31" lo passa e Postgres lo rifiuta con un errore non
-// gestito (500). Si riconverte la data e si controlla che sia la stessa.
-const isRealDay = (value: string) => {
-    const parsed = new Date(`${value}T00:00:00Z`);
-
-    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(value);
-};
-
 const contractSortFields = ["startDate", "endDate", "createdAt", "customer"] as const;
 
 const contractListQuerySchema = listQuerySchema.extend({
@@ -115,8 +106,8 @@ const contractListQuerySchema = listQuerySchema.extend({
     type: z.enum(["all", ...contractTypes]).optional(),
     // Lo stato effettivo: `expired` c'è solo qui, non nel corpo di una scrittura.
     status: z.enum(["all", ...contractStatuses]).optional(),
-    customerId: z.coerce.number().int().positive().optional(),
-    providerId: z.coerce.number().int().positive().optional(),
+    customerId: idSchema.optional(),
+    providerId: idSchema.optional(),
 });
 
 /**
@@ -177,14 +168,14 @@ const contractBodyShape = {
     // I dispositivi del cliente coperti dal contratto, facoltativi. Nella modifica, se presente,
     // l'elenco sostituisce quello di prima (anche vuoto: li toglie tutti).
     deviceIds: z
-        .array(z.coerce.number().int().positive())
+        .array(idSchema)
         .max(maxContractDevices)
         .refine((ids) => new Set(ids).size === ids.length, { message: "Un dispositivo è indicato più volte" })
         .optional(),
     note: z.string().trim().max(4000).nullable().optional(),
-    startDate: z.string().regex(dateRegex).refine(isRealDay, { message: "La data di inizio non è valida" }),
-    customerId: z.coerce.number().int().positive(),
-    providerId: z.coerce.number().int().positive(),
+    startDate: daySchema("La data di inizio non è valida"),
+    customerId: idSchema,
+    providerId: idSchema,
 };
 
 // Dati di assistenza obbligatori se e solo se il contratto è di assistenza: la disgiunzione

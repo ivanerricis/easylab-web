@@ -2,15 +2,20 @@ import { and, count, eq, isNull, sql } from "drizzle-orm";
 import { db } from "../index";
 import { userRecoveryCodeTable } from "../schema";
 
+type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 /**
  * Rimpiazza in blocco i codici di recupero di un utente.
  *
  * In transazione perché lo svuotamento e il reinserimento sono una cosa sola: se il secondo
  * fallisse da solo, l'utente resterebbe con la 2FA attiva e zero vie d'uscita — proprio lo
  * scenario che i codici esistono per evitare.
+ *
+ * `executor` serve a chi li scrive insieme ad altro (l'attivazione della 2FA): la transazione qui dentro
+ * diventa un savepoint della sua.
  */
-export const replaceRecoveryCodes = (userId: number, codeHashes: string[]) =>
-    db.transaction(async (tx) => {
+export const replaceRecoveryCodes = (userId: number, codeHashes: string[], executor: Executor = db) =>
+    executor.transaction(async (tx) => {
         await tx.delete(userRecoveryCodeTable).where(eq(userRecoveryCodeTable.userId, userId));
 
         if (codeHashes.length > 0) {
@@ -51,5 +56,5 @@ export const countUnusedRecoveryCodes = async (userId: number): Promise<number> 
     return rows[0]?.value ?? 0;
 };
 
-export const deleteRecoveryCodes = (userId: number) =>
-    db.delete(userRecoveryCodeTable).where(eq(userRecoveryCodeTable.userId, userId));
+export const deleteRecoveryCodes = (userId: number, executor: Executor = db) =>
+    executor.delete(userRecoveryCodeTable).where(eq(userRecoveryCodeTable.userId, userId));

@@ -19,8 +19,8 @@ esac
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(dirname "$SCRIPT_DIR")"
-UNIT_SRC_DIR="$REPO_ROOT/ops/systemd"
-UNIT_DEST_DIR="/etc/systemd/system"
+# shellcheck source=scripts/systemd-units-lib.sh
+. "$SCRIPT_DIR/systemd-units-lib.sh"
 
 echo "Repo: $REPO_ROOT"
 
@@ -51,8 +51,8 @@ command -v docker >/dev/null 2>&1 || { echo "docker non trovato. Installa Docker
 
 chmod +x "$REPO_ROOT/scripts/update-server.sh" "$REPO_ROOT/scripts/check-updates.sh"
 
-for unit in easylab-update.path easylab-update.service easylab-check-updates.path easylab-check-updates.service easylab-check-updates.timer; do
-    sed "s#__REPO_ROOT__#$REPO_ROOT#g" "$UNIT_SRC_DIR/$unit" > "$UNIT_DEST_DIR/$unit"
+for unit in "${UPDATER_UNITS[@]}"; do
+    install_unit "$unit"
 done
 
 systemctl daemon-reload

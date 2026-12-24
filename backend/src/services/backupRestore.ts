@@ -285,7 +285,8 @@ const createSafetyBackup = async (): Promise<string | null> => {
     }
 };
 
-const performRestore = async (
+/** Anche per `restore-backup.js` (ripristino da terminale), che ha già il file su disco. */
+export const performRestore = async (
     filePath: string,
     resetSchema: boolean,
     sourceFileName: string,

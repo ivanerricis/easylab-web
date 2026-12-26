@@ -1,0 +1,155 @@
+/// <reference lib="dom" />
+import { expect, test, type Page } from "@playwright/test";
+import { mockApi, type ApiHandler } from "./support/mockApi";
+
+/**
+ * L'app sul telefono (sotto 640px): barra in basso, schede corte, scheda dell'intervento con la chiusura rapida e
+ * pagina «Oggi». Qui stanno le cose che in jsdom non si vedono: scorrimento, cronologia e cosa copre la barra.
+ */
+test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+const pad = (value: number) => String(value).padStart(2, "0");
+const now = new Date();
+const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+
+const intervention = (id: number) => ({
+    id,
+    type: "customer_site",
+    description: null as string | null,
+    problem: "Il PC non si avvia",
+    note: null,
+    status: "scheduled",
+    settlement: null as string | null,
+    paymentMethod: "non_paid",
+    invoiceNumber: null,
+    invoiceDate: null,
+    interventionDate: today,
+    startTime: "09:00" as string | null,
+    endTime: null as string | null,
+    customerId: 30,
+    customer: `Cliente ${id}`,
+    customerName: `Cliente ${id}`,
+    customerPhone: "333 1234567",
+    collaboratorId: 40,
+    collaborator: "Luca Bianchi",
+    collaboratorName: "Luca Bianchi",
+    contractId: null,
+    customerDevice: null,
+    price: null as number | null,
+    technicianId: null,
+    technicianName: null,
+    technicianPrice: null,
+    totalPrice: 0,
+    createdAt: "2026-09-01T09:00:00.000Z",
+    updatedAt: null,
+    created_at: "2026-09-01T09:00:00.000Z",
+    updated_at: null,
+});
+
+const setup = async (page: Page) => {
+    const rows = Array.from({ length: 30 }, (_, index) => intervention(30 - index));
+    const handlers: Record<string, ApiHandler> = {
+        "GET /api/interventions": () => ({
+            items: rows,
+            totalItems: rows.length,
+            page: 1,
+            pageSize: 100,
+            totalPages: 1,
+        }),
+    };
+
+    for (const row of rows) {
+        handlers[`GET /api/interventions/${row.id}`] = () => row;
+        handlers[`PUT /api/interventions/${row.id}`] = ({ body }) => Object.assign(row, body);
+    }
+
+    return mockApi(page, { handlers });
+};
+
+const mainScroll = (page: Page) => page.evaluate(() => document.querySelector("main")!.scrollTop);
+
+test("la barra porta alle pagine, e Indietro chiude «Crea» senza cambiare pagina", async ({ page }) => {
+    const api = await setup(page);
+    await page.goto("/interventions");
+    const bar = page.getByRole("navigation", { name: "Navigazione principale" });
+
+    await bar.getByRole("button", { name: "Crea" }).click();
+    const sheet = page.getByRole("dialog", { name: "Crea" });
+    await expect(sheet.getByRole("button", { name: "Laboratorio" })).toBeVisible();
+    await page.goBack();
+    await expect(sheet).toBeHidden();
+    await expect(page).toHaveURL(/\/interventions$/);
+
+    await bar.getByRole("link", { name: "Clienti" }).click();
+    await expect(page).toHaveURL(/\/clients$/);
+    expect(api.unhandled).toEqual([]);
+});
+
+test("la scheda si apre dall'alto, e Indietro riporta l'elenco dov'era", async ({ page }) => {
+    await setup(page);
+    await page.goto("/interventions");
+    await expect(page.getByRole("button", { name: "Cliente 30", exact: true })).toBeVisible();
+
+    await page.getByRole("button", { name: "Cliente 12", exact: true }).scrollIntoViewIfNeeded();
+    const before = await mainScroll(page);
+    expect(before).toBeGreaterThan(500);
+    await page.getByRole("button", { name: "Cliente 12", exact: true }).click();
+
+    await expect(page).toHaveURL(/\/interventions\/12$/);
+    await expect(page.getByRole("button", { name: "Chiudi intervento" })).toBeInViewport({ ratio: 1 });
+    // La barra della scheda prende il posto di quella di navigazione: non si coprono.
+    await expect(page.getByRole("navigation", { name: "Navigazione principale" })).toBeHidden();
+    expect(await mainScroll(page)).toBe(0);
+
+    await page.goBack();
+    await expect(page.getByRole("button", { name: "Cliente 12", exact: true })).toBeInViewport();
+    await expect.poll(async () => Math.abs((await mainScroll(page)) - before)).toBeLessThan(5);
+});
+
+test("chiudere un intervento senza i dati obbligatori li chiede lì, poi salva solo quelli cambiati", async ({
+    page,
+}) => {
+    const api = await setup(page);
+    await page.goto("/interventions/7");
+    await page.getByRole("button", { name: "Chiudi intervento" }).click();
+    const sheet = page.getByRole("dialog", { name: "Cambia stato" });
+
+    await sheet.getByRole("radio", { name: "Pagato" }).click();
+    await sheet.getByRole("button", { name: "Salva" }).click();
+    await expect(sheet.getByText("Indica il tipo di assistenza effettuata")).toBeVisible();
+    expect(api.calls("PUT /api/interventions/7")).toHaveLength(0);
+
+    await sheet.getByRole("radio", { name: "Contanti" }).click();
+    await sheet.locator("#price").fill("80");
+    await sheet.locator("#endTime").fill("10:30");
+    await sheet.locator("#description").fill("Sostituito il disco");
+    await sheet.getByRole("button", { name: "Salva" }).click();
+
+    await expect(sheet).toBeHidden();
+    await expect(page.getByRole("button", { name: "Cambia stato" })).toBeVisible();
+    const calls = api.calls("PUT /api/interventions/7");
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
+        settlement: "paid",
+        paymentMethod: "cash",
+        price: 80,
+        endTime: "10:30",
+        description: "Sostituito il disco",
+    });
+    // Contratto e dispositivo non si vedono in questo pannello: non devono partire.
+    expect(calls[0]).not.toHaveProperty("contractId");
+    expect(calls[0]).not.toHaveProperty("customerDeviceId");
+});
+
+test("«Oggi» mostra gli interventi del giorno, e un altro giorno i suoi", async ({ page }) => {
+    const api = await setup(page);
+    await page.goto("/dashboard");
+
+    await expect(page.getByRole("region", { name: "Oggi · 30 interventi" })).toBeVisible();
+    await page.getByRole("button", { name: "Settimana precedente" }).click();
+    await expect(page.getByText("Nessun intervento in questo giorno.")).toBeVisible();
+    await page.getByRole("button", { name: "Torna a oggi" }).click();
+    await expect(page.getByRole("region", { name: "Oggi · 30 interventi" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    expect(api.unhandled).toEqual([]);
+});

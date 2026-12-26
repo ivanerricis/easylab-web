@@ -100,7 +100,7 @@ export const PhoneActionBar = ({ children }: { children: ReactNode }) => (
         data-phone-action-bar
         className="pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-linear-to-t from-background from-25% to-transparent px-3 pt-10 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
     >
-        <div className="pointer-events-auto mx-auto flex max-w-md gap-2 *:h-13 *:rounded-full *:text-base *:shadow-lg">
+        <div className="pointer-events-auto mx-auto flex max-w-md gap-2 *:h-13 *:min-w-0 *:rounded-full *:px-3 *:text-base *:shadow-lg">
             {children}
         </div>
     </div>

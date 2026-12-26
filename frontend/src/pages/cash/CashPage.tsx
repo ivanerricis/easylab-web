@@ -477,7 +477,7 @@ const CashPage = () => {
             )}
 
             <div className="flex min-h-0 flex-1 flex-col gap-4">
-                <div className="phone-flow scroll-hint-y min-h-0 flex-1 overflow-y-auto">
+                <div className="scroll-hint-y min-h-0 flex-1 phone-flow overflow-y-auto">
                     <EntityTable
                         tableKey={tableKey}
                         columns={columns}

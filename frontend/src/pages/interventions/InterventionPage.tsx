@@ -1,3 +1,7 @@
+import InterventionStatusSheet from "@/components/phone/intervention-status-sheet";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { useDetailDelete } from "@/hooks/useDetailDelete";
+import { PHONE_BREAKPOINT } from "@/lib/phoneHeader";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { PhoneLink } from "@/components/table-cells";
 import DetailItem, { DetailGrid, DetailSection } from "@/components/detail-item";
@@ -33,7 +37,8 @@ import {
     stateHasPrice,
 } from "@/lib/interventionStates";
 import InterventionContractItem from "./components/intervention-contract-item";
-import { Mail, Pencil, Printer } from "lucide-react";
+import InterventionPhoneView from "./components/intervention-phone-view";
+import { Mail, Pencil, Printer, RefreshCw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 
@@ -66,6 +71,17 @@ const InterventionPage = () => {
     });
 
     const handleBack = useGoBack("/interventions");
+    const isPhone = useIsMobile(PHONE_BREAKPOINT);
+    const [isStatusSheetOpen, setIsStatusSheetOpen] = useState(false);
+    const deleteOptions = {
+        title: "Elimina intervento",
+        description: `Sei sicuro di voler eliminare l'intervento ID ${id}?`,
+        onDelete: () => deleteIntervention(Number(id)),
+        successMessage: "Intervento eliminato con successo",
+        errorMessage: "Impossibile eliminare l'intervento",
+        redirectTo: "/interventions",
+    };
+    const deletion = useDetailDelete(deleteOptions);
 
     const handlePrintIntervention = () => {
         if (!intervention) {
@@ -106,6 +122,73 @@ const InterventionPage = () => {
     const hasTechnician = intervention.technicianId != null;
     const state = interventionStateOf(intervention);
     const payment = formatInterventionPayment(state, intervention.paymentMethod);
+
+    const dialogs = (
+        <>
+            <CustomDialog
+                open={emailAction.isOpen}
+                onOpenChange={emailAction.onOpenChange}
+                title="Invia email intervento"
+                description={`Sei sicuro di voler inviare l'email per l'intervento ID ${intervention.id}?`}
+                confirmLabel="Invia"
+                confirmIcon={Mail}
+                cancelLabel="Annulla"
+                confirmDisabled={emailAction.isRunning}
+                onCancel={emailAction.close}
+                onConfirm={emailAction.confirm}
+            />
+
+            <EditInterventionDialog
+                open={isEditDialogOpen}
+                interventionId={intervention.id}
+                customerName={intervention.customerName ?? "Cliente sconosciuto"}
+                onOpenChange={setIsEditDialogOpen}
+                onSubmit={handleEditIntervention}
+            />
+        </>
+    );
+
+    if (isPhone) {
+        return (
+            <>
+                <InterventionPhoneView
+                    intervention={intervention}
+                    isReloading={isReloading}
+                    onBack={handleBack}
+                    onEdit={() => setIsEditDialogOpen(true)}
+                    onPrint={handlePrintIntervention}
+                    onEmail={() => emailAction.open(intervention.id)}
+                    onChangeStatus={() => setIsStatusSheetOpen(true)}
+                    actions={[
+                        {
+                            key: "refresh",
+                            label: "Aggiorna",
+                            ariaLabel: "Aggiorna intervento",
+                            icon: RefreshCw,
+                            onSelect: () => void reload(),
+                        },
+                        {
+                            key: "delete",
+                            label: "Elimina",
+                            ariaLabel: "Elimina intervento",
+                            icon: Trash2,
+                            variant: "destructive",
+                            onSelect: deletion.open,
+                        },
+                    ]}
+                />
+                {dialogs}
+                {deletion.dialog}
+                <InterventionStatusSheet
+                    open={isStatusSheetOpen}
+                    interventionId={intervention.id}
+                    customerName={intervention.customerName ?? "Cliente sconosciuto"}
+                    onOpenChange={setIsStatusSheetOpen}
+                    onSaved={reload}
+                />
+            </>
+        );
+    }
 
     // Il titolo va in due posti a seconda della larghezza: nell'intestazione da `sm` in su, in
     // cima al riepilogo sotto (vedi `hideTitleOnMobile`).
@@ -153,15 +236,7 @@ const InterventionPage = () => {
                     aria-label="Invia email intervento"
                 />
 
-                <DetailDeleteButton
-                    label="Elimina intervento"
-                    title="Elimina intervento"
-                    description={`Sei sicuro di voler eliminare l'intervento ID ${intervention.id}?`}
-                    onDelete={() => deleteIntervention(intervention.id)}
-                    successMessage="Intervento eliminato con successo"
-                    errorMessage="Impossibile eliminare l'intervento"
-                    redirectTo="/interventions"
-                />
+                <DetailDeleteButton label="Elimina intervento" {...deleteOptions} />
             </DetailHeader>
 
             {/* Attenuato durante un ricaricamento: vedi lo stesso blocco in `ReportPage`. */}
@@ -307,26 +382,7 @@ const InterventionPage = () => {
                 ) : null}
             </div>
 
-            <CustomDialog
-                open={emailAction.isOpen}
-                onOpenChange={emailAction.onOpenChange}
-                title="Invia email intervento"
-                description={`Sei sicuro di voler inviare l'email per l'intervento ID ${intervention.id}?`}
-                confirmLabel="Invia"
-                confirmIcon={Mail}
-                cancelLabel="Annulla"
-                confirmDisabled={emailAction.isRunning}
-                onCancel={emailAction.close}
-                onConfirm={emailAction.confirm}
-            />
-
-            <EditInterventionDialog
-                open={isEditDialogOpen}
-                interventionId={intervention.id}
-                customerName={intervention.customerName ?? "Cliente sconosciuto"}
-                onOpenChange={setIsEditDialogOpen}
-                onSubmit={handleEditIntervention}
-            />
+            {dialogs}
         </div>
     );
 };

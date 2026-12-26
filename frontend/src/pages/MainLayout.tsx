@@ -15,6 +15,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import UpdateScheduleBanner from "@/components/update-schedule-banner";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useUpdateWatcher } from "@/hooks/useUpdateWatcher";
+import { useHasBeenOpen } from "@/lib/lazyDialog";
 import { PHONE_BREAKPOINT, PhoneHeaderSlotContext } from "@/lib/phoneHeader";
 
 /** Quanto deve restare fermo il titolo prima di annunciarlo: le pagine lo scrivono in più passi. */
@@ -129,6 +130,8 @@ export const MainLayout = () => {
     const pageKey = pageKeyOf(pathname);
     const { mainRef, announcerRef } = useRouteChangeFocus(pageKey);
     const isPhone = useIsMobile(PHONE_BREAKPOINT);
+    // Ruotando il telefono si supera la soglia: smontare la barra butterebbe il modulo aperto da «Crea».
+    const hasBeenPhone = useHasBeenOpen(isPhone);
     const [phoneHeaderSlot, setPhoneHeaderSlot] = useState<HTMLElement | null>(null);
     // «Crea» della barra in basso non sa quali dati mostra la pagina sotto: dopo una creazione la rimonta,
     // e lei li rilegge (filtri e pagina stanno nell'indirizzo, quindi restano).
@@ -221,7 +224,7 @@ export const MainLayout = () => {
                         </AppErrorBoundary>
                     </main>
                 </SidebarInset>
-                {isPhone ? <PhoneNav onCreated={refreshPage} /> : null}
+                {hasBeenPhone ? <PhoneNav isVisible={isPhone} onCreated={refreshPage} /> : null}
                 {/* Fuori da `<main>`: la regione deve esistere prima che il testo cambi, e la
                     pagina dentro `<main>` si smonta e rimonta a ogni navigazione. */}
                 <div ref={announcerRef} aria-live="polite" aria-atomic="true" className="sr-only" />

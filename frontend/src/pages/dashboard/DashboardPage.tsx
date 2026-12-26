@@ -53,6 +53,7 @@ import CreateEntityButton from "@/components/create-entity-button";
 import { cn, formatEuro } from "@/lib/utils";
 import { getMonthLabel, getMonthShortLabel } from "@/lib/monthKey";
 import { useCalendarInterventions, type CalendarRange } from "@/pages/calendar/hooks/useCalendarInterventions";
+import { useInterventionRowActions } from "@/hooks/useInterventionRowActions";
 import { usePageShortcut } from "@/hooks/usePageShortcut";
 import { useCreateInterventionFlow } from "@/hooks/useCreateEntityFlow";
 import { lazyWithPrefetch, useHasBeenOpen } from "@/lib/lazyDialog";
@@ -148,6 +149,10 @@ const DashboardPage = () => {
     const handleRefreshDashboard = async () => {
         await Promise.all([reloadStats(), loadCalendarEvents()]);
     };
+
+    const { getRowActions, dialogs: rowActionDialogs } = useInterventionRowActions({
+        onChanged: handleRefreshDashboard,
+    });
 
     // Il laboratorio è il filtro Tipo = Laboratorio degli interventi: le card portano al filtro già impostato
     // ("completed" = tutti i chiusi). Tipo, stato e collaboratore sono scritti sempre: i filtri predefiniti
@@ -328,92 +333,92 @@ const DashboardPage = () => {
             </div>
         ) : null;
 
-    if (isPhone) {
-        return (
-            <div className="flex w-full flex-col gap-4 self-start">
-                <PageHeader
-                    title="Oggi"
-                    action={
-                        <RefreshButton
-                            onRefresh={handleRefreshDashboard}
-                            isRefreshing={isLoading || isCalendarLoading}
-                        />
-                    }
-                />
-                <SetupChecklistCard />
-                <DashboardPhoneView
-                    events={calendarEvents}
-                    isLoading={isCalendarLoading || calendarRange === null}
-                    loadError={calendarLoadError}
-                    onRangeChange={handleCalendarRangeChange}
-                    onReload={handleRefreshDashboard}
-                    followUps={[
-                        {
-                            kind: "open",
-                            label: "Interventi aperti",
-                            count: formatCount(stats?.scheduledCount),
-                            to: interventionsPath("open"),
-                        },
-                        {
-                            kind: "lab",
-                            label: "In laboratorio",
-                            count: formatCount(stats?.lab.openCount),
-                            to: labPath("open"),
-                        },
-                        {
-                            kind: "invoice",
-                            label: "Da fatturare",
-                            count: formatCount(stats?.toInvoiceCount),
-                            to: toInvoicePath,
-                        },
-                    ]}
-                    revenueDialogContent={revenueDialogContent}
-                />
-                {statsLoadError}
-            </div>
-        );
-    }
-
+    // I dialoghi stanno fuori dalla scelta fra telefono e desktop: ruotando il telefono restano aperti.
     return (
-        <div className="relative flex min-h-full w-full flex-col gap-4">
-            <PageHeader
-                title="Dashboard"
-                action={
-                    <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-start">
-                        {/* Refresh a sinistra, creazioni (laboratorio poi intervento) a destra: sotto
+        <>
+            {isPhone ? (
+                <div className="flex w-full flex-col gap-4 self-start">
+                    <PageHeader
+                        title="Oggi"
+                        action={
+                            <RefreshButton
+                                onRefresh={handleRefreshDashboard}
+                                isRefreshing={isLoading || isCalendarLoading}
+                            />
+                        }
+                    />
+                    <SetupChecklistCard />
+                    <DashboardPhoneView
+                        events={calendarEvents}
+                        isLoading={isCalendarLoading || calendarRange === null}
+                        loadError={calendarLoadError}
+                        onRangeChange={handleCalendarRangeChange}
+                        onReload={handleRefreshDashboard}
+                        getRowActions={getRowActions}
+                        followUps={[
+                            {
+                                kind: "open",
+                                label: "Interventi aperti",
+                                count: formatCount(stats?.scheduledCount),
+                                to: interventionsPath("open"),
+                            },
+                            {
+                                kind: "lab",
+                                label: "In laboratorio",
+                                count: formatCount(stats?.lab.openCount),
+                                to: labPath("open"),
+                            },
+                            {
+                                kind: "invoice",
+                                label: "Da fatturare",
+                                count: formatCount(stats?.toInvoiceCount),
+                                to: toInvoicePath,
+                            },
+                        ]}
+                        revenueDialogContent={revenueDialogContent}
+                    />
+                    {statsLoadError}
+                </div>
+            ) : (
+                <div className="relative flex min-h-full w-full flex-col gap-4">
+                    <PageHeader
+                        title="Dashboard"
+                        action={
+                            <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-start">
+                                {/* Refresh a sinistra, creazioni (laboratorio poi intervento) a destra: sotto
                             `sm` il gruppo prende una riga intera sotto il titolo (`w-full`, perché
                             `PageHeader` affianca titolo e azione) e si allarga ai due estremi con
                             `justify-between`; da `sm` in su torna affiancato al titolo, nello stesso
                             ordine, con `sm:w-auto sm:justify-start`. */}
-                        <RefreshButton
-                            onRefresh={handleRefreshDashboard}
-                            isRefreshing={isLoading || isCalendarLoading}
-                        />
-                        <div className="flex flex-wrap items-center gap-2">
-                            <CreateEntityButton
-                                label="Laboratorio"
-                                mobileLabel="Laboratorio"
-                                shortcut="r"
-                                onClick={() => setDialogCreateLabOpen(true)}
-                                onPointerEnter={prefetchCreateInterventionDialog}
-                                onFocus={prefetchCreateInterventionDialog}
-                            />
-                            <CreateEntityButton
-                                label="Intervento"
-                                mobileLabel="Intervento"
-                                shortcut="i"
-                                onClick={() => setDialogCreateInterventionOpen(true)}
-                                onPointerEnter={prefetchCreateInterventionDialog}
-                                onFocus={prefetchCreateInterventionDialog}
-                            />
-                        </div>
-                    </div>
-                }
-            />
+                                <RefreshButton
+                                    onRefresh={handleRefreshDashboard}
+                                    isRefreshing={isLoading || isCalendarLoading}
+                                />
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <CreateEntityButton
+                                        label="Laboratorio"
+                                        mobileLabel="Laboratorio"
+                                        shortcut="r"
+                                        onClick={() => setDialogCreateLabOpen(true)}
+                                        onPointerEnter={prefetchCreateInterventionDialog}
+                                        onFocus={prefetchCreateInterventionDialog}
+                                    />
+                                    <CreateEntityButton
+                                        label="Intervento"
+                                        mobileLabel="Intervento"
+                                        shortcut="i"
+                                        onClick={() => setDialogCreateInterventionOpen(true)}
+                                        onPointerEnter={prefetchCreateInterventionDialog}
+                                        onFocus={prefetchCreateInterventionDialog}
+                                    />
+                                </div>
+                            </div>
+                        }
+                    />
 
-            <SetupChecklistCard />
+                    <SetupChecklistCard />
 
-            {/*
+                    {/*
                 Una griglia vera anche da `sm` in su, non più un flex-wrap: le schede andavano a capo
                 dove capitava ("Incassi mese" restava da sola sulla seconda riga a 1440 con la barra
                 laterale chiusa) e con `items-start` ognuna era alta quanto il suo testo. Ora le
@@ -430,122 +435,128 @@ const DashboardPage = () => {
                 perché le schede non accettano classi da fuori), altrimenti ognuna sborderebbe
                 dalla sua colonna. Sotto `sm` restano le tre colonne compatte del telefono.
             */}
-            <div className="@container">
-                <div
-                    aria-busy={isLoading}
-                    className={cn(
-                        "grid grid-cols-3 gap-2 sm:gap-4 sm:@max-[80rem]:gap-3 sm:@max-[44rem]:grid-cols-2 @min-[44rem]:grid-cols-3 @min-[80rem]:grid-cols-6 @min-[80rem]:*:min-w-0!",
-                        isLoading && hasLoadedMetricsOnce && "opacity-60 transition-opacity"
-                    )}
-                >
-                    <CardDashboard
-                        text="Laboratorio aperti"
-                        mobileText="Lab aperti"
-                        icon={CircleDashed}
-                        number={formatCount(stats?.lab.openCount)}
-                        iconColor="text-destructive"
-                        isLoading={isFirstLoad}
-                        to={labPath("open")}
-                    />
-                    <CardDashboard
-                        text="Laboratorio chiusi"
-                        mobileText="Lab chiusi"
-                        icon={CircleCheck}
-                        number={formatCount(stats?.lab.closedCount)}
-                        iconColor="text-status-green-foreground"
-                        isLoading={isFirstLoad}
-                        to={labPath("completed")}
-                    />
-                    {/* Una sola card per le fatture da emettere: il laboratorio è un tipo di intervento,
+                    <div className="@container">
+                        <div
+                            aria-busy={isLoading}
+                            className={cn(
+                                "grid grid-cols-3 gap-2 sm:gap-4 sm:@max-[80rem]:gap-3 sm:@max-[44rem]:grid-cols-2 @min-[44rem]:grid-cols-3 @min-[80rem]:grid-cols-6 @min-[80rem]:*:min-w-0!",
+                                isLoading && hasLoadedMetricsOnce && "opacity-60 transition-opacity"
+                            )}
+                        >
+                            <CardDashboard
+                                text="Laboratorio aperti"
+                                mobileText="Lab aperti"
+                                icon={CircleDashed}
+                                number={formatCount(stats?.lab.openCount)}
+                                iconColor="text-destructive"
+                                isLoading={isFirstLoad}
+                                to={labPath("open")}
+                            />
+                            <CardDashboard
+                                text="Laboratorio chiusi"
+                                mobileText="Lab chiusi"
+                                icon={CircleCheck}
+                                number={formatCount(stats?.lab.closedCount)}
+                                iconColor="text-status-green-foreground"
+                                isLoading={isFirstLoad}
+                                to={labPath("completed")}
+                            />
+                            {/* Una sola card per le fatture da emettere: il laboratorio è un tipo di intervento,
                         e due card contavano due volte gli stessi interventi in laboratorio. */}
-                    <CardDashboard
-                        text="Da fatturare"
-                        mobileText="Da fatturare"
-                        icon={ReceiptText}
-                        number={formatCount(stats?.toInvoiceCount)}
-                        iconColor="text-status-yellow-foreground"
-                        isLoading={isFirstLoad}
-                        to={toInvoicePath}
-                    />
+                            <CardDashboard
+                                text="Da fatturare"
+                                mobileText="Da fatturare"
+                                icon={ReceiptText}
+                                number={formatCount(stats?.toInvoiceCount)}
+                                iconColor="text-status-yellow-foreground"
+                                isLoading={isFirstLoad}
+                                to={toInvoicePath}
+                            />
 
-                    <CardDashboard
-                        text="Interventi aperti"
-                        mobileText="Interventi aperti"
-                        icon={CalendarClock}
-                        number={formatCount(stats?.scheduledCount)}
-                        iconColor="text-destructive"
-                        isLoading={isFirstLoad}
-                        to={interventionsPath("open")}
-                    />
-                    <CardDashboard
-                        text="Interventi completati"
-                        mobileText="Completati"
-                        icon={CircleCheck}
-                        number={formatCount(stats?.completedCount)}
-                        iconColor="text-status-green-foreground"
-                        isLoading={isFirstLoad}
-                        to={interventionsPath("completed")}
-                    />
+                            <CardDashboard
+                                text="Interventi aperti"
+                                mobileText="Interventi aperti"
+                                icon={CalendarClock}
+                                number={formatCount(stats?.scheduledCount)}
+                                iconColor="text-destructive"
+                                isLoading={isFirstLoad}
+                                to={interventionsPath("open")}
+                            />
+                            <CardDashboard
+                                text="Interventi completati"
+                                mobileText="Completati"
+                                icon={CircleCheck}
+                                number={formatCount(stats?.completedCount)}
+                                iconColor="text-status-green-foreground"
+                                isLoading={isFirstLoad}
+                                to={interventionsPath("completed")}
+                            />
 
-                    <Dialog>
-                        <DialogTrigger asChild>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                // `whitespace-normal` e `text-left` annullano quelli del pulsante: qui
-                                // l'etichetta deve poter andare a capo come nelle altre schede.
-                                // `pointer-coarse:h-auto`: il pulsante porta a 44px l'altezza sui
-                                // touch (`pointer-coarse:h-11`), e quella varrebbe più di `h-auto`.
-                                className={cn(
-                                    dashboardCardLayoutClassName,
-                                    "h-auto justify-items-start border-primary/20 text-left whitespace-normal pointer-coarse:h-auto"
-                                )}
-                            >
-                                <span className={cn(dashboardCardLabelClassName, "font-medium text-primary-text")}>
-                                    Incassi mese
-                                </span>
-                                <Euro className={cn(dashboardCardIconClassName, "text-action-print")} />
-                                <span
-                                    // Spaziatura larga solo da `sm`: a 320px i sei pallini la usavano
-                                    // per arrivare sopra l'icona dell'euro.
-                                    className={cn(dashboardCardValueClassName, "sm:tracking-widest")}
-                                >
-                                    {/* I pallini non si leggono bene (o si leggono uno per uno): per lo screen
+                            <Dialog>
+                                <DialogTrigger asChild>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        // `whitespace-normal` e `text-left` annullano quelli del pulsante: qui
+                                        // l'etichetta deve poter andare a capo come nelle altre schede.
+                                        // `pointer-coarse:h-auto`: il pulsante porta a 44px l'altezza sui
+                                        // touch (`pointer-coarse:h-11`), e quella varrebbe più di `h-auto`.
+                                        className={cn(
+                                            dashboardCardLayoutClassName,
+                                            "h-auto justify-items-start border-primary/20 text-left whitespace-normal pointer-coarse:h-auto"
+                                        )}
+                                    >
+                                        <span
+                                            className={cn(dashboardCardLabelClassName, "font-medium text-primary-text")}
+                                        >
+                                            Incassi mese
+                                        </span>
+                                        <Euro className={cn(dashboardCardIconClassName, "text-action-print")} />
+                                        <span
+                                            // Spaziatura larga solo da `sm`: a 320px i sei pallini la usavano
+                                            // per arrivare sopra l'icona dell'euro.
+                                            className={cn(dashboardCardValueClassName, "sm:tracking-widest")}
+                                        >
+                                            {/* I pallini non si leggono bene (o si leggono uno per uno): per lo screen
                                         reader c'è una frase. Non c'è un interruttore: l'importo si vede
                                         solo aprendo la finestra, e si nasconde richiudendola. */}
-                                    <span aria-hidden="true">••••••</span>
-                                    <span className="sr-only">Importo nascosto, apri la card per visualizzarlo</span>
-                                </span>
-                            </Button>
-                        </DialogTrigger>
+                                            <span aria-hidden="true">••••••</span>
+                                            <span className="sr-only">
+                                                Importo nascosto, apri la card per visualizzarlo
+                                            </span>
+                                        </span>
+                                    </Button>
+                                </DialogTrigger>
 
-                        {revenueDialogContent}
-                    </Dialog>
-                </div>
-                {statsLoadError}
-            </div>
+                                {revenueDialogContent}
+                            </Dialog>
+                        </div>
+                        {statsLoadError}
+                    </div>
 
-            {/* Il calendario prende tutto lo spazio che resta sotto le schede (`flex-1`), con un
+                    {/* Il calendario prende tutto lo spazio che resta sotto le schede (`flex-1`), con un
                 minimo sotto cui la pagina scorre. Prima aveva un'altezza fissa, `100vh - 16rem`,
                 che non teneva conto delle schede: quando queste andavano su due o tre righe (a
                 finestra non intera) la pagina scorreva, e rimpicciolirle non avrebbe dato al
                 calendario un pixel in più. */}
-            <Suspense
-                fallback={
-                    <Card className="min-h-[24rem] flex-1 sm:min-h-[28rem]">
-                        <CalendarSkeleton />
-                    </Card>
-                }
-            >
-                <InterventionsCalendar
-                    className="min-h-[24rem] flex-1 sm:min-h-[28rem]"
-                    events={calendarEvents}
-                    isLoading={isCalendarLoading}
-                    isInitialLoading={isCalendarInitialLoading}
-                    onCreateIntervention={handleCreateIntervention}
-                    onRangeChange={handleCalendarRangeChange}
-                />
-            </Suspense>
+                    <Suspense
+                        fallback={
+                            <Card className="min-h-[24rem] flex-1 sm:min-h-[28rem]">
+                                <CalendarSkeleton />
+                            </Card>
+                        }
+                    >
+                        <InterventionsCalendar
+                            className="min-h-[24rem] flex-1 sm:min-h-[28rem]"
+                            events={calendarEvents}
+                            isLoading={isCalendarLoading}
+                            isInitialLoading={isCalendarInitialLoading}
+                            onCreateIntervention={handleCreateIntervention}
+                            onRangeChange={handleCalendarRangeChange}
+                        />
+                    </Suspense>
+                </div>
+            )}
 
             {hasOpenedCreateLab ? (
                 <Suspense fallback={null}>
@@ -567,7 +578,8 @@ const DashboardPage = () => {
                     />
                 </Suspense>
             ) : null}
-        </div>
+            {rowActionDialogs}
+        </>
     );
 };
 

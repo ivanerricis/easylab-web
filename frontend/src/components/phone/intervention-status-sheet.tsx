@@ -31,6 +31,7 @@ import { toast } from "sonner";
 type InterventionStatusSheetProps = {
     open: boolean;
     interventionId: number | null;
+    /** Finché l'intervento non è arrivato; poi vale il suo. */
     customerName: string;
     onOpenChange: (open: boolean) => void;
     onSaved: () => Promise<unknown> | void;
@@ -53,7 +54,12 @@ const sheetFields = new Set<string>([
     "invoiceDate",
 ]);
 
-type Loaded = { id: number; saved: InterventionFormState; collaborators: CollaboratorDto[] };
+type Loaded = {
+    id: number;
+    customerName: string | null;
+    saved: InterventionFormState;
+    collaborators: CollaboratorDto[];
+};
 
 /** Quello che serve per chiudere e che l'intervento salvato non ha ancora. */
 const missingToClose = (saved: InterventionFormState) => ({
@@ -84,6 +90,18 @@ const InterventionStatusSheet = ({
     const [values, setValues] = useState<InterventionFormState | null>(null);
     const [errors, setErrors] = useState<InterventionFieldErrors>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [wasOpen, setWasOpen] = useState(open);
+
+    // Si riparte da zero all'apertura e non alla chiusura: svuotato mentre esce, il pannello si afflosciava
+    // su «Caricamento…» durante l'animazione.
+    if (open !== wasOpen) {
+        setWasOpen(open);
+
+        if (open) {
+            setLoaded(null);
+            setValues(null);
+        }
+    }
 
     const handleLoadError = useEffectEvent((error: unknown) => {
         toast.error(getApiErrorMessage(error, "Impossibile caricare i dati dell'intervento"));
@@ -102,7 +120,7 @@ const InterventionStatusSheet = ({
             .then(([intervention, collaborators]) => {
                 if (!cancelled) {
                     const saved = interventionToFormState(intervention);
-                    setLoaded({ id: intervention.id, saved, collaborators });
+                    setLoaded({ id: intervention.id, customerName: intervention.customerName, saved, collaborators });
                     setValues(saved);
                     setErrors({});
                 }
@@ -115,8 +133,6 @@ const InterventionStatusSheet = ({
 
         return () => {
             cancelled = true;
-            setLoaded(null);
-            setValues(null);
         };
     }, [open, interventionId]);
 
@@ -180,7 +196,7 @@ const InterventionStatusSheet = ({
             onOpenChange={onOpenChange}
             isDirty={loaded !== null && values !== null && hasFormChanged(values, loaded.saved)}
             title="Cambia stato"
-            description={interventionId === null ? undefined : `#${interventionId} · ${customerName}`}
+            description={`#${loaded?.id ?? interventionId} · ${loaded?.customerName ?? customerName}`}
             contentClassName={bottomSheetClassName}
             confirmLabel={isSubmitting ? "Salvataggio..." : "Salva"}
             confirmIcon={Check}

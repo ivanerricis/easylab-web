@@ -20,6 +20,8 @@ const activeClassName = "bg-white/14 text-white [&_svg]:fill-white/35";
 const idleClassName = "text-white/75 active:bg-white/10";
 
 type PhoneNavProps = {
+    /** La barra si vede solo sul telefono; «Crea» e «Altro» restano montati anche ruotandolo (vedi `MainLayout`). */
+    isVisible: boolean;
     /** Dopo una creazione dal pulsante «Crea»: la pagina aperta rilegge i suoi dati. */
     onCreated: () => Promise<unknown>;
 };
@@ -30,7 +32,7 @@ type PhoneNavProps = {
  *
  * Sparisce dove la pagina ha la sua barra di azioni (`PhoneActionBar`): stanno nello stesso posto.
  */
-const PhoneNav = ({ onCreated }: PhoneNavProps) => {
+const PhoneNav = ({ isVisible, onCreated }: PhoneNavProps) => {
     const { pathname } = useLocation();
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [isMoreOpen, setIsMoreOpen] = useState(false);
@@ -54,7 +56,10 @@ const PhoneNav = ({ onCreated }: PhoneNavProps) => {
 
     return (
         <>
-            <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-linear-to-t from-background from-25% to-transparent px-3 pt-10 pb-[calc(0.75rem+env(safe-area-inset-bottom))] [body:has([data-phone-action-bar])_&]:hidden">
+            <div
+                hidden={!isVisible}
+                className="pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-linear-to-t from-background from-25% to-transparent px-3 pt-10 pb-[calc(0.75rem+env(safe-area-inset-bottom))] [body:has([data-phone-action-bar])_&]:hidden"
+            >
                 <nav
                     aria-label="Navigazione principale"
                     className="pointer-events-auto mx-auto grid max-w-md grid-cols-5 items-center gap-0.5 rounded-full bg-phone-bar p-1.5 shadow-lg ring-1 ring-white/10"

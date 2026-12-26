@@ -141,6 +141,20 @@ test("chiudere un intervento senza i dati obbligatori li chiede lì, poi salva s
     expect(calls[0]).not.toHaveProperty("customerDeviceId");
 });
 
+test("ruotare il telefono non chiude un modulo aperto né cancella quello che c'è scritto", async ({ page }) => {
+    await setup(page);
+    await page.goto("/interventions/7");
+    await page.getByRole("button", { name: "Chiudi intervento" }).click();
+    const sheet = page.getByRole("dialog", { name: "Cambia stato" });
+    await sheet.getByRole("radio", { name: "Pagato" }).click();
+    await sheet.locator("#description").fill("Sostituito il disco");
+
+    // In orizzontale si supera la soglia del telefono, e sotto compare la pagina del desktop.
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(page.locator("main").getByText("Anagrafica")).toBeAttached();
+    await expect(sheet.locator("#description")).toHaveValue("Sostituito il disco");
+});
+
 test("«Oggi» mostra gli interventi del giorno, e un altro giorno i suoi", async ({ page }) => {
     const api = await setup(page);
     await page.goto("/dashboard");

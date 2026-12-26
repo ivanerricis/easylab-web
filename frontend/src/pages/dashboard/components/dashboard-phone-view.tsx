@@ -1,8 +1,8 @@
 import EntityCardList from "@/components/entity-card-list";
 import { phonePanelClassName } from "@/components/phone/phone-detail";
 import { PhoneRowButton, PhoneRowLink } from "@/components/phone/phone-row";
+import type { RowAction } from "@/components/row-actions";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
-import { useInterventionRowActions } from "@/hooks/useInterventionRowActions";
 import { formatDayLabel } from "@/lib/dayLabel";
 import { entityPaths } from "@/lib/entityPaths";
 import { getInterventionRowColor } from "@/lib/interventions";
@@ -36,6 +36,8 @@ type DashboardPhoneViewProps = {
     loadError: string | null;
     onRangeChange: (range: CalendarRange) => void;
     onReload: () => Promise<unknown>;
+    /** Dalla pagina, che ne tiene i dialoghi: qui si perderebbero ruotando il telefono. */
+    getRowActions: (row: InterventionDto) => RowAction[];
     followUps: DashboardFollowUp[];
     /** La finestra degli incassi, la stessa della card del desktop. */
     revenueDialogContent: ReactNode;
@@ -51,13 +53,13 @@ const DashboardPhoneView = ({
     loadError,
     onRangeChange,
     onReload,
+    getRowActions,
     followUps,
     revenueDialogContent,
 }: DashboardPhoneViewProps) => {
     const navigate = useNavigate();
     const [selectedDay, setSelectedDay] = useState(() => formatDateISO(new Date()));
     const [isMonth, setIsMonth] = useState(false);
-    const { getRowActions, dialogs } = useInterventionRowActions({ onChanged: onReload });
 
     const days = visibleDays(selectedDay, isMonth);
     const from = days[0];
@@ -170,8 +172,6 @@ const DashboardPhoneView = ({
                     </Dialog>
                 </div>
             </section>
-
-            {dialogs}
         </>
     );
 };

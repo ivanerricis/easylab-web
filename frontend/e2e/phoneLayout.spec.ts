@@ -8,9 +8,9 @@ import { mockApi, type ApiHandler } from "./support/mockApi";
  */
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-const pad = (value: number) => String(value).padStart(2, "0");
-const now = new Date();
-const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+// Nel fuso del browser dei test (`timezoneId` in playwright.config.ts) e non in quello di chi li lancia: su CI, che è
+// in UTC, fra mezzanotte e l'una italiana era ancora ieri. `sv-SE` scrive le date come AAAA-MM-GG.
+const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome" }).format(new Date());
 
 const intervention = (id: number) => ({
     id,

@@ -1,3 +1,4 @@
+import { EntityCardListSkeleton } from "@/components/entity-card-list";
 import CalendarSkeleton from "@/pages/calendar/components/calendar-skeleton";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,7 +22,14 @@ const DashboardSkeleton = () => (
     <div role="status" aria-busy="true" className="relative flex min-h-full w-full flex-col gap-4">
         <span className="sr-only">Caricamento della dashboard</span>
 
-        <div aria-hidden="true" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        {/* Sul telefono la pagina è un'altra (`DashboardPhoneView`): la settimana e le schede corte. */}
+        <div aria-hidden="true" className="flex flex-col gap-4 sm:hidden">
+            <Skeleton className="h-5 w-32" />
+            <Skeleton className="h-34 rounded-xl" />
+            <EntityCardListSkeleton compact />
+        </div>
+
+        <div aria-hidden="true" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 max-sm:hidden">
             <div className="flex min-w-0 flex-1 flex-col">
                 <Skeleton className="h-8 w-40" />
             </div>
@@ -34,7 +42,7 @@ const DashboardSkeleton = () => (
             </div>
         </div>
 
-        <div aria-hidden="true" className="@container">
+        <div aria-hidden="true" className="@container max-sm:hidden">
             <div className="grid grid-cols-3 gap-2 sm:gap-4 sm:@max-[80rem]:gap-3 sm:@max-[44rem]:grid-cols-2 @min-[44rem]:grid-cols-3 @min-[80rem]:grid-cols-6 @min-[80rem]:*:min-w-0!">
                 {Array.from({ length: 6 }, (_, card) => (
                     <div key={card} className={cn(dashboardCardLayoutClassName, "border bg-card")}>
@@ -50,7 +58,7 @@ const DashboardSkeleton = () => (
             </div>
         </div>
 
-        <Card aria-hidden="true" className="min-h-[24rem] flex-1 sm:min-h-[28rem]">
+        <Card aria-hidden="true" className="min-h-[24rem] flex-1 max-sm:hidden sm:min-h-[28rem]">
             <CalendarSkeleton />
         </Card>
     </div>

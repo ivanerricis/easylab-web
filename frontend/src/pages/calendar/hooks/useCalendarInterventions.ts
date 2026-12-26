@@ -63,6 +63,7 @@ export const useCalendarInterventions = (range: CalendarRange | null) => {
     const [events, setEvents] = useState<InterventionCalendarEvent[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+    const [loadError, setLoadError] = useState<string | null>(null);
 
     // Un reload dopo una modifica può risolversi prima di quello che ha superato, e sfogliando
     // i mesi in fretta ne partiva una per mese attraversato: vedi `useLatestRequest`.
@@ -100,12 +101,15 @@ export const useCalendarInterventions = (range: CalendarRange | null) => {
             }
 
             setEvents(interventions.items.map(toCalendarEvent));
+            setLoadError(null);
         } catch (error) {
             if (!request.isCurrent()) {
                 return;
             }
 
-            toast.error(getApiErrorMessage(error, "Impossibile caricare gli interventi"));
+            const message = "Impossibile caricare gli interventi";
+            setLoadError(message);
+            toast.error(getApiErrorMessage(error, message));
         } finally {
             if (request.isCurrent()) {
                 setIsLoading(false);
@@ -130,5 +134,7 @@ export const useCalendarInterventions = (range: CalendarRange | null) => {
          */
         isInitialLoading: isLoading && !hasLoadedOnce,
         loadEvents,
+        /** L'ultimo caricamento è fallito: un giorno senza righe allora non è un giorno vuoto (telefono). */
+        loadError,
     };
 };

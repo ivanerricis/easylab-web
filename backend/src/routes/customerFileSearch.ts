@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { searchActiveFiles } from "../db/queries/customerFile";
-import { validate } from "./validation";
+import { validate, validatedQuery } from "./validation";
 
 /**
  * `GET /api/customer-files?search=fattura&pageSize=5`: i file dei clienti per nome, in tutti i
@@ -17,7 +17,7 @@ const searchQuerySchema = z.object({
 });
 
 customerFileSearchRouter.get("/", validate({ query: searchQuerySchema }), async (req, res) => {
-    const { search, pageSize } = req.query as unknown as z.infer<typeof searchQuerySchema>;
+    const { search, pageSize } = validatedQuery<typeof searchQuerySchema>(req);
 
     // Come la ricerca globale: con meno di due caratteri un "contiene" trova quasi tutto.
     if (search.length < 2) {

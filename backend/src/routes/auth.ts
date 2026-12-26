@@ -32,7 +32,7 @@ import { isPasswordCompliant, passwordRequirementsMessage } from "../services/pa
 import { getTwoFactorChallengeUserId } from "../services/twoFactorChallenge";
 import { preferencesPatchSchema, type PreferencesPatch } from "../services/preferenceKeys";
 import { getUserPreferences, patchUserPreferences } from "../services/userPreferences";
-import { validate } from "./validation";
+import { validate, validatedParams } from "./validation";
 
 const authRouter = Router();
 
@@ -241,7 +241,7 @@ authRouter.put("/device-name", requireAuth, validate({ body: deviceNameBodySchem
 });
 
 authRouter.delete("/sessions/:sessionId", requireAuth, validate({ params: sessionParamsSchema }), async (req, res) => {
-    const { sessionId } = req.params as unknown as { sessionId: string };
+    const { sessionId } = validatedParams<typeof sessionParamsSchema>(req);
 
     await revokeSession(req.user!.id, sessionId);
     res.status(204).end();

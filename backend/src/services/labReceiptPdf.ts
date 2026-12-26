@@ -1,7 +1,10 @@
 import pdfmake from "pdfmake";
 import {
+    buildMetaBlock,
+    buildPdfHeader,
     dualFieldRow,
     formatEuro,
+    labContactText,
     labelColumnWidth,
     loadLogoDataUrl,
     pdfStyles,
@@ -144,73 +147,28 @@ const fullWidthRow = (text: string, style: string, margin: number[], fontSize?: 
     {},
 ];
 
-const buildReportMetaBlock = (report: LabReceiptData) => ({
-    table: {
-        widths: [120],
-        body: [
-            [
-                {
-                    stack: [
-                        { text: `Intervento #${report.id}`, style: "metaTitle", alignment: "right" },
-                        { text: report.createdAtLabel, style: "metaDate", alignment: "right" },
-                    ],
-                },
-            ],
-        ],
-    },
-    layout: {
-        hLineWidth: () => 1,
-        vLineWidth: () => 1,
-        hLineColor: () => "#2A75B9",
-        vLineColor: () => "#2A75B9",
-        paddingLeft: () => 8,
-        paddingRight: () => 8,
-        paddingTop: () => 4,
-        paddingBottom: () => 4,
-    },
-    margin: [0, 0, 0, 0],
-});
+const buildHeader = (report: LabReceiptData, logoDataUrl: string | null, compact = false) => {
+    const meta = buildMetaBlock(120, `Intervento #${report.id}`, [report.createdAtLabel]);
 
-const buildHeader = (report: LabReceiptData, logoDataUrl: string | null, compact = false) => ({
-    columns: compact
-        ? [
-              {
-                  width: "*",
-                  text: "",
-              },
-              {
-                  width: "auto",
-                  ...buildReportMetaBlock(report),
-              },
-          ]
-        : [
-              {
-                  width: "*",
-                  columns: [
-                      ...(logoDataUrl
-                          ? [{ width: 56, image: logoDataUrl, fit: [52, 52], margin: [0, 0, 0, 0] }]
-                          : [{ width: 56, text: "" }]),
-                      {
-                          width: "*",
-                          stack: [
-                              { text: report.labName, style: "brandName" },
-                              {
-                                  text: `${report.labAddress}\n${report.labEmail}\n${report.labPhone}`,
-                                  style: "brandInfo",
-                              },
-                          ],
-                          margin: [0, 0, 0, 0],
-                      },
-                  ],
-              },
-              {
-                  width: "auto",
-                  ...buildReportMetaBlock(report),
-              },
-          ],
-    columnGap: 12,
-    margin: [0, 0, 0, 5],
-});
+    if (!compact) {
+        return buildPdfHeader({
+            logoDataUrl,
+            name: report.labName,
+            info: labContactText(report),
+            meta,
+            marginBottom: 5,
+        });
+    }
+
+    return {
+        columns: [
+            { width: "*", text: "" },
+            { width: "auto", ...meta },
+        ],
+        columnGap: 12,
+        margin: [0, 0, 0, 5],
+    };
+};
 
 const sectionMargin = (compact: boolean) => (compact ? [0, 0, 0, 4] : [0, 0, 0, 5]);
 

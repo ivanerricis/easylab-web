@@ -3,13 +3,13 @@ import FormField from "@/components/form-field";
 import InputWithAdd from "@/components/inputWithAdd";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { getApiErrorMessage, listCustomers, updatePurchase } from "@/lib/api";
+import { useCustomerLookup } from "@/hooks/useCustomerLookup";
+import { getApiErrorMessage, updatePurchase } from "@/lib/api";
 import { findCustomerByText } from "@/lib/customerLookup";
-import { formatCustomerOption } from "@/lib/customers";
 import { fieldErrorAria, fieldProps, hasFormChanged } from "@/lib/formField";
 import type { PurchaseItemDto } from "@/types/dtos";
 import { Save } from "lucide-react";
-import { startTransition, useCallback, useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 type Props = {
@@ -48,7 +48,8 @@ const EditPurchaseDialog = ({ open, onOpenChange, item, onSaved }: Props) => {
     const [errors, setErrors] = useState<FieldErrors>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     // Per ogni etichetta proposta, l'id del cliente: la voce già collegata parte già risolta.
-    const [customerIdByOption, setCustomerIdByOption] = useState<Record<string, number>>({});
+    const customerLookup = useCustomerLookup();
+    const { reset: resetCustomerLookup } = customerLookup;
 
     useEffect(() => {
         if (!open) {
@@ -61,26 +62,9 @@ const EditPurchaseDialog = ({ open, onOpenChange, item, onSaved }: Props) => {
             setValues(initial);
             setInitialValues(initial);
             setErrors({});
-            setCustomerIdByOption(
-                item?.customer && item.customerId != null ? { [item.customer]: item.customerId } : {}
-            );
+            resetCustomerLookup(item?.customer && item.customerId != null ? { [item.customer]: item.customerId } : {});
         });
-    }, [open, item]);
-
-    const searchCustomers = useCallback(async (query: string, signal: AbortSignal) => {
-        const customers = await listCustomers({ pageSize: 8, search: query || undefined, signal });
-        const options = customers.items.map((customer) => ({
-            id: customer.id,
-            label: formatCustomerOption(customer),
-        }));
-
-        setCustomerIdByOption((previous) => ({
-            ...previous,
-            ...Object.fromEntries(options.map((option) => [option.label, option.id])),
-        }));
-
-        return options.map((option) => option.label);
-    }, []);
+    }, [open, item, resetCustomerLookup]);
 
     const setField = (field: keyof FormValues, value: string) => {
         setValues((previous) => ({ ...previous, [field]: value }));
@@ -118,7 +102,7 @@ const EditPurchaseDialog = ({ open, onOpenChange, item, onSaved }: Props) => {
 
             if (customerText !== "") {
                 customerId =
-                    customerIdByOption[values.customer] ?? (await findCustomerByText(values.customer))?.id ?? null;
+                    customerLookup.idOf(values.customer) ?? (await findCustomerByText(values.customer))?.id ?? null;
 
                 if (customerId == null) {
                     fail("customer", "Seleziona un cliente esistente o lascia il campo vuoto.");
@@ -183,8 +167,8 @@ const EditPurchaseDialog = ({ open, onOpenChange, item, onSaved }: Props) => {
                             {...fieldErrorAria("purchase-customer", errors.customer)}
                             placeholder="Cliente (facoltativo)"
                             value={values.customer}
-                            onSearch={searchCustomers}
-                            isSelectedOption={customerIdByOption[values.customer] != null}
+                            onSearch={customerLookup.search}
+                            isSelectedOption={customerLookup.idOf(values.customer) != null}
                             onChange={(customer) => setField("customer", customer)}
                         />
                     </FormField>

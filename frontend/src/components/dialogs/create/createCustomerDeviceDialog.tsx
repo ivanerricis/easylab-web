@@ -5,14 +5,14 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import InputWithAdd from "@/components/inputWithAdd";
-import { getApiErrorMessage, listCustomers } from "@/lib/api";
+import { useCustomerLookup } from "@/hooks/useCustomerLookup";
+import { getApiErrorMessage } from "@/lib/api";
 import { resolveCustomerId } from "@/lib/customerLookup";
-import { formatCustomerOption } from "@/lib/customers";
 import { customerDeviceTypeOptions } from "@/lib/customerDevices";
 import { fieldErrorAria, fieldProps } from "@/lib/formField";
 import type { CustomerDeviceDto, CustomerDeviceType } from "@/types/dtos";
 import { Save } from "lucide-react";
-import { startTransition, useCallback, useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 /**
@@ -105,7 +105,7 @@ const CreateCustomerDeviceDialog = ({
     const [errors, setErrors] = useState<FieldErrors>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     // Il testo della casella cliente -> id, riempito dai suggerimenti (stesso schema del dialogo contratto).
-    const [customerIdByOption, setCustomerIdByOption] = useState<Record<string, number>>({});
+    const customerLookup = useCustomerLookup();
     const initialForm = toFormState(initialValues);
     const fieldLayout = labelSize === "sm" ? { labelSize, className: "gap-1" } : {};
     const isDirty = (Object.keys(form) as (keyof FormState)[]).some((key) => form[key] !== initialForm[key]);
@@ -118,18 +118,6 @@ const CreateCustomerDeviceDialog = ({
             });
         }
     }, [open, initialValues]);
-
-    const searchCustomers = useCallback(async (query: string, signal: AbortSignal) => {
-        const customers = await listCustomers({ pageSize: 8, search: query || undefined, signal });
-        const options = customers.items.map((customer) => ({ id: customer.id, label: formatCustomerOption(customer) }));
-
-        setCustomerIdByOption((previous) => ({
-            ...previous,
-            ...Object.fromEntries(options.map((item) => [item.label, item.id])),
-        }));
-
-        return options.map((item) => item.label);
-    }, []);
 
     const update = (patch: Partial<FormState>) => {
         setForm((previous) => ({ ...previous, ...patch }));
@@ -175,7 +163,7 @@ const CreateCustomerDeviceDialog = ({
         try {
             setIsSubmitting(true);
             const customerId = askCustomer
-                ? await resolveCustomerId(customerIdByOption[form.customer] ?? null, form.customer)
+                ? await resolveCustomerId(customerLookup.idOf(form.customer), form.customer)
                 : undefined;
 
             await onSubmit({
@@ -226,8 +214,8 @@ const CreateCustomerDeviceDialog = ({
                                 {...fieldErrorAria("device-customer", errors.customer)}
                                 placeholder="Cerca il cliente"
                                 value={form.customer}
-                                onSearch={searchCustomers}
-                                isSelectedOption={customerIdByOption[form.customer] != null}
+                                onSearch={customerLookup.search}
+                                isSelectedOption={customerLookup.idOf(form.customer) != null}
                                 onChange={(customer) => update({ customer })}
                                 required
                             />

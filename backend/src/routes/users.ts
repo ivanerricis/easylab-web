@@ -15,7 +15,7 @@ import {
 } from "../services/authManager";
 import { sessionCookieName } from "../middleware/requireAuth";
 import { idParamsSchema } from "./crudRouter";
-import { getIdParam, validate } from "./validation";
+import { getIdParam, validate, validatedParams } from "./validation";
 import { strictIdSchema } from "./fieldSchemas";
 
 const usersRouter = Router();
@@ -190,7 +190,7 @@ usersRouter.get("/:id/sessions", validate({ params: idParamsSchema }), async (re
 });
 
 usersRouter.delete("/:id/sessions/:sessionId", validate({ params: sessionParamsSchema }), async (req, res) => {
-    const { id, sessionId } = req.params as unknown as { id: number; sessionId: string };
+    const { id, sessionId } = validatedParams<typeof sessionParamsSchema>(req);
 
     await revokeSession(id, sessionId);
     res.status(204).end();

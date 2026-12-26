@@ -18,7 +18,7 @@ import { buildDateRangeLabel, formatDateTimeLabel } from "./formatting";
 import { createCrudRouter, listQuerySchema, printRangeQuerySchema } from "./crudRouter";
 import { summaryRowLimit } from "./summaryPrint";
 import { strictIdSchema } from "./fieldSchemas";
-import { validate } from "./validation";
+import { validate, validatedQuery } from "./validation";
 
 const maxRefIds = 50;
 
@@ -121,20 +121,20 @@ const cashRouter = createCrudRouter({
     // Prima di `/:id`: «summary», «intervention-refs» e «print» sono percorsi letterali.
     extraRoutes: (router) => {
         router.get("/summary", validate({ query: printRangeQuerySchema }), async (req, res) => {
-            const { dateFrom, dateTo } = req.query as { dateFrom?: string; dateTo?: string };
+            const { dateFrom, dateTo } = validatedQuery<typeof printRangeQuerySchema>(req);
 
             res.json(await getCashSummary({ dateFrom, dateTo, timeZone: await getAppTimeZone() }));
         });
 
         // Il controllo dal vivo dei `#numero` nel dialogo: quali non sono un intervento.
         router.get("/intervention-refs", validate({ query: interventionRefsQuerySchema }), async (req, res) => {
-            const { ids } = req.query as unknown as { ids: number[] };
+            const { ids } = validatedQuery<typeof interventionRefsQuerySchema>(req);
 
             res.json({ missing: await findMissingInterventionIds(ids) });
         });
 
         router.get("/print", validate({ query: printRangeQuerySchema }), async (req, res) => {
-            const { dateFrom, dateTo } = req.query as { dateFrom?: string; dateTo?: string };
+            const { dateFrom, dateTo } = validatedQuery<typeof printRangeQuerySchema>(req);
             const lab = await getLabConfig();
             const [summary, result] = await Promise.all([
                 getCashSummary({ dateFrom, dateTo, timeZone: lab.timeZone }),

@@ -1,5 +1,14 @@
 import pdfmake from "pdfmake";
-import { formatEuro, loadLogoDataUrl, sectionBarRow, tableLayout, wrapPdfDocument } from "./pdf/shared";
+import {
+    buildMetaBlock,
+    buildPdfHeader,
+    formatEuro,
+    labContactText,
+    loadLogoDataUrl,
+    sectionBarRow,
+    tableLayout,
+    wrapPdfDocument,
+} from "./pdf/shared";
 
 /** Una riga del resoconto: i testi sono già pronti (data nel fuso del laboratorio, descrizione). */
 export type CashPrintRow = {
@@ -31,62 +40,17 @@ export type CashPrintData = {
     rows: CashPrintRow[];
 };
 
-const brandColor = "#2A75B9";
+const buildHeader = (data: CashPrintData, logoDataUrl: string | null) => {
+    const countLabel = `${data.rows.length} ${data.rows.length === 1 ? "movimento" : "movimenti"}`;
 
-const buildHeader = (data: CashPrintData, logoDataUrl: string | null) => ({
-    columns: [
-        {
-            width: "*",
-            columns: [
-                ...(logoDataUrl
-                    ? [{ width: 56, image: logoDataUrl, fit: [52, 52], margin: [0, 0, 0, 0] }]
-                    : [{ width: 56, text: "" }]),
-                {
-                    width: "*",
-                    stack: [
-                        { text: data.labName, style: "brandName" },
-                        { text: `${data.labAddress}\n${data.labEmail}\n${data.labPhone}`, style: "brandInfo" },
-                    ],
-                },
-            ],
-        },
-        {
-            width: "auto",
-            table: {
-                widths: [170],
-                body: [
-                    [
-                        {
-                            stack: [
-                                { text: "Resoconto di cassa", style: "metaTitle", alignment: "right" },
-                                ...(data.rangeLabel
-                                    ? [{ text: data.rangeLabel, style: "metaDate", alignment: "right" as const }]
-                                    : []),
-                                {
-                                    text: `${data.rows.length} ${data.rows.length === 1 ? "movimento" : "movimenti"}`,
-                                    style: "metaDate",
-                                    alignment: "right",
-                                },
-                            ],
-                        },
-                    ],
-                ],
-            },
-            layout: {
-                hLineWidth: () => 1,
-                vLineWidth: () => 1,
-                hLineColor: () => brandColor,
-                vLineColor: () => brandColor,
-                paddingLeft: () => 8,
-                paddingRight: () => 8,
-                paddingTop: () => 4,
-                paddingBottom: () => 4,
-            },
-        },
-    ],
-    columnGap: 12,
-    margin: [0, 0, 0, 8],
-});
+    return buildPdfHeader({
+        logoDataUrl,
+        name: data.labName,
+        info: labContactText(data),
+        meta: buildMetaBlock(170, "Resoconto di cassa", data.rangeLabel ? [data.rangeLabel, countLabel] : [countLabel]),
+        marginBottom: 8,
+    });
+};
 
 /**
  * Il riquadro dei numeri del periodo. Le entrate sono interventi + aggiunte (con il

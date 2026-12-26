@@ -75,7 +75,7 @@ import {
 import { formatInterventionType } from "../services/interventionLabels";
 import { formatDateLabel, formatDayLabel, formatPhoneLabel } from "./formatting";
 import { idParamsSchema, listQuerySchema, sendListResponse } from "./crudRouter";
-import { getIdParam, validate } from "./validation";
+import { getIdParam, validate, validatedQuery } from "./validation";
 import { daySchema, idSchema } from "./fieldSchemas";
 
 const contractsRouter = Router();
@@ -335,7 +335,7 @@ const areDevicesOfCustomer = async (customerId: number, deviceIds: number[]) =>
     (await findCustomerDeviceIdsOfCustomer(customerId, deviceIds)).length === deviceIds.length;
 
 contractsRouter.get("/", validate({ query: contractListQuerySchema }), async (req, res) => {
-    const query = req.query as unknown as z.infer<typeof contractListQuerySchema>;
+    const query = validatedQuery<typeof contractListQuerySchema>(req);
 
     const timeZone = await getAppTimeZone();
     const contracts = await listContracts({

@@ -123,7 +123,7 @@ const ProviderPage = () => {
     }
 
     return (
-        <div className="flex h-full min-h-0 w-full flex-col gap-4">
+        <div className="flex h-full min-h-0 w-full flex-col gap-4 max-sm:h-auto">
             <DetailHeader onBack={handleBack} title={providerName} hideTitleOnMobile={provider != null}>
                 <RefreshButton
                     onRefresh={handleRefresh}
@@ -202,7 +202,7 @@ const ProviderPage = () => {
             <div className="flex min-h-0 flex-1 flex-col gap-3">
                 <h2 className="text-lg font-semibold">Contratti</h2>
 
-                <div className="scroll-hint-y min-h-0 flex-1 overflow-auto">
+                <div className="phone-flow scroll-hint-y min-h-0 flex-1 overflow-auto">
                     <EntityTable
                         tableKey="provider-contracts"
                         columns={columns}

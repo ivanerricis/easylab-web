@@ -178,7 +178,7 @@ const InterventionsTabs = ({
             </div>
 
             <TabsContent value="interventions" aria-label={`Interventi del ${ownerNoun}`} className="min-h-0 flex-1">
-                <div className="scroll-hint-y min-h-0 flex-1 overflow-auto">
+                <div className="phone-flow scroll-hint-y min-h-0 flex-1 overflow-auto">
                     <EntityTable
                         tableKey={`${tableKeyPrefix}-interventions`}
                         columns={interventionTableColumns}

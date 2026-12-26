@@ -183,7 +183,7 @@ const SimpleEntityPage = <TRow extends { id: number }, TValues, TSortBy extends 
     };
 
     return (
-        <div className="relative flex h-full min-h-0 w-full flex-col gap-4">
+        <div className="relative flex h-full min-h-0 w-full flex-col gap-4 max-sm:h-auto">
             <PageHeader
                 title={title}
                 action={
@@ -220,7 +220,7 @@ const SimpleEntityPage = <TRow extends { id: number }, TValues, TSortBy extends 
             </div>
 
             <div className="flex min-h-0 flex-1 flex-col gap-4">
-                <div className="scroll-hint-y min-h-0 flex-1 overflow-y-auto">
+                <div className="phone-flow scroll-hint-y min-h-0 flex-1 overflow-y-auto">
                     <EntityCrudTable
                         tableKey={tableKey}
                         columns={columns}

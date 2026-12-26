@@ -111,7 +111,7 @@ const CustomerDevicesPage = () => {
     };
 
     return (
-        <div className="relative flex h-full min-h-0 w-full flex-col gap-4">
+        <div className="relative flex h-full min-h-0 w-full flex-col gap-4 max-sm:h-auto">
             <PageHeader
                 title="Dispositivi"
                 action={
@@ -157,7 +157,7 @@ const CustomerDevicesPage = () => {
             />
 
             <div className="flex min-h-0 flex-1 flex-col gap-4">
-                <div className="scroll-hint-y min-h-0 flex-1 overflow-y-auto">
+                <div className="phone-flow scroll-hint-y min-h-0 flex-1 overflow-y-auto">
                     <CustomerDevicesTable
                         isInitialLoading={isInitialLoading}
                         isRefetching={isRefetching}

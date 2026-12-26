@@ -47,7 +47,7 @@ export const CustomerContractsTable = ({ contracts, getRowActions, onCreate }: C
     return (
         <>
             {/* Come le altre due tab: l'area scorre da sola e l'impaginazione resta ferma in fondo. */}
-            <div className="scroll-hint-y min-h-0 flex-1 overflow-auto">
+            <div className="phone-flow scroll-hint-y min-h-0 flex-1 overflow-auto">
                 <EntityTable
                     tableKey="customer-contracts"
                     columns={columns}

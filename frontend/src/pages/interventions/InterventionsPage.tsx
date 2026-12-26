@@ -235,12 +235,13 @@ const InterventionsPage = () => {
     };
 
     return (
-        <div className="relative flex h-full min-h-0 w-full flex-col gap-4">
+        <div className="relative flex h-full min-h-0 w-full flex-col gap-4 max-sm:h-auto">
             <>
                 <PageHeader
                     title="Interventi"
                     action={
                         <CreateEntityButton
+                            className="max-sm:hidden"
                             label="Crea intervento"
                             shortcut="n"
                             onClick={() => setIsCreateDialogOpen(true)}
@@ -302,7 +303,7 @@ const InterventionsPage = () => {
                 />
 
                 <div className="flex min-h-0 flex-1 flex-col gap-4">
-                    <div className="scroll-hint-y min-h-0 flex-1 overflow-y-auto">
+                    <div className="scroll-hint-y min-h-0 flex-1 phone-flow overflow-y-auto">
                         <InterventionsTable
                             // Le larghezze delle colonne si leggono quando la tabella nasce: senza una tabella
                             // nuova, quelle di una vista finivano salvate nell'altra.

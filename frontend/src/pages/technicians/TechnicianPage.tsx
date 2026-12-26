@@ -155,7 +155,7 @@ const TechnicianPage = () => {
     }
 
     return (
-        <div className="flex h-full min-h-0 w-full flex-col gap-4">
+        <div className="flex h-full min-h-0 w-full flex-col gap-4 max-sm:h-auto">
             {/* Solo quando c'è la card dei dati a ospitare il nome: altrimenti su telefono la
                 pagina resterebbe senza titolo. */}
             <DetailHeader onBack={handleBack} title={technicianName} hideTitleOnMobile={technician != null}>
@@ -222,7 +222,7 @@ const TechnicianPage = () => {
                     />
                 </div>
 
-                <div className="scroll-hint-y min-h-0 flex-1 overflow-auto">
+                <div className="phone-flow scroll-hint-y min-h-0 flex-1 overflow-auto">
                     <EntityTable
                         tableKey="technician-interventions"
                         columns={tableColumns}

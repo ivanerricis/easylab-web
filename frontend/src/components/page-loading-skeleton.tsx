@@ -108,7 +108,7 @@ const ListPageSkeleton = ({ kind = "filtered" }: { kind?: ListSkeletonKind }) =>
             mostra le proprie, a schermo non cambia niente. */}
         {/* Sotto 640 px gli elenchi sono schede (`EntityCardList`), e lo scheletro le imita: prima
             sul telefono compariva una tabella, che poi lasciava il posto alle schede. */}
-        <EntityCardListSkeleton className="sm:hidden" />
+        <EntityCardListSkeleton compact className="sm:hidden" />
         <div aria-hidden="true" className="max-sm:hidden">
             <Table containerClassName="h-auto overflow-hidden">
                 <TableHeader>

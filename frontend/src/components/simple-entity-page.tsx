@@ -1,3 +1,4 @@
+import type { PhoneCard } from "@/lib/phoneCards";
 import { useListAccumulation } from "@/hooks/useListAccumulation";
 import ConfirmDeleteDialog from "@/components/dialogs/delete/confirmDeleteDialog";
 import { resolveEmptyListMessage } from "@/lib/emptyListMessage";
@@ -66,6 +67,8 @@ type SimpleEntityPageProps<TRow extends { id: number }, TValues, TSortBy extends
     deleteErrorMessage: string;
     /** Solo per le entità che hanno una scheda propria: dove porta il pulsante "Apri". */
     getOpenPath?: (id: number) => string;
+    /** La scheda corta sul telefono: vedi `EntityTable`. */
+    phoneCard?: (row: TRow) => PhoneCard;
     /** Righe che il server non lascia modificare né eliminare: vedi `EntityCrudTable`. */
     isRowLocked?: (row: TRow) => boolean;
 };
@@ -105,6 +108,7 @@ const SimpleEntityPage = <TRow extends { id: number }, TValues, TSortBy extends 
     deleteErrorMessage,
     getOpenPath,
     isRowLocked,
+    phoneCard,
 }: SimpleEntityPageProps<TRow, TValues, TSortBy>) => {
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
     usePageShortcut("n", () => setIsCreateDialogOpen(true));
@@ -220,7 +224,7 @@ const SimpleEntityPage = <TRow extends { id: number }, TValues, TSortBy extends 
             </div>
 
             <div className="flex min-h-0 flex-1 flex-col gap-4">
-                <div className="phone-flow scroll-hint-y min-h-0 flex-1 overflow-y-auto">
+                <div className="scroll-hint-y min-h-0 flex-1 phone-flow overflow-y-auto">
                     <EntityCrudTable
                         tableKey={tableKey}
                         columns={columns}
@@ -236,6 +240,7 @@ const SimpleEntityPage = <TRow extends { id: number }, TValues, TSortBy extends 
                         loadError={error}
                         onRetry={() => void reload()}
                         skeletonRowCount={pageSize}
+                        phoneCard={phoneCard}
                         sort={sort ?? undefined}
                         onSortChange={(next) => updateParams({ [listUrlParams.sort]: formatSortOption(next) })}
                     />

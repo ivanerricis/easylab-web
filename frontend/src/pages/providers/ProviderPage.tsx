@@ -1,3 +1,4 @@
+import { contractPhoneCard } from "@/lib/phoneCards";
 import { contractStatusColor } from "@/lib/contracts";
 import DetailDeleteButton from "@/components/detail-delete-button";
 import { DetailHeader, DetailHeaderAction } from "@/components/detail-header";
@@ -202,7 +203,7 @@ const ProviderPage = () => {
             <div className="flex min-h-0 flex-1 flex-col gap-3">
                 <h2 className="text-lg font-semibold">Contratti</h2>
 
-                <div className="phone-flow scroll-hint-y min-h-0 flex-1 overflow-auto">
+                <div className="scroll-hint-y min-h-0 flex-1 phone-flow overflow-auto">
                     <EntityTable
                         tableKey="provider-contracts"
                         columns={columns}
@@ -219,6 +220,7 @@ const ProviderPage = () => {
                         isInitialLoading={areContractsInitialLoading}
                         isRefetching={areContractsRefetching}
                         skeletonRowCount={pageSize}
+                        phoneCard={contractPhoneCard}
                     />
                 </div>
 

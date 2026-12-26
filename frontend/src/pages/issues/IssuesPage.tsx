@@ -1,3 +1,4 @@
+import { issuePhoneCard } from "@/lib/phoneCards";
 import CreateIssueDialog, { type IssueSubmitValues } from "@/components/dialogs/create/createIssueDialog";
 import SimpleEntityPage from "@/components/simple-entity-page";
 import { createIssue, deleteIssue, listIssues, updateIssue } from "@/lib/api";
@@ -15,6 +16,7 @@ const IssuesPage = () => (
         entityLabel="difetto"
         tableKey="issues"
         columns={issueColumns}
+        phoneCard={issuePhoneCard}
         emptyMessage="Nessun difetto disponibile."
         listRows={listIssues}
         loadErrorMessage="Impossibile caricare i difetti"

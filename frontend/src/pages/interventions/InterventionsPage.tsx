@@ -9,6 +9,7 @@ import TablePagination from "@/components/table-pagination";
 import { Suspense, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { interventionColumns, labInterventionColumns } from "./components/intervention-columns";
+import InterventionQuickFilters from "./components/intervention-quick-filters";
 import InterventionsFilters from "./components/interventions-filters";
 import InterventionsTable from "./components/interventions-table";
 import {
@@ -234,6 +235,11 @@ const InterventionsPage = () => {
         updateParams({ status: value === defaultStatusFilter ? null : value, billing: null });
     };
 
+    // Tipo e stato in una sola chiamata, e scritti sempre per esteso: con un predefinito dell'utente «Tutti» non è
+    // l'assenza del parametro.
+    const handleQuickFilter = ({ type, status }: { type: InterventionTypeFilter; status: InterventionStatusFilter }) =>
+        updateParams({ type, status, billing: null });
+
     return (
         <div className="relative flex h-full min-h-0 w-full flex-col gap-4 max-sm:h-auto">
             <>
@@ -300,6 +306,13 @@ const InterventionsPage = () => {
                     }
                     onRefresh={loadInterventions}
                     isRefreshing={isLoading}
+                />
+
+                <InterventionQuickFilters
+                    type={typeFilter}
+                    status={statusFilter}
+                    count={isLoading || loadError ? undefined : totalItems}
+                    onSelect={handleQuickFilter}
                 />
 
                 <div className="flex min-h-0 flex-1 flex-col gap-4">

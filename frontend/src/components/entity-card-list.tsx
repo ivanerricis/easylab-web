@@ -2,9 +2,13 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { memo, useId, useMemo, useState, type ReactNode } from "react";
+import { Fragment, memo, useCallback, useId, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, RefreshCw } from "lucide-react";
+import PhoneActionsSheet from "@/components/phone/phone-actions-sheet";
+import PhoneListCard, { PhoneListCardSkeleton } from "@/components/phone/phone-list-card";
+import type { RowAction } from "@/components/row-actions";
 import StatusBadge from "@/components/status-badge";
+import type { PhoneCard } from "@/lib/phoneCards";
 import { useResolveStatusColor } from "@/components/status-colors-context";
 import { emptyValuePlaceholder } from "@/components/table-cells";
 import DetailItem, { DetailGrid } from "@/components/detail-item";
@@ -86,6 +90,14 @@ type EntityCardListProps<T> = {
     /** Significato o colore di stato della scheda ("intervention.unpaid", "red"), come `getRowStatusColor`. */
     getStatusColor?: (row: T) => string | undefined;
     renderActions?: (row: T) => ReactNode;
+    /**
+     * Con questa la scheda è quella corta (`PhoneListCard`): tre righe di testo invece dell'elenco dei
+     * dettagli, e le azioni (`getRowActions`) dietro i tre puntini. Non ha la casella di selezione.
+     */
+    phoneCard?: (row: T) => PhoneCard;
+    /** Solo con `phoneCard`: l'intestazione sotto cui sta la riga (il giorno). Le righe arrivano già in ordine. */
+    getGroupLabel?: (row: T) => string;
+    getRowActions?: (row: T) => RowAction[];
     /** Apre la scheda della riga con un tap sulla card (su mobile non c'è il doppio click). */
     onRowOpen?: (row: T) => void;
     /**
@@ -347,6 +359,47 @@ const EntityCardImpl = <T,>({
 // `memo` da solo non capisce i generici: il cast riporta il tipo che ha `EntityCardImpl`.
 const EntityCard = memo(EntityCardImpl, areCardPropsEqual) as typeof EntityCardImpl;
 
+type CompactCardProps<T> = {
+    row: T;
+    phoneCard: (row: T) => PhoneCard;
+    badgeColumn?: EntityCardColumn<T>;
+    statusColor?: string;
+    isGrouped: boolean;
+    onRowOpen?: (row: T) => void;
+    onOpenMenu?: (row: T) => void;
+};
+
+/** `onRowOpen` fuori dal confronto, come sopra: è una funzione nuova a ogni render del chiamante. */
+const areCompactCardPropsEqual = (prev: CompactCardProps<unknown>, next: CompactCardProps<unknown>) =>
+    prev.row === next.row &&
+    prev.phoneCard === next.phoneCard &&
+    prev.badgeColumn === next.badgeColumn &&
+    prev.statusColor === next.statusColor &&
+    prev.isGrouped === next.isGrouped;
+
+const CompactCardImpl = <T,>({
+    row,
+    phoneCard,
+    badgeColumn,
+    statusColor,
+    isGrouped,
+    onRowOpen,
+    onOpenMenu,
+}: CompactCardProps<T>) => (
+    <PhoneListCard
+        card={phoneCard(row)}
+        badge={badgeColumn ? renderCardValue(badgeColumn, row) : undefined}
+        badgeLabel={badgeColumn?.header}
+        badgeColor={badgeColumn?.cardBadgeColor?.(row)}
+        statusColor={isStatusColor(statusColor) ? statusColor : undefined}
+        heading={isGrouped ? "h3" : "h2"}
+        onOpen={onRowOpen ? () => onRowOpen(row) : undefined}
+        onOpenMenu={onOpenMenu ? () => onOpenMenu(row) : undefined}
+    />
+);
+
+const CompactCard = memo(CompactCardImpl, areCompactCardPropsEqual) as typeof CompactCardImpl;
+
 /**
  * "Impossibile caricare …" con il pulsante "Riprova", al posto del messaggio di lista vuota.
  *
@@ -372,29 +425,45 @@ export const LoadErrorState = ({ message, onRetry }: { message: string; onRetry?
  * pagina (`PageLoadingSkeleton`) sul telefono: così, quando arriva il codice della pagina e mostra
  * le sue, a schermo non cambia niente, come per la tabella su desktop.
  */
-export const EntityCardListSkeleton = ({ count = 3, className }: { count?: number; className?: string }) => (
-    <div className={cn("flex flex-col gap-3", className)} aria-busy="true">
-        {Array.from({ length: count }, (_, index) => (
-            <div key={`skeleton-${index}`} className={cn(cardClassName, "p-4")}>
-                <div className="flex items-start justify-between gap-3">
-                    <div className="flex flex-1 flex-col gap-1.5">
-                        <Skeleton className="h-6 w-14" />
-                        <Skeleton className="h-5 w-2/3" />
-                    </div>
-                    <Skeleton className="h-5 w-20 rounded-full" />
-                </div>
-                <div className="mt-2 divide-y">
-                    {Array.from({ length: 4 }, (_, cellIndex) => (
-                        <div key={cellIndex} className="flex items-center justify-between gap-4 py-3">
-                            <Skeleton className="h-3.5 w-1/4" />
-                            <Skeleton className="h-4 w-2/5" />
+export const EntityCardListSkeleton = ({
+    count = 3,
+    className,
+    compact = false,
+}: {
+    count?: number;
+    className?: string;
+    /** Le schede corte (`phoneCard`): basse, quindi ne servono di più per riempire lo schermo. */
+    compact?: boolean;
+}) =>
+    compact ? (
+        <div className={cn("flex flex-col gap-2.5", className)} aria-busy="true">
+            {Array.from({ length: count + 3 }, (_, index) => (
+                <PhoneListCardSkeleton key={`skeleton-${index}`} />
+            ))}
+        </div>
+    ) : (
+        <div className={cn("flex flex-col gap-3", className)} aria-busy="true">
+            {Array.from({ length: count }, (_, index) => (
+                <div key={`skeleton-${index}`} className={cn(cardClassName, "p-4")}>
+                    <div className="flex items-start justify-between gap-3">
+                        <div className="flex flex-1 flex-col gap-1.5">
+                            <Skeleton className="h-6 w-14" />
+                            <Skeleton className="h-5 w-2/3" />
                         </div>
-                    ))}
+                        <Skeleton className="h-5 w-20 rounded-full" />
+                    </div>
+                    <div className="mt-2 divide-y">
+                        {Array.from({ length: 4 }, (_, cellIndex) => (
+                            <div key={cellIndex} className="flex items-center justify-between gap-4 py-3">
+                                <Skeleton className="h-3.5 w-1/4" />
+                                <Skeleton className="h-4 w-2/5" />
+                            </div>
+                        ))}
+                    </div>
                 </div>
-            </div>
-        ))}
-    </div>
-);
+            ))}
+        </div>
+    );
 
 const EntityCardList = <T,>({
     className,
@@ -403,6 +472,9 @@ const EntityCardList = <T,>({
     getRowKey,
     getStatusColor,
     renderActions,
+    phoneCard,
+    getGroupLabel,
+    getRowActions,
     onRowOpen,
     selectedKeys,
     onToggleSelected,
@@ -426,15 +498,69 @@ const EntityCardList = <T,>({
         [columns, idColumn]
     );
     const showIdAboveTitle = idColumn != null && titleColumns.length > 0;
+    // Un pannello solo per tutto l'elenco: le azioni si calcolano all'apertura, non per ogni scheda. La riga
+    // resta anche a pannello chiuso, perché uscendo mostra ancora il suo contenuto.
+    const [menuRow, setMenuRow] = useState<T | null>(null);
+    const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const openMenu = useCallback((row: T) => {
+        setMenuRow(() => row);
+        setIsMenuOpen(true);
+    }, []);
 
     if (isInitialLoading) {
-        return <EntityCardListSkeleton count={skeletonCardCount} className={cn(hiddenFromClassName, className)} />;
+        return (
+            <EntityCardListSkeleton
+                count={skeletonCardCount}
+                compact={phoneCard != null}
+                className={cn(hiddenFromClassName, className)}
+            />
+        );
     }
 
     if (rows.length === 0) {
         return (
             <div className={cn("py-6 text-center text-sm text-muted-foreground", hiddenFromClassName, className)}>
                 {loadError ? <LoadErrorState message={loadError} onRetry={onRetry} /> : emptyMessage}
+            </div>
+        );
+    }
+
+    if (phoneCard) {
+        const menuCard = menuRow ? phoneCard(menuRow) : null;
+
+        return (
+            <div className={cn("flex flex-col gap-2.5", hiddenFromClassName, className)}>
+                {rows.map((row, index) => {
+                    const group = getGroupLabel?.(row);
+                    const startsGroup =
+                        group !== undefined && (index === 0 || getGroupLabel?.(rows[index - 1]) !== group);
+
+                    return (
+                        <Fragment key={getRowKey(row)}>
+                            {startsGroup ? (
+                                <h2 className="px-0.5 text-sm font-medium text-muted-foreground not-first:pt-2">
+                                    {group}
+                                </h2>
+                            ) : null}
+                            <CompactCard
+                                row={row}
+                                phoneCard={phoneCard}
+                                badgeColumn={badgeColumn}
+                                statusColor={resolveStatusColor(getStatusColor?.(row))}
+                                isGrouped={group !== undefined}
+                                onRowOpen={onRowOpen}
+                                onOpenMenu={getRowActions && getRowActions(row).length > 0 ? openMenu : undefined}
+                            />
+                        </Fragment>
+                    );
+                })}
+                <PhoneActionsSheet
+                    open={isMenuOpen}
+                    onOpenChange={setIsMenuOpen}
+                    title={menuCard?.title ?? ""}
+                    description={menuCard?.lines.flat().filter(Boolean).join(" · ")}
+                    actions={menuRow && getRowActions ? getRowActions(menuRow) : []}
+                />
             </div>
         );
     }

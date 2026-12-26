@@ -1,3 +1,4 @@
+import { personPhoneCard } from "@/lib/phoneCards";
 import CreateCollaboratorDialog, {
     type CollaboratorSubmitValues,
 } from "@/components/dialogs/create/createCollaboratorDialog";
@@ -17,6 +18,7 @@ const CollaboratorsPage = () => {
             entityLabel="collaboratore"
             tableKey="collaborators"
             columns={collaboratorColumns}
+            phoneCard={personPhoneCard}
             emptyMessage="Nessun collaboratore disponibile."
             listRows={listCollaborators}
             loadErrorMessage="Impossibile caricare i collaboratori"

@@ -1,3 +1,4 @@
+import { contractPhoneCard } from "@/lib/phoneCards";
 import { useListAccumulation } from "@/hooks/useListAccumulation";
 import { contractStatusColor } from "@/lib/contracts";
 import ColumnVisibilityMenu from "@/components/column-visibility-menu";
@@ -179,6 +180,7 @@ const ContractsPage = () => {
                         loadError={loadError}
                         onRetry={() => void loadContracts()}
                         skeletonRowCount={pageSize}
+                        phoneCard={contractPhoneCard}
                         sort={parseSortOption(sortOption)}
                         onSortChange={handleTableSortChange}
                         hiddenColumnKeys={hiddenColumnKeys}

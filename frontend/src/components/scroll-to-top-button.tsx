@@ -103,7 +103,7 @@ const ScrollToTopButton = ({ getList }: ScrollToTopButtonProps) => {
         <Button
             type="button"
             size="icon"
-            className="fixed right-6 bottom-12 z-40 size-10 rounded-full shadow-lg"
+            className="fixed right-6 bottom-12 z-40 size-10 rounded-full shadow-lg max-sm:right-4 max-sm:bottom-[calc(6.25rem+env(safe-area-inset-bottom))] max-sm:z-20"
             aria-label="Torna in cima alla lista"
             title="Torna in cima alla lista"
             onClick={() => {

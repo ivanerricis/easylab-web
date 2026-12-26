@@ -286,7 +286,7 @@ const SecuritySettingsSection = () => {
                 id="search-sessions"
                 title="Le tue sessioni"
                 className="min-h-40 shrink!"
-                contentClassName="scroll-hint-y min-h-0 flex-1 overflow-y-auto"
+                contentClassName="phone-flow scroll-hint-y min-h-0 flex-1 overflow-y-auto"
                 description="Gli accessi aperti col tuo account, su questo e altri dispositivi."
                 action={
                     <RefreshButton

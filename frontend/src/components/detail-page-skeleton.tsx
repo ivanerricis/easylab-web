@@ -256,7 +256,7 @@ const DetailPageSkeleton = ({
             aria-busy="true"
             // Le schede di intervento e contratto scorrono nel `main` (`self-start`); le altre
             // riempiono l'altezza, perché la tabella sotto prenda il resto: vedi le pagine.
-            className={cn("flex w-full flex-col gap-4", fillsHeight ? "h-full min-h-0" : "self-start")}
+            className={cn("flex w-full flex-col gap-4", fillsHeight ? "h-full min-h-0 max-sm:h-auto" : "self-start")}
         >
             <span className="sr-only">{label}</span>
             <HeaderSkeleton variant={variant} />

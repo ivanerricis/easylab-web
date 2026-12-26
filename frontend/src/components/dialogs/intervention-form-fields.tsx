@@ -151,7 +151,7 @@ const InterventionDateField = ({ values, errors, onChange }: FieldsProps) => (
  * accanto agli altri campi sono state tolte perché affollavano il form, e dicevano la stessa cosa
  * della sua assenza.
  */
-const InterventionTimeFields = ({ values, errors, onChange }: FieldsProps) => (
+export const InterventionTimeFields = ({ values, errors, onChange }: FieldsProps) => (
     // Occupano tutta la riga della griglia, come le altre coppie: stretti in mezza colonna le
     // etichette andavano a capo ("Ora / inizio") e i campi non erano allineati con quelli sopra.
     <div className="grid grid-cols-2 items-start gap-4 lg:col-span-2">
@@ -193,7 +193,7 @@ const InterventionTimeFields = ({ values, errors, onChange }: FieldsProps) => (
  */
 const stretchedTextFieldClassName = "gap-1 self-stretch grid-rows-[auto_1fr]";
 
-const InterventionProblemField = ({ values, errors, onChange }: FieldsProps) => (
+export const InterventionProblemField = ({ values, errors, onChange }: FieldsProps) => (
     <FormField
         labelSize="sm"
         id="problem"
@@ -219,7 +219,7 @@ const InterventionProblemField = ({ values, errors, onChange }: FieldsProps) => 
  */
 const compactTextareaClassName = "min-h-10";
 
-const InterventionDescriptionField = ({
+export const InterventionDescriptionField = ({
     values,
     errors,
     onChange,

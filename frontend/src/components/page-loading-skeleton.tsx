@@ -37,7 +37,7 @@ const listSkeletonKindForPath = (pathname: string): ListSkeletonKind => {
 const ListPageSkeleton = ({ kind = "filtered" }: { kind?: ListSkeletonKind }) => (
     <div role="status" aria-busy="true" className="flex w-full flex-col gap-4 self-start">
         <span className="sr-only">Caricamento della pagina</span>
-        <div aria-hidden="true" className="flex items-center justify-between gap-4">
+        <div aria-hidden="true" className="flex items-center justify-between gap-4 max-sm:hidden">
             <Skeleton className="h-8 w-40" />
             {kind === "cash" ? (
                 // Stampa resoconto, Prelievo e Aggiunta: sul telefono tre icone quadrate.
@@ -108,7 +108,7 @@ const ListPageSkeleton = ({ kind = "filtered" }: { kind?: ListSkeletonKind }) =>
             mostra le proprie, a schermo non cambia niente. */}
         {/* Sotto 640 px gli elenchi sono schede (`EntityCardList`), e lo scheletro le imita: prima
             sul telefono compariva una tabella, che poi lasciava il posto alle schede. */}
-        <EntityCardListSkeleton className="sm:hidden" />
+        <EntityCardListSkeleton compact className="sm:hidden" />
         <div aria-hidden="true" className="max-sm:hidden">
             <Table containerClassName="h-auto overflow-hidden">
                 <TableHeader>

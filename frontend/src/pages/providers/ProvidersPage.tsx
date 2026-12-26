@@ -1,3 +1,4 @@
+import { providerPhoneCard } from "@/lib/phoneCards";
 import CreateProviderDialog, { type ProviderSubmitValues } from "@/components/dialogs/create/createProviderDialog";
 import SimpleEntityPage from "@/components/simple-entity-page";
 import { createProvider, deleteProvider, listProviders, updateProvider, type ProviderSortBy } from "@/lib/api";
@@ -15,6 +16,7 @@ const ProvidersPage = () => {
             entityLabel="fornitore"
             tableKey="providers"
             columns={providerColumns}
+            phoneCard={providerPhoneCard}
             emptyMessage="Nessun fornitore disponibile."
             listRows={listProviders}
             loadErrorMessage="Impossibile caricare i fornitori"

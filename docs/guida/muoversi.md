@@ -23,7 +23,11 @@ Il menu laterale ti porta a tutte le pagine:
 
 **Contratti** e **Fornitori** stanno nel gruppo **Contratti**; **Dispositivi**, **Collaboratori**, **Tecnici esterni**, **Modelli** e **Difetti** nel gruppo **Anagrafiche**. I gruppi si aprono e si chiudono con un clic sul nome. Un gruppo si apre da solo quando sei in una delle sue pagine, e il menu ricorda come l'hai lasciato (su ogni dispositivo, perché la scelta segue il tuo account). Con il menu chiuso a icone, un clic sul gruppo apre un piccolo elenco a lato. **Cassa**, **Da acquistare**, **Documentazione** e **Impostazioni** stanno in fondo al menu.
 
-Il pulsante con il quadrato in alto a sinistra **chiude o riapre** il menu per lasciare più spazio alla pagina (da tastiera ++ctrl+b++). Sul telefono il menu compare sopra la pagina.
+Il pulsante con il quadrato in alto a sinistra **chiude o riapre** il menu per lasciare più spazio alla pagina (da tastiera ++ctrl+b++).
+
+### Sul telefono
+
+Al posto del menu c'è una **barra in basso**, sempre a portata di pollice: **Oggi** (la dashboard), **Interventi**, **Crea** (il **+** al centro), **Clienti** e **Altro**. **Crea** apre l'elenco di quello che puoi aggiungere da qualunque pagina: intervento, laboratorio, cliente, contratto, movimento di cassa, acquisto. In **Altro** ci sono tutte le altre pagine e il tuo account. Il tasto **Indietro** del telefono chiude questi pannelli.
 
 ## La barra in alto
 

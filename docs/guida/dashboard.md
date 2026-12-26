@@ -60,7 +60,7 @@ Di serie nel calendario compaiono **tutti** gli interventi, di tutti i collabora
 - **Solo i miei** tiene gli interventi del collaboratore collegato al tuo account (è spento se l'account non ha un collaboratore).
 - **Mostra tutti** compare quando c'è un filtro attivo e li toglie tutti insieme.
 
-Sul telefono sotto il calendario restano solo i pallini dei colori (quelli sbiaditi sono nascosti) e il pulsante **Filtri**: apre un pannello dal basso con un interruttore per ogni stato, il **Tipo**, **Solo i miei** e **Azzera**.
+Sul telefono la pagina è diversa e questi filtri non ci sono: vedi [Sul telefono](#sul-telefono).
 
 L'app ricorda la scelta, su ogni dispositivo. Il filtro riguarda solo il calendario: i numeri della dashboard e l'[elenco degli interventi](interventi.md) restano completi (lì c'è **I miei interventi**).
 
@@ -69,7 +69,7 @@ Cosa puoi fare:
 - Se in un giorno della vista **Mese** gli interventi sono troppi, in fondo compare **+N altri**, con il conto per colore: cliccalo per aprire l'elenco completo di quel giorno (++esc++ lo chiude).
 - **Passare il mouse** su un intervento mostra un riquadro con cliente, collaboratore, tipo, orario e descrizione.
 - **Cliccare** un intervento apre la sua [scheda](interventi.md#la-scheda-dellintervento).
-- **Fare doppio clic** su un giorno libero apre «Nuovo intervento» con quella **data già compilata**. Su telefono e tablet basta **tenere premuto** sul giorno.
+- **Fare doppio clic** su un giorno libero apre «Nuovo intervento» con quella **data già compilata**. Sul tablet basta **tenere premuto** sul giorno.
 
 ![Il riquadro di un intervento nel calendario](img/calendar-event.png)
 
@@ -79,6 +79,10 @@ Finché il laboratorio non è del tutto configurato, l'amministratore vede in ci
 
 ## Sul telefono
 
-Le schede dei numeri si dispongono su tre colonne e il resto della pagina scorre verso il basso.
+La pagina si chiama **Oggi** e mostra la giornata:
+
+- la **settimana**, con un puntino sui giorni che hanno interventi (rosso se ce n'è ancora uno aperto). Tocca un giorno per vedere i suoi interventi; le frecce cambiano settimana, **Mostra il mese** apre il mese intero e **Torna a oggi** riporta alla data di oggi;
+- gli **interventi del giorno**, in ordine di orario;
+- **Da seguire**: interventi aperti, in laboratorio, da fatturare e **Incassi del mese**, con l'importo nascosto finché non lo tocchi.
 
 ![La dashboard sul telefono](img/mobile-dashboard.png)

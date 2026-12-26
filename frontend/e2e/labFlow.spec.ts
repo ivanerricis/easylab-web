@@ -391,7 +391,8 @@ test.describe("su telefono", () => {
         const api = await mockApi(page, { handlers: backend.handlers });
 
         await page.goto("/interventions?type=lab");
-        await page.getByRole("button", { name: "Crea intervento" }).click();
+        await page.getByRole("button", { name: "Crea", exact: true }).click();
+        await page.getByRole("dialog", { name: "Crea" }).getByRole("button", { name: "Laboratorio" }).click();
         const labDialog = page.getByRole("dialog", { name: "Nuovo intervento" });
         await expect(labDialog).toBeVisible();
 

@@ -2,6 +2,7 @@ import EntityCardList, { LoadErrorState, type EntityCardSlot } from "@/component
 import { RowActionButtons, type RowAction } from "@/components/row-actions";
 import RowMenuItems from "@/components/row-menu-items";
 import { useResolveStatusColor } from "@/components/status-colors-context";
+import type { PhoneCard } from "@/lib/phoneCards";
 import type { StatusColor } from "@/lib/statusColors";
 import { renderCellValue } from "@/components/table-cells";
 import { Button } from "@/components/ui/button";
@@ -163,6 +164,12 @@ type EntityTableProps<TRow> = {
     onSelectedKeysChange?: (keys: Set<React.Key>) => void;
     /** Il nome della riga per l'etichetta della sua casella ("Seleziona Toner nero"). */
     getRowSelectionLabel?: (row: TRow) => string;
+    /**
+     * La scheda corta sul telefono, e l'intestazione dei suoi gruppi: vedi `EntityCardList`. Funzioni stabili
+     * (di `lib/phoneCards`): entrano nel confronto del `memo`.
+     */
+    phoneCard?: (row: TRow) => PhoneCard;
+    getPhoneGroupLabel?: (row: TRow) => string;
 };
 
 /** Dove cade il rilascio rispetto alla colonna sotto il puntatore. */
@@ -648,6 +655,8 @@ const EntityTable = <TRow,>({
     selectedKeys,
     onSelectedKeysChange,
     getRowSelectionLabel,
+    phoneCard,
+    getPhoneGroupLabel,
 }: EntityTableProps<TRow>) => {
     const [draggedColumnKey, setDraggedColumnKey] = useState<string | null>(null);
     const [dropTarget, setDropTarget] = useState<ColumnDropTarget | null>(null);
@@ -1136,6 +1145,9 @@ const EntityTable = <TRow,>({
                 getRowKey={getRowKey}
                 getStatusColor={getRowStatusColor}
                 renderActions={getRowActions ? (row) => <RowActionButtons actions={getRowActions(row)} /> : undefined}
+                phoneCard={phoneCard}
+                getGroupLabel={getPhoneGroupLabel}
+                getRowActions={getRowActions}
                 onRowOpen={onRowOpen}
                 selectedKeys={hasSelection ? selectedKeys : undefined}
                 onToggleSelected={hasSelection ? toggleRowSelected : undefined}

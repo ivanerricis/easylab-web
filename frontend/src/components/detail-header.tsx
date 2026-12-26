@@ -1,5 +1,7 @@
 import TableActionButton from "@/components/table-action-button";
+import { usePhoneHeaderSlot } from "@/hooks/usePhoneHeaderSlot";
 import { ArrowLeft, type LucideIcon } from "lucide-react";
+import { createPortal } from "react-dom";
 import type { ComponentProps, ReactNode } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 
@@ -19,6 +21,11 @@ type DetailHeaderProps = {
      * troverebbe due. Così a ogni larghezza ce n'è uno.
      */
     hideTitleOnMobile?: boolean;
+    /**
+     * Sul telefono, al posto di `children`: una scritta breve accanto alla freccia ("#1206", il nome) e il
+     * menu ⋮ con le azioni, che lì non ci starebbero tutte come icone.
+     */
+    phone?: { label: ReactNode; actions: ReactNode };
 };
 
 /**
@@ -33,23 +40,52 @@ type DetailHeaderProps = {
  * stessa riga (un telefono, il cliente con sei pulsanti) le azioni scendono sotto, allineate a
  * destra, invece di stringere il titolo su tre righe. La freccia resta sempre accanto al titolo.
  */
-const DetailHeader = ({ title, onBack, children, hideTitleOnMobile = false }: DetailHeaderProps) => {
+const DetailHeader = ({ title, onBack, children, hideTitleOnMobile = false, phone }: DetailHeaderProps) => {
+    const phoneSlot = usePhoneHeaderSlot();
     const showsTitle = !(useIsMobile(640) && hideTitleOnMobile);
+
+    /* `-ml-2`: il pulsante fantasma ha 8px di aria attorno all'icona, e senza
+    compensarli la freccia partiva rientrata rispetto al bordo delle card sotto. */
+    const backButton = (
+        <TableActionButton
+            size="icon-lg"
+            variant="ghost"
+            onClick={onBack}
+            className="-ml-2 shrink-0"
+            aria-label="Torna indietro"
+        >
+            <ArrowLeft className="size-6" />
+        </TableActionButton>
+    );
+
+    if (phoneSlot) {
+        return (
+            <>
+                {createPortal(
+                    <>
+                        {backButton}
+                        {phone ? (
+                            <p className="min-w-0 flex-1 truncate text-lg font-semibold">{phone.label}</p>
+                        ) : showsTitle ? (
+                            <h1 className="min-w-0 flex-1 truncate text-lg font-bold tracking-tight">{title}</h1>
+                        ) : (
+                            <span className="flex-1" />
+                        )}
+                        {phone?.actions}
+                    </>,
+                    phoneSlot
+                )}
+                {children && !phone ? (
+                    <div className="flex flex-wrap items-center justify-end gap-2">{children}</div>
+                ) : null}
+            </>
+        );
+    }
 
     return (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
             <div className="flex min-w-0 flex-auto items-center gap-2">
-                {/* `-ml-2`: il pulsante fantasma ha 8px di aria attorno all'icona, e senza
-                compensarli la freccia partiva rientrata rispetto al bordo delle card sotto. */}
-                <TableActionButton
-                    size="icon-lg"
-                    variant="ghost"
-                    onClick={onBack}
-                    className="-ml-2 shrink-0"
-                    aria-label="Torna indietro"
-                >
-                    <ArrowLeft className="size-6" />
-                </TableActionButton>
+                {backButton}
                 {showsTitle ? (
                     <h1 className="min-w-0 text-xl font-bold tracking-tight wrap-break-word sm:text-2xl">{title}</h1>
                 ) : null}

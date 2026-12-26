@@ -1,3 +1,4 @@
+import { interventionPhoneCard } from "@/lib/phoneCards";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { PhoneLink } from "@/components/table-cells";
 import DetailStats from "@/components/detail-stats";
@@ -155,7 +156,7 @@ const TechnicianPage = () => {
     }
 
     return (
-        <div className="flex h-full min-h-0 w-full flex-col gap-4">
+        <div className="flex h-full min-h-0 w-full flex-col gap-4 max-sm:h-auto">
             {/* Solo quando c'è la card dei dati a ospitare il nome: altrimenti su telefono la
                 pagina resterebbe senza titolo. */}
             <DetailHeader onBack={handleBack} title={technicianName} hideTitleOnMobile={technician != null}>
@@ -222,7 +223,7 @@ const TechnicianPage = () => {
                     />
                 </div>
 
-                <div className="scroll-hint-y min-h-0 flex-1 overflow-auto">
+                <div className="scroll-hint-y min-h-0 flex-1 phone-flow overflow-auto">
                     <EntityTable
                         tableKey="technician-interventions"
                         columns={tableColumns}
@@ -243,6 +244,7 @@ const TechnicianPage = () => {
                         isInitialLoading={areInterventionsInitialLoading}
                         isRefetching={areInterventionsRefetching}
                         skeletonRowCount={pageSize}
+                        phoneCard={interventionPhoneCard}
                     />
                 </div>
 

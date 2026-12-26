@@ -1,3 +1,4 @@
+import { interventionPhoneCard } from "@/lib/phoneCards";
 import ContractHoursBar from "@/components/contract-hours-bar";
 import CustomerLink from "@/components/customer-link";
 import DetailDeleteButton from "@/components/detail-delete-button";
@@ -454,6 +455,7 @@ const ContractPage = () => {
                                 onRowOpen={(row) => void navigate(entityPaths.intervention(row.id))}
                                 isInitialLoading={interventions.isInitialLoading}
                                 isRefetching={interventions.isRefetching}
+                                phoneCard={interventionPhoneCard}
                             />
                             {interventions.rows.length > 0 && interventions.totalItems > interventions.rows.length ? (
                                 <p className="mt-3 text-sm text-muted-foreground">

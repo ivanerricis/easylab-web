@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { PHONE_BREAKPOINT } from "@/lib/phoneHeader";
 import type { EntityColumn } from "@/components/entity-table";
 import ConfirmDeleteDialog from "@/components/dialogs/delete/confirmDeleteDialog";
 import CustomDialog from "@/components/dialogs/customDialog";
@@ -9,11 +11,15 @@ import { submitInterventionUpdate } from "@/lib/interventionForm";
 import { lazyWithPrefetch, useHasBeenOpen } from "@/lib/lazyDialog";
 import { openPrintWindow } from "@/lib/utils";
 import type { InterventionDto } from "@/types/dtos";
-import { Mail, Pencil, Printer, Trash2 } from "lucide-react";
+import { Mail, Pencil, Printer, RefreshCw, Trash2 } from "lucide-react";
 import { Suspense, useState } from "react";
 
 const { Component: EditInterventionDialog, prefetch: prefetchEditInterventionDialog } = lazyWithPrefetch(
     () => import("@/components/dialogs/edit/editInterventionDialog")
+);
+
+const { Component: InterventionStatusSheet } = lazyWithPrefetch(
+    () => import("@/components/phone/intervention-status-sheet")
 );
 
 export { prefetchEditInterventionDialog };
@@ -46,6 +52,10 @@ type InterventionRowActionsOptions = {
 export const useInterventionRowActions = ({ onChanged }: InterventionRowActionsOptions) => {
     const [interventionToEdit, setInterventionToEdit] = useState<InterventionDto | null>(null);
     const hasOpenedEditDialog = useHasBeenOpen(interventionToEdit != null);
+    // Solo sul telefono: lì la modifica intera è lunga, e lo stato è ciò che si cambia più spesso.
+    const isPhone = useIsMobile(PHONE_BREAKPOINT);
+    const [interventionToClose, setInterventionToClose] = useState<InterventionDto | null>(null);
+    const hasOpenedStatusSheet = useHasBeenOpen(interventionToClose != null);
 
     const deleteAction = usePendingAction({
         run: (intervention: InterventionDto) => deleteIntervention(intervention.id),
@@ -77,6 +87,17 @@ export const useInterventionRowActions = ({ onChanged }: InterventionRowActionsO
             onSelect: () => setInterventionToEdit(row),
             onPointerEnter: prefetchEditInterventionDialog,
         },
+        ...(isPhone
+            ? [
+                  {
+                      key: "status",
+                      label: "Cambia stato",
+                      ariaLabel: `Cambia stato intervento ${row.id}`,
+                      icon: RefreshCw,
+                      onSelect: () => setInterventionToClose(row),
+                  },
+              ]
+            : []),
         {
             key: "print",
             label: "Stampa",
@@ -117,6 +138,22 @@ export const useInterventionRowActions = ({ onChanged }: InterventionRowActionsO
                             }
                         }}
                         onSubmit={handleEditIntervention}
+                    />
+                </Suspense>
+            ) : null}
+
+            {hasOpenedStatusSheet ? (
+                <Suspense fallback={null}>
+                    <InterventionStatusSheet
+                        open={interventionToClose != null}
+                        interventionId={interventionToClose?.id ?? null}
+                        customerName={interventionToClose?.customer ?? ""}
+                        onOpenChange={(open) => {
+                            if (!open) {
+                                setInterventionToClose(null);
+                            }
+                        }}
+                        onSaved={onChanged}
                     />
                 </Suspense>
             ) : null}

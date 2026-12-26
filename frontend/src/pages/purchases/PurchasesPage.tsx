@@ -32,6 +32,7 @@ import { formatSortOption, parseSortParams, type TableSort } from "@/lib/tableSo
 import type { PurchaseItemDto } from "@/types/dtos";
 import { History, ListMinus, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { getPurchaseColumns } from "./components/purchase-columns";
 
@@ -95,6 +96,18 @@ const PurchasesPage = () => {
     const quickAddRef = useRef<HTMLInputElement>(null);
     const [quickMaterial, setQuickMaterial] = useState("");
     usePageShortcut("n", () => quickAddRef.current?.focus());
+
+    // Da «Crea → Acquisto» della barra in basso si arriva col campo già pronto. Lo stato si toglie subito:
+    // resta nella cronologia, e ricaricando o tornando indietro il campo ruberebbe il focus.
+    const { state: locationState, pathname, search } = useLocation();
+    const navigate = useNavigate();
+    const shouldFocusQuickAdd = (locationState as { focusQuickAdd?: boolean } | null)?.focusQuickAdd === true;
+    useEffect(() => {
+        if (shouldFocusQuickAdd) {
+            quickAddRef.current?.focus();
+            navigate(`${pathname}${search}`, { replace: true, state: null });
+        }
+    }, [shouldFocusQuickAdd, navigate, pathname, search]);
 
     const handleQuickAdd = async () => {
         const material = quickMaterial.trim();
@@ -266,12 +279,13 @@ const PurchasesPage = () => {
     });
 
     return (
-        <div className="relative flex h-full min-h-0 w-full flex-col gap-4">
+        <div className="relative flex h-full min-h-0 w-full flex-col gap-4 max-sm:h-auto">
             <PageHeader
                 title="Da acquistare"
                 action={
                     isHistory ? undefined : (
                         <CreateEntityButton
+                            className="max-sm:hidden"
                             label="Aggiungi materiale"
                             shortcut="n"
                             onClick={() => quickAddRef.current?.focus()}
@@ -375,7 +389,7 @@ const PurchasesPage = () => {
             ) : null}
 
             <div className="flex min-h-0 flex-1 flex-col gap-4">
-                <div className="scroll-hint-y min-h-0 flex-1 overflow-y-auto">
+                <div className="scroll-hint-y min-h-0 flex-1 phone-flow overflow-y-auto">
                     <EntityTable
                         tableKey={tableKey}
                         columns={columns}

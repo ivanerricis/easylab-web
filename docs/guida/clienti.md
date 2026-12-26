@@ -45,6 +45,8 @@ In alto trovi il **Tipo** (**Azienda** o **Privato**), per le aziende il **Refer
 - **Dispositivi**: i dispositivi del cliente, con **Nome**, **Tipo**, **Marca e modello**, **Numero di serie** e **Note**. Sono quelli che poi scegli come «coperti» in un [contratto](contratti.md). Accanto alle schede scegli il **tipo** da mostrare, sopra l'elenco cerchi per nome, marca e modello o numero di serie. Se il cliente non ne ha, sotto il messaggio c'è **Aggiungi dispositivo** (e, nella scheda Contratti vuota, **Aggiungi contratto**). Le categorie sono **PC Desktop**, **Notebook**, **Server**, **NAS**, **Stampante**, **Fotocopiatrice**, **Firewall** e **Registratore di cassa**. Per vedere i dispositivi di **tutti** i clienti insieme c'è la pagina [Dispositivi](#dispositivi-di-tutti-i-clienti);
 - **File**: documenti, foto e cartelle del cliente (vedi [I file del cliente](#i-file-del-cliente)).
 
+**Sul telefono** in cima trovi **Chiama**, **Email** (se c'è l'indirizzo) e **Intervento**; tutto il resto (modificare, nuovo contratto o dispositivo, stampare, eliminare) è nei tre puntini in alto.
+
 I pulsanti in alto:
 
 - **Nuovo** apre un menu per creare un **intervento**, un **contratto** o un **dispositivo** con **quel cliente già selezionato**. Nuovo dispositivo chiede **Nome** e **Tipo** (obbligatori), più **Numero di serie** (si scrive da solo in maiuscolo), **Marca e modello** e **Note**;

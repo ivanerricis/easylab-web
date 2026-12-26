@@ -1,3 +1,4 @@
+import { interventionDayGroup, interventionOfDayPhoneCard, interventionPhoneCard } from "@/lib/phoneCards";
 import EntityTable from "@/components/entity-table";
 import { Button } from "@/components/ui/button";
 import { FilterX } from "lucide-react";
@@ -102,6 +103,8 @@ const InterventionsTable = ({
                 onSortChange={onSortChange}
                 hiddenColumnKeys={hiddenColumnKeys}
                 onColumnMove={onColumnMove}
+                phoneCard={sort?.key === "interventionDate" ? interventionOfDayPhoneCard : interventionPhoneCard}
+                getPhoneGroupLabel={interventionDayGroup(sort?.key)}
             />
             {showResetFilters ? (
                 <div className="flex justify-center py-3">

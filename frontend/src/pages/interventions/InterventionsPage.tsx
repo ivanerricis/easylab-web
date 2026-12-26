@@ -9,6 +9,7 @@ import TablePagination from "@/components/table-pagination";
 import { Suspense, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { interventionColumns, labInterventionColumns } from "./components/intervention-columns";
+import InterventionQuickFilters from "./components/intervention-quick-filters";
 import InterventionsFilters from "./components/interventions-filters";
 import InterventionsTable from "./components/interventions-table";
 import {
@@ -234,13 +235,19 @@ const InterventionsPage = () => {
         updateParams({ status: value === defaultStatusFilter ? null : value, billing: null });
     };
 
+    // Tipo e stato in una sola chiamata, e scritti sempre per esteso: con un predefinito dell'utente «Tutti» non è
+    // l'assenza del parametro.
+    const handleQuickFilter = ({ type, status }: { type: InterventionTypeFilter; status: InterventionStatusFilter }) =>
+        updateParams({ type, status, billing: null });
+
     return (
-        <div className="relative flex h-full min-h-0 w-full flex-col gap-4">
+        <div className="relative flex h-full min-h-0 w-full flex-col gap-4 max-sm:h-auto">
             <>
                 <PageHeader
                     title="Interventi"
                     action={
                         <CreateEntityButton
+                            className="max-sm:hidden"
                             label="Crea intervento"
                             shortcut="n"
                             onClick={() => setIsCreateDialogOpen(true)}
@@ -301,8 +308,15 @@ const InterventionsPage = () => {
                     isRefreshing={isLoading}
                 />
 
+                <InterventionQuickFilters
+                    type={typeFilter}
+                    status={statusFilter}
+                    count={isLoading || loadError ? undefined : totalItems}
+                    onSelect={handleQuickFilter}
+                />
+
                 <div className="flex min-h-0 flex-1 flex-col gap-4">
-                    <div className="scroll-hint-y min-h-0 flex-1 overflow-y-auto">
+                    <div className="scroll-hint-y min-h-0 flex-1 phone-flow overflow-y-auto">
                         <InterventionsTable
                             // Le larghezze delle colonne si leggono quando la tabella nasce: senza una tabella
                             // nuova, quelle di una vista finivano salvate nell'altra.

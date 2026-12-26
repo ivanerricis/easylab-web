@@ -1,3 +1,5 @@
+import { interventionDayGroup } from "@/lib/phoneCards";
+import { parseSortOption } from "@/lib/tableSort";
 import DateRangeFilter from "@/components/filters/date-range-filter";
 import FilterSelect, { FILTERS_COMPACT_BREAKPOINT } from "@/components/filters/filter-select";
 import MobileFiltersSheet, { MobileFilterField } from "@/components/filters/mobile-filters-sheet";
@@ -196,8 +198,8 @@ const InterventionsFilters = ({
             </div>
 
             {/* Su telefono l'ordinamento sta dentro il pannello: senza questa riga non si vedrebbe in che
-                ordine è l'elenco finché non lo si apre. */}
-            {isMobile && sortLabel ? (
+                ordine è l'elenco finché non lo si apre. In ordine di data lo dicono i giorni fra le schede. */}
+            {isMobile && sortLabel && !interventionDayGroup(parseSortOption(sortOption).key) ? (
                 <p className="text-xs text-muted-foreground" data-testid="mobile-sort-summary">
                     Ordine: {sortLabel}
                 </p>

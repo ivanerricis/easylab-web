@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { toast } from "sonner";
 import { KeyRound, LogOut, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,31 +12,20 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/components/use-auth";
-import { getApiErrorMessage } from "@/lib/api";
+import { useLogout } from "@/hooks/useLogout";
 import ChangePasswordDialog from "@/components/dialogs/settings/changePasswordDialog";
 
 const getInitials = (username: string) => username.trim().slice(0, 2).toUpperCase();
 
 export function UserBadge() {
-    const { user, logout } = useAuth();
+    const { user } = useAuth();
+    const handleLogout = useLogout();
     const navigate = useNavigate();
     const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
 
     if (!user) {
         return null;
     }
-
-    const handleLogout = async () => {
-        try {
-            await logout();
-            // Niente `state.from`: dopo un logout esplicito il prossimo login (magari di un
-            // altro utente, specie su un'app installata condivisa) deve atterrare sulla
-            // dashboard, non riaprire la pagina su cui ci si trovava.
-            navigate("/login", { replace: true });
-        } catch (error) {
-            toast.error(getApiErrorMessage(error, "Impossibile disconnettersi"));
-        }
-    };
 
     return (
         <>

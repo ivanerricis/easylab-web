@@ -1,25 +1,11 @@
-import ConfirmDeleteDialog from "@/components/dialogs/delete/confirmDeleteDialog";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useDetailDelete, type DetailDeleteOptions } from "@/hooks/useDetailDelete";
 import { Trash2 } from "lucide-react";
-import { settleDialogHistory } from "@/hooks/useDialogHistoryEntry";
-import { useGoBack } from "@/hooks/useGoBack";
-import { usePendingAction } from "@/hooks/usePendingAction";
 
-type Props = {
+type Props = DetailDeleteOptions & {
     /** Etichetta accessibile e testo del suggerimento, es. "Elimina report". */
     label: string;
-    /** Titolo e testo del dialogo di conferma. */
-    title: string;
-    description: string;
-    onDelete: () => Promise<unknown>;
-    successMessage: string;
-    errorMessage: string;
-    /**
-     * L'elenco dove andare dopo l'eliminazione se non c'è una pagina precedente in questa
-     * applicazione (scheda aperta da un link incollato o in un'altra scheda del browser).
-     */
-    redirectTo: string;
 };
 
 /**
@@ -35,36 +21,14 @@ type Props = {
  * nella cronologia l'elenco riappare com'era, e la riga eliminata non c'è più perché si ricarica
  * al montaggio. La scheda eliminata resta solo "avanti", dove al massimo mostra "non trovato".
  */
-const DetailDeleteButton = ({
-    label,
-    title,
-    description,
-    onDelete,
-    successMessage,
-    errorMessage,
-    redirectTo,
-}: Props) => {
-    const goBack = useGoBack(redirectTo);
-    // Nessun elemento da tenere in attesa: la scheda è una sola, e `onDelete` sa già quale.
-    const deleteAction = usePendingAction({
-        run: onDelete,
-        successMessage,
-        errorMessage,
-        onDone: async () => {
-            // Il dialogo aperto tiene una voce sua in cima alla cronologia (Indietro lo chiude:
-            // vedi `useDialogHistoryEntry`). Senza aspettare che la chiusura la consumi, il
-            // passo indietro di `goBack` toglierebbe quella voce invece della scheda, e si
-            // resterebbe sulla scheda appena eliminata.
-            await settleDialogHistory();
-            goBack();
-        },
-    });
+const DetailDeleteButton = ({ label, ...options }: Props) => {
+    const deletion = useDetailDelete(options);
 
     return (
         <>
             <Tooltip>
                 <TooltipTrigger asChild>
-                    <Button variant="destructive" size="lg" onClick={() => deleteAction.open()} aria-label={label}>
+                    <Button variant="destructive" size="lg" onClick={deletion.open} aria-label={label}>
                         <Trash2 className="size-5" />
                         {/* 14px come le altre azioni dell'intestazione (`DetailHeaderAction`), non più 18px. */}
                         <span className="hidden lg:inline">Elimina</span>
@@ -73,14 +37,7 @@ const DetailDeleteButton = ({
                 <TooltipContent>{label}</TooltipContent>
             </Tooltip>
 
-            <ConfirmDeleteDialog
-                open={deleteAction.isOpen}
-                onOpenChange={deleteAction.onOpenChange}
-                title={title}
-                description={description}
-                isDeleting={deleteAction.isRunning}
-                onConfirm={deleteAction.confirm}
-            />
+            {deletion.dialog}
         </>
     );
 };

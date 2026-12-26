@@ -1,3 +1,4 @@
+import { contractPhoneCard } from "@/lib/phoneCards";
 import { useListAccumulation } from "@/hooks/useListAccumulation";
 import { contractStatusColor } from "@/lib/contracts";
 import ColumnVisibilityMenu from "@/components/column-visibility-menu";
@@ -108,11 +109,12 @@ const ContractsPage = () => {
     };
 
     return (
-        <div className="relative flex h-full min-h-0 w-full flex-col gap-4">
+        <div className="relative flex h-full min-h-0 w-full flex-col gap-4 max-sm:h-auto">
             <PageHeader
                 title="Contratti"
                 action={
                     <CreateEntityButton
+                        className="max-sm:hidden"
                         label="Crea contratto"
                         shortcut="n"
                         onClick={() => setIsCreateDialogOpen(true)}
@@ -157,7 +159,7 @@ const ContractsPage = () => {
             />
 
             <div className="flex min-h-0 flex-1 flex-col gap-4">
-                <div className="scroll-hint-y min-h-0 flex-1 overflow-y-auto">
+                <div className="scroll-hint-y min-h-0 flex-1 phone-flow overflow-y-auto">
                     <EntityTable
                         tableKey="contracts"
                         columns={orderedColumns}
@@ -178,6 +180,7 @@ const ContractsPage = () => {
                         loadError={loadError}
                         onRetry={() => void loadContracts()}
                         skeletonRowCount={pageSize}
+                        phoneCard={contractPhoneCard}
                         sort={parseSortOption(sortOption)}
                         onSortChange={handleTableSortChange}
                         hiddenColumnKeys={hiddenColumnKeys}

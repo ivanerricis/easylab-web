@@ -94,6 +94,7 @@ body,
     --color-status-violet-foreground: var(--status-violet-foreground);
     --color-status-grey: var(--status-grey);
     --color-status-grey-foreground: var(--status-grey-foreground);
+    --color-phone-bar: var(--phone-bar);
     --color-ring: var(--ring);
     --color-table-header: var(--table-header);
     --color-table-header-foreground: var(--table-header-foreground);
@@ -137,6 +138,8 @@ body,
     --neutral-hue: 250;
     /* Lo sfondo pagina è un gradino più scuro delle card: le card si staccano per luminosità
      invece che solo per il bordo. */
+    /* La barra in basso del telefono: scura in tutti e due i temi. */
+    --phone-bar: oklch(0.21 0.012 var(--neutral-hue));
     --background: oklch(0.95 0.01 var(--neutral-hue));
     --foreground: oklch(0.17 0.02 var(--neutral-hue));
     --card: oklch(1 0 0);
@@ -237,6 +240,7 @@ body,
     /* Quattro gradini di luminosità ben separati (sfondo 0.15, sidebar 0.19, card 0.225,
      popover 0.265): prima card e sfondo distavano un solo passo e su schermi economici
      i livelli si fondevano. */
+    --phone-bar: oklch(0.3 0.015 var(--neutral-hue));
     --background: oklch(0.15 0.012 var(--neutral-hue));
     --foreground: oklch(0.975 0.004 var(--neutral-hue));
     --card: oklch(0.225 0.014 var(--neutral-hue));
@@ -391,6 +395,12 @@ body,
     }
 }
 
+/* Le tacche e la barra dei gesti del telefono (`viewport-fit=cover` in index.html): di lato vale per
+   tutta l'app, in alto e in basso ci pensano l'intestazione e la barra. Dove non ci sono, è zero. */
+body {
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+}
+
 /* La ricetta di focus dei controlli (Button, Checkbox, card cliccabili): una linea di 2px nel
    colore di --focus-ring, staccata di 2px dal bordo. Lo stacco serve perché questi controlli
    possono essere pieni del primario (pulsante principale, casella spuntata): un anello
@@ -420,6 +430,19 @@ body,
    padding lo dichiara in `--scroll-hint-inset`, e l'ombra scende fino al bordo vero. Senza,
    restava sospesa a 12px dal fondo dell'area principale (`p-3`), con il contenuto visibile
    sotto: sulla scheda contratto sembrava un'ombra a metà della barra delle ore. */
+/* Sul telefono scorre la pagina intera (`<main>`) e non il riquadro dell'elenco: così la lista passa
+   dietro la barra in basso invece di finirle sopra, e filtri e titolo lasciano il posto alle schede.
+   `!important` perché vinca su `overflow-y-auto` a prescindere dall'ordine delle utility. */
+@utility phone-flow {
+    @media (width < 40rem) {
+        overflow: visible !important;
+
+        &::after {
+            content: none !important;
+        }
+    }
+}
+
 @utility scroll-hint-y {
     @supports (animation-timeline: scroll()) {
         &::after {

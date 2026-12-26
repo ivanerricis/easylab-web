@@ -64,7 +64,7 @@ const MobileFiltersSheet = ({
                     ) : null}
                 </Button>
             </SheetTrigger>
-            <SheetContent side="bottom" className="max-h-[85dvh] rounded-t-xl">
+            <SheetContent side="bottom" className="max-h-[85dvh] rounded-t-xl pb-[env(safe-area-inset-bottom)]">
                 <SheetHeader>
                     <SheetTitle className="text-section">Filtri</SheetTitle>
                     <SheetDescription className="sr-only">Filtra e ordina l&apos;elenco.</SheetDescription>

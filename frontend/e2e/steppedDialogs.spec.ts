@@ -53,7 +53,8 @@ test.describe("su telefono", () => {
         });
 
         await page.goto("/interventions?type=lab");
-        await page.getByRole("button", { name: "Crea intervento" }).click();
+        await page.getByRole("button", { name: "Crea", exact: true }).click();
+        await page.getByRole("dialog", { name: "Crea" }).getByRole("button", { name: "Laboratorio" }).click();
         const dialog = page.getByRole("dialog", { name: "Nuovo intervento" });
         // Il laboratorio ha un passo in più: anagrafica, intervento, accettazione.
         await expect(dialog.getByText("Passo 1 di 3:")).toBeVisible();
@@ -96,7 +97,8 @@ test.describe("su telefono", () => {
         });
 
         await page.goto("/interventions");
-        await page.getByRole("button", { name: "Crea intervento" }).click();
+        await page.getByRole("button", { name: "Crea", exact: true }).click();
+        await page.getByRole("dialog", { name: "Crea" }).getByRole("button", { name: "Intervento" }).click();
         const dialog = page.getByRole("dialog", { name: "Nuovo intervento" });
         await expect(dialog.getByText("Passo 1 di 2:")).toBeVisible();
 

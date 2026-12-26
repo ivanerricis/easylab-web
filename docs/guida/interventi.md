@@ -92,6 +92,8 @@ I pulsanti in alto: **ricarica**, **Modifica**, **Stampa**, **Email** ed **Elimi
 - **Stampa** crea il modulo dell'intervento in PDF, con le firme (vedi [Stampe ed email](stampe-email.md)).
 - **Email** lo spedisce al cliente.
 
+**Sul telefono** in cima ci sono il cliente, il giorno, lo stato e i pulsanti **Chiama**, **Email** e **Stampa**; **Aggiorna** ed **Elimina** sono nei tre puntini in alto. In basso restano sempre **Modifica** e **Chiudi intervento** (o **Cambia stato**, se è già chiuso): scegli lo stato e, se mancano orari, assistenza effettuata o collaboratore, li scrivi lì, senza aprire la modifica completa.
+
 ## Eliminare un intervento
 
 **Elimina** nella scheda o il **cestino** nell'elenco, poi scrivi la parola **ELIMINA** nella finestra di conferma.

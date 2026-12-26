@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { FocusScope } from "@radix-ui/react-focus-scope";
-import { hideOthers } from "aria-hidden";
+import { hideOthers } from "@radix-ui/primitive";
 import {
     Circle,
     CircleCheck,
@@ -290,7 +290,7 @@ const BusyOverlay = ({
 }) => {
     const overlayRef = useRef<HTMLDivElement>(null);
 
-    useEffect(() => (overlayRef.current ? hideOthers(overlayRef.current) : undefined), []);
+    useEffect(() => (overlayRef.current ? hideOthers(new Set([overlayRef.current]), document.body) : undefined), []);
 
     const handleEscape = useEffectEvent((event: KeyboardEvent) => {
         if (event.key !== "Escape") {

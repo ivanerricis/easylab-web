@@ -1,3 +1,4 @@
+import { personPhoneCard } from "@/lib/phoneCards";
 import CreateTechnicianDialog, {
     type TechnicianSubmitValues,
 } from "@/components/dialogs/create/createTechnicianDialog";
@@ -17,6 +18,7 @@ const TechniciansPage = () => {
             entityLabel="tecnico"
             tableKey="technicians"
             columns={technicianColumns}
+            phoneCard={personPhoneCard}
             emptyMessage="Nessun tecnico disponibile."
             listRows={listTechnicians}
             loadErrorMessage="Impossibile caricare i tecnici"

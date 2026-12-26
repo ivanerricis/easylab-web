@@ -1,3 +1,4 @@
+import { customerPhoneCard } from "@/lib/phoneCards";
 import EntityTable from "@/components/entity-table";
 import { formatCustomerName } from "@/lib/customers";
 import { resolveEmptyListMessage } from "@/lib/emptyListMessage";
@@ -103,6 +104,7 @@ const CustomersTable = ({
             onSortChange={onSortChange}
             hiddenColumnKeys={hiddenColumnKeys}
             onColumnMove={onColumnMove}
+            phoneCard={customerPhoneCard}
         />
     );
 };

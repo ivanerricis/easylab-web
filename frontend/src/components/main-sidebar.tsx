@@ -23,87 +23,18 @@ import {
 import { safeStorage } from "@/lib/safeStorage";
 import { cn } from "@/lib/utils";
 import {
-    BookOpen,
-    BookUser,
-    Bug,
-    Building2,
-    ChevronRight,
-    Database,
-    ExternalLink,
-    FileSignature,
-    HardHat,
-    Boxes,
-    LayoutDashboard,
-    MonitorSmartphone,
-    Settings,
-    ShoppingCart,
-    Users,
-    Wallet,
-    Wrench,
-    type LucideIcon,
-} from "lucide-react";
+    cashItem,
+    DOCS_URL,
+    isPathActive,
+    isSidebarGroupDef,
+    purchasesItem,
+    sidebarEntries,
+    type SidebarGroupDef,
+} from "@/lib/navigation";
+import { BookOpen, ChevronRight, ExternalLink, Settings } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-
-// La guida per chi usa l'app, non la home del sito: la parte tecnica (server, backup) è per gli amministratori.
-const DOCS_URL = "https://ivanerricis.github.io/easylab-web/guida/";
-
-type SidebarItem = {
-    label: string;
-    path: string;
-    icon: LucideIcon;
-};
-
-/** Un gruppo richiudibile: le sue voci stanno sotto un'unica voce, come «Contratti» o «Anagrafiche». */
-type SidebarGroupDef = {
-    /** Identifica il gruppo nella memoria dello stato aperto/chiuso. */
-    key: string;
-    label: string;
-    icon: LucideIcon;
-    items: SidebarItem[];
-};
-
-const isSidebarGroupDef = (entry: SidebarItem | SidebarGroupDef): entry is SidebarGroupDef => "items" in entry;
-
-// Voci dirette per ciò che si usa ogni giorno, due gruppi per il resto (variante «misto»).
-const sidebarEntries: (SidebarItem | SidebarGroupDef)[] = [
-    { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
-    { label: "Interventi", path: "/interventions", icon: HardHat },
-    { label: "Clienti", path: "/clients", icon: Users },
-    {
-        key: "contracts",
-        label: "Contratti",
-        icon: FileSignature,
-        items: [
-            { label: "Contratti", path: "/contracts", icon: FileSignature },
-            { label: "Fornitori", path: "/providers", icon: Building2 },
-        ],
-    },
-    {
-        key: "directories",
-        label: "Anagrafiche",
-        icon: Database,
-        items: [
-            { label: "Dispositivi", path: "/customer-devices", icon: MonitorSmartphone },
-            { label: "Collaboratori", path: "/collaborators", icon: BookUser },
-            { label: "Tecnici esterni", path: "/technicians", icon: Wrench },
-            { label: "Modelli", path: "/devices", icon: Boxes },
-            { label: "Difetti", path: "/issues", icon: Bug },
-        ],
-    },
-];
-
-const cashItem: SidebarItem = { label: "Cassa", path: "/cash", icon: Wallet };
-const purchasesItem: SidebarItem = { label: "Da acquistare", path: "/purchases", icon: ShoppingCart };
-
-const isPathActive = (pathname: string, itemPath: string) => {
-    if (pathname === itemPath) {
-        return true;
-    }
-
-    return pathname.startsWith(`${itemPath}/`);
-};
 
 // Righe da 40px con testo 15px e icone 20px: un gradino sopra la scala base di
 // `sidebarMenuButtonVariants` (14px/18px), che a 36px risultava un po' piccola per la voce di

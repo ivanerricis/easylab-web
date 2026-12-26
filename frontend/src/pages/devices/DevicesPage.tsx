@@ -1,3 +1,4 @@
+import { devicePhoneCard } from "@/lib/phoneCards";
 import CreateDeviceDialog, { type DeviceSubmitValues } from "@/components/dialogs/create/createDeviceDialog";
 import SimpleEntityPage from "@/components/simple-entity-page";
 import { createDevice, deleteDevice, listDevices, updateDevice } from "@/lib/api";
@@ -14,6 +15,7 @@ const DevicesPage = () => (
         entityLabel="modello"
         tableKey="devices"
         columns={deviceColumns}
+        phoneCard={devicePhoneCard}
         emptyMessage="Nessun modello disponibile."
         listRows={listDevices}
         loadErrorMessage="Impossibile caricare i modelli"

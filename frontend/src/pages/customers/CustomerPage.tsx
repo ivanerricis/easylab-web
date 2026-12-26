@@ -32,7 +32,23 @@ import { formatDateTime, openPrintWindow } from "@/lib/utils";
 import { PhoneLink } from "@/components/table-cells";
 import { formatPersonName } from "@/lib/people";
 import { useCallback, useState } from "react";
-import { FileSignature, FlaskConical, HardHat, Monitor, Pencil, Plus, Printer } from "lucide-react";
+import type { RowAction } from "@/components/row-actions";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { useDetailDelete } from "@/hooks/useDetailDelete";
+import { PHONE_BREAKPOINT } from "@/lib/phoneHeader";
+import CustomerPhoneHeader from "./components/customer-phone-header";
+import {
+    FileSignature,
+    FlaskConical,
+    HardHat,
+    Monitor,
+    Pencil,
+    Plus,
+    Printer,
+    RefreshCw,
+    Trash2,
+    type LucideIcon,
+} from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { customerDeleteDescription } from "./customerDeleteDescription";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
@@ -210,6 +226,36 @@ const CustomerPage = () => {
         dialogs: deviceActionDialogs,
     } = useCustomerDeviceRowActions({ customerName, onChanged: handleRefresh });
 
+    const isPhone = useIsMobile(PHONE_BREAKPOINT);
+    const deleteOptions = {
+        title: "Elimina cliente",
+        description: customerDeleteDescription(customerName, counts),
+        onDelete: () => deleteCustomer(customerId),
+        successMessage: "Cliente eliminato con successo",
+        errorMessage: "Impossibile eliminare il cliente",
+        redirectTo: "/clients",
+    };
+    const deletion = useDetailDelete(deleteOptions);
+    const phoneAction = (key: string, label: string, icon: LucideIcon, onSelect: () => void): RowAction => ({
+        key,
+        label,
+        ariaLabel: label,
+        icon,
+        onSelect,
+    });
+    const phoneActions: RowAction[] = [
+        phoneAction("edit", "Modifica", Pencil, () => setIsEditDialogOpen(true)),
+        phoneAction("lab", "Nuovo intervento in laboratorio", FlaskConical, () => setIsCreateLabDialogOpen(true)),
+        phoneAction("contract", "Nuovo contratto", FileSignature, () => setIsCreateContractDialogOpen(true)),
+        phoneAction("device", "Nuovo dispositivo", Monitor, () => setIsCreateDeviceDialogOpen(true)),
+        // Come il pulsante del desktop: dispositivi e file non hanno un resoconto.
+        ...(activeTab === "devices" || activeTab === "files"
+            ? []
+            : [phoneAction("print", printTitle, Printer, handlePrint)]),
+        phoneAction("refresh", "Aggiorna", RefreshCw, () => void handleRefresh()),
+        { ...phoneAction("delete", "Elimina", Trash2, deletion.open), variant: "destructive" },
+    ];
+
     // Il caricamento a tutta pagina solo senza dati: su "Aggiorna" la scheda resta, con la card
     // dei dati attenuata (`isBusy`), invece di sparire e ricomparire. Vedi `InterventionPage`.
     if (isNotFound || (isCustomerLoading && !customer)) {
@@ -229,7 +275,7 @@ const CustomerPage = () => {
     }
 
     return (
-        <div className="flex h-full min-h-0 w-full flex-col gap-4">
+        <div className="flex h-full min-h-0 w-full flex-col gap-4 max-sm:h-auto">
             <PrintRangeDialog
                 open={isPrintDialogOpen}
                 onOpenChange={setIsPrintDialogOpen}
@@ -276,144 +322,158 @@ const CustomerPage = () => {
                 />
             ) : null}
 
-            <DetailHeader onBack={handleBack} title={customerName} hideTitleOnMobile>
-                <RefreshButton
-                    onRefresh={handleRefresh}
-                    isRefreshing={lists.isLoading || isCustomerReloading}
-                    label="Aggiorna i dati del cliente"
-                />
+            {isPhone && customer ? (
+                <>
+                    <CustomerPhoneHeader
+                        customer={customer}
+                        onBack={handleBack}
+                        onCreateIntervention={() => setIsCreateInterventionDialogOpen(true)}
+                        actions={phoneActions}
+                    />
+                    {deletion.dialog}
+                </>
+            ) : (
+                <>
+                    <DetailHeader onBack={handleBack} title={customerName} hideTitleOnMobile>
+                        <RefreshButton
+                            onRefresh={handleRefresh}
+                            isRefreshing={lists.isLoading || isCustomerReloading}
+                            label="Aggiorna i dati del cliente"
+                        />
 
-                {/* Un menu solo per le tre creazioni: sono azioni sorelle, e tre pulsanti in
+                        {/* Un menu solo per le tre creazioni: sono azioni sorelle, e tre pulsanti in
                     più non starebbero nell'intestazione su un telefono. */}
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button
-                            variant="outline"
-                            size="lg"
-                            aria-label="Nuovo intervento, intervento in laboratorio, contratto o dispositivo"
-                        >
-                            <Plus className="size-5" />
-                            {/* A 14px come le altre azioni dell'intestazione: vedi `DetailHeaderAction`. */}
-                            <span className="hidden lg:inline">Nuovo</span>
-                        </Button>
-                    </DropdownMenuTrigger>
-                    {/* Largo quanto le voci, non quanto il pulsante: da solo prende la larghezza
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button
+                                    variant="outline"
+                                    size="lg"
+                                    aria-label="Nuovo intervento, intervento in laboratorio, contratto o dispositivo"
+                                >
+                                    <Plus className="size-5" />
+                                    {/* A 14px come le altre azioni dell'intestazione: vedi `DetailHeaderAction`. */}
+                                    <span className="hidden lg:inline">Nuovo</span>
+                                </Button>
+                            </DropdownMenuTrigger>
+                            {/* Largo quanto le voci, non quanto il pulsante: da solo prende la larghezza
                         del trigger, che su mobile è un'icona. */}
-                    <DropdownMenuContent align="end" className="w-auto">
-                        <DropdownMenuItem onSelect={() => setIsCreateLabDialogOpen(true)}>
-                            <FlaskConical />
-                            Nuovo intervento in laboratorio
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => setIsCreateInterventionDialogOpen(true)}>
-                            <HardHat />
-                            Nuovo intervento (sede, remoto, consegna)
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => setIsCreateContractDialogOpen(true)}>
-                            <FileSignature />
-                            Nuovo contratto
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => setIsCreateDeviceDialogOpen(true)}>
-                            <Monitor />
-                            Nuovo dispositivo
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                            <DropdownMenuContent align="end" className="w-auto">
+                                <DropdownMenuItem onSelect={() => setIsCreateLabDialogOpen(true)}>
+                                    <FlaskConical />
+                                    Nuovo intervento in laboratorio
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => setIsCreateInterventionDialogOpen(true)}>
+                                    <HardHat />
+                                    Nuovo intervento (sede, remoto, consegna)
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => setIsCreateContractDialogOpen(true)}>
+                                    <FileSignature />
+                                    Nuovo contratto
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => setIsCreateDeviceDialogOpen(true)}>
+                                    <Monitor />
+                                    Nuovo dispositivo
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
 
-                <DetailHeaderAction
-                    variant="outline"
-                    icon={Pencil}
-                    text="Modifica"
-                    onClick={() => setIsEditDialogOpen(true)}
-                    aria-label="Modifica cliente"
-                />
+                        <DetailHeaderAction
+                            variant="outline"
+                            icon={Pencil}
+                            text="Modifica"
+                            onClick={() => setIsEditDialogOpen(true)}
+                            aria-label="Modifica cliente"
+                        />
 
-                {/* La stampa segue il tab (vedi `handlePrint`); i dispositivi non hanno un resoconto. Il
+                        {/* La stampa segue il tab (vedi `handlePrint`); i dispositivi non hanno un resoconto. Il
                     pulsante resta al suo posto, spento: se sparisse, Modifica ed Elimina (solo icone su
                     telefono) scivolerebbero di una posizione cambiando tab, e un tocco finirebbe su Elimina.
                     Il `span` serve al suggerimento: un pulsante disabilitato non riceve il passaggio del mouse. */}
-                {activeTab === "devices" || activeTab === "files" ? (
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <span className="inline-flex" tabIndex={0}>
-                                <Button
-                                    variant="default"
-                                    size="lg"
-                                    disabled
-                                    aria-label={`Stampa: ${noPrintHint.toLowerCase()}`}
-                                    className="pointer-events-none"
-                                >
-                                    <Printer className="size-5" />
-                                    <span className="hidden lg:inline">Stampa</span>
-                                </Button>
-                            </span>
-                        </TooltipTrigger>
-                        <TooltipContent>{noPrintHint}</TooltipContent>
-                    </Tooltip>
-                ) : (
-                    <DetailHeaderAction icon={Printer} text="Stampa" onClick={handlePrint} aria-label={printTitle} />
-                )}
-
-                <DetailDeleteButton
-                    label="Elimina cliente"
-                    title="Elimina cliente"
-                    description={customerDeleteDescription(customerName, counts)}
-                    onDelete={() => deleteCustomer(customerId)}
-                    successMessage="Cliente eliminato con successo"
-                    errorMessage="Impossibile eliminare il cliente"
-                    redirectTo="/clients"
-                />
-            </DetailHeader>
-
-            {customer ? (
-                // Le stesse card dei numeri in cima alla scheda intervento: qui sono i dati del cliente.
-                // Sotto `sm` diventano una card sola con il nome come titolo (vedi `DetailStats`).
-                <DetailStats
-                    mobileTitle={customerName}
-                    // Un'azienda ha due card in più (tipo e referente): in tre colonne stanno su due righe.
-                    gridClassName={customer.kind === "company" ? "xl:grid-cols-3" : "xl:grid-cols-5"}
-                    items={[
-                        { label: "Tipo", value: customer.kind === "company" ? "Azienda" : "Privato" },
-                        // Il referente è la persona dei campi nome/cognome (il suo telefono è la card dopo). Il
-                        // dialogo non ha un campo per il ruolo, quindi qui c'è solo il nome.
-                        ...(customer.kind === "company"
-                            ? [{ label: "Referente", value: formatPersonName(customer).trim() || "-" }]
-                            : []),
-                        {
-                            // I due numeri uno sotto l'altro: recuperano la larghezza di una card,
-                            // che va all'email (l'indirizzo lungo non va più a capo).
-                            // Per un'azienda il telefono è quello del referente, come nel dialogo di modifica.
-                            // Numeri ed email sono collegamenti (tel: e mailto:): dal telefono si chiama con un tocco.
-                            label: customer.kind === "company" ? "Telefono referente" : "Telefono",
-                            value: (
-                                <>
-                                    <span className="block">
-                                        <PhoneLink value={customer.phoneNumber} />
+                        {activeTab === "devices" || activeTab === "files" ? (
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <span className="inline-flex" tabIndex={0}>
+                                        <Button
+                                            variant="default"
+                                            size="lg"
+                                            disabled
+                                            aria-label={`Stampa: ${noPrintHint.toLowerCase()}`}
+                                            className="pointer-events-none"
+                                        >
+                                            <Printer className="size-5" />
+                                            <span className="hidden lg:inline">Stampa</span>
+                                        </Button>
                                     </span>
-                                    {customer.phoneNumberSecondary ? (
-                                        <span className="block">
-                                            <PhoneLink value={customer.phoneNumberSecondary} />
-                                        </span>
-                                    ) : null}
-                                </>
-                            ),
-                        },
-                        {
-                            label: "Email",
-                            // `break-all`: un indirizzo lungo non ha punti dove andare a capo e usciva dalla card.
-                            // Stessa sottolineatura di `PhoneLink`, perché si riconosca come collegamento.
-                            value: customer.email ? (
-                                <a href={`mailto:${customer.email}`} className="break-all underline underline-offset-4">
-                                    {customer.email}
-                                </a>
-                            ) : (
-                                "-"
-                            ),
-                        },
-                        { label: "Località", value: customer.city ?? "-" },
-                        { label: "Cliente dal", value: formatDateTime(customer.createdAt) },
-                    ]}
-                />
-            ) : null}
+                                </TooltipTrigger>
+                                <TooltipContent>{noPrintHint}</TooltipContent>
+                            </Tooltip>
+                        ) : (
+                            <DetailHeaderAction
+                                icon={Printer}
+                                text="Stampa"
+                                onClick={handlePrint}
+                                aria-label={printTitle}
+                            />
+                        )}
+
+                        <DetailDeleteButton label="Elimina cliente" {...deleteOptions} />
+                    </DetailHeader>
+
+                    {customer ? (
+                        // Le stesse card dei numeri in cima alla scheda intervento: qui sono i dati del cliente.
+                        // Sotto `sm` diventano una card sola con il nome come titolo (vedi `DetailStats`).
+                        <DetailStats
+                            mobileTitle={customerName}
+                            // Un'azienda ha due card in più (tipo e referente): in tre colonne stanno su due righe.
+                            gridClassName={customer.kind === "company" ? "xl:grid-cols-3" : "xl:grid-cols-5"}
+                            items={[
+                                { label: "Tipo", value: customer.kind === "company" ? "Azienda" : "Privato" },
+                                // Il referente è la persona dei campi nome/cognome (il suo telefono è la card dopo). Il
+                                // dialogo non ha un campo per il ruolo, quindi qui c'è solo il nome.
+                                ...(customer.kind === "company"
+                                    ? [{ label: "Referente", value: formatPersonName(customer).trim() || "-" }]
+                                    : []),
+                                {
+                                    // I due numeri uno sotto l'altro: recuperano la larghezza di una card,
+                                    // che va all'email (l'indirizzo lungo non va più a capo).
+                                    // Per un'azienda il telefono è quello del referente, come nel dialogo di modifica.
+                                    // Numeri ed email sono collegamenti (tel: e mailto:): dal telefono si chiama con un tocco.
+                                    label: customer.kind === "company" ? "Telefono referente" : "Telefono",
+                                    value: (
+                                        <>
+                                            <span className="block">
+                                                <PhoneLink value={customer.phoneNumber} />
+                                            </span>
+                                            {customer.phoneNumberSecondary ? (
+                                                <span className="block">
+                                                    <PhoneLink value={customer.phoneNumberSecondary} />
+                                                </span>
+                                            ) : null}
+                                        </>
+                                    ),
+                                },
+                                {
+                                    label: "Email",
+                                    // `break-all`: un indirizzo lungo non ha punti dove andare a capo e usciva dalla card.
+                                    // Stessa sottolineatura di `PhoneLink`, perché si riconosca come collegamento.
+                                    value: customer.email ? (
+                                        <a
+                                            href={`mailto:${customer.email}`}
+                                            className="break-all underline underline-offset-4"
+                                        >
+                                            {customer.email}
+                                        </a>
+                                    ) : (
+                                        "-"
+                                    ),
+                                },
+                                { label: "Località", value: customer.city ?? "-" },
+                                { label: "Cliente dal", value: formatDateTime(customer.createdAt) },
+                            ]}
+                        />
+                    ) : null}
+                </>
+            )}
 
             {interventionActionDialogs}
             {contractActionDialogs}

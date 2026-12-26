@@ -1,4 +1,6 @@
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
+import { usePhoneHeaderSlot } from "@/hooks/usePhoneHeaderSlot";
+import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 
 type PageHeaderProps = {
@@ -10,6 +12,19 @@ const PageHeader = ({ title, action }: PageHeaderProps) => {
     // Il titolo della pagina è già qui: da qui finisce anche nella barra delle schede,
     // senza che ogni pagina debba ripeterlo.
     useDocumentTitle(title);
+
+    const phoneSlot = usePhoneHeaderSlot();
+
+    // Sul telefono titolo e pulsanti stanno nell'intestazione dell'app: una riga in più per l'elenco.
+    if (phoneSlot) {
+        return createPortal(
+            <>
+                <h1 className="min-w-0 flex-1 truncate text-xl font-bold tracking-tight">{title}</h1>
+                {action}
+            </>,
+            phoneSlot
+        );
+    }
 
     // Titolo e azione stanno sulla stessa riga anche su mobile, e vanno a capo solo se non ci
     // stanno. Prima sotto `sm` erano impilati (`flex-col`) per far posto ai tre pulsanti della

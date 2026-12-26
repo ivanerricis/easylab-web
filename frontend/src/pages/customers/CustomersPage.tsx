@@ -151,13 +151,18 @@ const CustomersPage = () => {
     };
 
     return (
-        <div className="relative flex h-full min-h-0 w-full flex-col gap-4">
+        <div className="relative flex h-full min-h-0 w-full flex-col gap-4 max-sm:h-auto">
             <PageHeader
                 title="Clienti"
                 // L'esportazione CSV sta in Impostazioni → Esportazione: è un'operazione
                 // sull'archivio, non una delle azioni quotidiane di questa pagina.
                 action={
-                    <CreateEntityButton label="Crea cliente" shortcut="n" onClick={() => setIsCreateDialogOpen(true)} />
+                    <CreateEntityButton
+                        className="max-sm:hidden"
+                        label="Crea cliente"
+                        shortcut="n"
+                        onClick={() => setIsCreateDialogOpen(true)}
+                    />
                 }
             />
 
@@ -232,7 +237,7 @@ const CustomersPage = () => {
             />
 
             <div className="flex min-h-0 flex-1 flex-col gap-4">
-                <div className="scroll-hint-y min-h-0 flex-1 overflow-y-auto">
+                <div className="scroll-hint-y min-h-0 flex-1 phone-flow overflow-y-auto">
                     <CustomersTable
                         isInitialLoading={isInitialLoading}
                         isRefetching={isRefetching}

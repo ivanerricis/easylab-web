@@ -1,3 +1,4 @@
+import { customerContractPhoneCard } from "@/lib/phoneCards";
 import EntityTable from "@/components/entity-table";
 import FilterSelect from "@/components/filters/filter-select";
 import TablePagination from "@/components/table-pagination";
@@ -47,7 +48,7 @@ export const CustomerContractsTable = ({ contracts, getRowActions, onCreate }: C
     return (
         <>
             {/* Come le altre due tab: l'area scorre da sola e l'impaginazione resta ferma in fondo. */}
-            <div className="scroll-hint-y min-h-0 flex-1 overflow-auto">
+            <div className="scroll-hint-y min-h-0 flex-1 phone-flow overflow-auto">
                 <EntityTable
                     tableKey="customer-contracts"
                     columns={columns}
@@ -62,6 +63,7 @@ export const CustomerContractsTable = ({ contracts, getRowActions, onCreate }: C
                     loadError={contracts.error}
                     onRetry={() => void contracts.reload()}
                     skeletonRowCount={contracts.pageSize}
+                    phoneCard={customerContractPhoneCard}
                 />
                 {/* Solo senza alcun contratto: con un filtro che non trova niente "Nuovo" non sarebbe la risposta. */}
                 {contracts.rows.length === 0 &&

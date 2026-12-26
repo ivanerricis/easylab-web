@@ -3,9 +3,11 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 // Le stesse copie che usa Radix (versione fissa in `package.json`, uguale a quella che
 // `@radix-ui/react-dialog` dichiara): la pila dei `FocusScope` e i contatori di `hideOthers` sono
 // a livello di modulo, e con due copie i dialoghi annidati e le `Select` non si passerebbero più il
-// focus a vicenda.
+// focus a vicenda. `hideOthers` è di `@radix-ui/primitive` e non più del pacchetto `aria-hidden`, che Radix non
+// usa più: con due contatori, un pannello che si chiudeva mentre un dialogo si apriva lasciava la pagina
+// nascosta agli screen reader per sempre.
 import { FocusScope } from "@radix-ui/react-focus-scope";
-import { hideOthers } from "aria-hidden";
+import { hideOthers } from "@radix-ui/primitive";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -65,7 +67,7 @@ function Dialog({
 function HideOthers({ targetRef }: { targetRef: React.RefObject<HTMLElement | null> }) {
     React.useEffect(() => {
         const target = targetRef.current;
-        return target ? hideOthers(target) : undefined;
+        return target ? hideOthers(new Set([target]), document.body) : undefined;
     }, [targetRef]);
 
     return null;

@@ -1,3 +1,4 @@
+import { formatPhoneHref } from "@/lib/phoneLink";
 /* eslint-disable react-refresh/only-export-components -- i pezzi delle celle e le loro costanti stanno insieme, come `ui/*` */
 import type { ReactNode } from "react";
 import { formatDate, formatEuro, timeFormatter } from "@/lib/utils";
@@ -29,7 +30,7 @@ export const renderCellValue = (value: ReactNode): ReactNode =>
  */
 export const PhoneLink = ({ value }: { value: string | null | undefined }) =>
     value ? (
-        <a href={`tel:${value.replace(/[^\d+]/g, "")}`} className="underline underline-offset-4">
+        <a href={formatPhoneHref(value)} className="underline underline-offset-4">
             {value}
         </a>
     ) : (

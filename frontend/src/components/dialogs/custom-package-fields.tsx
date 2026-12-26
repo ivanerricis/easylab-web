@@ -24,17 +24,26 @@ type Props = {
 /** Ore, prezzo, priorità, interventi coperti e tipologia di un pacchetto «Personalizzato». */
 const CustomPackageFields = ({ custom, errors, onChange }: Props) => (
     // Su desktop una griglia regolare di campi della stessa altezza (etichetta più un controllo su
-    // una riga): prezzo, ore e priorità sopra; interventi coperti e tipologia (larga) sotto.
+    // una riga): ore, prezzo e priorità sopra; interventi coperti e tipologia (larga) sotto.
+    // `items-start` come nelle griglie dell'intervento: accanto a un campo con la nota sotto, gli altri
+    // venivano stirati e lo spazio finiva fra etichetta e controllo. La prima colonna è più larga
+    // perché «Da remoto, dal cliente e in laboratorio» ci stia intero anche a 1024px.
     <ContractFormSection
         title="Pacchetto personalizzato"
-        className="sm:grid-cols-2 lg:grid-cols-3 [&>h3]:col-span-full"
+        className="items-start sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr] [&>h3]:col-span-full"
     >
         <FormField
             id="customHours"
             label="Ore incluse"
             className="gap-1"
             error={errors.customHours}
-            description="Obbligatorie se non sono illimitate."
+            groupControlAndError
+            // L'errore dice la stessa cosa e le si sovrappone: la nota sparisce ma tiene il posto.
+            description={
+                <span className={errors.customHours ? "invisible" : undefined}>
+                    Obbligatorie se non sono illimitate.
+                </span>
+            }
         >
             {/* «Ore illimitate» accanto alla casella e non sotto: sotto la copriva il messaggio d'errore. */}
             <div className="flex items-center gap-3">
@@ -114,7 +123,7 @@ const CustomPackageFields = ({ custom, errors, onChange }: Props) => (
                 </SelectContent>
             </Select>
         </FormField>
-        <FormField id="customTypology" label="Tipologia" className="gap-1 lg:col-span-2">
+        <FormField id="customTypology" label="Tipologia" className="gap-1 sm:col-span-2">
             <Input
                 id="customTypology"
                 value={custom.typology}

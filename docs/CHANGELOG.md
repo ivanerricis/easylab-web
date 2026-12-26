@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-26 — Contratto: campi allineati nel pacchetto personalizzato](changelog/2026-12.md#2026-12-26-contratto-campi-allineati-nel-pacchetto-personalizzato)
 - [2026-12-24 — File grandi divisi e tipi delle richieste ricavati dagli schemi](changelog/2026-12.md#2026-12-24-file-grandi-divisi-e-tipi-delle-richieste-ricavati-dagli-schemi)
 - [2026-12-24 — Sesto gruppo dall'audit: avvisi, email inviate, automatismi, filtri](changelog/2026-12.md#2026-12-24-sesto-gruppo-dallaudit-avvisi-email-inviate-automatismi-filtri)
 - [2026-12-24 — Quinto gruppo dall'audit: salvataggi insieme, tastiera, ripristino, avvio](changelog/2026-12.md#2026-12-24-quinto-gruppo-dallaudit-salvataggi-insieme-tastiera-ripristino-avvio)

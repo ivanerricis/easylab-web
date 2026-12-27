@@ -25,6 +25,18 @@ export type BackupRunRecord = {
     nas: "success" | "failed" | null;
 };
 
+/** L'ultima prova di un backup, a mano o mensile: vedi `backupRestoreTest.ts`. */
+export type RestoreTestRecord = {
+    at: string;
+    fileName: string;
+    origin: "manual" | "auto";
+    status: "running" | "success" | "failed";
+    error: string | null;
+    /** Quanti ne ha trovati nel backup, `null` se la prova non è arrivata a contarli. */
+    customers: number | null;
+    interventions: number | null;
+};
+
 /**
  * Quanti giorni di esecuzioni tenere: la striscia delle impostazioni ne mostra 30. Il conto è a
  * giorni e non a esecuzioni, perché con i backup a ore 60 voci coprivano due giorni e mezzo.
@@ -78,6 +90,9 @@ export type BackupSettingsState = {
     lastRestoreStatus: "idle" | "success" | "failed";
     lastRestoreError: string | null;
     lastRestoreFileName: string | null;
+    restoreTest: RestoreTestRecord | null;
+    /** Quando parte la prossima prova mensile. */
+    nextRestoreTestAt: string | null;
     /** Le ultime esecuzioni, dalla più vecchia alla più recente (al massimo `maxRunHistory`). */
     runHistory: BackupRunRecord[];
 };
@@ -116,7 +131,36 @@ export const defaultState: BackupSettingsState = {
     lastRestoreStatus: "idle",
     lastRestoreError: null,
     lastRestoreFileName: null,
+    restoreTest: null,
+    nextRestoreTestAt: null,
     runHistory: [],
+};
+
+const sanitizeRestoreTest = (input: unknown): RestoreTestRecord | null => {
+    if (typeof input !== "object" || input === null) {
+        return null;
+    }
+
+    const test = input as Partial<RestoreTestRecord>;
+
+    if (
+        typeof test.at !== "string" ||
+        Number.isNaN(new Date(test.at).getTime()) ||
+        typeof test.fileName !== "string" ||
+        (test.status !== "running" && test.status !== "success" && test.status !== "failed")
+    ) {
+        return null;
+    }
+
+    return {
+        at: test.at,
+        fileName: test.fileName,
+        origin: test.origin === "auto" ? "auto" : "manual",
+        status: test.status,
+        error: typeof test.error === "string" ? test.error : null,
+        customers: typeof test.customers === "number" ? test.customers : null,
+        interventions: typeof test.interventions === "number" ? test.interventions : null,
+    };
 };
 
 const sanitizeRunHistory = (input: unknown): BackupRunRecord[] => {
@@ -387,6 +431,8 @@ export const sanitizeState = (input: Partial<BackupSettingsState>): BackupSettin
                 : defaultState.lastRestoreStatus,
         lastRestoreError: typeof input.lastRestoreError === "string" ? input.lastRestoreError : null,
         lastRestoreFileName: typeof input.lastRestoreFileName === "string" ? input.lastRestoreFileName : null,
+        restoreTest: sanitizeRestoreTest(input.restoreTest),
+        nextRestoreTestAt: typeof input.nextRestoreTestAt === "string" ? input.nextRestoreTestAt : null,
         runHistory: sanitizeRunHistory(input.runHistory),
     };
 };

@@ -10,7 +10,13 @@
  */
 import { BackupManagerError } from "./backupError";
 import { buildArchiveFilePath, getConfiguredOutputDir, pruneOldBackups } from "./backupFiles";
-import { assertNoOperationInProgress, beginDump, endDump, isDumpInProgress } from "./backupLock";
+import {
+    assertNoOperationInProgress,
+    beginDump,
+    endDump,
+    isDumpInProgress,
+    isRestoreTestInProgress,
+} from "./backupLock";
 import { createBackupArchive } from "./backupProcess";
 import { pruneOldSmbBackups, uploadDumpToSmb, type SmbConnectionConfig } from "./backupSmb";
 import {
@@ -152,7 +158,7 @@ export const refreshBackupSchedule = async (previousTimeZone: string) => {
 
 // L'invio non deve mai far fallire il backup: se non riesce (SMTP giù, credenziali
 // scadute...) l'errore resta solo nei log, la notifica in app è già stata registrata.
-const sendBackupFailureEmail = async (title: string, message: string) => {
+export const sendBackupFailureEmail = async (title: string, message: string) => {
     try {
         const company = await getCompanySettings();
 
@@ -483,7 +489,8 @@ export const startBackupScheduler = () => {
 
     schedulerTimer = setInterval(() => {
         void (async () => {
-            if (isDumpInProgress()) {
+            // Durante una prova si aspetta: il backup parte al giro dopo.
+            if (isDumpInProgress() || isRestoreTestInProgress()) {
                 return;
             }
 

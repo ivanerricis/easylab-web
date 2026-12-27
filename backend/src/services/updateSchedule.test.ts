@@ -57,9 +57,11 @@ vi.mock("./companyManager", () => ({ getCompanySettings: async () => ({ name: "L
 
 const isDumpInProgress = vi.fn();
 const isRestoreInProgress = vi.fn();
+const isRestoreTestInProgress = vi.fn();
 vi.mock("./backupLock", () => ({
     isDumpInProgress: () => isDumpInProgress(),
     isRestoreInProgress: () => isRestoreInProgress(),
+    isRestoreTestInProgress: () => isRestoreTestInProgress(),
 }));
 
 const loadModule = async () => import("./updateSchedule.js");

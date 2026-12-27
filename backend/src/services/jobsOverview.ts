@@ -58,6 +58,16 @@ export const getJobsOverview = async (): Promise<JobOverview[]> => {
             error: backup.smbLastStatus === "failed" ? backup.smbLastError : null,
         },
         {
+            key: "backup-test",
+            label: "Prova dei backup",
+            schedule: "Una volta al mese",
+            status: !backup.restoreTest || backup.restoreTest.status === "running" ? "idle" : backup.restoreTest.status,
+            lastRunAt: backup.restoreTest?.at ?? null,
+            lastSuccessAt: null,
+            nextRunAt: backup.nextRestoreTestAt,
+            error: backup.restoreTest?.error ?? null,
+        },
+        {
             key: "customer-files-nas",
             label: "Copia dei file dei clienti sul NAS",
             schedule: backup.smbEnabled ? "Dopo ogni backup" : "Non attiva",

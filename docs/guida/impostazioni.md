@@ -133,7 +133,7 @@ In alto una frase colorata dice com'è andato l'ultimo backup: **L'ultimo backup
 
 La striscia **Ultimi 30 giorni** ha un quadratino per giorno, colorato con l'esito **peggiore** di quel giorno: verde = riuscito, giallo = riuscito ma copia sul NAS fallita, rosso = fallito, grigio = nessun backup. Passandoci sopra vedi gli orari, l'esito e se il backup era **automatico** o **manuale**. Così un buco nei backup notturni si nota a colpo d'occhio. Lo storico parte da quando l'app è stata aggiornata a questa versione.
 
-In fondo tre dati: **Prossimo automatico** (o «Spento»), **Copia sul NAS** (l'ultima, o «Mai eseguita») e **Backup sul server** (quanti e quanto spazio occupano).
+In fondo quattro dati: **Prossimo automatico** (o «Spento»), **Copia sul NAS** (l'ultima, o «Mai eseguita»), **Ultima prova** (quando un backup è stato [provato](#provare-un-backup) e com'è andata) e **Backup sul server** (quanti e quanto spazio occupano). Se l'ultima prova non è riuscita, sopra compare il motivo.
 
 **Esegui backup adesso** fa subito un backup. Mentre lavora vedi la [finestra di avanzamento](#le-finestre-di-avanzamento).
 
@@ -156,17 +156,28 @@ Dopo ogni cambio compare la barra **Modifiche non salvate**: premi **Salva**.
 
 Il riquadro **Ripristino** è **chiuso** di serie (si ripristina di rado): premi **Apri**. Dentro trovi:
 
-- **Dump sul server**: l'elenco dei backup, con nome, data e dimensione, e per ognuno **Scarica** e **Ripristina**;
+- **Dump sul server**: l'elenco dei backup, con nome, data e dimensione, e per ognuno **Scarica**, **[Prova](#provare-un-backup)** e **Ripristina**;
 - **Da un file esterno**: scegli un file `.tar.gz` o `.sql` e premi **Ripristina da questo file**;
 - l'esito dell'**ultimo ripristino** e il dump usato.
 
 Ripristinare **sostituisce i dati attuali**. Prima l'app ne salva una copia fra i backup, e il messaggio finale ti dice con che nome. È comunque un'operazione delicata, quindi la finestra di conferma chiede di scrivere **RESTORE**, la tua **password** e, solo se il backup viene da un altro server, la **chiave di backup**. Dopo un ripristino riuscito l'app ti porta alla pagina di accesso. Fallo solo se sai cosa stai facendo e, se puoi, chiedi prima a chi gestisce il server. Dettagli in [Backup, restore e migrazione](../BACKUP.md).
 
+### Provare un backup
+
+**Prova** controlla che un backup si possa davvero ripristinare: lo carica in un database temporaneo, conta clienti e interventi e poi cancella tutto. **I dati in uso non cambiano** e gli altri possono continuare a lavorare. Alla fine la finestra dice «Il backup funziona» e quanti clienti e interventi contiene, oppure il motivo per cui non si ripristina.
+
+Il **primo di ogni mese alle 4** il server prova da solo il backup più recente (se era spento, appena si riaccende). La data della prossima prova è sotto l'elenco dei dump.
+
+Se una prova **non riesce**, a mano o mensile, arrivano una notifica nell'app e un'**email** all'indirizzo degli avvisi tecnici, anche con **Email se il backup automatico non riesce** spento. Serve aver configurato l'[email](#email). In quel caso fai subito un nuovo backup e provalo.
+
+Durante una prova non si possono fare backup, ripristini o aggiornamenti: un backup automatico aspetta che finisca. Si provano solo i backup cifrati, cioè tutti quelli fatti dall'app da quando li cifra.
+
 ### Le finestre di avanzamento
 
-Backup, ripristino e aggiornamento coprono la pagina con una finestra al centro: **non si può fare altro finché non finisce**, e se provi a chiudere la scheda del browser l'avviso ti ricorda che interromperesti l'operazione. La finestra mostra un cronometro e, per backup e aggiornamento, la barra **Passo N di M** con il nome della fase in corso e i secondi di ogni fase passata.
+Backup, prova di un backup, ripristino e aggiornamento coprono la pagina con una finestra al centro: **non si può fare altro finché non finisce**, e se provi a chiudere la scheda del browser l'avviso ti ricorda che interromperesti l'operazione. La finestra mostra un cronometro e, per backup e aggiornamento, la barra **Passo N di M** con il nome della fase in corso e i secondi di ogni fase passata.
 
 - **Backup**: «Esportazione del database», «Compressione e cifratura», «Copia sul NAS» (solo se è attiva) e «Pulizia dei dump vecchi». Il backup lavora **in background** sul server: se il server si riavvia a metà, la finestra dice «Backup interrotto». A fine corsa vedi il riepilogo (per esempio la dimensione e se è stato copiato sul NAS) e premi **Chiudi**.
+- **Prova di un backup**: «Apertura del backup», «Caricamento in un database di prova» e «Controllo dei dati». Anche la prova continua sul server se chiudi la pagina: l'esito resta in **Stato backup**.
 - **Aggiornamento**: «Verifica della firma del commit», «Backup prima dell'aggiornamento», «Aggiornamento del codice», «Ricostruzione dei container» e «Pulizia delle immagini vecchie». Il sottotitolo dice da quale versione a quale si passa. Durante il riavvio la pagina può non rispondere per qualche secondo: è normale. Quando finisce, la finestra mostra la spunta e un conto alla rovescia, poi la pagina si ricarica da sola.
 - **Ripristino**: cronometro e una barra che scorre, poi «Ripristino completato» e la pagina di accesso.
 

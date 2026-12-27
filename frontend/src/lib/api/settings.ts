@@ -9,6 +9,17 @@ export type BackupRunRecordDto = {
     nas: "success" | "failed" | null;
 };
 
+/** L'ultima prova di un backup in un database temporaneo, a mano o mensile. */
+export type RestoreTestDto = {
+    at: string;
+    fileName: string;
+    origin: "manual" | "auto";
+    status: "running" | "success" | "failed";
+    error: string | null;
+    customers: number | null;
+    interventions: number | null;
+};
+
 /** "days": ogni N giorni a un orario. "hours": nei giorni scelti, ogni N ore in una fascia. */
 export type BackupScheduleMode = "days" | "hours";
 
@@ -50,6 +61,8 @@ export type BackupSettingsDto = {
     lastRestoreStatus: "idle" | "success" | "failed";
     lastRestoreError: string | null;
     lastRestoreFileName: string | null;
+    restoreTest: RestoreTestDto | null;
+    nextRestoreTestAt: string | null;
     /** Segreti che il ripristino non ha potuto rileggere e vanno reinseriti a mano. */
     restoreSecretsToReconfigure: string[];
     /** Le ultime esecuzioni, dalla più vecchia: la striscia degli ultimi 30 giorni. */
@@ -100,6 +113,23 @@ export type BackupRunDto = {
 export const runBackupNow = async () => (await api.post<BackupRunDto>("/settings/backup/run")).data;
 
 export const getBackupRun = async () => (await api.get<{ run: BackupRunDto | null }>("/settings/backup/run")).data.run;
+
+/** Una prova in corso o appena finita: vedi services/backupRestoreTest.ts nel backend. */
+export type RestoreTestRunDto = {
+    id: number;
+    fileName: string;
+    status: "running" | "success" | "failed";
+    phase: "open" | "load" | "check";
+    error: string | null;
+    customers: number | null;
+    interventions: number | null;
+};
+
+export const startRestoreTest = async (fileName: string) =>
+    (await api.post<RestoreTestRunDto>("/settings/backup/test", { fileName })).data;
+
+export const getRestoreTestRun = async () =>
+    (await api.get<{ run: RestoreTestRunDto | null }>("/settings/backup/test")).data.run;
 
 type SmbConnectionTestInput = {
     host: string;

@@ -196,6 +196,30 @@ describe("BackupSettingsPanel", () => {
         expect(within(row).getByText("2 KB")).toBeInTheDocument();
     });
 
+    it("mostra l'esito dell'ultima prova e il pulsante per farne un'altra", async () => {
+        api.getBackupSettings.mockResolvedValue({
+            ...settings,
+            restoreTest: {
+                at: "2026-12-01T03:00:00.000Z",
+                fileName: "db-backup-1.tar.gz",
+                origin: "auto",
+                status: "failed",
+                error: "dump rotto",
+                customers: null,
+                interventions: null,
+            },
+            nextRestoreTestAt: "2027-01-01T03:00:00.000Z",
+        });
+        await renderPanel();
+
+        expect(await screen.findByText(/Ultima prova non riuscita/)).toBeInTheDocument();
+        expect(screen.getByText(/dump rotto/)).toBeInTheDocument();
+        expect(
+            within(screen.getByRole("table")).getByRole("button", { name: "Prova db-backup-1.tar.gz" })
+        ).toBeEnabled();
+        expect(screen.getByText(/configura l'invio nella sezione Email/)).toBeInTheDocument();
+    });
+
     it("mostra quali password vanno reinserite dopo un ripristino", async () => {
         await renderPanel();
 

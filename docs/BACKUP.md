@@ -57,6 +57,16 @@ Con il NAS attivo vanno **a parte sul NAS**, nella stessa cartella dei backup:
 
 **Recupero.** In Impostazioni → Backup → **File dei clienti sul NAS**, **Recupera dal NAS** scarica e decifra i file che mancano sul disco e li rimette al loro posto, controllando la dimensione. Non tocca quelli che ci sono già.
 
+## Provare un backup
+
+Da **Impostazioni > Backup > Ripristino**, il pulsante **Prova** accanto a ogni backup lo ripristina in un database temporaneo sullo stesso server PostgreSQL (`<nome del database>_restore_test`), applica le migrazioni mancanti, conta utenti, clienti e interventi, poi elimina il database. I dati in uso non vengono toccati e l'app non va in manutenzione. Il primo di ogni mese alle 4 il server prova da solo il backup più recente.
+
+- **Se non riesce** partono una notifica e un'email all'indirizzo degli avvisi, anche con l'avviso dei backup automatici spento. L'email riporta solo la riga dell'errore di PostgreSQL, mai le righe del dump.
+- **Spazio**: prima di cominciare servono liberi circa tre volte la dimensione del database, due volte quella dell'archivio e 1 GB di margine; altrimenti la prova si ferma e lo dice.
+- **Permessi**: l'utente del database deve poter creare database. Con i compose del progetto è già così.
+- **Riavvio a metà**: all'avvio il backend elimina il database temporaneo rimasto e segna la prova come fallita.
+- **Che cosa non prova**: la copia sul NAS, la chiave di cifratura conservata altrove e i [file dei clienti](#i-file-dei-clienti), che non sono nell'archivio. Ogni tanto conviene comunque un ripristino completo su un'altra macchina, con la chiave presa da dove la si conserva.
+
 ## Restore database
 
 Il ripristino è disponibile da Impostazioni > Backup (solo per utenti amministratore): si può scegliere un backup già presente sul server oppure caricarne uno da file, con l'opzione per svuotare prima lo schema `public`. Richiede di digitare `RESTORE` e **la propria password** per confermare, essendo un'operazione irreversibile (la password la chiede il server: una sessione rubata, o una pagina di un altro sito che la sfrutta, non basta a sostituire il database). Un archivio cifrato con la chiave di *questo* server viene decifrato da solo; se invece proviene da un altro server (vedi [Migrazione su un nuovo server](#migrazione-su-un-nuovo-server)), il dialogo di conferma ha un campo facoltativo per incollare la chiave esportata da lì.

@@ -21,6 +21,8 @@ const backup = {
     smbLastRunAt: "2026-12-24T02:01:00.000Z",
     smbLastStatus: "failed",
     smbLastError: "NAS spento",
+    restoreTest: { at: "2026-12-01T03:00:00.000Z", status: "failed", error: "dump rotto" },
+    nextRestoreTestAt: "2027-01-01T03:00:00.000Z",
 };
 
 beforeEach(() => {
@@ -102,9 +104,14 @@ describe("stato degli automatismi", () => {
         const jobs = await getJobsOverview();
         const byKey = Object.fromEntries(jobs.map((job) => [job.key, job]));
 
-        expect(jobs).toHaveLength(10);
+        expect(jobs).toHaveLength(11);
         expect(byKey.backup).toMatchObject({ status: "success", nextRunAt: backup.nextRunAt, error: null });
         expect(byKey["backup-nas"]).toMatchObject({ status: "failed", error: "NAS spento" });
+        expect(byKey["backup-test"]).toMatchObject({
+            status: "failed",
+            error: "dump rotto",
+            nextRunAt: "2027-01-01T03:00:00.000Z",
+        });
         expect(byKey["customer-files-nas"]).toMatchObject({ status: "success" });
         expect(byKey.update).toMatchObject({ status: "idle", schedule: "Nessuno in programma" });
         expect(byKey.sessions).toMatchObject({ status: "success", schedule: "Ogni ora" });

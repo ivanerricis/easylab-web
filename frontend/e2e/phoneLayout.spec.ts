@@ -167,3 +167,33 @@ test("«Oggi» mostra gli interventi del giorno, e un altro giorno i suoi", asyn
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     expect(api.unhandled).toEqual([]);
 });
+
+test("«Oggi» ha i filtri del calendario, e li ricorda", async ({ page }) => {
+    const api = await setup(page);
+    // Una consegna fra gli interventi in sede: un tipo diverso da filtrare.
+    await page.route("**/api/interventions?*", async (route) => {
+        const items = [intervention(1), { ...intervention(2), type: "material_delivery", settlement: "contract" }];
+        await route.fulfill({ json: { items, totalItems: 2, page: 1, pageSize: 100, totalPages: 1 } });
+    });
+    await page.goto("/dashboard");
+    await expect(page.getByRole("region", { name: "Oggi · 2 interventi" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Filtri", exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: "Filtri" });
+    await sheet.getByRole("switch", { name: "Aperto" }).click();
+    await sheet.getByRole("button", { name: "Mostra risultati" }).click();
+    await expect(page.getByRole("region", { name: "Oggi · 1 intervento" })).toBeVisible();
+
+    await page.reload();
+    await page.getByRole("button", { name: "Filtri, 1 attivo" }).click();
+    await sheet.getByRole("combobox", { name: "Filtra per tipo" }).click();
+    await page.getByRole("option", { name: "In sede" }).click();
+    await sheet.getByRole("button", { name: "Mostra risultati" }).click();
+    await expect(page.getByText("2 interventi nascosti dai filtri.")).toBeVisible();
+
+    await page.getByRole("button", { name: "Filtri, 2 attivi" }).click();
+    await sheet.getByRole("button", { name: "Azzera" }).click();
+    await sheet.getByRole("button", { name: "Mostra risultati" }).click();
+    await expect(page.getByRole("region", { name: "Oggi · 2 interventi" })).toBeVisible();
+    expect(api.unhandled).toEqual([]);
+});

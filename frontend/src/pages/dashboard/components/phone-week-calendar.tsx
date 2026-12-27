@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { addDaysToDay, dayToDate } from "@/lib/dayLabel";
 import { cn, formatDateISO } from "@/lib/utils";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
 import { shiftDayByMonths, visibleDays } from "./phoneCalendarDays";
 
 const monthFormatter = new Intl.DateTimeFormat("it-IT", { month: "long", year: "numeric" });
@@ -15,6 +16,8 @@ type PhoneWeekCalendarProps = {
     selectedDay: string;
     isMonth: boolean;
     counts: ReadonlyMap<string, DayCount>;
+    /** Il pulsante «Filtri», in fondo alla riga del mese. */
+    filters: ReactNode;
     onSelectDay: (day: string) => void;
     onToggleMonth: () => void;
 };
@@ -34,7 +37,14 @@ const dayAccessibleLabel = (day: string, count: DayCount | undefined) => {
  * hanno un punto, rosso se ce n'è ancora uno aperto. La griglia del desktop su 390px aveva celle da 50px con dentro
  * scritte troncate: qui si tocca un giorno e i suoi interventi si leggono sotto, per intero.
  */
-const PhoneWeekCalendar = ({ selectedDay, isMonth, counts, onSelectDay, onToggleMonth }: PhoneWeekCalendarProps) => {
+const PhoneWeekCalendar = ({
+    selectedDay,
+    isMonth,
+    counts,
+    filters,
+    onSelectDay,
+    onToggleMonth,
+}: PhoneWeekCalendarProps) => {
     const today = formatDateISO(new Date());
     const month = monthFormatter.format(dayToDate(selectedDay));
     const shift = (direction: -1 | 1) =>
@@ -42,15 +52,22 @@ const PhoneWeekCalendar = ({ selectedDay, isMonth, counts, onSelectDay, onToggle
 
     return (
         <section aria-label="Calendario">
-            <div className="mb-1.5 flex h-8 items-center justify-between px-0.5">
-                <h2 className="text-sm font-medium text-muted-foreground" aria-live="polite">
+            <div className="mb-1.5 flex items-center gap-1 pl-0.5">
+                <h2 className="mr-auto text-sm font-medium text-muted-foreground" aria-live="polite">
                     {month.charAt(0).toUpperCase() + month.slice(1)}
                 </h2>
                 {selectedDay === today ? null : (
-                    <Button variant="ghost" size="sm" className="text-primary-text" onClick={() => onSelectDay(today)}>
-                        Torna a oggi
+                    // Scritto corto: accanto ci sono il mese e «Filtri», e a 320px «Torna a oggi» non ci sta.
+                    <Button
+                        variant="ghost"
+                        className="h-10 text-primary-text"
+                        aria-label="Torna a oggi"
+                        onClick={() => onSelectDay(today)}
+                    >
+                        Oggi
                     </Button>
                 )}
+                {filters}
             </div>
             <div className={cn(phonePanelClassName, "px-1.5 pt-2")}>
                 <div aria-hidden="true" className="grid grid-cols-7 text-center text-xs text-muted-foreground">

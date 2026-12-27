@@ -8,6 +8,8 @@ import { entityPaths } from "@/lib/entityPaths";
 import { getInterventionRowColor } from "@/lib/interventions";
 import { interventionOfDayPhoneCard } from "@/lib/phoneCards";
 import { cn, formatDateISO } from "@/lib/utils";
+import CalendarFiltersSheet from "@/pages/calendar/components/calendar-filters-sheet";
+import { useCalendarFilters } from "@/pages/calendar/hooks/useCalendarFilters";
 import type { CalendarRange, InterventionCalendarEvent } from "@/pages/calendar/hooks/useCalendarInterventions";
 import { interventionColumns } from "@/pages/interventions/components/intervention-columns";
 import type { InterventionDto } from "@/types/dtos";
@@ -61,6 +63,10 @@ const DashboardPhoneView = ({
     const [selectedDay, setSelectedDay] = useState(() => formatDateISO(new Date()));
     const [isMonth, setIsMonth] = useState(false);
 
+    // Gli stessi filtri del calendario del desktop. Toccano giorni ed elenco, non i numeri di «Da seguire».
+    const filtersState = useCalendarFilters(events);
+    const { visibleEvents } = filtersState;
+
     const days = visibleDays(selectedDay, isMonth);
     const from = days[0];
     const to = days[days.length - 1];
@@ -72,7 +78,7 @@ const DashboardPhoneView = ({
     const byDay = useMemo(() => {
         const grouped = new Map<string, InterventionDto[]>();
 
-        for (const { resource } of events) {
+        for (const { resource } of visibleEvents) {
             grouped.set(resource.interventionDate, [...(grouped.get(resource.interventionDate) ?? []), resource]);
         }
 
@@ -82,7 +88,7 @@ const DashboardPhoneView = ({
         }
 
         return grouped;
-    }, [events]);
+    }, [visibleEvents]);
 
     const counts = useMemo(
         () =>
@@ -96,6 +102,8 @@ const DashboardPhoneView = ({
     );
 
     const rows = byDay.get(selectedDay) ?? [];
+    // I filtri salvati al computer valgono anche qui: un giorno svuotato da loro non deve sembrare libero.
+    const hiddenCount = events.filter(({ resource }) => resource.interventionDate === selectedDay).length - rows.length;
     const dayLabel = formatDayLabel(selectedDay);
     const dayTitle =
         rows.length === 0
@@ -108,6 +116,7 @@ const DashboardPhoneView = ({
                 selectedDay={selectedDay}
                 isMonth={isMonth}
                 counts={counts}
+                filters={<CalendarFiltersSheet state={filtersState} />}
                 onSelectDay={setSelectedDay}
                 onToggleMonth={() => setIsMonth((previous) => !previous)}
             />
@@ -126,7 +135,13 @@ const DashboardPhoneView = ({
                     getGroupLabel={() => dayTitle}
                     getRowActions={getRowActions}
                     onRowOpen={(row) => void navigate(entityPaths.intervention(row.id))}
-                    emptyMessage="Nessun intervento in questo giorno."
+                    emptyMessage={
+                        hiddenCount === 0
+                            ? "Nessun intervento in questo giorno."
+                            : hiddenCount === 1
+                              ? "1 intervento nascosto dai filtri."
+                              : `${hiddenCount} interventi nascosti dai filtri.`
+                    }
                     loadError={loadError}
                     onRetry={() => void onReload()}
                     // Il giorno di una settimana ancora da caricare non è «vuoto»: scheletro finché non arriva.

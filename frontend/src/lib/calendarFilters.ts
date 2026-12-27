@@ -1,3 +1,4 @@
+import { formatInterventionType } from "@/lib/interventions";
 import { safeStorage } from "@/lib/safeStorage";
 import { interventionLegend } from "@/lib/statusLegends";
 import type { StatusKey } from "@/lib/statusColors";
@@ -21,7 +22,12 @@ export const calendarFiltersStorageKey = "easylab-web-calendar-filters";
 
 export const emptyCalendarFilters: CalendarFilters = { hidden: [], type: "all", mine: false };
 
-export const calendarTypeFilters: CalendarTypeFilter[] = ["all", "lab", "customer_site", "remote", "material_delivery"];
+const calendarTypes: InterventionType[] = ["lab", "customer_site", "remote", "material_delivery"];
+
+export const calendarTypeFilters: CalendarTypeFilter[] = ["all", ...calendarTypes];
+
+/** Le voci del menu «Tipo», senza «Tutti i tipi». */
+export const calendarTypeOptions = calendarTypes.map((type) => ({ value: type, label: formatInterventionType(type) }));
 
 const legendKeys = interventionLegend.map((item) => item.key);
 

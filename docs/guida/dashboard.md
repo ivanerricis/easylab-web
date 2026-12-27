@@ -60,7 +60,7 @@ Di serie nel calendario compaiono **tutti** gli interventi, di tutti i collabora
 - **Solo i miei** tiene gli interventi del collaboratore collegato al tuo account (è spento se l'account non ha un collaboratore).
 - **Mostra tutti** compare quando c'è un filtro attivo e li toglie tutti insieme.
 
-Sul telefono la pagina è diversa e questi filtri non ci sono: vedi [Sul telefono](#sul-telefono).
+Sugli schermi stretti gli stessi filtri stanno dietro il pulsante **Filtri**, e **Azzera** li toglie tutti insieme.
 
 L'app ricorda la scelta, su ogni dispositivo. Il filtro riguarda solo il calendario: i numeri della dashboard e l'[elenco degli interventi](interventi.md) restano completi (lì c'è **I miei interventi**).
 
@@ -81,7 +81,8 @@ Finché il laboratorio non è del tutto configurato, l'amministratore vede in ci
 
 La pagina si chiama **Oggi** e mostra la giornata:
 
-- la **settimana**, con un puntino sui giorni che hanno interventi (rosso se ce n'è ancora uno aperto). Tocca un giorno per vedere i suoi interventi; le frecce cambiano settimana, **Mostra il mese** apre il mese intero e **Torna a oggi** riporta alla data di oggi;
+- la **settimana**, con un puntino sui giorni che hanno interventi (rosso se ce n'è ancora uno aperto). Tocca un giorno per vedere i suoi interventi; le frecce cambiano settimana, **Mostra il mese** apre il mese intero e **Oggi**, accanto al mese, riporta alla data di oggi;
+- **Filtri**, gli stessi del [calendario](#il-calendario-degli-interventi): stati, tipo e **Solo i miei**. Valgono anche quelli scelti al computer: il numero sul pulsante dice quanti sono attivi, e un giorno svuotato dai filtri lo scrive («3 interventi nascosti dai filtri»). «Da seguire» conta sempre tutto;
 - gli **interventi del giorno**, in ordine di orario;
 - **Da seguire**: interventi aperti, in laboratorio, da fatturare e **Incassi del mese**, con l'importo nascosto finché non lo tocchi.
 

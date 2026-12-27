@@ -1,6 +1,7 @@
 import "dotenv/config";
 import app from "./app";
 import { setAfterBackupHook, startBackupScheduler, stopBackupScheduler } from "./services/backupManager";
+import { startRestoreTestScheduler, stopRestoreTestScheduler } from "./services/backupRestoreTest";
 import { startCustomerFilesNasSync } from "./services/customerFilesNas";
 import { startUpdateScheduler, stopUpdateScheduler } from "./services/updateSchedule";
 import { startDiskSpaceMonitor, stopDiskSpaceMonitor } from "./services/systemStatus";
@@ -47,6 +48,7 @@ const server = app.listen(3000, "0.0.0.0", (error?: Error) => {
         startCustomerFilesNasSync();
     });
     startBackupScheduler();
+    startRestoreTestScheduler();
     startUpdateScheduler();
     startDiskSpaceMonitor();
     startSessionCleanupScheduler();
@@ -96,6 +98,7 @@ const shutdown = (signal: NodeJS.Signals) => {
     console.log(`Ricevuto ${signal}, arresto in corso...`);
 
     stopBackupScheduler();
+    stopRestoreTestScheduler();
     stopUpdateScheduler();
     stopDiskSpaceMonitor();
     stopSessionCleanupScheduler();

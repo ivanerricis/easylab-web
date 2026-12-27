@@ -11,10 +11,12 @@ import {
     getBackupKey,
     getBackupRun,
     getBackupSettings,
+    getRestoreTestRun,
     listBackupDumps,
     restoreBackupFromExisting,
     restoreBackupFromUpload,
     runBackupNow,
+    startRestoreTest,
     testSmbConnection,
     updateBackupSettings,
     type BackupDumpFileDto,
@@ -43,6 +45,34 @@ const backupSteps = (smbEnabled: boolean) => [
     ...(smbEnabled ? [{ key: "smb", label: "Copia sul NAS" }] : []),
     { key: "cleanup", label: "Pulizia dei dump vecchi" },
 ];
+
+/** Le fasi della prova come le scrive il server (RestoreTestPhase). */
+const restoreTestSteps = [
+    { key: "open", label: "Apertura del backup" },
+    { key: "load", label: "Caricamento in un database di prova" },
+    { key: "check", label: "Controllo dei dati" },
+];
+
+const RESTORE_TEST_BUSY = {
+    kind: "backup" as const,
+    title: "Prova del backup in corso...",
+    description: "I dati in uso non vengono toccati. La prova continua sul server anche se chiudi la pagina.",
+    steps: restoreTestSteps,
+};
+
+/** "120 clienti e 3.400 interventi": quello che una prova ha trovato nel backup. */
+export const restoreTestSummary = ({
+    customers,
+    interventions,
+}: {
+    customers: number | null;
+    interventions: number | null;
+}) => {
+    const count = (value: number | null, one: string, many: string) =>
+        `${(value ?? 0).toLocaleString("it-IT")} ${value === 1 ? one : many}`;
+
+    return `${count(customers, "cliente", "clienti")} e ${count(interventions, "intervento", "interventi")}`;
+};
 
 /** "232 MB · copiato sul NAS", la riga sotto "Backup completato". */
 const backupSummary = (run: BackupRunDto) =>
@@ -283,6 +313,7 @@ export const useBackupPanel = ({ onDirtyChange }: Options = {}) => {
     const [isRunningBackup, setIsRunningBackup] = useState(false);
     const [dumpFiles, setDumpFiles] = useState<BackupDumpFileDto[]>([]);
     const [isLoadingDumps, setIsLoadingDumps] = useState(false);
+    const [isTestingRestore, setIsTestingRestore] = useState(false);
     const [isTestingSmb, setIsTestingSmb] = useState(false);
 
     const [restoreUploadFile, setRestoreUploadFile] = useState<File | null>(null);
@@ -477,6 +508,85 @@ Il dump è comunque salvato sul server.`.trim(),
             showError("Impossibile avviare il backup", getApiErrorMessage(error, "Dump database non riuscito"));
         } finally {
             setIsRunningBackup(false);
+        }
+    };
+
+    const handleTestRestore = async (fileName: string) => {
+        if (isTestingRestore) {
+            return;
+        }
+
+        const showProgress = (activeStepKey: string) =>
+            setBusy({ ...RESTORE_TEST_BUSY, subtitle: fileName, activeStepKey });
+        const showError = (title: string, message: string) =>
+            setBusy((prev) => ({
+                ...(prev ?? RESTORE_TEST_BUSY),
+                outcome: { status: "error", title, message, dismissible: true },
+            }));
+
+        setIsTestingRestore(true);
+        showProgress("open");
+
+        try {
+            const started = await startRestoreTest(fileName);
+            let run = started;
+
+            for (let attempt = 0; run.status === "running"; attempt += 1) {
+                if (attempt >= BACKUP_MAX_POLLS) {
+                    showError(
+                        "La prova non ha risposto in tempo",
+                        "È in corso da troppo tempo: l'esito comparirà in Stato backup quando finisce."
+                    );
+                    return;
+                }
+
+                await sleep(BACKUP_POLL_INTERVAL_MS);
+
+                try {
+                    const latest = await getRestoreTestRun();
+
+                    if (!latest || latest.id !== started.id) {
+                        showError("Prova interrotta", "Il server si è riavviato durante la prova: ripetila.");
+                        return;
+                    }
+
+                    run = latest;
+                } catch {
+                    // Un errore di rete isolato non è la fine della prova: si riprova al giro dopo.
+                    continue;
+                }
+
+                if (run.status === "running") {
+                    showProgress(run.phase);
+                }
+            }
+
+            try {
+                setSettings(await getBackupSettings());
+            } catch {
+                // L'esito qui sotto dice già com'è andata.
+            }
+
+            if (run.status === "failed") {
+                showError("Prova non riuscita", run.error ?? "Il server non ha indicato la causa.");
+                return;
+            }
+
+            setBusy({
+                ...RESTORE_TEST_BUSY,
+                subtitle: fileName,
+                activeStepKey: null,
+                outcome: {
+                    status: "success",
+                    title: "Il backup funziona",
+                    message: `Si ripristina senza errori: contiene ${restoreTestSummary(run)}.`,
+                    dismissible: true,
+                },
+            });
+        } catch (error) {
+            showError("Impossibile avviare la prova", getApiErrorMessage(error, "Prova del backup non riuscita"));
+        } finally {
+            setIsTestingRestore(false);
         }
     };
 
@@ -685,6 +795,10 @@ Il dump è comunque salvato sul server.`.trim(),
         lastRestoreStatus: settings?.lastRestoreStatus ?? "idle",
         lastRestoreError: settings?.lastRestoreError ?? null,
         lastRestoreFileName: settings?.lastRestoreFileName ?? null,
+        // `?? null` anche per un backend ancora senza la prova (aggiornamento a metà).
+        restoreTest: settings?.restoreTest ?? null,
+        nextRestoreTestAt: settings?.nextRestoreTestAt ?? null,
+        isTestingRestore,
         secretsToReconfigure: settings?.restoreSecretsToReconfigure ?? [],
         // `?? []` anche per un backend ancora senza storico (aggiornamento a metà).
         runHistory: settings?.runHistory ?? [],
@@ -704,6 +818,7 @@ Il dump è comunque salvato sul server.`.trim(),
         handleTestSmbConnection,
         handleDownloadDump,
         handleRunBackup,
+        handleTestRestore,
         handleRestoreFileSelected,
         openRestoreConfirm,
         closeRestoreConfirm,

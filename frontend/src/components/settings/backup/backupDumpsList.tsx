@@ -1,4 +1,4 @@
-import { Download, RotateCcw } from "lucide-react";
+import { Download, RotateCcw, ShieldCheck } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import TableActionButton from "@/components/table-action-button";
@@ -94,6 +94,17 @@ const BackupDumpsList = ({ panel }: { panel: BackupPanel }) => (
 
                                         <TableActionButton
                                             type="button"
+                                            variant="outline"
+                                            size="icon"
+                                            disabled={panel.isTestingRestore || panel.isRestoring}
+                                            onClick={() => void panel.handleTestRestore(dump.fileName)}
+                                            aria-label={`Prova ${dump.fileName}`}
+                                        >
+                                            <ShieldCheck className="size-4" />
+                                        </TableActionButton>
+
+                                        <TableActionButton
+                                            type="button"
                                             variant="destructive"
                                             size="icon"
                                             disabled={panel.isRestoring}
@@ -124,7 +135,8 @@ const BackupDumpsList = ({ panel }: { panel: BackupPanel }) => (
             emptyMessage="Nessun dump disponibile sul server."
             isInitialLoading={panel.isLoadingDumps && panel.dumpFiles.length === 0}
             // Con il testo, non solo l'icona: nelle schede i pulsanti si dividono la larghezza,
-            // e due riquadri larghi con dentro solo un'icona non si capiva cosa facessero.
+            // e due riquadri larghi con dentro solo un'icona non si capiva cosa facessero. Sui telefoni
+            // più stretti resta solo il testo: con le icone tre pulsanti uscivano dalla scheda.
             // Niente `disabled={panel.isRestoring}` come in tabella: `EntityCardList` ridisegna
             // i pulsanti solo quando cambia la riga, e durante un ripristino il dialogo di
             // conferma resta comunque aperto sopra la pagina.
@@ -136,8 +148,17 @@ const BackupDumpsList = ({ panel }: { panel: BackupPanel }) => (
                         onClick={() => panel.handleDownloadDump(dump.fileName)}
                         aria-label={`Scarica ${dump.fileName}`}
                     >
-                        <Download className="size-4" />
+                        <Download className="size-4 max-[360px]:hidden" />
                         Scarica
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => void panel.handleTestRestore(dump.fileName)}
+                        aria-label={`Prova ${dump.fileName}`}
+                    >
+                        <ShieldCheck className="size-4 max-[360px]:hidden" />
+                        Prova
                     </Button>
                     <Button
                         type="button"
@@ -145,12 +166,21 @@ const BackupDumpsList = ({ panel }: { panel: BackupPanel }) => (
                         onClick={() => panel.openRestoreConfirm({ type: "existing", fileName: dump.fileName })}
                         aria-label={`Ripristina ${dump.fileName}`}
                     >
-                        <RotateCcw className="size-4" />
+                        <RotateCcw className="size-4 max-[360px]:hidden" />
                         Ripristina
                     </Button>
                 </>
             )}
         />
+
+        <p className="text-xs text-muted-foreground">
+            <strong className="font-medium text-foreground">Prova</strong> carica il backup in un database temporaneo e
+            poi lo cancella: i dati in uso non cambiano. Una volta al mese il server prova da solo il più recente
+            {panel.nextRestoreTestAt ? ` (la prossima: ${formatDateTime(panel.nextRestoreTestAt)})` : ""}.{" "}
+            {panel.emailConfigured
+                ? "Se una prova non riesce arriva un'email."
+                : "Per ricevere un'email se una prova non riesce, configura l'invio nella sezione Email."}
+        </p>
     </>
 );
 

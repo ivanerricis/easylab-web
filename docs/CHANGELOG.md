@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-27 — Prova dei backup, a mano e una volta al mese](changelog/2026-12.md#2026-12-27-prova-dei-backup-a-mano-e-una-volta-al-mese)
 - [2026-12-27 — Filtri del calendario nella pagina «Oggi»](changelog/2026-12.md#2026-12-27-filtri-del-calendario-nella-pagina-oggi)
 - [2026-12-26 — Nuovo aspetto dell'app sul telefono](changelog/2026-12.md#2026-12-26-nuovo-aspetto-dellapp-sul-telefono)
 - [2026-12-26 — Contratto: campi allineati nel pacchetto personalizzato](changelog/2026-12.md#2026-12-26-contratto-campi-allineati-nel-pacchetto-personalizzato)

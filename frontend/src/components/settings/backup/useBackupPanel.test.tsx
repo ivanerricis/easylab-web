@@ -16,6 +16,8 @@ const api = vi.hoisted(() => ({
     updateBackupSettings: vi.fn(),
     runBackupNow: vi.fn(),
     getBackupRun: vi.fn(),
+    startRestoreTest: vi.fn(),
+    getRestoreTestRun: vi.fn(),
     testSmbConnection: vi.fn(),
     restoreBackupFromExisting: vi.fn(),
     restoreBackupFromUpload: vi.fn(),
@@ -732,6 +734,60 @@ describe("useBackupPanel: casi limite", () => {
 
         expect(screen.getByRole("alertdialog")).toHaveTextContent("Backup interrotto");
         expect(result.current.isRunningBackup).toBe(false);
+    });
+
+    describe("prova di un backup", () => {
+        const testRun = (overrides: object = {}) => ({
+            id: 1,
+            fileName: "db-backup-1.tar.gz",
+            status: "running",
+            phase: "open",
+            error: null,
+            customers: null,
+            interventions: null,
+            ...overrides,
+        });
+
+        const runTest = async () => {
+            const { result } = await renderPanel();
+            await act(async () => {
+                await result.current.handleTestRestore("db-backup-1.tar.gz");
+            });
+            return result;
+        };
+
+        it("segue la prova e dice che cosa contiene il backup", async () => {
+            api.startRestoreTest.mockResolvedValue(testRun());
+            api.getRestoreTestRun.mockResolvedValue(testRun({ status: "success", customers: 1, interventions: 3400 }));
+            const restoreTest = { at: "2026-12-27T10:00:00.000Z", status: "success" };
+            api.getBackupSettings.mockResolvedValueOnce(settings).mockResolvedValue({ ...settings, restoreTest });
+
+            const result = await runTest();
+
+            expect(api.startRestoreTest).toHaveBeenCalledWith("db-backup-1.tar.gz");
+            expect(screen.getByRole("alertdialog")).toHaveTextContent("Il backup funziona");
+            expect(screen.getByRole("alertdialog")).toHaveTextContent(/1 cliente e 3\.?400 interventi/);
+            expect(result.current.restoreTest).toEqual(restoreTest);
+            expect(result.current.isTestingRestore).toBe(false);
+        });
+
+        it.each([
+            ["la causa di un errore", testRun({ status: "failed", error: "dump rotto" }), "dump rotto"],
+            ["un riavvio del server", null, "Prova interrotta"],
+        ])("mostra %s", async (_caso, latest, text) => {
+            api.startRestoreTest.mockResolvedValue(testRun());
+            api.getRestoreTestRun.mockResolvedValue(latest);
+
+            await runTest();
+
+            expect(screen.getByRole("alertdialog")).toHaveTextContent(text);
+        });
+
+        it("dice perché non è potuta partire", async () => {
+            api.startRestoreTest.mockRejectedValue(new Error("rete"));
+            await runTest();
+            expect(screen.getByRole("alertdialog")).toHaveTextContent("Impossibile avviare la prova");
+        });
     });
 
     it("tiene il file scelto per il ripristino, e ignora una scelta annullata", async () => {

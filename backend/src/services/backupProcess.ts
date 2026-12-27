@@ -50,6 +50,13 @@ const parseDatabaseUrl = () => {
     };
 };
 
+/** `DATABASE_URL` con un altro database, sullo stesso server: quello della prova dei backup. */
+export const databaseUrlFor = (databaseName: string) => {
+    const url = new URL(process.env.DATABASE_URL ?? "");
+    url.pathname = `/${encodeURIComponent(databaseName)}`;
+    return url.toString();
+};
+
 export const runPgDump = async (outputPath: string) => {
     const { host, port, user, password, databaseName } = parseDatabaseUrl();
 
@@ -280,10 +287,12 @@ export const createBackupArchive = async (archivePath: string, onPhase?: (phase:
     }
 };
 
-export const runPsql = async (args: string[]) => {
+/** Senza `targetDatabase` lavora su quello dell'app. */
+export const runPsql = async (args: string[], targetDatabase?: string) => {
     const { host, port, user, password, databaseName } = parseDatabaseUrl();
+    const target = targetDatabase ?? databaseName;
 
-    const fullArgs = ["-h", host, "-p", port, "-U", user, "-d", databaseName, "-v", "ON_ERROR_STOP=1", ...args];
+    const fullArgs = ["-h", host, "-p", port, "-U", user, "-d", target, "-v", "ON_ERROR_STOP=1", ...args];
 
     const env = {
         ...process.env,
@@ -332,6 +341,9 @@ const resetSchemaSql =
  * Carica il dump, svuotando prima gli schemi se richiesto, in una transazione sola: a un errore
  * psql annulla tutto, e il database resta com'era invece che vuoto o a metà.
  */
-export const loadSqlDump = async (sqlPath: string, resetSchema: boolean) => {
-    await runPsql(["--single-transaction", ...(resetSchema ? ["-c", resetSchemaSql] : []), "-f", sqlPath]);
+export const loadSqlDump = async (sqlPath: string, resetSchema: boolean, targetDatabase?: string) => {
+    await runPsql(
+        ["--single-transaction", ...(resetSchema ? ["-c", resetSchemaSql] : []), "-f", sqlPath],
+        targetDatabase
+    );
 };

@@ -23,6 +23,7 @@ import {
 } from "../services/backupManager";
 import { getEmailLogById, listEmailLog } from "../db/queries/emailLog";
 import { maxPageSize } from "../db/queries/pagination";
+import { getRestoreTestRun, startRestoreTest } from "../services/backupRestoreTest";
 import { getBackupRun, startBackupRun } from "../services/backupRun";
 import {
     getCustomerFilesNasStatus,
@@ -121,6 +122,8 @@ const backupRestoreSchema = z
         allowUnencrypted: z.boolean().optional(),
     })
     .strict();
+
+const backupTestSchema = z.object({ fileName: z.string().trim().min(1).max(255) }).strict();
 
 const backupKeyExportSchema = z
     .object({
@@ -418,6 +421,21 @@ settingsRouter.post("/backup/run", async (_req, res) => {
 
 settingsRouter.get("/backup/run", (_req, res) => {
     res.json({ run: getBackupRun() });
+});
+
+// Prova di un backup in un database temporaneo, in background come il dump: vedi
+// services/backupRestoreTest.ts.
+settingsRouter.post(
+    "/backup/test",
+    auditAs("avviata prova di un backup"),
+    validate({ body: backupTestSchema }),
+    async (req, res) => {
+        res.status(202).json(await startRestoreTest(req.body.fileName));
+    }
+);
+
+settingsRouter.get("/backup/test", (_req, res) => {
+    res.json({ run: getRestoreTestRun() });
 });
 
 // File dei clienti sul NAS (services/customerFilesNas.ts): lo stato per il pannello, la copia a

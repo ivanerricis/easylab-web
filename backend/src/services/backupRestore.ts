@@ -76,12 +76,12 @@ const unencryptedBackupError = () =>
         allowUnencryptedField
     );
 
-const isEncryptedBackup = async (filePath: string, sourceFileName: string) =>
+export const isEncryptedBackup = async (filePath: string, sourceFileName: string) =>
     isArchiveFileName(sourceFileName) && (await isEncryptedArchiveFile(filePath));
 
 // Estrae l'archivio e restituisce dove trovare dump e impostazioni. Per il formato
 // storico (.sql puro) non c'è nulla da estrarre e non ci sono impostazioni.
-const prepareRestoreSource = async (filePath: string, sourceFileName: string, backupKeyOverride?: string) => {
+export const prepareRestoreSource = async (filePath: string, sourceFileName: string, backupKeyOverride?: string) => {
     if (!isArchiveFileName(sourceFileName)) {
         return { sqlPath: filePath, dataDir: null as string | null, newKey: undefined, cleanup: async () => {} };
     }

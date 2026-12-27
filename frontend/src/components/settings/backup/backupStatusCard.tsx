@@ -130,7 +130,7 @@ const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
 );
 
 /**
- * Lo stato prima di tutto, in una frase con il suo colore, poi la striscia dei 30 giorni e tre
+ * Lo stato prima di tutto, in una frase con il suo colore, poi la striscia dei 30 giorni e quattro
  * fatti. Prima erano quattro tessere uguali con un badge ciascuna: per capire se c'era un
  * problema si dovevano leggere tutte. Percorso dell'ultimo archivio ed errori completi stanno
  * sotto "Dettagli": servono solo quando qualcosa non va.
@@ -208,7 +208,14 @@ const BackupStatusCard = ({ panel }: { panel: BackupPanel }) => {
 
                     <BackupDaysStrip panel={panel} />
 
-                    <div className="grid gap-3 border-t pt-3 @sm:grid-cols-3">
+                    {panel.restoreTest?.status === "failed" ? (
+                        <SettingsErrorNote
+                            label="Ultima prova non riuscita"
+                            message={`${panel.restoreTest.fileName}: ${panel.restoreTest.error ?? "causa non indicata"}`}
+                        />
+                    ) : null}
+
+                    <div className="grid gap-3 border-t pt-3 @sm:grid-cols-2 @2xl:grid-cols-4">
                         <Fact label="Prossimo automatico">
                             {panel.nextRunAt ? formatDateTime(panel.nextRunAt) : "Spento"}
                         </Fact>
@@ -219,6 +226,22 @@ const BackupStatusCard = ({ panel }: { panel: BackupPanel }) => {
                                     {panel.smbLastStatus === "failed" ? (
                                         <span className="text-destructive-text"> · fallita</span>
                                     ) : null}
+                                </>
+                            ) : (
+                                "Mai eseguita"
+                            )}
+                        </Fact>
+                        <Fact label="Ultima prova">
+                            {panel.restoreTest ? (
+                                <>
+                                    {formatDateTime(panel.restoreTest.at)}
+                                    {panel.restoreTest.status === "success" ? (
+                                        " · riuscita"
+                                    ) : panel.restoreTest.status === "running" ? (
+                                        " · in corso"
+                                    ) : (
+                                        <span className="text-destructive-text"> · fallita</span>
+                                    )}
                                 </>
                             ) : (
                                 "Mai eseguita"

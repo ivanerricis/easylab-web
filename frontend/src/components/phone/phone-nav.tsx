@@ -58,11 +58,11 @@ const PhoneNav = ({ isVisible, onCreated }: PhoneNavProps) => {
         <>
             <div
                 hidden={!isVisible}
-                className="pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-linear-to-t from-background/60 to-transparent px-3 pt-10 pb-[calc(0.75rem+env(safe-area-inset-bottom))] [body:has([data-phone-action-bar])_&]:hidden"
+                className="pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-linear-to-t from-background/35 to-transparent px-3 pt-10 pb-[calc(0.75rem+env(safe-area-inset-bottom))] [body:has([data-phone-action-bar])_&]:hidden"
             >
                 <nav
                     aria-label="Navigazione principale"
-                    className="pointer-events-auto mx-auto grid max-w-md grid-cols-5 items-center gap-0.5 rounded-(--radius-pill) bg-card/62 p-1.5 shadow-lg ring-1 ring-border backdrop-blur-lg backdrop-saturate-150"
+                    className="pointer-events-auto mx-auto grid max-w-md grid-cols-5 items-center gap-0.5 rounded-(--radius-pill) bg-card/45 p-1.5 shadow-lg ring-1 ring-border backdrop-blur-md backdrop-saturate-150"
                 >
                     {renderLink(links[0])}
                     {renderLink(links[1])}

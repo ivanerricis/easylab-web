@@ -1,6 +1,8 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
+import { usePrefetchWhenIdle } from "@/lib/lazyDialog";
 import { pageKeyOf } from "@/lib/pageKey";
+import { prefetchPages } from "@/lib/pageLoaders";
 import AppErrorBoundary from "@/components/app-error-boundary";
 import DelayedFallback from "@/components/delayed-fallback";
 import PageLoadingSkeleton from "@/components/page-loading-skeleton";
@@ -125,6 +127,7 @@ const useRouteChangeFocus = (pathname: string) => {
 };
 
 export const MainLayout = () => {
+    usePrefetchWhenIdle(prefetchPages);
     const { scheduledAt } = useUpdateWatcher();
     const { pathname } = useLocation();
     const pageKey = pageKeyOf(pathname);

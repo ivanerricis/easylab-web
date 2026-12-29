@@ -1,4 +1,11 @@
-import axios from "axios";
+import axios, { type AxiosError } from "axios";
+
+declare module "axios" {
+    export interface AxiosRequestConfig {
+        /** Il tentativo in corso di una lettura (0 il primo): lo gestiscono solo gli interceptor qui sotto. */
+        readAttempt?: number;
+    }
+}
 
 const apiBaseURL = import.meta.env.VITE_API_URL ?? "http://localhost:3000/api";
 
@@ -12,6 +19,42 @@ export const api = axios.create({
     baseURL: apiBaseURL,
     withCredentials: true,
 });
+
+/**
+ * Quanto aspetta ogni tentativo di una lettura (GET) prima di passare al successivo.
+ *
+ * Una connessione può morire senza che il browser se ne accorga: il telefono resta in tasca, il PC va
+ * in sospensione, cambia la rete. Le richieste ci restavano appese senza errore e ogni pagina mostrava
+ * gli scheletri all'infinito, finché non si chiudeva e riapriva l'app. Il primo limite è corto perché
+ * di solito basta richiedere; gli altri crescono, così una risposta lenta ma viva arriva comunque.
+ */
+export const readTimeoutsMs = [10_000, 20_000, 30_000];
+
+/**
+ * Solo le letture: ripetere una scrittura potrebbe registrarla due volte, e caricamenti, backup e
+ * ripristini durano quanto serve. Chi passa un `timeout` suo resta senza nuovi tentativi.
+ */
+api.interceptors.request.use((config) => {
+    if ((config.method ?? "get").toLowerCase() === "get" && !config.timeout) {
+        config.readAttempt = 0;
+        config.timeout = readTimeoutsMs[0];
+    }
+
+    return config;
+});
+
+/** La lettura da rifare dopo un tempo scaduto, o `null`. Un annullamento ha un altro codice e non passa di qui. */
+const nextReadAttempt = ({ code, config }: AxiosError) => {
+    if (!config || config.readAttempt === undefined || (code !== "ECONNABORTED" && code !== "ETIMEDOUT")) {
+        return null;
+    }
+
+    const readAttempt = config.readAttempt + 1;
+
+    return readAttempt < readTimeoutsMs.length
+        ? { ...config, readAttempt, timeout: readTimeoutsMs[readAttempt] }
+        : null;
+};
 
 /**
  * Chi ascolta una sessione scaduta o revocata (401 fuori da `/auth/`, vedi sotto). Lo
@@ -53,6 +96,12 @@ api.interceptors.response.use(
     (error) => {
         if (axios.isAxiosError(error) && error.response?.status === 401 && !isAuthRoute(error.config?.url)) {
             unauthorizedHandler?.();
+        }
+
+        const retry = axios.isAxiosError(error) ? nextReadAttempt(error) : null;
+
+        if (retry) {
+            return api.request(retry);
         }
 
         return Promise.reject(error);

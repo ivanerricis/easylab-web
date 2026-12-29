@@ -20,8 +20,17 @@ export const useUpdateWatcher = () => {
 
     useEffect(() => {
         let cancelled = false;
+        let isPolling = false;
 
         const poll = async () => {
+            // Con una connessione che non risponde le domande si accumulavano una sull'altra, e su
+            // HTTP/1 occupavano da sole tutte le connessioni che il browser concede al sito.
+            if (isPolling) {
+                return;
+            }
+
+            isPolling = true;
+
             let state;
             let phase;
             let build;
@@ -33,6 +42,8 @@ export const useUpdateWatcher = () => {
                 // Mentre i container si ricostruiscono il backend non risponde: un errore di
                 // rete non è la fine dell'aggiornamento, quindi il blocco resta dov'è.
                 return;
+            } finally {
+                isPolling = false;
             }
 
             if (cancelled) {

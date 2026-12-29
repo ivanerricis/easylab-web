@@ -165,7 +165,7 @@ const CustomAccentPanel = ({ initialHex, onChange }: CustomAccentPanelProps) => 
                         <div className="flex flex-wrap items-center gap-2">
                             <span
                                 aria-hidden="true"
-                                className="size-5 rounded-full border"
+                                className="size-5 rounded-(--radius-pill) border"
                                 style={{ backgroundColor: analysis.suggestion }}
                             />
                             <span className="font-mono">{analysis.suggestion}</span>

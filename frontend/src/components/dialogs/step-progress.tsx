@@ -23,7 +23,7 @@ const StepProgress = ({ steps, current }: StepProgressProps) => (
                 <span
                     key={step}
                     className={cn(
-                        "h-1.5 flex-1 rounded-full",
+                        "h-1.5 flex-1 rounded-(--radius-pill)",
                         index <= current ? "bg-primary" : "bg-muted-foreground/25"
                     )}
                 />

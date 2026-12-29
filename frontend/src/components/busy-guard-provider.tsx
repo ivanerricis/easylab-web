@@ -137,10 +137,10 @@ const BusyProgress = ({ busy }: { busy: BusyGuardState }) => {
                 aria-valuemax={100}
                 aria-valuenow={percent}
                 aria-label="Avanzamento"
-                className="h-1.5 overflow-hidden rounded-full bg-muted"
+                className="h-1.5 overflow-hidden rounded-(--radius-pill) bg-muted"
             >
                 <div
-                    className="h-full rounded-full bg-primary transition-[width] duration-500"
+                    className="h-full rounded-(--radius-pill) bg-primary transition-[width] duration-500"
                     style={{ width: `${percent}%` }}
                 />
             </div>
@@ -181,7 +181,7 @@ const BusyCard = ({
     if (outcome?.status === "success") {
         return (
             <div className="grid justify-items-center gap-1 py-2 text-center">
-                <div className="mb-2 flex size-14 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                <div className="mb-2 flex size-14 items-center justify-center rounded-(--radius-pill) bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
                     <Check className="size-7" />
                 </div>
                 <p className="text-lg font-semibold">{outcome.title}</p>
@@ -202,7 +202,7 @@ const BusyCard = ({
         <div className="grid gap-4">
             {outcome?.status === "error" ? (
                 <div className="flex items-start gap-3">
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-destructive/15 text-destructive">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-(--radius-pill) bg-destructive/15 text-destructive">
                         <TriangleAlert className="size-5" />
                     </div>
                     <div className="min-w-0">
@@ -239,10 +239,10 @@ const BusyCard = ({
             {/* Senza passi e senza esito, una barra che scorre: qualcosa si muove anche quando il
                 server non dice a che punto è. */}
             {!busy.outcome && (!busy.steps || busy.steps.length === 0) ? (
-                <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                <div className="h-1.5 overflow-hidden rounded-(--radius-pill) bg-muted" aria-hidden="true">
                     <div
                         data-slot="spinner"
-                        className="h-full w-1/3 animate-[busy-indeterminate_1.4s_ease-in-out_infinite] rounded-full bg-primary"
+                        className="h-full w-1/3 animate-[busy-indeterminate_1.4s_ease-in-out_infinite] rounded-(--radius-pill) bg-primary"
                     />
                 </div>
             ) : null}

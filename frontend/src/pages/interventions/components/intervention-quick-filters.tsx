@@ -40,7 +40,7 @@ const InterventionQuickFilters = ({ type, status, count, onSelect }: Interventio
                     aria-pressed={isActive}
                     onClick={() => onSelect({ type: filter.type, status: filter.status })}
                     className={cn(
-                        "h-11 shrink-0 cursor-pointer rounded-full border px-3 text-sm font-medium focus-outline outline-none",
+                        "h-11 shrink-0 cursor-pointer rounded-(--radius-pill) border px-3 text-sm font-medium focus-outline outline-none",
                         isActive ? "border-primary bg-primary text-primary-foreground" : "bg-card active:bg-muted"
                     )}
                 >

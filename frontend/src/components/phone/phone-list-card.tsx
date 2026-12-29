@@ -10,7 +10,7 @@ import { useId, type ReactNode } from "react";
 
 const cardClassName = "relative overflow-hidden rounded-xl border bg-card text-card-foreground shadow-xs";
 const iconButtonClassName =
-    "relative z-10 flex size-11 cursor-pointer items-center justify-center rounded-full text-primary-text outline-none active:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring) [&_svg]:size-5";
+    "relative z-10 flex size-11 cursor-pointer items-center justify-center rounded-(--radius-pill) text-primary-text outline-none active:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring) [&_svg]:size-5";
 
 type PhoneListCardProps = {
     card: PhoneCard;
@@ -146,7 +146,7 @@ export const PhoneListCardSkeleton = () => (
     <div className={cn(cardClassName, "space-y-2.5 px-4 py-3")}>
         <div className="flex items-center justify-between gap-3">
             <Skeleton className="h-5 w-1/2" />
-            <Skeleton className="h-5 w-16 rounded-full" />
+            <Skeleton className="h-5 w-16 rounded-(--radius-pill)" />
         </div>
         <Skeleton className="h-3.5 w-2/5" />
         <Skeleton className="h-3.5 w-1/3" />

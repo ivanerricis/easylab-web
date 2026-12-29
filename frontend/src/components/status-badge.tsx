@@ -25,7 +25,7 @@ const StatusBadge = ({ color, size = "sm", className, children }: StatusBadgePro
     return (
         <span
             className={cn(
-                "inline-flex shrink-0 items-center rounded-full font-semibold whitespace-nowrap ring-1 ring-inset",
+                "inline-flex shrink-0 items-center rounded-(--radius-pill) font-semibold whitespace-nowrap ring-1 ring-inset",
                 size === "lg" ? "px-3 py-1 text-2xl" : "gap-1.5 px-2.5 py-0.5 text-xs",
                 style?.badge ?? "bg-muted text-muted-foreground ring-border",
                 className

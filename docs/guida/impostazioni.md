@@ -26,7 +26,7 @@ La card **Aspetto** ha due gruppi di scelte, una per riga.
 
 - **Modalità**: **Chiaro**, **Scuro** oppure **Sistema** (come il computer o il telefono).
 - **Colore principale**: Predefinito, Oceano, Bosco, Oliva, Ambra, Mattone, Rosa, Viola, Grafite oppure **Personalizzato**. Si sceglie cliccando il pallino del colore. Con **Personalizzato** scegli un colore qualsiasi (dal selettore o scrivendo il codice, per esempio `#2563eb`): l'app controlla subito il **contrasto** del testo sui pulsanti e del colore sulla pagina chiara. Se il colore renderebbe l'app poco leggibile **non viene salvato** e ti propone un colore vicino con **Usa colore suggerito**; se è troppo scuro per il tema scuro, lì viene schiarito in automatico. Il colore si vede subito su tutta l'app.
-- **Angoli**: quanto sono arrotondati schede, pulsanti e campi (**Squadrato**, **Normale**, **Arrotondato**).
+- **Angoli**: quanto sono arrotondati schede, pulsanti, campi ed etichette (**Squadrato**, **Normale**, **Arrotondato**). Con **Squadrato** si squadra anche la barra in basso del telefono.
 - **Dimensione testo**: **Piccolo**, **Medio** o **Grande**; scala il testo e gli elementi di tutta l'app.
 - **Animazioni**: **Presenti** (di serie: finestre, menu e scorrimenti animati), **Assenti** (tutto istantaneo) oppure **Sistema** (segue «Riduci movimento» o «Effetti di animazione» del computer o del telefono).
 

@@ -94,7 +94,6 @@ body,
     --color-status-violet-foreground: var(--status-violet-foreground);
     --color-status-grey: var(--status-grey);
     --color-status-grey-foreground: var(--status-grey-foreground);
-    --color-phone-bar: var(--phone-bar);
     --color-ring: var(--ring);
     --color-table-header: var(--table-header);
     --color-table-header-foreground: var(--table-header-foreground);
@@ -138,8 +137,6 @@ body,
     --neutral-hue: 250;
     /* Lo sfondo pagina è un gradino più scuro delle card: le card si staccano per luminosità
      invece che solo per il bordo. */
-    /* La barra in basso del telefono: scura in tutti e due i temi. */
-    --phone-bar: oklch(0.21 0.012 var(--neutral-hue));
     --background: oklch(0.95 0.01 var(--neutral-hue));
     --foreground: oklch(0.17 0.02 var(--neutral-hue));
     --card: oklch(1 0 0);
@@ -225,6 +222,11 @@ body,
     /* 0.45rem: 5.8px su input e pulsanti (md), 7.2px (lg), 10px su card e dialog (xl).
      Con 0.3375rem le card avevano ~7px e sembravano rigide. */
     --radius: 0.45rem;
+    /* Ciò che con gli angoli Normale e Arrotondato è una pillola o un cerchio (etichette di stato, barra del
+     telefono, interruttori): con Squadrato (0.125rem) prende gli angoli di tutto il resto, dalle altre due
+     in su la differenza moltiplicata supera qualunque altezza. Si usa come `rounded-(--radius-pill)`; i
+     pallini di stato e i pulsanti di scelta restano `rounded-full`, perché lì il cerchio ha un significato. */
+    --radius-pill: max(var(--radius), calc((var(--radius) - 0.2rem) * 1000));
     --sidebar: oklch(1 0 0);
     --sidebar-foreground: oklch(0.17 0.02 var(--neutral-hue));
     --sidebar-primary: #2a75b9;
@@ -240,7 +242,6 @@ body,
     /* Quattro gradini di luminosità ben separati (sfondo 0.15, sidebar 0.19, card 0.225,
      popover 0.265): prima card e sfondo distavano un solo passo e su schermi economici
      i livelli si fondevano. */
-    --phone-bar: oklch(0.3 0.015 var(--neutral-hue));
     --background: oklch(0.15 0.012 var(--neutral-hue));
     --foreground: oklch(0.975 0.004 var(--neutral-hue));
     --card: oklch(0.225 0.014 var(--neutral-hue));
@@ -354,7 +355,7 @@ body,
 
         ::-webkit-scrollbar-thumb {
             border: 3px solid transparent;
-            border-radius: 9999px;
+            border-radius: var(--radius-pill);
             background-color: color-mix(in oklab, var(--foreground) 30%, transparent);
             background-clip: content-box;
         }

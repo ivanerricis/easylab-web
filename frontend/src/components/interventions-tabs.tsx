@@ -53,7 +53,7 @@ const TabCount = ({ value }: { value: number | undefined }) =>
     value == null ? null : (
         // Sul telefono il numero è senza badge: lo sfondo costava 8px a tab, e la riga con i quattro nomi
         // ci sta appena.
-        <span className="text-xs font-medium tabular-nums sm:rounded-full sm:bg-current/15 sm:px-1.5 sm:py-px">
+        <span className="text-xs font-medium tabular-nums sm:rounded-(--radius-pill) sm:bg-current/15 sm:px-1.5 sm:py-px">
             <span className="sr-only">:</span>
             {` ${value}`}
         </span>

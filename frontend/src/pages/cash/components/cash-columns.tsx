@@ -69,7 +69,7 @@ export const getCashColumns = (): EntityColumn<CashMovementDto>[] => [
         render: (row) => (
             <span
                 className={cn(
-                    "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold",
+                    "inline-flex items-center rounded-(--radius-pill) px-2 py-0.5 text-xs font-semibold",
                     kindBadgeClassNames[row.kind]
                 )}
             >

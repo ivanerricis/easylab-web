@@ -26,7 +26,7 @@ export const UploadProgress = ({ progress, onCancel }: Props) => {
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={percent}
-                    className="mt-1 h-2 overflow-hidden rounded-full bg-muted"
+                    className="mt-1 h-2 overflow-hidden rounded-(--radius-pill) bg-muted"
                 >
                     <div className="h-full bg-primary transition-[width]" style={{ width: `${percent}%` }} />
                 </div>

@@ -233,7 +233,7 @@ const TablePagination = ({
     // e la rotellina del pulsante da sola si notava poco. Posizionata in assoluto sopra il fondo, così
     // non entra nella lista (che è il fratello precedente, vedi `getList`) e non sposta niente.
     const loadingMoreLabel = loadMore?.isLoading ? (
-        <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-6 flex -translate-x-1/2 items-center gap-2 rounded-full border bg-background px-3 py-1.5 text-sm text-muted-foreground shadow-md">
+        <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-6 flex -translate-x-1/2 items-center gap-2 rounded-(--radius-pill) border bg-background px-3 py-1.5 text-sm text-muted-foreground shadow-md">
             <Loader2 className="size-4 animate-spin" aria-hidden="true" />
             Caricamento altre righe…
         </div>

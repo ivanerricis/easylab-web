@@ -57,7 +57,7 @@ const PhoneSheet = ({ open, onOpenChange, title, description, className, childre
                     className
                 )}
             >
-                <span aria-hidden="true" className="mx-auto mb-3 h-1 w-10 shrink-0 rounded-full bg-border" />
+                <span aria-hidden="true" className="mx-auto mb-3 h-1 w-10 shrink-0 rounded-(--radius-pill) bg-border" />
                 <SheetTitle className="px-2 text-xl font-bold">{title}</SheetTitle>
                 {description ? <SheetDescription className="mt-0.5 px-2">{description}</SheetDescription> : null}
                 {children(closeThen)}

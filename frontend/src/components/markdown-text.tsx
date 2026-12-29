@@ -17,8 +17,8 @@ const markdownComponents: Components = {
         <a className="text-primary underline underline-offset-4" target="_blank" rel="noreferrer" {...props} />
     ),
     blockquote: (props) => <blockquote className="my-2 border-l-4 pl-3 text-muted-foreground" {...props} />,
-    code: (props) => <code className="rounded bg-muted px-1 font-mono text-sm" {...props} />,
-    pre: (props) => <pre className="my-2 overflow-x-auto rounded bg-muted p-3 text-sm" {...props} />,
+    code: (props) => <code className="rounded-sm bg-muted px-1 font-mono text-sm" {...props} />,
+    pre: (props) => <pre className="my-2 overflow-x-auto rounded-sm bg-muted p-3 text-sm" {...props} />,
     table: (props) => (
         <div className="my-2 overflow-x-auto">
             <table className="border-collapse text-sm" {...props} />

@@ -81,10 +81,10 @@ const ContractHoursBar = ({ period, month, usedHours, includedHours, className }
                 aria-valuemax={100}
                 aria-valuenow={Math.min(roundedPercent, 100)}
                 aria-valuetext={`${formatHours(usedHours)} su ${formatHours(includedHours)}`}
-                className="h-3 w-full overflow-hidden rounded-full bg-muted"
+                className="h-3 w-full overflow-hidden rounded-(--radius-pill) bg-muted"
             >
                 <div
-                    className={cn("h-full rounded-full transition-[width]", fillClassName[level])}
+                    className={cn("h-full rounded-(--radius-pill) transition-[width]", fillClassName[level])}
                     style={{ width: `${Math.min(percent, 100)}%` }}
                 />
             </div>

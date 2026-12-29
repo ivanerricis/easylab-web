@@ -38,10 +38,10 @@ const DiskValue = ({ disk }: { disk: SystemDiskDto }) => {
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={percent}
-                className="mt-1.5 block h-2 overflow-hidden rounded-full bg-muted"
+                className="mt-1.5 block h-2 overflow-hidden rounded-(--radius-pill) bg-muted"
             >
                 <span
-                    className={cn("block h-full rounded-full", disk.low ? "bg-status-yellow" : "bg-primary")}
+                    className={cn("block h-full rounded-(--radius-pill)", disk.low ? "bg-status-yellow" : "bg-primary")}
                     style={{ width: `${percent}%` }}
                 />
             </span>

@@ -57,7 +57,7 @@ const MobileFiltersSheet = ({
                     {activeCount > 0 ? (
                         <span
                             aria-hidden="true"
-                            className="flex size-5 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
+                            className="flex size-5 items-center justify-center rounded-(--radius-pill) bg-primary text-xs font-semibold text-primary-foreground"
                         >
                             {activeCount}
                         </span>

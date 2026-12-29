@@ -80,7 +80,7 @@ export const customerFileColumns: EntityColumn<FileRow>[] = [
                     />
                     <span className="min-w-0 break-all">{row.name}</span>
                     {row.kind === "file" && row.file.missing ? (
-                        <span className="shrink-0 rounded bg-destructive/15 px-1.5 text-xs font-medium text-destructive">
+                        <span className="shrink-0 rounded-sm bg-destructive/15 px-1.5 text-xs font-medium text-destructive">
                             Non disponibile
                         </span>
                     ) : null}

@@ -482,7 +482,7 @@ export const EntityCardListSkeleton = ({
                             <Skeleton className="h-6 w-14" />
                             <Skeleton className="h-5 w-2/3" />
                         </div>
-                        <Skeleton className="h-5 w-20 rounded-full" />
+                        <Skeleton className="h-5 w-20 rounded-(--radius-pill)" />
                     </div>
                     <div className="mt-2 divide-y">
                         {Array.from({ length: 4 }, (_, cellIndex) => (

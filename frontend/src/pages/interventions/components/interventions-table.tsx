@@ -105,6 +105,7 @@ const InterventionsTable = ({
                 onColumnMove={onColumnMove}
                 phoneCard={sort?.key === "interventionDate" ? interventionOfDayPhoneCard : interventionPhoneCard}
                 getPhoneGroupLabel={interventionDayGroup(sort?.key)}
+                phoneSwipe={{ left: "status", right: "call" }}
             />
             {showResetFilters ? (
                 <div className="flex justify-center py-3">

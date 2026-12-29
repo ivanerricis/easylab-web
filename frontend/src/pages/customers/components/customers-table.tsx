@@ -2,10 +2,12 @@ import { customerPhoneCard } from "@/lib/phoneCards";
 import EntityTable from "@/components/entity-table";
 import { formatCustomerName } from "@/lib/customers";
 import { resolveEmptyListMessage } from "@/lib/emptyListMessage";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { PHONE_BREAKPOINT } from "@/lib/phoneHeader";
 import type { TableSort } from "@/lib/tableSort";
 import type { RowAction } from "@/components/row-actions";
 import type { CustomerDto } from "@/types/dtos";
-import { Pencil, Printer, Trash2 } from "lucide-react";
+import { HardHat, Pencil, Printer, Trash2 } from "lucide-react";
 import type { CustomerColumn } from "./customer-columns";
 
 type CustomersTableProps = {
@@ -15,6 +17,8 @@ type CustomersTableProps = {
     onPrintCustomer: (id: number) => void;
     onEditCustomer: (id: number) => void;
     onDeleteCustomer: (customer: CustomerDto) => void;
+    /** Solo sul telefono, nello swipe e nei tre puntini: su computer si parte dalla scheda del cliente. */
+    onCreateIntervention: (customer: CustomerDto) => void;
     /** Stati di caricamento della lista: vedi `EntityTable`. */
     isInitialLoading?: boolean;
     isRefetching?: boolean;
@@ -49,6 +53,7 @@ const CustomersTable = ({
     onPrintCustomer,
     onEditCustomer,
     onDeleteCustomer,
+    onCreateIntervention,
     isInitialLoading,
     isRefetching,
     loadError,
@@ -60,7 +65,19 @@ const CustomersTable = ({
     onColumnMove,
     searchText,
 }: CustomersTableProps) => {
+    const isPhone = useIsMobile(PHONE_BREAKPOINT);
     const getRowActions = (row: CustomerDto): RowAction[] => [
+        ...(isPhone
+            ? [
+                  {
+                      key: "new-intervention",
+                      label: "Nuovo intervento",
+                      ariaLabel: `Nuovo intervento per ${customerLabel(row)}`,
+                      icon: HardHat,
+                      onSelect: () => onCreateIntervention(row),
+                  },
+              ]
+            : []),
         {
             key: "print",
             label: "Stampa resoconto",
@@ -105,6 +122,7 @@ const CustomersTable = ({
             hiddenColumnKeys={hiddenColumnKeys}
             onColumnMove={onColumnMove}
             phoneCard={customerPhoneCard}
+            phoneSwipe={{ left: "new-intervention", right: "call" }}
         />
     );
 };

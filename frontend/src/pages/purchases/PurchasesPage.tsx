@@ -427,6 +427,7 @@ const PurchasesPage = () => {
                         emptyMessage={emptyMessage}
                         getRowActions={isPhoneList ? getPhoneRowActions : getRowActions}
                         phoneCard={purchasePhoneCard}
+                        phoneSwipe={{ left: "remove", right: "edit" }}
                         onRowOpen={isPhoneList && !isHistory ? setRowToEdit : undefined}
                         isInitialLoading={isInitialLoading}
                         isRefetching={isRefetching}

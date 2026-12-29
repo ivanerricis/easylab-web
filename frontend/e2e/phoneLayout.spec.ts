@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mockApi, type ApiHandler } from "./support/mockApi";
 
 /**
@@ -284,4 +284,113 @@ test("in «Da acquistare» si spuntano più schede e si tolgono insieme", async 
 
     await page.getByRole("button", { name: "Cavo HDMI", exact: true }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+/** Un dito vero: gli eventi passano dal browser, che decide se è uno scorrimento della pagina o uno swipe. */
+const swipe = async (page: Page, target: Locator, dx: number, dy = 0) => {
+    const box = (await target.boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    const session = await page.context().newCDPSession(page);
+    const steps = 12;
+
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+
+    for (let step = 1; step <= steps; step += 1) {
+        await session.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [{ x: x + (dx * step) / steps, y: y + (dy * step) / steps }],
+        });
+    }
+
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await session.detach();
+};
+
+test("lo swipe su un intervento apre lo stato, corto o in verticale non fa niente", async ({ page }) => {
+    const api = await setup(page);
+    await page.goto("/interventions");
+    const card = page.getByRole("article").filter({ hasText: "Cliente 28" });
+    const sheet = page.getByRole("dialog", { name: "Cambia stato" });
+
+    await swipe(page, card, -60);
+    // Né il pannello né la scheda: il dito che torna indietro non è un tocco.
+    await expect(page.locator("[data-swipe-action]")).toHaveCount(0);
+    await expect(page).toHaveURL(/\/interventions$/);
+    await expect(sheet).toBeHidden();
+
+    await swipe(page, card, 10, -200);
+    await expect.poll(() => mainScroll(page)).toBeGreaterThan(50);
+    await expect(sheet).toBeHidden();
+
+    await swipe(page, card, -170);
+    await expect(sheet).toBeVisible();
+    await expect(page).toHaveURL(/\/interventions$/);
+    expect(api.calls("PUT /api/interventions/28")).toHaveLength(0);
+});
+
+test("in «Da acquistare» lo swipe toglie la voce, con Annulla, o la modifica", async ({ page }) => {
+    const item = {
+        id: 1,
+        material: "SSD 1 TB",
+        quantity: 1,
+        note: null,
+        customerId: null,
+        customer: null,
+        createdByUserId: 1,
+        createdBy: "Ivan",
+        removedAt: null,
+        removedByUserId: null,
+        removedBy: null,
+        ...timestamps,
+    };
+    const api = await mockApi(page, {
+        handlers: {
+            "GET /api/purchases": () => paged([item]),
+            "POST /api/purchases/remove": () => ({ ids: [1] }),
+            "POST /api/purchases/restore": () => ({ ids: [1] }),
+        },
+    });
+    await page.goto("/purchases");
+    const card = page.getByRole("article");
+    await expect(card).toBeVisible();
+
+    await swipe(page, card, -160);
+    await expect(page.getByText("Voce tolta dalla lista")).toBeVisible();
+    expect(api.calls("POST /api/purchases/remove")).toEqual([{ ids: [1] }]);
+    await page.getByRole("button", { name: "Annulla" }).click();
+    await expect.poll(() => api.calls("POST /api/purchases/restore")).toEqual([{ ids: [1] }]);
+
+    await swipe(page, card, 160);
+    await expect(page.getByRole("dialog")).toBeVisible();
+    expect(api.calls("POST /api/purchases/remove")).toHaveLength(1);
+});
+
+test("dal cliente lo swipe apre un nuovo intervento già intestato a lui", async ({ page }) => {
+    const customer = {
+        id: 5,
+        kind: "private",
+        firstName: "Mario",
+        lastName: "Rossi",
+        companyName: null,
+        email: null,
+        phoneNumber: null,
+        phoneNumberSecondary: null,
+        city: "Napoli",
+        ...timestamps,
+    };
+    await mockApi(page, { handlers: { "GET /api/customers": () => paged([customer]) } });
+    await page.goto("/clients");
+    const card = page.getByRole("article");
+    await expect(card).toBeVisible();
+
+    // Senza telefono da quella parte non c'è niente da fare.
+    await swipe(page, card, 170);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    await swipe(page, card, -170);
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect(
+        dialog.getByText("Mario Rossi").or(dialog.locator('input[value*="Mario Rossi"]')).first()
+    ).toBeVisible();
 });

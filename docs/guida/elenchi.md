@@ -41,6 +41,14 @@ Per **allargare o stringere** una colonna passa il mouse sull'intestazione: a de
 - Il **colore dell'ID** a sinistra di ogni riga dice lo stato, e sotto la tabella una **legenda** lo ricorda. I colori qui sotto sono quelli di serie: l'amministratore può cambiarli in [Impostazioni → Tema](impostazioni.md#colori-di-stato). Nei contratti: **verde** = attivo, **giallo** = bozza, **rosso** = scaduto o annullato. Gli interventi usano un colore per stato: **rosso** = aperto, **blu** = pagato, **giallo** = da fatturare, **verde** = fatturato, **grigio** = non dovuto, e **viola** = completato col contratto (vedi [Interventi](interventi.md)).
 - Il **nome del cliente** è un collegamento: cliccandolo si apre la sua scheda.
 - **Sul telefono** l'elenco diventa una serie di schede. Il colore è la striscia a sinistra e il riquadro in alto a destra dice cosa significa (negli interventi: **Aperto**, **Pagato**, **Da fatturare**, **Fatturato**, **Non dovuto** o **Contratto**), quindi la legenda non c'è. Ogni scheda dice l'essenziale: tocca la scheda per aprirla, la **cornetta** per chiamare e i **tre puntini** per le altre azioni (modificare, cambiare stato, stampare, eliminare). Negli interventi le schede sono divise per giorno, e sopra l'elenco i pulsanti **Aperti**, **Laboratorio**, **Da fatturare** e **Tutti** filtrano con un tocco. In fondo, invece delle pagine, c'è **Carica altri**, che aggiunge le schede successive sotto quelle già viste; tornando indietro da una scheda le ritrovi tutte, al punto in cui eri.
+- **Sul telefono puoi trascinare le schede di lato** per l'azione più usata. Quando si colora, solleva il dito e parte; se torni indietro non succede niente.
+
+    | Elenco | Verso sinistra | Verso destra |
+    |---|---|---|
+    | **Interventi** | Cambia stato | Chiama |
+    | **Clienti** | Nuovo intervento | Chiama |
+    | **Da acquistare** | Togli dalla lista (con **Annulla**) | Modifica |
+
 - Negli interventi in laboratorio, passando il mouse sul **difetto** compare la descrizione del problema.
 
 ## Le azioni di riga

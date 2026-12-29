@@ -24,6 +24,7 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-29 — Azioni con lo swipe sulle schede del telefono](changelog/2026-12.md#2026-12-29-azioni-con-lo-swipe-sulle-schede-del-telefono)
 - [2026-12-29 — Cassa, Da acquistare e le schede allineate sul telefono](changelog/2026-12.md#2026-12-29-cassa-da-acquistare-e-le-schede-allineate-sul-telefono)
 - [2026-12-29 — Un caricamento rimasto senza risposta si riprova da solo](changelog/2026-12.md#2026-12-29-un-caricamento-rimasto-senza-risposta-si-riprova-da-solo)
 - [2026-12-27 — Prova dei backup, a mano e una volta al mese](changelog/2026-12.md#2026-12-27-prova-dei-backup-a-mano-e-una-volta-al-mese)

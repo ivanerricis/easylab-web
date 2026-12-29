@@ -26,7 +26,7 @@ Quando hai comprato qualcosa:
 1. Spunta le righe che vuoi togliere (la casella nell'intestazione le spunta tutte).
 2. Premi **Togli dalla lista (N)**.
 
-Non ti viene chiesto di confermare, perché **non si perde niente**: le voci passano nello storico. Se hai sbagliato, premi **Annulla** nell'avviso che compare in basso e tornano in lista.
+Non ti viene chiesto di confermare, perché **non si perde niente**: le voci passano nello storico. Se hai sbagliato, premi **Annulla** nell'avviso che compare in basso e tornano in lista. **Sul telefono** puoi anche trascinare una voce verso sinistra per toglierla, verso destra per modificarla.
 
 ## Lo storico
 

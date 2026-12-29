@@ -2,13 +2,15 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { Fragment, memo, useCallback, useId, useMemo, useState, type ReactNode } from "react";
-import { ChevronDown, RefreshCw } from "lucide-react";
+import { Fragment, memo, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, Phone, RefreshCw } from "lucide-react";
 import PhoneActionsSheet from "@/components/phone/phone-actions-sheet";
 import PhoneListCard, { PhoneListCardSkeleton } from "@/components/phone/phone-list-card";
 import type { RowAction } from "@/components/row-actions";
 import StatusBadge from "@/components/status-badge";
+import SwipeableCard, { type SwipeActions } from "@/components/phone/swipeable-card";
 import type { PhoneCard } from "@/lib/phoneCards";
+import { formatPhoneHref } from "@/lib/phoneLink";
 import { useResolveStatusColor } from "@/components/status-colors-context";
 import { emptyValuePlaceholder } from "@/components/table-cells";
 import DetailItem, { DetailGrid } from "@/components/detail-item";
@@ -82,6 +84,13 @@ const isCollapsedInCard = <T,>(column: EntityCardColumn<T>) =>
  */
 const idColumnKey = "id";
 
+/**
+ * Le azioni dello swipe, per direzione del dito: la `key` di un'azione di riga, oppure `call` per chiamare il
+ * numero della scheda. Una riga che non ha quell'azione (una voce già tolta, un cliente senza telefono)
+ * da quella parte non si trascina.
+ */
+export type PhoneSwipe = { left?: string; right?: string };
+
 type EntityCardListProps<T> = {
     className?: string;
     columns: EntityCardColumn<T>[];
@@ -98,6 +107,8 @@ type EntityCardListProps<T> = {
     /** Solo con `phoneCard`: l'intestazione sotto cui sta la riga (il giorno). Le righe arrivano già in ordine. */
     getGroupLabel?: (row: T) => string;
     getRowActions?: (row: T) => RowAction[];
+    /** Solo con `phoneCard`: le azioni che partono trascinando la scheda di lato. */
+    phoneSwipe?: PhoneSwipe;
     /** Apre la scheda della riga con un tap sulla card (su mobile non c'è il doppio click). */
     onRowOpen?: (row: T) => void;
     /**
@@ -367,6 +378,7 @@ type CompactCardProps<T> = {
     isGrouped: boolean;
     onRowOpen?: (row: T) => void;
     onOpenMenu?: (row: T) => void;
+    getSwipeActions?: (row: T) => SwipeActions;
     rowKey: React.Key;
     isSelected?: boolean;
     onToggleSelected?: (rowKey: React.Key) => void;
@@ -382,7 +394,8 @@ const areCompactCardPropsEqual = (prev: CompactCardProps<unknown>, next: Compact
     prev.isGrouped === next.isGrouped &&
     prev.isSelected === next.isSelected &&
     // Le azioni di una riga possono comparire dopo (in Cassa dipendono dalla larghezza).
-    prev.onOpenMenu === next.onOpenMenu;
+    prev.onOpenMenu === next.onOpenMenu &&
+    prev.getSwipeActions === next.getSwipeActions;
 
 const CompactCardImpl = <T,>({
     row,
@@ -392,25 +405,30 @@ const CompactCardImpl = <T,>({
     isGrouped,
     onRowOpen,
     onOpenMenu,
+    getSwipeActions,
     rowKey,
     isSelected,
     onToggleSelected,
     selectionLabel,
-}: CompactCardProps<T>) => (
-    <PhoneListCard
-        card={phoneCard(row)}
-        badge={badgeColumn ? renderCardValue(badgeColumn, row) : undefined}
-        badgeLabel={badgeColumn?.header}
-        badgeColor={badgeColumn?.cardBadgeColor?.(row)}
-        statusColor={isStatusColor(statusColor) ? statusColor : undefined}
-        heading={isGrouped ? "h3" : "h2"}
-        onOpen={onRowOpen ? () => onRowOpen(row) : undefined}
-        onOpenMenu={onOpenMenu ? () => onOpenMenu(row) : undefined}
-        isSelected={isSelected}
-        onToggleSelected={() => onToggleSelected?.(rowKey)}
-        selectionLabel={selectionLabel}
-    />
-);
+}: CompactCardProps<T>) => {
+    const card = (
+        <PhoneListCard
+            card={phoneCard(row)}
+            badge={badgeColumn ? renderCardValue(badgeColumn, row) : undefined}
+            badgeLabel={badgeColumn?.header}
+            badgeColor={badgeColumn?.cardBadgeColor?.(row)}
+            statusColor={isStatusColor(statusColor) ? statusColor : undefined}
+            heading={isGrouped ? "h3" : "h2"}
+            onOpen={onRowOpen ? () => onRowOpen(row) : undefined}
+            onOpenMenu={onOpenMenu ? () => onOpenMenu(row) : undefined}
+            isSelected={isSelected}
+            onToggleSelected={() => onToggleSelected?.(rowKey)}
+            selectionLabel={selectionLabel}
+        />
+    );
+
+    return getSwipeActions ? <SwipeableCard getActions={() => getSwipeActions(row)}>{card}</SwipeableCard> : card;
+};
 
 const CompactCard = memo(CompactCardImpl, areCompactCardPropsEqual) as typeof CompactCardImpl;
 
@@ -489,6 +507,7 @@ const EntityCardList = <T,>({
     phoneCard,
     getGroupLabel,
     getRowActions,
+    phoneSwipe,
     onRowOpen,
     selectedKeys,
     onToggleSelected,
@@ -519,6 +538,28 @@ const EntityCardList = <T,>({
     const openMenu = useCallback((row: T) => {
         setMenuRow(() => row);
         setIsMenuOpen(true);
+    }, []);
+    // Lette all'inizio dello swipe: le schede sono in `memo` e terrebbero le azioni del loro ultimo render.
+    const latest = useRef({ getRowActions, phoneCard, phoneSwipe });
+    useEffect(() => {
+        latest.current = { getRowActions, phoneCard, phoneSwipe };
+    });
+    const getSwipeActions = useCallback((row: T): SwipeActions => {
+        const { left, right } = latest.current.phoneSwipe ?? {};
+        const actions = latest.current.getRowActions?.(row) ?? [];
+        const phone = latest.current.phoneCard?.(row).phone;
+        const find = (key: string | undefined): RowAction | undefined =>
+            key === "call" && phone
+                ? {
+                      key,
+                      label: "Chiama",
+                      ariaLabel: "Chiama",
+                      icon: Phone,
+                      onSelect: () => window.location.assign(formatPhoneHref(phone)),
+                  }
+                : actions.find((action) => action.key === key);
+
+        return { left: find(left), right: find(right) };
     }, []);
 
     if (isInitialLoading) {
@@ -564,6 +605,7 @@ const EntityCardList = <T,>({
                                 isGrouped={group !== undefined}
                                 onRowOpen={onRowOpen}
                                 onOpenMenu={getRowActions && getRowActions(row).length > 0 ? openMenu : undefined}
+                                getSwipeActions={phoneSwipe ? getSwipeActions : undefined}
                                 rowKey={getRowKey(row)}
                                 isSelected={selectedKeys ? selectedKeys.has(getRowKey(row)) : undefined}
                                 onToggleSelected={onToggleSelected}

@@ -1,4 +1,4 @@
-import EntityCardList, { LoadErrorState, type EntityCardSlot } from "@/components/entity-card-list";
+import EntityCardList, { LoadErrorState, type EntityCardSlot, type PhoneSwipe } from "@/components/entity-card-list";
 import { RowActionButtons, type RowAction } from "@/components/row-actions";
 import RowMenuItems from "@/components/row-menu-items";
 import { useResolveStatusColor } from "@/components/status-colors-context";
@@ -170,6 +170,8 @@ type EntityTableProps<TRow> = {
      */
     phoneCard?: (row: TRow) => PhoneCard;
     getPhoneGroupLabel?: (row: TRow) => string;
+    /** Le azioni dello swipe sulle schede del telefono: vedi `PhoneSwipe`. */
+    phoneSwipe?: PhoneSwipe;
 };
 
 /** Dove cade il rilascio rispetto alla colonna sotto il puntatore. */
@@ -657,6 +659,7 @@ const EntityTable = <TRow,>({
     getRowSelectionLabel,
     phoneCard,
     getPhoneGroupLabel,
+    phoneSwipe,
 }: EntityTableProps<TRow>) => {
     const [draggedColumnKey, setDraggedColumnKey] = useState<string | null>(null);
     const [dropTarget, setDropTarget] = useState<ColumnDropTarget | null>(null);
@@ -1147,6 +1150,7 @@ const EntityTable = <TRow,>({
                 renderActions={getRowActions ? (row) => <RowActionButtons actions={getRowActions(row)} /> : undefined}
                 phoneCard={phoneCard}
                 getGroupLabel={getPhoneGroupLabel}
+                phoneSwipe={phoneSwipe}
                 getRowActions={getRowActions}
                 onRowOpen={onRowOpen}
                 selectedKeys={hasSelection ? selectedKeys : undefined}

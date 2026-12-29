@@ -1,6 +1,8 @@
 import { useListAccumulation } from "@/hooks/useListAccumulation";
 import CreateEntityButton from "@/components/create-entity-button";
 import CreateCustomerDialog, { type CustomerSubmitValues } from "@/components/dialogs/create/createCustomerDialog";
+import { lazyWithPrefetch } from "@/lib/lazyDialog";
+import { useCreateInterventionFlow } from "@/hooks/useCreateEntityFlow";
 import ConfirmDeleteDialog from "@/components/dialogs/delete/confirmDeleteDialog";
 import PrintRangeDialog from "@/components/dialogs/printRangeDialog";
 import PageHeader from "@/components/page-header";
@@ -10,7 +12,7 @@ import { useHiddenColumns } from "@/hooks/useHiddenColumns";
 import { formatSortOption, parseSortOption, type TableSort } from "@/lib/tableSort";
 import TablePagination from "@/components/table-pagination";
 import { createCustomer, deleteCustomer, updateCustomer, getCustomerInterventionsPrintUrl } from "@/lib/api";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import type { CustomerDto } from "@/types/dtos";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
@@ -33,6 +35,10 @@ import { formatCustomerName, toCustomerPayload } from "@/lib/customers";
 import { entityPaths } from "@/lib/entityPaths";
 import { customerDeleteDescription } from "./customerDeleteDescription";
 
+const { Component: CreateInterventionDialog } = lazyWithPrefetch(
+    () => import("@/components/dialogs/create/createInterventionDialog")
+);
+
 const kindFilters: CustomerKindFilter[] = ["all", "private", "company"];
 const sortOptionValues = customerSortOptions.map((option) => option.value);
 
@@ -51,6 +57,7 @@ const CustomersPage = () => {
     // Un solo stato per dialogo + bersaglio: `open={customerToEdit != null}` basta da solo,
     // niente booleano separato da tenere allineato.
     const [customerToEdit, setCustomerToEdit] = useState<CustomerDto | null>(null);
+    const [interventionCustomer, setInterventionCustomer] = useState<CustomerDto | null>(null);
     const [printCustomerId, setPrintCustomerId] = useState<number | null>(null);
     const [pageSize, setStoredPageSize] = useTableRowsPerPage("customers");
     // Con «Tutte» (e sul telefono) le righe si accumulano invece di cambiare pagina: vedi `useListAccumulation`.
@@ -134,6 +141,8 @@ const CustomersPage = () => {
         void loadCustomers();
     };
 
+    const handleCreateIntervention = useCreateInterventionFlow(async () => {});
+
     const handleOpenCustomer = (id: number) => {
         navigate(entityPaths.customer(id));
     };
@@ -186,6 +195,21 @@ const CustomersPage = () => {
                     initialValues={customerToEdit}
                     onSubmit={handleEditCustomer}
                 />
+            )}
+
+            {interventionCustomer && (
+                <Suspense fallback={null}>
+                    <CreateInterventionDialog
+                        open
+                        onOpenChange={(open) => {
+                            if (!open) {
+                                setInterventionCustomer(null);
+                            }
+                        }}
+                        onSubmit={handleCreateIntervention}
+                        initialCustomer={interventionCustomer}
+                    />
+                </Suspense>
             )}
 
             <PrintRangeDialog
@@ -255,6 +279,7 @@ const CustomersPage = () => {
                         onPrintCustomer={handlePrintCustomer}
                         onEditCustomer={handleOpenEditDialog}
                         onDeleteCustomer={deleteAction.open}
+                        onCreateIntervention={setInterventionCustomer}
                     />
                 </div>
                 <TablePagination

@@ -15,9 +15,9 @@ const links: { label: string; path: string; icon: LucideIcon }[] = [
 // Solo icone: il nome è in `aria-label`. La voce attiva ha la pillola più chiara e l'icona piena, così
 // non la dice solo il colore.
 const itemClassName =
-    "flex h-13 cursor-pointer items-center justify-center rounded-(--radius-pill) outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white [&_svg]:size-6";
-const activeClassName = "bg-white/14 text-white [&_svg]:fill-white/35";
-const idleClassName = "text-white/75 active:bg-white/10";
+    "flex h-13 cursor-pointer items-center justify-center rounded-(--radius-pill) outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring [&_svg]:size-6";
+const activeClassName = "bg-primary/16 text-primary-text [&_svg]:fill-current/35";
+const idleClassName = "text-foreground active:bg-foreground/10";
 
 type PhoneNavProps = {
     /** La barra si vede solo sul telefono; «Crea» e «Altro» restano montati anche ruotandolo (vedi `MainLayout`). */
@@ -27,7 +27,7 @@ type PhoneNavProps = {
 };
 
 /**
- * La barra in basso del telefono: una capsula scura e traslucida staccata dai bordi, con il contenuto che le scorre
+ * La barra in basso del telefono: una capsula traslucida, chiara o scura come il tema, staccata dai bordi, con il contenuto che le scorre
  * dietro e sfuma. Prima si navigava solo dal menu in alto a sinistra, il punto più lontano dal pollice.
  *
  * Sparisce dove la pagina ha la sua barra di azioni (`PhoneActionBar`): stanno nello stesso posto.
@@ -62,7 +62,7 @@ const PhoneNav = ({ isVisible, onCreated }: PhoneNavProps) => {
             >
                 <nav
                     aria-label="Navigazione principale"
-                    className="pointer-events-auto mx-auto grid max-w-md grid-cols-5 items-center gap-0.5 rounded-(--radius-pill) bg-phone-bar/78 p-1.5 shadow-lg ring-1 ring-white/10 backdrop-blur-md"
+                    className="pointer-events-auto mx-auto grid max-w-md grid-cols-5 items-center gap-0.5 rounded-(--radius-pill) bg-card/62 p-1.5 shadow-lg ring-1 ring-border backdrop-blur-lg backdrop-saturate-150"
                 >
                     {renderLink(links[0])}
                     {renderLink(links[1])}
@@ -71,7 +71,10 @@ const PhoneNav = ({ isVisible, onCreated }: PhoneNavProps) => {
                         aria-label="Crea"
                         aria-haspopup="dialog"
                         onClick={() => setIsCreateOpen(true)}
-                        className={cn(itemClassName, "bg-primary text-primary-foreground active:bg-primary/80")}
+                        className={cn(
+                            itemClassName,
+                            "bg-primary text-primary-foreground focus-visible:outline-white active:bg-primary/80"
+                        )}
                     >
                         <Plus aria-hidden="true" className="size-7!" />
                     </button>

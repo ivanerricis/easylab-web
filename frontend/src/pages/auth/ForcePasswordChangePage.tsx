@@ -83,7 +83,7 @@ const ForcePasswordChangePage = () => {
         <main className="flex h-svh w-full items-center justify-center px-4">
             <Card className="w-full max-w-sm">
                 <CardHeader>
-                    <div className="mb-1 flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <div className="mb-1 flex size-10 items-center justify-center rounded-(--radius-pill) bg-primary/10 text-primary">
                         <ShieldAlert className="size-5" />
                     </div>
                     {/* Un h1 e non `CardTitle` (un div): è il titolo della pagina, e chi naviga per

@@ -29,7 +29,7 @@ const SessionCheckErrorScreen = ({
 }) => (
     <main className="flex min-h-dvh w-full items-center justify-center bg-background px-4 text-foreground">
         <div className="flex max-w-md flex-col items-center gap-4 text-center">
-            <div className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+            <div className="flex size-12 items-center justify-center rounded-(--radius-pill) bg-muted text-muted-foreground">
                 <WifiOff className="size-6" aria-hidden="true" />
             </div>
             <h1 className="text-xl font-semibold">Impossibile contattare il server</h1>

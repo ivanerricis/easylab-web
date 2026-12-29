@@ -224,7 +224,7 @@ const ChangePasswordDialog = ({ open, onOpenChange }: Props) => {
                                             key={requirement.label}
                                             data-state={state}
                                             className={cn(
-                                                "flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm",
+                                                "flex items-center gap-1.5 rounded-(--radius-pill) px-2.5 py-1 text-sm",
                                                 state === "idle" && "bg-muted text-muted-foreground",
                                                 state === "met" && "bg-status-green/10 text-status-green-foreground",
                                                 state === "unmet" && "bg-status-red/10 text-status-red-foreground"

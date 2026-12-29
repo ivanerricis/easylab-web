@@ -377,7 +377,10 @@ export const SettingsStatusHero = ({
     <div className="flex items-center gap-3">
         <span
             aria-hidden="true"
-            className={cn("flex size-10 shrink-0 items-center justify-center rounded-full", toneClasses[tone])}
+            className={cn(
+                "flex size-10 shrink-0 items-center justify-center rounded-(--radius-pill)",
+                toneClasses[tone]
+            )}
         >
             {icon}
         </span>

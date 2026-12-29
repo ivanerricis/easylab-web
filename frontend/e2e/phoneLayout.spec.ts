@@ -394,3 +394,21 @@ test("dal cliente lo swipe apre un nuovo intervento già intestato a lui", async
         dialog.getByText("Mario Rossi").or(dialog.locator('input[value*="Mario Rossi"]')).first()
     ).toBeVisible();
 });
+
+test("con gli angoli «Squadrato» si squadrano anche la barra e le etichette", async ({ page }) => {
+    await setup(page);
+    await page.goto("/interventions");
+    const bar = page.getByRole("navigation", { name: "Navigazione principale" });
+    const badge = page.getByRole("article").first().getByText("Aperto");
+    const radius = (locator: Locator) => locator.evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius));
+
+    // Normale: pillole, cioè un raggio oltre la metà dell'altezza.
+    expect(await radius(bar)).toBeGreaterThan(40);
+    expect(await radius(badge)).toBeGreaterThan(12);
+
+    await page.evaluate(() => localStorage.setItem("easylab-web-corner-radius", "square"));
+    await page.reload();
+    await expect(badge).toBeVisible();
+    expect(await radius(bar)).toBeLessThanOrEqual(4);
+    expect(await radius(badge)).toBeLessThanOrEqual(4);
+});

@@ -225,6 +225,11 @@ body,
     /* 0.45rem: 5.8px su input e pulsanti (md), 7.2px (lg), 10px su card e dialog (xl).
      Con 0.3375rem le card avevano ~7px e sembravano rigide. */
     --radius: 0.45rem;
+    /* Ciò che con gli angoli Normale e Arrotondato è una pillola o un cerchio (etichette di stato, barra del
+     telefono, interruttori): con Squadrato (0.125rem) prende gli angoli di tutto il resto, dalle altre due
+     in su la differenza moltiplicata supera qualunque altezza. Si usa come `rounded-(--radius-pill)`; i
+     pallini di stato e i pulsanti di scelta restano `rounded-full`, perché lì il cerchio ha un significato. */
+    --radius-pill: max(var(--radius), calc((var(--radius) - 0.2rem) * 1000));
     --sidebar: oklch(1 0 0);
     --sidebar-foreground: oklch(0.17 0.02 var(--neutral-hue));
     --sidebar-primary: #2a75b9;
@@ -354,7 +359,7 @@ body,
 
         ::-webkit-scrollbar-thumb {
             border: 3px solid transparent;
-            border-radius: 9999px;
+            border-radius: var(--radius-pill);
             background-color: color-mix(in oklab, var(--foreground) 30%, transparent);
             background-clip: content-box;
         }

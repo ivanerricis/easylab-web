@@ -164,7 +164,7 @@ const ContractBodySkeleton = () => (
                     <Skeleton className="my-[3px] h-3.5 w-32" />
                     <Skeleton className="my-[3px] h-3.5 w-20" />
                 </div>
-                <Skeleton className="my-0.5 h-2 w-full rounded-full" />
+                <Skeleton className="my-0.5 h-2 w-full rounded-(--radius-pill)" />
                 <Skeleton className="my-[3px] h-3.5 w-48" />
             </div>
         </DetailSection>

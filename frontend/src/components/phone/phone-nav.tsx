@@ -15,7 +15,7 @@ const links: { label: string; path: string; icon: LucideIcon }[] = [
 // Solo icone: il nome è in `aria-label`. La voce attiva ha la pillola più chiara e l'icona piena, così
 // non la dice solo il colore.
 const itemClassName =
-    "flex h-13 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white [&_svg]:size-6";
+    "flex h-13 cursor-pointer items-center justify-center rounded-(--radius-pill) outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white [&_svg]:size-6";
 const activeClassName = "bg-white/14 text-white [&_svg]:fill-white/35";
 const idleClassName = "text-white/75 active:bg-white/10";
 
@@ -27,7 +27,7 @@ type PhoneNavProps = {
 };
 
 /**
- * La barra in basso del telefono: una capsula scura staccata dai bordi, con il contenuto che le scorre
+ * La barra in basso del telefono: una capsula scura e traslucida staccata dai bordi, con il contenuto che le scorre
  * dietro e sfuma. Prima si navigava solo dal menu in alto a sinistra, il punto più lontano dal pollice.
  *
  * Sparisce dove la pagina ha la sua barra di azioni (`PhoneActionBar`): stanno nello stesso posto.
@@ -58,11 +58,11 @@ const PhoneNav = ({ isVisible, onCreated }: PhoneNavProps) => {
         <>
             <div
                 hidden={!isVisible}
-                className="pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-linear-to-t from-background from-25% to-transparent px-3 pt-10 pb-[calc(0.75rem+env(safe-area-inset-bottom))] [body:has([data-phone-action-bar])_&]:hidden"
+                className="pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-linear-to-t from-background/60 to-transparent px-3 pt-10 pb-[calc(0.75rem+env(safe-area-inset-bottom))] [body:has([data-phone-action-bar])_&]:hidden"
             >
                 <nav
                     aria-label="Navigazione principale"
-                    className="pointer-events-auto mx-auto grid max-w-md grid-cols-5 items-center gap-0.5 rounded-full bg-phone-bar p-1.5 shadow-lg ring-1 ring-white/10"
+                    className="pointer-events-auto mx-auto grid max-w-md grid-cols-5 items-center gap-0.5 rounded-(--radius-pill) bg-phone-bar/78 p-1.5 shadow-lg ring-1 ring-white/10 backdrop-blur-md"
                 >
                     {renderLink(links[0])}
                     {renderLink(links[1])}

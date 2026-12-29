@@ -49,7 +49,7 @@ const DashboardSkeleton = () => (
                         <span className={dashboardCardLabelClassName}>
                             <Skeleton className="h-[1lh] w-20 max-w-full sm:w-32" />
                         </span>
-                        <Skeleton className={cn(dashboardCardIconClassName, "rounded-full")} />
+                        <Skeleton className={cn(dashboardCardIconClassName, "rounded-(--radius-pill)")} />
                         <span className={dashboardCardValueClassName}>
                             <Skeleton className="h-[1lh] w-10" />
                         </span>

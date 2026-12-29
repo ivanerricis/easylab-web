@@ -292,7 +292,7 @@ const DashboardPage = () => {
                                 </span>
                                 <div
                                     className={cn(
-                                        "w-full rounded-t-[4px] transition-colors",
+                                        "w-full rounded-t-sm transition-colors",
                                         isSelected
                                             ? "bg-primary"
                                             : "bg-muted-foreground/25 hover:bg-muted-foreground/40"

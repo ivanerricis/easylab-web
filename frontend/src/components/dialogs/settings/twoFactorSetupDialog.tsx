@@ -195,7 +195,7 @@ const TwoFactorSetupDialog = ({ open, onOpenChange, onEnabled }: Props) => {
                                 <li key={text} className="flex gap-3">
                                     <span
                                         aria-hidden="true"
-                                        className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary-text"
+                                        className="flex size-6 shrink-0 items-center justify-center rounded-(--radius-pill) bg-primary/10 text-sm font-semibold text-primary-text"
                                     >
                                         {index + 1}
                                     </span>

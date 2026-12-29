@@ -23,7 +23,7 @@ const NotFoundState = ({ title, description, backTo, backLabel }: NotFoundStateP
     return (
         <div className="flex min-h-[60vh] w-full items-center justify-center px-4">
             <div role="status" className="flex max-w-md flex-col items-center gap-3 text-center">
-                <div className="flex size-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                <div className="flex size-14 items-center justify-center rounded-(--radius-pill) bg-muted text-muted-foreground">
                     <FileQuestion className="size-7" aria-hidden="true" />
                 </div>
                 <h1 className="text-2xl font-bold">{title}</h1>

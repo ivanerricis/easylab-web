@@ -180,7 +180,7 @@ const ThemeSettingsSection = () => {
                                             title={`${preset.label} - ${preset.description}`}
                                             onClick={() => handleSelect("accent", preset.key)}
                                             className={cn(
-                                                "flex size-7 cursor-pointer items-center justify-center rounded-full ring-offset-2 ring-offset-card transition-shadow outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                                "flex size-7 cursor-pointer items-center justify-center rounded-(--radius-pill) ring-offset-2 ring-offset-card transition-shadow outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                                 isSelected
                                                     ? "ring-2 ring-foreground"
                                                     : "hover:ring-2 hover:ring-foreground/40"
@@ -207,7 +207,7 @@ const ThemeSettingsSection = () => {
                                     title="Personalizzato - scegli un colore a piacere, con verifica del contrasto"
                                     onClick={handleSelectCustomAccent}
                                     className={cn(
-                                        "flex size-7 cursor-pointer items-center justify-center rounded-full ring-offset-2 ring-offset-card transition-shadow outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                        "flex size-7 cursor-pointer items-center justify-center rounded-(--radius-pill) ring-offset-2 ring-offset-card transition-shadow outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                         selected.accent === "custom"
                                             ? "ring-2 ring-foreground"
                                             : "hover:ring-2 hover:ring-foreground/40"

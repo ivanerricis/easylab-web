@@ -79,7 +79,7 @@ const UnhandledErrorPage = ({
                 scuro delle card, la card risultava grigia invece che bianca come tutte le altre. */}
             <Card className="w-full max-w-xl border-destructive/25 bg-gradient-to-br from-destructive/5 via-card to-card">
                 <CardHeader>
-                    <div className="mb-2 flex size-12 items-center justify-center rounded-full bg-destructive/15 text-destructive">
+                    <div className="mb-2 flex size-12 items-center justify-center rounded-(--radius-pill) bg-destructive/15 text-destructive">
                         <AlertTriangle className="size-6" />
                     </div>
                     {/* `h1`: è il titolo della pagina, l'unico. Da `div` lo screen reader non trovava

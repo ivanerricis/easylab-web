@@ -1,6 +1,7 @@
 import EntityTable from "@/components/entity-table";
 import type { RowAction } from "@/components/row-actions";
 import { resolveEmptyListMessage } from "@/lib/emptyListMessage";
+import { allCustomerDevicePhoneCard } from "@/lib/phoneCards";
 import type { TableSort } from "@/lib/tableSort";
 import type { CustomerDeviceDto } from "@/types/dtos";
 import { Users } from "lucide-react";
@@ -77,6 +78,7 @@ const CustomerDevicesTable = ({
             })}
             getRowActions={getRowActions}
             onRowOpen={onEditDevice}
+            phoneCard={allCustomerDevicePhoneCard}
             isInitialLoading={isInitialLoading}
             isRefetching={isRefetching}
             loadError={loadError}

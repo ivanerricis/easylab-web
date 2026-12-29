@@ -1,6 +1,9 @@
 import { interventionPhoneCard } from "@/lib/phoneCards";
 import ContractHoursBar from "@/components/contract-hours-bar";
 import CustomerLink from "@/components/customer-link";
+import PhoneDetailTop from "@/components/phone/phone-detail-top";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { PHONE_LIST_BREAKPOINT } from "@/hooks/useListAccumulation";
 import DetailDeleteButton from "@/components/detail-delete-button";
 import { DetailHeader, DetailHeaderAction } from "@/components/detail-header";
 import DetailItem, { DetailGrid, DetailSection } from "@/components/detail-item";
@@ -10,6 +13,7 @@ import CustomDialog from "@/components/dialogs/customDialog";
 import EntityDetailGate from "@/components/entity-detail-gate";
 import EntityTable from "@/components/entity-table";
 import RefreshButton from "@/components/refresh-button";
+import StatusBadge from "@/components/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useEntityDetail } from "@/hooks/useEntityDetail";
 import { useGoBack } from "@/hooks/useGoBack";
@@ -90,6 +94,7 @@ const ContractPage = () => {
     useDocumentTitle(contract ? `Contratto #${contract.id} - ${contract.customerName}` : "Contratto");
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const handleBack = useGoBack("/contracts");
+    const isPhone = useIsMobile(PHONE_LIST_BREAKPOINT);
     // Si invia solo il contratto firmato: il pulsante c'è solo quando è stato caricato.
     const emailAction = usePendingAction({
         run: (contractToSend: number) => sendContractEmail(contractToSend),
@@ -175,56 +180,88 @@ const ContractPage = () => {
         }
     }
 
+    const deleteOptions = {
+        title: "Elimina contratto",
+        description: contractDeleteDescription(contract),
+        onDelete: () => deleteContract(contract.id),
+        successMessage: "Contratto eliminato con successo",
+        errorMessage: "Impossibile eliminare il contratto",
+        redirectTo: "/contracts",
+    };
+
     return (
         // Scorre il `main` del layout, come nella scheda dell'intervento.
         <div className="flex w-full flex-col gap-4 self-start">
-            <DetailHeader
-                onBack={handleBack}
-                title={
-                    <>
-                        Contratto #{contract.id} -{" "}
-                        <CustomerLink customerId={contract.customerId} name={contract.customerName} />
-                    </>
-                }
-            >
-                <RefreshButton onRefresh={handleRefresh} isRefreshing={isReloading} label="Aggiorna contratto" />
-
-                <DetailHeaderAction
-                    variant="outline"
-                    icon={Pencil}
-                    text="Modifica"
-                    onClick={() => setIsEditDialogOpen(true)}
-                    aria-label="Modifica contratto"
+            {isPhone ? (
+                <PhoneDetailTop
+                    label={`Contratto #${contract.id}`}
+                    onBack={handleBack}
+                    name={<CustomerLink customerId={contract.customerId} name={contract.customerName} />}
+                    badge={
+                        <StatusBadge color={contractStatusColor(contract.effectiveStatus)} className="mt-0.5">
+                            <span className="sr-only">Stato: </span>
+                            {formatContractStatus(contract.effectiveStatus)}
+                        </StatusBadge>
+                    }
+                    lines={[
+                        `${formatContractType(contract.type)} · ${formatContractTerm(contract.termMonths)}`,
+                        `Dal ${formatDate(contract.startDate)} al ${formatDate(contract.endDate)}`,
+                    ]}
+                    quickActions={[
+                        {
+                            label: "Stampa",
+                            icon: Printer,
+                            onClick: () => openPrintWindow(getContractPrintUrl(contract.id)),
+                        },
+                        ...(contract.signedContract
+                            ? [{ label: "Email", icon: Mail, onClick: () => emailAction.open(contract.id) }]
+                            : []),
+                    ]}
+                    onRefresh={handleRefresh}
+                    onEdit={() => setIsEditDialogOpen(true)}
+                    deleteOptions={deleteOptions}
                 />
+            ) : (
+                <DetailHeader
+                    onBack={handleBack}
+                    title={
+                        <>
+                            Contratto #{contract.id} -{" "}
+                            <CustomerLink customerId={contract.customerId} name={contract.customerName} />
+                        </>
+                    }
+                >
+                    <RefreshButton onRefresh={handleRefresh} isRefreshing={isReloading} label="Aggiorna contratto" />
 
-                <DetailHeaderAction
-                    variant="outline"
-                    icon={Printer}
-                    text="Stampa"
-                    onClick={() => openPrintWindow(getContractPrintUrl(contract.id))}
-                    aria-label={`Stampa ${contractPrintName(contract.effectiveStatus)}`}
-                />
-
-                {contract.signedContract ? (
                     <DetailHeaderAction
                         variant="outline"
-                        icon={Mail}
-                        text="Invia al cliente"
-                        onClick={() => emailAction.open(contract.id)}
-                        aria-label="Invia il contratto firmato al cliente"
+                        icon={Pencil}
+                        text="Modifica"
+                        onClick={() => setIsEditDialogOpen(true)}
+                        aria-label="Modifica contratto"
                     />
-                ) : null}
 
-                <DetailDeleteButton
-                    label="Elimina contratto"
-                    title="Elimina contratto"
-                    description={contractDeleteDescription(contract)}
-                    onDelete={() => deleteContract(contract.id)}
-                    successMessage="Contratto eliminato con successo"
-                    errorMessage="Impossibile eliminare il contratto"
-                    redirectTo="/contracts"
-                />
-            </DetailHeader>
+                    <DetailHeaderAction
+                        variant="outline"
+                        icon={Printer}
+                        text="Stampa"
+                        onClick={() => openPrintWindow(getContractPrintUrl(contract.id))}
+                        aria-label={`Stampa ${contractPrintName(contract.effectiveStatus)}`}
+                    />
+
+                    {contract.signedContract ? (
+                        <DetailHeaderAction
+                            variant="outline"
+                            icon={Mail}
+                            text="Invia al cliente"
+                            onClick={() => emailAction.open(contract.id)}
+                            aria-label="Invia il contratto firmato al cliente"
+                        />
+                    ) : null}
+
+                    <DetailDeleteButton label="Elimina contratto" {...deleteOptions} />
+                </DetailHeader>
+            )}
 
             <CustomDialog
                 open={emailAction.isOpen}
@@ -254,22 +291,24 @@ const ContractPage = () => {
                 aria-busy={isReloading}
                 className={cn("flex flex-col gap-4", isReloading && "opacity-60 transition-opacity")}
             >
-                <DetailStats
-                    items={[
-                        {
-                            label: "Stato",
-                            value: (
-                                <DetailStatBadge color={contractStatusColor(contract.effectiveStatus)}>
-                                    {formatContractStatus(contract.effectiveStatus)}
-                                </DetailStatBadge>
-                            ),
-                        },
-                        { label: "Tipo", value: formatContractType(contract.type) },
-                        { label: "Durata", value: formatContractTerm(contract.termMonths) },
-                        { label: "Data inizio", value: formatDate(contract.startDate) },
-                        { label: "Data fine", value: formatDate(contract.endDate) },
-                    ]}
-                />
+                {isPhone ? null : (
+                    <DetailStats
+                        items={[
+                            {
+                                label: "Stato",
+                                value: (
+                                    <DetailStatBadge color={contractStatusColor(contract.effectiveStatus)}>
+                                        {formatContractStatus(contract.effectiveStatus)}
+                                    </DetailStatBadge>
+                                ),
+                            },
+                            { label: "Tipo", value: formatContractType(contract.type) },
+                            { label: "Durata", value: formatContractTerm(contract.termMonths) },
+                            { label: "Data inizio", value: formatDate(contract.startDate) },
+                            { label: "Data fine", value: formatDate(contract.endDate) },
+                        ]}
+                    />
+                )}
 
                 <div className="grid gap-4 xl:grid-cols-2">
                     <DetailSection title="Anagrafica">

@@ -1,5 +1,7 @@
 import { contractPhoneCard } from "@/lib/phoneCards";
 import { contractStatusColor } from "@/lib/contracts";
+import PhoneDetailTop from "@/components/phone/phone-detail-top";
+import { useIsMobile } from "@/hooks/use-mobile";
 import DetailDeleteButton from "@/components/detail-delete-button";
 import { DetailHeader, DetailHeaderAction } from "@/components/detail-header";
 import DetailStats from "@/components/detail-stats";
@@ -14,7 +16,9 @@ import { useContractRowActions } from "@/hooks/useContractRowActions";
 import { useEntityDetail } from "@/hooks/useEntityDetail";
 import { useGoBack } from "@/hooks/useGoBack";
 import { usePaginatedRows } from "@/hooks/usePaginatedRows";
-import { useListAccumulation } from "@/hooks/useListAccumulation";
+import { PHONE_LIST_BREAKPOINT, useListAccumulation } from "@/hooks/useListAccumulation";
+import { PhoneLink } from "@/components/table-cells";
+import { formatPhoneHref } from "@/lib/phoneLink";
 import { useTablePagination } from "@/hooks/useTablePagination";
 import { useTableRowsPerPage } from "@/hooks/useTableRowsPerPage";
 import { deleteProvider, getProvider, getProviderContractsPrintUrl, listContracts, updateProvider } from "@/lib/api";
@@ -23,7 +27,7 @@ import { entityPaths } from "@/lib/entityPaths";
 import { formatProviderContact, toProviderPayload } from "@/lib/providers";
 import { openPrintWindow } from "@/lib/utils";
 import type { ContractDto } from "@/types/dtos";
-import { Pencil, Printer } from "lucide-react";
+import { Mail, Pencil, Phone, Printer } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { contractColumnsWithout } from "../contracts/components/contract-columns";
@@ -55,6 +59,7 @@ const ProviderPage = () => {
     useDocumentTitle(providerName);
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const handleBack = useGoBack("/providers");
+    const isPhone = useIsMobile(PHONE_LIST_BREAKPOINT);
     const columns = useMemo(() => contractColumnsWithout("providerName"), []);
 
     const [pageSize, setPageSize] = useTableRowsPerPage("provider-contracts");
@@ -123,41 +128,78 @@ const ProviderPage = () => {
         );
     }
 
+    const deleteOptions = {
+        title: "Elimina fornitore",
+        description: `Sei sicuro di voler eliminare il fornitore ${providerName}?`,
+        onDelete: () => deleteProvider(providerId),
+        successMessage: "Fornitore eliminato con successo",
+        errorMessage: "Impossibile eliminare il fornitore",
+        redirectTo: "/providers",
+    };
+
     return (
         <div className="flex h-full min-h-0 w-full flex-col gap-4 max-sm:h-auto">
-            <DetailHeader onBack={handleBack} title={providerName} hideTitleOnMobile={provider != null}>
-                <RefreshButton
+            {isPhone && provider ? (
+                <PhoneDetailTop
+                    label={`Fornitore #${provider.id}`}
+                    onBack={handleBack}
+                    name={providerName}
+                    badge={
+                        provider.logoDataUrl ? (
+                            <img
+                                src={provider.logoDataUrl}
+                                alt={`Logo di ${provider.providerName}`}
+                                className="h-9 max-w-28 shrink-0 object-contain object-right"
+                            />
+                        ) : null
+                    }
+                    lines={[
+                        provider.firstName ? `Referente: ${formatProviderContact(provider)}` : null,
+                        provider.phoneNumber ? <PhoneLink value={provider.phoneNumber} /> : null,
+                        provider.email ? <span className="break-all">{provider.email}</span> : null,
+                    ]}
+                    quickActions={[
+                        ...(provider.phoneNumber
+                            ? [{ label: "Chiama", icon: Phone, href: formatPhoneHref(provider.phoneNumber) }]
+                            : []),
+                        ...(provider.email ? [{ label: "Email", icon: Mail, href: `mailto:${provider.email}` }] : []),
+                        {
+                            label: "Stampa",
+                            icon: Printer,
+                            onClick: () => openPrintWindow(getProviderContractsPrintUrl(providerId)),
+                        },
+                    ]}
                     onRefresh={handleRefresh}
-                    isRefreshing={areContractsLoading || isProviderReloading}
-                    label="Aggiorna i dati del fornitore"
+                    onEdit={() => setIsEditDialogOpen(true)}
+                    deleteOptions={deleteOptions}
                 />
+            ) : (
+                <DetailHeader onBack={handleBack} title={providerName} hideTitleOnMobile={provider != null}>
+                    <RefreshButton
+                        onRefresh={handleRefresh}
+                        isRefreshing={areContractsLoading || isProviderReloading}
+                        label="Aggiorna i dati del fornitore"
+                    />
 
-                <DetailHeaderAction
-                    variant="outline"
-                    icon={Pencil}
-                    text="Modifica"
-                    onClick={() => setIsEditDialogOpen(true)}
-                    aria-label="Modifica fornitore"
-                />
+                    <DetailHeaderAction
+                        variant="outline"
+                        icon={Pencil}
+                        text="Modifica"
+                        onClick={() => setIsEditDialogOpen(true)}
+                        aria-label="Modifica fornitore"
+                    />
 
-                {/* Tutti i contratti del fornitore in un PDF, come la stampa dei contratti del cliente. */}
-                <DetailHeaderAction
-                    icon={Printer}
-                    text="Stampa"
-                    onClick={() => openPrintWindow(getProviderContractsPrintUrl(providerId))}
-                    aria-label="Stampa i contratti del fornitore"
-                />
+                    {/* Tutti i contratti del fornitore in un PDF, come la stampa dei contratti del cliente. */}
+                    <DetailHeaderAction
+                        icon={Printer}
+                        text="Stampa"
+                        onClick={() => openPrintWindow(getProviderContractsPrintUrl(providerId))}
+                        aria-label="Stampa i contratti del fornitore"
+                    />
 
-                <DetailDeleteButton
-                    label="Elimina fornitore"
-                    title="Elimina fornitore"
-                    description={`Sei sicuro di voler eliminare il fornitore ${providerName}?`}
-                    onDelete={() => deleteProvider(providerId)}
-                    successMessage="Fornitore eliminato con successo"
-                    errorMessage="Impossibile eliminare il fornitore"
-                    redirectTo="/providers"
-                />
-            </DetailHeader>
+                    <DetailDeleteButton label="Elimina fornitore" {...deleteOptions} />
+                </DetailHeader>
+            )}
 
             {isEditDialogOpen && provider ? (
                 <CreateProviderDialog
@@ -171,7 +213,7 @@ const ProviderPage = () => {
 
             {contractActionDialogs}
 
-            {provider ? (
+            {provider && !isPhone ? (
                 // Le stesse card dei dati del cliente e del tecnico. Sotto `sm` diventano una card sola
                 // con il nome come titolo (vedi `DetailStats`).
                 <DetailStats

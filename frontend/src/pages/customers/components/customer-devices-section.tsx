@@ -4,6 +4,7 @@ import SearchInput from "@/components/search-input";
 import type { RowAction } from "@/components/row-actions";
 import TablePagination from "@/components/table-pagination";
 import { customerDeviceTypeLabels, customerDeviceTypeOptions } from "@/lib/customerDevices";
+import { customerDevicePhoneCard } from "@/lib/phoneCards";
 import { formatDate } from "@/lib/utils";
 import type { CustomerDeviceDto } from "@/types/dtos";
 import { Button } from "@/components/ui/button";
@@ -118,6 +119,7 @@ export const CustomerDevicesTable = ({ devices, getRowActions, onEdit, onCreate 
                 }
                 getRowActions={getRowActions}
                 onRowOpen={onEdit}
+                phoneCard={customerDevicePhoneCard}
                 isInitialLoading={devices.isInitialLoading}
                 isRefetching={devices.isRefetching}
                 loadError={devices.error}

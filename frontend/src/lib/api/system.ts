@@ -66,7 +66,9 @@ export const getUpdateInfo = async () => (await api.get<UpdateInfoDto>("/setting
 
 export const getUpdateStatus = async () => (await api.get<UpdateStatusDto>("/settings/update")).data;
 
-export const getUpdateState = async () => (await api.get<UpdateStateDto>("/settings/update-state")).data;
+// Un limite suo, quindi senza nuovi tentativi: la domanda si rifà comunque ogni pochi secondi.
+export const getUpdateState = async () =>
+    (await api.get<UpdateStateDto>("/settings/update-state", { timeout: 8000 })).data;
 
 export const runUpdateNow = async () => (await api.post<UpdateStatusDto>("/settings/update/run")).data;
 

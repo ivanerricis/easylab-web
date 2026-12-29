@@ -13,7 +13,7 @@ L'app distingue due tipi di persone che lavorano ai tuoi interventi.
 
 Le colonne sono **ID**, **Nome**, **Cognome**, **Telefono** e data di creazione. Per creare un collaboratore usa il pulsante di creazione in alto a destra (o ++n++) e scrivi almeno il nome. Il **Telefono** è facoltativo, ma se lo scrivi deve rispettare la [regola dei numeri di telefono](clienti.md#come-si-scrive-un-numero-di-telefono). Con la **matita** correggi i dati, con il **cestino** elimini.
 
-Cliccando un collaboratore si apre la sua **scheda**, con gli interventi che ha seguito. Il pulsante **Stampa** crea il suo **resoconto** su un periodo a scelta, con la stessa finestra dei [clienti](clienti.md#stampare-il-resoconto): utile, per esempio, a fine mese.
+Cliccando un collaboratore si apre la sua **scheda**, con gli interventi che ha seguito. Il pulsante **Stampa** crea il suo **resoconto** su un periodo a scelta, con la stessa finestra dei [clienti](clienti.md#stampare-il-resoconto): utile, per esempio, a fine mese. **Sul telefono** in cima alla scheda trovi **Chiama** e **Stampa**; modificare, aggiornare ed eliminare sono nei tre puntini in alto (anche per i tecnici e i fornitori).
 
 !!! tip "Collegare un collaboratore al suo account"
     Se un collaboratore usa anche l'app, l'amministratore può **collegarlo al suo account** in [Impostazioni → Utenti](impostazioni.md#utenti). Con il collegamento compare **I miei interventi** nell'elenco degli interventi e il campo **Collaboratore** dei nuovi interventi si compila da solo. Lo stesso collaboratore può essere collegato a più account.

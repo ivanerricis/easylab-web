@@ -1,6 +1,6 @@
-import { AxiosError, AxiosHeaders } from "axios";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { api, setUnauthorizedHandler } from "./client";
+import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from "axios";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api, readTimeoutsMs, setUnauthorizedHandler } from "./client";
 
 const buildError = (status: number, url: string) => {
     const config = { headers: new AxiosHeaders(), url };
@@ -83,5 +83,68 @@ describe("interceptor di risposta", () => {
         const error = buildError(401, "/reports/5");
 
         await expect(rejectedInterceptor()(error)).rejects.toBe(error);
+    });
+});
+
+describe("letture senza risposta", () => {
+    const defaultAdapter = api.defaults.adapter;
+    let timeouts: (number | undefined)[] = [];
+
+    /** Un server che non risponde per i primi `failures` tentativi. */
+    const answerAfter = (failures: number, onCall?: () => void) => {
+        api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+            timeouts.push(config.timeout);
+            onCall?.();
+
+            if (timeouts.length <= failures) {
+                throw new AxiosError("timeout", "ECONNABORTED", config);
+            }
+
+            return { data: "ok", status: 200, statusText: "", headers: {}, config };
+        };
+    };
+
+    beforeEach(() => {
+        timeouts = [];
+    });
+
+    afterEach(() => {
+        api.defaults.adapter = defaultAdapter;
+    });
+
+    it("riprova una lettura con limiti crescenti", async () => {
+        answerAfter(2);
+
+        await expect(api.get("/cash", { params: { page: 1 } })).resolves.toMatchObject({ data: "ok" });
+        expect(timeouts).toEqual(readTimeoutsMs);
+    });
+
+    it("dopo l'ultimo tentativo dà l'errore", async () => {
+        answerAfter(99);
+
+        await expect(api.get("/cash")).rejects.toMatchObject({ code: "ECONNABORTED" });
+        expect(timeouts).toHaveLength(readTimeoutsMs.length);
+    });
+
+    it("non mette limiti alle scritture e non le ripete", async () => {
+        answerAfter(99);
+
+        await expect(api.post("/cash", {})).rejects.toBeInstanceOf(AxiosError);
+        expect(timeouts).toEqual([0]);
+    });
+
+    it("rispetta il limite di chi chiama, senza riprovare", async () => {
+        answerAfter(99);
+
+        await expect(api.get("/settings/update-state", { timeout: 8000 })).rejects.toBeInstanceOf(AxiosError);
+        expect(timeouts).toEqual([8000]);
+    });
+
+    it("smette se la pagina ha annullato la richiesta", async () => {
+        const controller = new AbortController();
+        answerAfter(99, () => controller.abort());
+
+        await expect(api.get("/cash", { signal: controller.signal })).rejects.toMatchObject({ code: "ERR_CANCELED" });
+        expect(timeouts).toHaveLength(1);
     });
 });

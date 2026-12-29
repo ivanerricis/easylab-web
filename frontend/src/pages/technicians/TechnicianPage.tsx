@@ -6,6 +6,8 @@ import { DetailHeader, DetailHeaderAction } from "@/components/detail-header";
 import EntityTable from "@/components/entity-table";
 import EntityDetailGate from "@/components/entity-detail-gate";
 import RefreshButton from "@/components/refresh-button";
+import PhoneDetailTop from "@/components/phone/phone-detail-top";
+import { useIsMobile } from "@/hooks/use-mobile";
 import DetailDeleteButton from "@/components/detail-delete-button";
 import CreateTechnicianDialog, {
     type TechnicianSubmitValues,
@@ -15,7 +17,7 @@ import TablePagination from "@/components/table-pagination";
 import { interventionLegend } from "@/lib/statusLegends";
 import { deleteTechnician, getTechnician, listInterventions, updateTechnician } from "@/lib/api";
 import { useCallback, useMemo, useState } from "react";
-import { ListFilter, Pencil } from "lucide-react";
+import { ListFilter, Pencil, Phone } from "lucide-react";
 import type { InterventionDto } from "@/types/dtos";
 import type { InterventionStatusFilter } from "../interventions/components/types";
 import { getInterventionRowColor } from "@/lib/interventions";
@@ -27,7 +29,8 @@ import { resolveEmptyListMessage } from "@/lib/emptyListMessage";
 import { useEntityDetail } from "@/hooks/useEntityDetail";
 import { entityPaths } from "@/lib/entityPaths";
 import { usePaginatedRows } from "@/hooks/usePaginatedRows";
-import { useListAccumulation } from "@/hooks/useListAccumulation";
+import { PHONE_LIST_BREAKPOINT, useListAccumulation } from "@/hooks/useListAccumulation";
+import { formatPhoneHref } from "@/lib/phoneLink";
 import { readEnumParam, useListUrlState } from "@/hooks/useListUrlState";
 import { useTableRowsPerPage } from "@/hooks/useTableRowsPerPage";
 import { technicianInterventionColumns } from "./components/technician-detail-columns";
@@ -77,6 +80,7 @@ const TechnicianPage = () => {
     const [isEditTechnicianDialogOpen, setIsEditTechnicianDialogOpen] = useState(false);
 
     const handleBack = useGoBack("/technicians");
+    const isPhone = useIsMobile(PHONE_LIST_BREAKPOINT);
 
     const handleOpenIntervention = (interventionId: number) => {
         navigate(entityPaths.intervention(interventionId));
@@ -155,35 +159,56 @@ const TechnicianPage = () => {
         );
     }
 
+    const deleteOptions = {
+        title: "Elimina tecnico",
+        description: `Sei sicuro di voler eliminare il tecnico ${technicianName}?`,
+        onDelete: () => deleteTechnician(technicianId),
+        successMessage: "Tecnico eliminato con successo",
+        errorMessage: "Impossibile eliminare il tecnico",
+        redirectTo: "/technicians",
+    };
+
     return (
         <div className="flex h-full min-h-0 w-full flex-col gap-4 max-sm:h-auto">
             {/* Solo quando c'è la card dei dati a ospitare il nome: altrimenti su telefono la
                 pagina resterebbe senza titolo. */}
-            <DetailHeader onBack={handleBack} title={technicianName} hideTitleOnMobile={technician != null}>
-                <RefreshButton
+            {isPhone && technician ? (
+                <PhoneDetailTop
+                    label={`Tecnico #${technician.id}`}
+                    onBack={handleBack}
+                    name={technicianName}
+                    lines={[
+                        technician.phoneNumber ? <PhoneLink value={technician.phoneNumber} /> : null,
+                        technician.vatNumber ? `Partita IVA ${technician.vatNumber}` : null,
+                    ]}
+                    quickActions={
+                        technician.phoneNumber
+                            ? [{ label: "Chiama", icon: Phone, href: formatPhoneHref(technician.phoneNumber) }]
+                            : []
+                    }
                     onRefresh={handleRefresh}
-                    isRefreshing={areInterventionsLoading || isTechnicianReloading}
-                    label="Aggiorna i dati del tecnico"
+                    onEdit={() => setIsEditTechnicianDialogOpen(true)}
+                    deleteOptions={deleteOptions}
                 />
+            ) : (
+                <DetailHeader onBack={handleBack} title={technicianName} hideTitleOnMobile={technician != null}>
+                    <RefreshButton
+                        onRefresh={handleRefresh}
+                        isRefreshing={areInterventionsLoading || isTechnicianReloading}
+                        label="Aggiorna i dati del tecnico"
+                    />
 
-                <DetailHeaderAction
-                    variant="outline"
-                    icon={Pencil}
-                    text="Modifica"
-                    onClick={() => setIsEditTechnicianDialogOpen(true)}
-                    aria-label="Modifica tecnico"
-                />
+                    <DetailHeaderAction
+                        variant="outline"
+                        icon={Pencil}
+                        text="Modifica"
+                        onClick={() => setIsEditTechnicianDialogOpen(true)}
+                        aria-label="Modifica tecnico"
+                    />
 
-                <DetailDeleteButton
-                    label="Elimina tecnico"
-                    title="Elimina tecnico"
-                    description={`Sei sicuro di voler eliminare il tecnico ${technicianName}?`}
-                    onDelete={() => deleteTechnician(technicianId)}
-                    successMessage="Tecnico eliminato con successo"
-                    errorMessage="Impossibile eliminare il tecnico"
-                    redirectTo="/technicians"
-                />
-            </DetailHeader>
+                    <DetailDeleteButton label="Elimina tecnico" {...deleteOptions} />
+                </DetailHeader>
+            )}
 
             {isEditTechnicianDialogOpen && technician ? (
                 <CreateTechnicianDialog
@@ -195,7 +220,7 @@ const TechnicianPage = () => {
                 />
             ) : null}
 
-            {technician ? (
+            {technician && !isPhone ? (
                 // Le card dei dati, come nella scheda intervento e nella scheda cliente.
                 <DetailStats
                     mobileTitle={technicianName}

@@ -197,3 +197,91 @@ test("«Oggi» ha i filtri del calendario, e li ricorda", async ({ page }) => {
     await expect(page.getByRole("region", { name: "Oggi · 2 interventi" })).toBeVisible();
     expect(api.unhandled).toEqual([]);
 });
+
+const paged = (items: unknown[]) => ({ items, totalItems: items.length, page: 1, pageSize: 100, totalPages: 1 });
+const timestamps = { created_at: `${today}T08:00:00.000Z`, updated_at: null };
+
+test("la Cassa ha schede corte con l'importo, e l'intervento si apre dai tre puntini", async ({ page }) => {
+    const movement = (id: number, kind: string, amount: number, extra: object) => ({
+        id,
+        kind,
+        amount,
+        occurredAt: `${today}T09:00:00.000Z`,
+        reason: null,
+        interventionId: null,
+        customer: null,
+        description: null,
+        createdBy: "Ivan",
+        balance: 240,
+        ...extra,
+        ...timestamps,
+    });
+    const movements = [
+        movement(2, "withdrawal", 40, { reason: "Cavi per #1204" }),
+        movement(1, "intervention", 80, { interventionId: 7, customer: "Mario Rossi" }),
+    ];
+    const total = { amount: 0, count: 0 };
+    await mockApi(page, {
+        handlers: {
+            "GET /api/cash": () => paged(movements),
+            "GET /api/cash/summary": () => ({
+                balance: 240,
+                openingBalance: 0,
+                closingBalance: 240,
+                totals: { intervention: total, deposit: total, withdrawal: total },
+            }),
+            "GET /api/interventions/7": () => intervention(7),
+        },
+    });
+    await page.goto("/cash");
+
+    const cards = page.getByRole("article");
+    await expect(page.getByRole("heading", { name: "Oggi" })).toBeVisible();
+    await expect(cards.nth(0)).toContainText("−40,00");
+    await expect(cards.nth(1)).toContainText("+80,00");
+    expect((await cards.nth(1).boundingBox())?.height).toBeLessThan(120);
+
+    await page.getByRole("button", { name: "Azioni Cavi per #1204" }).click();
+    await expect(page.getByRole("button", { name: "Apri intervento #1204" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Elimina" })).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: "Azioni Mario Rossi" }).click();
+    await page.getByRole("button", { name: "Apri intervento #7" }).click();
+    await expect(page).toHaveURL(/\/interventions\/7$/);
+});
+
+test("in «Da acquistare» si spuntano più schede e si tolgono insieme", async ({ page }) => {
+    const items = ["SSD 1 TB", "Cavo HDMI", "Toner"].map((material, index) => ({
+        id: index + 1,
+        material,
+        quantity: index + 1,
+        note: null,
+        customerId: null,
+        customer: null,
+        createdByUserId: 1,
+        createdBy: "Ivan",
+        removedAt: null,
+        removedByUserId: null,
+        removedBy: null,
+        ...timestamps,
+    }));
+    const api = await mockApi(page, {
+        handlers: {
+            "GET /api/purchases": () => paged(items),
+            "POST /api/purchases/remove": () => ({ ids: [1, 3] }),
+        },
+    });
+    await page.goto("/purchases");
+
+    // La casella non apre la modifica, che sta sul resto della scheda.
+    await page.getByRole("checkbox", { name: "Seleziona SSD 1 TB" }).click();
+    await page.getByRole("checkbox", { name: "Seleziona Toner" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.getByRole("button", { name: "Togli dalla lista (2)" }).click();
+    await expect(page.getByText("2 voci tolte dalla lista")).toBeVisible();
+    expect(api.calls("POST /api/purchases/remove")).toEqual([{ ids: [1, 3] }]);
+
+    await page.getByRole("button", { name: "Cavo HDMI", exact: true }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+});

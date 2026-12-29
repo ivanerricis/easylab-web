@@ -24,7 +24,7 @@ import { uploadItemsFromFileList } from "@/lib/fileDrop";
 import type { CustomerFilesState } from "../hooks/useCustomerFiles";
 import { useCustomerFileUpload } from "../hooks/useCustomerFiles";
 import { useCustomerFileDrag } from "../hooks/useCustomerFileDrag";
-import { customerFileColumns, itemCountLabel, type FileRow } from "./customer-files-columns";
+import { customerFileColumns, customerFilePhoneCard, itemCountLabel, type FileRow } from "./customer-files-columns";
 import { ConflictDialog, MoveDialog, NameDialog } from "./customer-files-dialogs";
 import { CustomerFilesHeader } from "./customer-files-header";
 import { getNameDialogProps, type NameDialogState } from "./customer-files-name-dialog-props";
@@ -429,6 +429,7 @@ export const CustomerFilesSection = ({ customerId, customerName, files }: Custom
                     }
                     getRowSelectionLabel={(row) => `Seleziona ${row.name}`}
                     onRowOpen={openRow}
+                    phoneCard={customerFilePhoneCard}
                     isInitialLoading={listing === null && isLoading}
                     isRefetching={listing !== null && isLoading}
                     loadError={error}

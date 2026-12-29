@@ -143,7 +143,7 @@ describe("api aggiornamenti e notifiche", () => {
         await checkForUpdates();
 
         expect(get).toHaveBeenCalledWith("/settings/update");
-        expect(get).toHaveBeenCalledWith("/settings/update-state");
+        expect(get).toHaveBeenCalledWith("/settings/update-state", { timeout: 8000 });
         expect(post).toHaveBeenCalledWith("/settings/update/run");
         expect(post).toHaveBeenCalledWith("/settings/update/check");
     });

@@ -7,13 +7,17 @@ import { useGoBack } from "@/hooks/useGoBack";
 import { useEntityDetail } from "@/hooks/useEntityDetail";
 import { entityPaths } from "@/lib/entityPaths";
 import RefreshButton from "@/components/refresh-button";
+import PhoneDetailTop from "@/components/phone/phone-detail-top";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { PHONE_LIST_BREAKPOINT } from "@/hooks/useListAccumulation";
 import DetailDeleteButton from "@/components/detail-delete-button";
 import CreateCollaboratorDialog, {
     type CollaboratorSubmitValues,
 } from "@/components/dialogs/create/createCollaboratorDialog";
 import PrintRangeDialog from "@/components/dialogs/printRangeDialog";
 import { formatPersonName, toCollaboratorPayload } from "@/lib/people";
-import { formatDateTime, openPrintWindow } from "@/lib/utils";
+import { formatPhoneHref } from "@/lib/phoneLink";
+import { formatDate, formatDateTime, openPrintWindow } from "@/lib/utils";
 import {
     getCollaborator,
     deleteCollaborator,
@@ -21,7 +25,7 @@ import {
     updateCollaborator,
 } from "@/lib/api";
 import { useCallback, useState } from "react";
-import { Pencil, Printer } from "lucide-react";
+import { Pencil, Phone, Printer } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { collaboratorInterventionColumns } from "./components/collaborator-detail-columns";
 import InterventionsTabs, { type InterventionsTab } from "@/components/interventions-tabs";
@@ -64,6 +68,7 @@ const CollaboratorPage = () => {
     const [activeTab, setActiveTab] = useState<InterventionsTab>("interventions");
 
     const handleBack = useGoBack("/collaborators");
+    const isPhone = useIsMobile(PHONE_LIST_BREAKPOINT);
 
     const handleOpenIntervention = (interventionId: number) => {
         navigate(entityPaths.intervention(interventionId));
@@ -108,6 +113,15 @@ const CollaboratorPage = () => {
         );
     }
 
+    const deleteOptions = {
+        title: "Elimina collaboratore",
+        description: `Sei sicuro di voler eliminare il collaboratore ${collaboratorName}?`,
+        onDelete: () => deleteCollaborator(collaboratorId),
+        successMessage: "Collaboratore eliminato con successo",
+        errorMessage: "Impossibile eliminare il collaboratore",
+        redirectTo: "/collaborators",
+    };
+
     return (
         <div className="flex h-full min-h-0 w-full flex-col gap-4 max-sm:h-auto">
             <PrintRangeDialog
@@ -129,40 +143,53 @@ const CollaboratorPage = () => {
 
             {/* Solo quando c'è la card dei dati a ospitare il nome: altrimenti su telefono la
                 pagina resterebbe senza titolo. */}
-            <DetailHeader onBack={handleBack} title={collaboratorName} hideTitleOnMobile={collaborator != null}>
-                <RefreshButton
+            {isPhone && collaborator ? (
+                <PhoneDetailTop
+                    label={`Collaboratore #${collaborator.id}`}
+                    onBack={handleBack}
+                    name={collaboratorName}
+                    lines={[
+                        collaborator.phoneNumber ? <PhoneLink value={collaborator.phoneNumber} /> : null,
+                        collaborator.createdAt ? `Collaboratore dal ${formatDate(collaborator.createdAt)}` : null,
+                    ]}
+                    quickActions={[
+                        ...(collaborator.phoneNumber
+                            ? [{ label: "Chiama", icon: Phone, href: formatPhoneHref(collaborator.phoneNumber) }]
+                            : []),
+                        { label: "Stampa", icon: Printer, onClick: () => setIsPrintDialogOpen(true) },
+                    ]}
                     onRefresh={handleRefresh}
-                    isRefreshing={lists.isLoading || isCollaboratorReloading}
-                    label="Aggiorna i dati del collaboratore"
+                    onEdit={() => setIsEditDialogOpen(true)}
+                    deleteOptions={deleteOptions}
                 />
+            ) : (
+                <DetailHeader onBack={handleBack} title={collaboratorName} hideTitleOnMobile={collaborator != null}>
+                    <RefreshButton
+                        onRefresh={handleRefresh}
+                        isRefreshing={lists.isLoading || isCollaboratorReloading}
+                        label="Aggiorna i dati del collaboratore"
+                    />
 
-                <DetailHeaderAction
-                    variant="outline"
-                    icon={Pencil}
-                    text="Modifica"
-                    onClick={() => setIsEditDialogOpen(true)}
-                    aria-label="Modifica collaboratore"
-                />
+                    <DetailHeaderAction
+                        variant="outline"
+                        icon={Pencil}
+                        text="Modifica"
+                        onClick={() => setIsEditDialogOpen(true)}
+                        aria-label="Modifica collaboratore"
+                    />
 
-                <DetailHeaderAction
-                    icon={Printer}
-                    text="Stampa"
-                    onClick={() => setIsPrintDialogOpen(true)}
-                    aria-label={printTitle}
-                />
+                    <DetailHeaderAction
+                        icon={Printer}
+                        text="Stampa"
+                        onClick={() => setIsPrintDialogOpen(true)}
+                        aria-label={printTitle}
+                    />
 
-                <DetailDeleteButton
-                    label="Elimina collaboratore"
-                    title="Elimina collaboratore"
-                    description={`Sei sicuro di voler eliminare il collaboratore ${collaboratorName}?`}
-                    onDelete={() => deleteCollaborator(collaboratorId)}
-                    successMessage="Collaboratore eliminato con successo"
-                    errorMessage="Impossibile eliminare il collaboratore"
-                    redirectTo="/collaborators"
-                />
-            </DetailHeader>
+                    <DetailDeleteButton label="Elimina collaboratore" {...deleteOptions} />
+                </DetailHeader>
+            )}
 
-            {collaborator ? (
+            {collaborator && !isPhone ? (
                 // Le card dei dati, come nella scheda intervento e nella scheda cliente.
                 <DetailStats
                     mobileTitle={collaboratorName}

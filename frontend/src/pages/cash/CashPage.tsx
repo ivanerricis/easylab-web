@@ -21,17 +21,21 @@ import {
 } from "@/hooks/useListUrlState";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePaginatedRows } from "@/hooks/usePaginatedRows";
-import { useListAccumulation } from "@/hooks/useListAccumulation";
+import { PHONE_LIST_BREAKPOINT, useListAccumulation } from "@/hooks/useListAccumulation";
 import { usePendingAction } from "@/hooks/usePendingAction";
 import { useTableRowsPerPage } from "@/hooks/useTableRowsPerPage";
 import { deleteCashMovement, getCashPrintUrl, getCashSummary, listCashMovements, type ManualCashKind } from "@/lib/api";
 import { cashKindLabels, isManualCashMovement } from "@/lib/cash";
 import { resolveEmptyListMessage } from "@/lib/emptyListMessage";
+import { cashDayGroup, cashPhoneCard } from "@/lib/phoneCards";
+import { extractInterventionRefs } from "@/lib/cashReason";
+import { entityPaths } from "@/lib/entityPaths";
 import { formatSortOption, type TableSort } from "@/lib/tableSort";
 import { getMonthKey, getMonthLabel, getMonthRange, getWholeMonthKey, shiftMonthKey } from "@/lib/monthKey";
 import { cn, formatDateISO, formatEuro, openPrintWindow } from "@/lib/utils";
 import type { CashMovementDto, CashMovementKind, CashSummaryDto } from "@/types/dtos";
 import {
+    ArrowUpRight,
     Banknote,
     ChevronLeft,
     ChevronRight,
@@ -46,6 +50,7 @@ import {
     Wallet,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { getCashColumns } from "./components/cash-columns";
 
 const tableKey = "cash";
@@ -170,7 +175,9 @@ const CashPage = () => {
     );
 
     // Con «Tutte» le righe si accumulano scorrendo, a blocchi: vedi `useListAccumulation`.
-    const { fetchPage, fetchPageSize, accumulate } = useListAccumulation(currentPage, pageSize, setCurrentPage);
+    const { fetchPage, fetchPageSize, accumulate } = useListAccumulation(currentPage, pageSize, setCurrentPage, {
+        onPhone: true,
+    });
     const { rows, totalItems, totalPages, isLoading, isInitialLoading, isRefetching, error, reload, loadMore } =
         usePaginatedRows<CashMovementDto>({
             fetchRows: (signal, override) =>
@@ -272,6 +279,26 @@ const CashPage = () => {
                   },
               ]
             : [];
+
+    // Nelle schede del telefono la descrizione è testo semplice: gli interventi, che in tabella sono link,
+    // si aprono dai tre puntini.
+    const navigate = useNavigate();
+    const isPhoneList = useIsMobile(PHONE_LIST_BREAKPOINT);
+    const getPhoneRowActions = (row: CashMovementDto): RowAction[] => [
+        ...(isManualCashMovement(row)
+            ? extractInterventionRefs(row.reason ?? "")
+            : row.interventionId != null
+              ? [row.interventionId]
+              : []
+        ).map((id) => ({
+            key: `open-${id}`,
+            label: `Apri intervento #${id}`,
+            ariaLabel: `Apri intervento #${id}`,
+            icon: ArrowUpRight,
+            onSelect: () => void navigate(entityPaths.intervention(id)),
+        })),
+        ...getRowActions(row),
+    ];
 
     // --- Stampa ---
     const [printOpen, setPrintOpen] = useState(false);
@@ -484,7 +511,9 @@ const CashPage = () => {
                         rows={rows}
                         getRowKey={(row) => row.id}
                         emptyMessage={emptyMessage}
-                        getRowActions={getRowActions}
+                        getRowActions={isPhoneList ? getPhoneRowActions : getRowActions}
+                        phoneCard={cashPhoneCard}
+                        getPhoneGroupLabel={cashDayGroup}
                         isInitialLoading={isInitialLoading}
                         isRefetching={isRefetching}
                         loadError={error}

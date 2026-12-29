@@ -92,7 +92,7 @@ type EntityCardListProps<T> = {
     renderActions?: (row: T) => ReactNode;
     /**
      * Con questa la scheda è quella corta (`PhoneListCard`): tre righe di testo invece dell'elenco dei
-     * dettagli, e le azioni (`getRowActions`) dietro i tre puntini. Non ha la casella di selezione.
+     * dettagli, e le azioni (`getRowActions`) dietro i tre puntini.
      */
     phoneCard?: (row: T) => PhoneCard;
     /** Solo con `phoneCard`: l'intestazione sotto cui sta la riga (il giorno). Le righe arrivano già in ordine. */
@@ -367,6 +367,10 @@ type CompactCardProps<T> = {
     isGrouped: boolean;
     onRowOpen?: (row: T) => void;
     onOpenMenu?: (row: T) => void;
+    rowKey: React.Key;
+    isSelected?: boolean;
+    onToggleSelected?: (rowKey: React.Key) => void;
+    selectionLabel?: string;
 };
 
 /** `onRowOpen` fuori dal confronto, come sopra: è una funzione nuova a ogni render del chiamante. */
@@ -375,7 +379,10 @@ const areCompactCardPropsEqual = (prev: CompactCardProps<unknown>, next: Compact
     prev.phoneCard === next.phoneCard &&
     prev.badgeColumn === next.badgeColumn &&
     prev.statusColor === next.statusColor &&
-    prev.isGrouped === next.isGrouped;
+    prev.isGrouped === next.isGrouped &&
+    prev.isSelected === next.isSelected &&
+    // Le azioni di una riga possono comparire dopo (in Cassa dipendono dalla larghezza).
+    prev.onOpenMenu === next.onOpenMenu;
 
 const CompactCardImpl = <T,>({
     row,
@@ -385,6 +392,10 @@ const CompactCardImpl = <T,>({
     isGrouped,
     onRowOpen,
     onOpenMenu,
+    rowKey,
+    isSelected,
+    onToggleSelected,
+    selectionLabel,
 }: CompactCardProps<T>) => (
     <PhoneListCard
         card={phoneCard(row)}
@@ -395,6 +406,9 @@ const CompactCardImpl = <T,>({
         heading={isGrouped ? "h3" : "h2"}
         onOpen={onRowOpen ? () => onRowOpen(row) : undefined}
         onOpenMenu={onOpenMenu ? () => onOpenMenu(row) : undefined}
+        isSelected={isSelected}
+        onToggleSelected={() => onToggleSelected?.(rowKey)}
+        selectionLabel={selectionLabel}
     />
 );
 
@@ -550,6 +564,10 @@ const EntityCardList = <T,>({
                                 isGrouped={group !== undefined}
                                 onRowOpen={onRowOpen}
                                 onOpenMenu={getRowActions && getRowActions(row).length > 0 ? openMenu : undefined}
+                                rowKey={getRowKey(row)}
+                                isSelected={selectedKeys ? selectedKeys.has(getRowKey(row)) : undefined}
+                                onToggleSelected={onToggleSelected}
+                                selectionLabel={getSelectionLabel?.(row)}
                             />
                         </Fragment>
                     );

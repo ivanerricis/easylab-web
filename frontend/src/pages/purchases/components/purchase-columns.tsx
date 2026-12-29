@@ -36,6 +36,7 @@ export const getPurchaseColumns = (view: PurchaseView): EntityColumn<PurchaseIte
             sortKey: "quantity",
             defaultSortDirection: "desc",
             className: "tabular-nums",
+            cardRender: (row) => `${row.quantity} pz`,
             render: (row) => row.quantity,
         },
         {

@@ -1,7 +1,9 @@
 import { File, FileImage, FileSpreadsheet, FileText, Folder } from "lucide-react";
 import type { EntityColumn } from "@/components/entity-table";
 import type { CustomerFileDto, CustomerFolderDto, NewCustomerFileKind } from "@/lib/api/customerFiles";
-import { cn, formatDateTime, formatFileSize } from "@/lib/utils";
+import { formatDayLabel } from "@/lib/dayLabel";
+import type { PhoneCard } from "@/lib/phoneCards";
+import { cn, formatDateISO, formatDateTime, formatFileSize } from "@/lib/utils";
 
 export type FileRow =
     | { kind: "folder"; key: string; name: string; folder: CustomerFolderDto }
@@ -34,6 +36,29 @@ const fileIcon = (fileName: string) => {
 
 export const itemCountLabel = (count: number) =>
     count === 0 ? "Vuota" : count === 1 ? "1 elemento" : `${count} elementi`;
+
+export const customerFilePhoneCard = (row: FileRow): PhoneCard => {
+    const day = (value: string) => formatDayLabel(formatDateISO(new Date(value)), "short");
+
+    return row.kind === "folder"
+        ? {
+              title: row.name,
+              icon: { component: Folder, className: "text-amber-500" },
+              lines: [[itemCountLabel(row.folder.itemCount), day(row.folder.createdAt)]],
+          }
+        : {
+              title: row.name,
+              icon: { component: fileIcon(row.name), className: "text-muted-foreground" },
+              lines: [
+                  [
+                      row.file.missing ? "Non disponibile" : null,
+                      formatFileSize(row.file.sizeBytes),
+                      day(row.file.uploadedAt),
+                      row.file.uploadedByName,
+                  ],
+              ],
+          };
+};
 
 export const customerFileColumns: EntityColumn<FileRow>[] = [
     {

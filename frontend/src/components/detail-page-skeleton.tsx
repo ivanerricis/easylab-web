@@ -88,19 +88,14 @@ const RowsSectionSkeleton = ({
 );
 
 /**
- * Freccia, titolo e pulsanti: la stessa riga di `DetailHeader`. Il titolo sotto `sm` manca (lo
- * ospita la prima card, vedi `hideTitleOnMobile`), come nella pagina vera.
+ * Freccia, titolo e pulsanti: la stessa riga di `DetailHeader`. Sotto `sm` non c'è: sul telefono
+ * freccia e menu stanno nella barra in alto.
  */
 const HeaderSkeleton = ({ variant }: { variant: DetailSkeletonVariant }) => (
-    <div aria-hidden="true" className="flex flex-wrap items-center gap-x-2 gap-y-3">
+    <div aria-hidden="true" className="flex flex-wrap items-center gap-x-2 gap-y-3 max-sm:hidden">
         <div className="flex min-w-0 flex-auto items-center gap-2">
             <Skeleton className="-ml-2 size-10 shrink-0" />
-            {variant === "contract" ? (
-                // Il contratto tiene il titolo (lungo, su due righe) nell'intestazione anche su telefono.
-                <Skeleton className="h-7 w-56 max-w-full max-sm:h-14 max-sm:w-64" />
-            ) : (
-                <Skeleton className="h-7 w-56 max-w-full max-sm:hidden" />
-            )}
+            <Skeleton className="h-7 w-56 max-w-full" />
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
             {headerActions[variant].map((wide, index) => (
@@ -115,25 +110,20 @@ const StatsSkeleton = ({
     count = 5,
     gridClassName,
     plainValues = false,
-    mobileTitle = true,
 }: {
     count?: number;
     gridClassName?: string;
     /** Valori di solo testo (senza badge): la card è più bassa, come per il fornitore. */
     plainValues?: boolean;
-    /** Il titolo nella prima card su telefono: la scheda contratto non lo ha (resta nell'intestazione). */
-    mobileTitle?: boolean;
 }) => (
     <div
         aria-hidden="true"
         className="rounded-xl bg-card text-card-foreground shadow-xs ring-1 ring-foreground/10 xl:rounded-none xl:bg-transparent xl:shadow-none xl:ring-0"
     >
         {/* Il titolo della scheda, solo su telefono: nella pagina vera sostituisce quello dell'intestazione. */}
-        {mobileTitle ? (
-            <div className="px-6 pt-3.5 pb-1 sm:hidden">
-                <Skeleton className="my-1 h-5 w-48 max-w-full" />
-            </div>
-        ) : null}
+        <div className="px-6 pt-3.5 pb-1 sm:hidden">
+            <Skeleton className="my-1 h-5 w-48 max-w-full" />
+        </div>
         <div className={cn("divide-y divide-border xl:grid xl:grid-cols-5 xl:gap-2 xl:divide-y-0", gridClassName)}>
             {Array.from({ length: count }, (_, item) => (
                 <div
@@ -272,7 +262,7 @@ const DetailPageSkeleton = ({
                 />
             ) : (
                 <div className="flex flex-col gap-4">
-                    <StatsSkeleton mobileTitle={variant !== "contract"} />
+                    <StatsSkeleton />
                     {variant === "contract" ? <ContractBodySkeleton /> : <InterventionBodySkeleton />}
                 </div>
             )}

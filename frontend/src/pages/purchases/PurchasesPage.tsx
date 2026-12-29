@@ -12,7 +12,8 @@ import type { RowAction } from "@/components/row-actions";
 import { listUrlParams, useListUrlState, useUrlSearchText } from "@/hooks/useListUrlState";
 import { usePageShortcut } from "@/hooks/usePageShortcut";
 import { usePaginatedRows } from "@/hooks/usePaginatedRows";
-import { useListAccumulation } from "@/hooks/useListAccumulation";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { PHONE_LIST_BREAKPOINT, useListAccumulation } from "@/hooks/useListAccumulation";
 import { usePendingAction } from "@/hooks/usePendingAction";
 import { useTableRowsPerPage } from "@/hooks/useTableRowsPerPage";
 import {
@@ -27,10 +28,12 @@ import {
     type PurchaseView,
 } from "@/lib/api";
 import { resolveEmptyListMessage } from "@/lib/emptyListMessage";
+import { entityPaths } from "@/lib/entityPaths";
+import { purchasePhoneCard } from "@/lib/phoneCards";
 import { allTableRowsPageSize } from "@/lib/theme";
 import { formatSortOption, parseSortParams, type TableSort } from "@/lib/tableSort";
 import type { PurchaseItemDto } from "@/types/dtos";
-import { History, ListMinus, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
+import { History, ListMinus, Pencil, Plus, Trash2, Undo2, Users } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -69,7 +72,9 @@ const PurchasesPage = () => {
     const [pageSize, setStoredPageSize] = useTableRowsPerPage(tableKey, allTableRowsPageSize);
 
     // Con «Tutte» (il valore di serie) le righe si accumulano scorrendo, a blocchi: vedi `useListAccumulation`.
-    const { fetchPage, fetchPageSize, accumulate } = useListAccumulation(currentPage, pageSize, setCurrentPage);
+    const { fetchPage, fetchPageSize, accumulate } = useListAccumulation(currentPage, pageSize, setCurrentPage, {
+        onPhone: true,
+    });
     const { rows, totalItems, totalPages, isLoading, isInitialLoading, isRefetching, error, reload, loadMore } =
         usePaginatedRows<PurchaseItemDto>({
             fetchRows: (signal, override) =>
@@ -249,6 +254,27 @@ const PurchasesPage = () => {
                   },
               ];
 
+    // Nelle schede del telefono il cliente è testo semplice (in tabella è un link): si apre dai tre puntini.
+    const isPhoneList = useIsMobile(PHONE_LIST_BREAKPOINT);
+    const getPhoneRowActions = (row: PurchaseItemDto): RowAction[] => {
+        const { customerId } = row;
+
+        return [
+            ...getRowActions(row),
+            ...(customerId != null && row.customer
+                ? [
+                      {
+                          key: "open-customer",
+                          label: "Apri cliente",
+                          ariaLabel: `Apri il cliente ${row.customer}`,
+                          icon: Users,
+                          onSelect: () => void navigate(entityPaths.customer(customerId)),
+                      },
+                  ]
+                : []),
+        ];
+    };
+
     // --- Storico ---
     const [historyDays, setHistoryDays] = useState<number | null>(null);
 
@@ -361,16 +387,19 @@ const PurchasesPage = () => {
                     variant={isHistory ? "default" : "outline"}
                     size="lg"
                     aria-pressed={isHistory}
+                    aria-label={isHistory ? "Nascondi storico" : "Mostra storico"}
+                    className="max-sm:aspect-square max-sm:px-0"
                     onClick={toggleHistory}
                 >
                     <History />
-                    {isHistory ? "Nascondi storico" : "Mostra storico"}
+                    <span className="max-sm:hidden">{isHistory ? "Nascondi storico" : "Mostra storico"}</span>
                 </Button>
                 {!isHistory && visibleSelectedIds.length > 0 ? (
                     <Button
                         type="button"
                         variant="outline"
                         size="lg"
+                        className="max-sm:w-full"
                         disabled={isRemoving}
                         onClick={() => void removeFromList(visibleSelectedIds)}
                     >
@@ -396,7 +425,9 @@ const PurchasesPage = () => {
                         rows={rows}
                         getRowKey={(row) => row.id}
                         emptyMessage={emptyMessage}
-                        getRowActions={getRowActions}
+                        getRowActions={isPhoneList ? getPhoneRowActions : getRowActions}
+                        phoneCard={purchasePhoneCard}
+                        onRowOpen={isPhoneList && !isHistory ? setRowToEdit : undefined}
                         isInitialLoading={isInitialLoading}
                         isRefetching={isRefetching}
                         loadError={error}

@@ -413,7 +413,8 @@ Da quel momento, in Impostazioni > Aggiornamenti sono disponibili:
 	Come funziona, per chi deve capire cosa è successo:
 	- La programmazione sta in `data/update-schedule.json` (volume `backend_data`, sopravvive all'aggiornamento stesso). Un controllo ogni minuto nel backend la fa scattare. Lo stato "partito" è salvato **prima** di scrivere il trigger: l'aggiornamento riavvia il backend, e al riavvio non deve ripartire una seconda volta.
 	- **Fino a un'ora di ritardo** (backend spento all'ora fissata) l'aggiornamento parte appena il backend torna su; **oltre un'ora** la programmazione viene annullata e l'amministratore avvisato, perché non è più il momento che voleva.
-	- Se all'ora fissata è in corso il **backup** (quello notturno, o uno manuale) o un altro aggiornamento, si aspetta: l'aggiornamento riprova ogni minuto, sempre entro quell'ora.
+	- Se all'ora fissata è in corso il **backup** (quello notturno, o uno manuale) o un altro aggiornamento, si aspetta: l'aggiornamento riprova ogni minuto, sempre entro quell'ora. Al contrario, un backup automatico che cade durante l'aggiornamento parte quando è finito.
+	- Se all'ora fissata il server ha già l'ultima versione (installata nel frattempo da terminale) non riparte niente: la programmazione si chiude con una notifica, senza email.
 	- Prima: un banner in cima a ogni scheda, per tutti gli utenti ("Aggiornamento programmato per giovedì 14/11 alle 03:00: l'app sarà ferma per qualche minuto"). Dopo: una notifica in app con l'esito (riuscito, non riuscito o annullato), e una **email all'amministratore solo se non è riuscito** o è stato annullato (se l'invio email è configurato). Se in mezz'ora lo stato sull'host non si muove, la notifica dice che l'updater sulla VM non ha risposto (di solito `scripts/install-updater.sh` non è stato eseguito).
 
 > **Nota (aggiornamento del 07/09/2026):** questo aggiornamento cambia il modo in cui le
@@ -456,7 +457,9 @@ L'aggiornamento installa un tag di versione solo se porta una firma valida di un
 
 - **Ricostruzione dei container fallita**: nulla è stato sostituito, il codice torna alla versione precedente e l'aggiornamento resta disponibile.
 - **Avvio fallito**: il codice **non** torna indietro, perché il database può essere già migrato. La versione compare come "(non completata)" e resta proposta: si riprova con **Aggiorna adesso**, oppure si sistema a mano con `./scripts/start-server.sh`.
+- **La versione nuova non si avvia e l'app resta ferma**: l'email la manda il server, da un container usa e getta (`send-update-alert.js`), perché non c'è un backend che possa farlo. Servono l'invio email configurato e un'immagine nuova che almeno si apre: non sostituisce un controllo esterno.
 - **Tempo massimo**: 2 ore, poi systemd ferma l'aggiornamento e l'esito diventa "Fallito".
+- **Server spento o riavviato durante l'aggiornamento**: con uno spegnimento pulito l'esito è "Aggiornamento interrotto (tempo massimo superato o arresto del server)". Dopo un arresto brusco (corrente, processo ucciso) se ne accorge il controllo periodico, 5 minuti dopo l'avvio o entro mezz'ora: "Aggiornamento interrotto prima della fine", con la fase in cui si è fermato e l'ora in cui quella fase era iniziata. Non programmare l'aggiornamento all'ora del backup di Proxmox, se è in modalità "stop": spegne il container.
 
 **Rollback manuale** (nessun rollback automatico in caso di crash post-deploy): sulla VM,
 

@@ -1,5 +1,9 @@
 [Unit]
 Description=Run easylab-web update (git pull + docker compose rebuild)
+# At boot a request left there waits for Docker and the network. At shutdown the order is reversed:
+# Docker is stopped after this unit, so the rollback can still use it.
+Wants=network-online.target
+After=network-online.target docker.service
 
 [Service]
 Type=oneshot

@@ -28,7 +28,7 @@ const validPhases: UpdatePhase[] = ["verify", "backup", "code", "build", "cleanu
 
 // Dove sta arrivando la ricostruzione dei container, ricavato da scripts/update-server.sh
 // dalle righe di BuildKit ("#12 [backend 5/9] RUN ..."). Approssimato: i servizi si
-// costruiscono in parallelo, quindi � l'ultima riga che si � mossa, e i totali sono per stadio.
+// costruiscono in parallelo, quindi è l'ultima riga che si è mossa, e i totali sono per stadio.
 // Opzionale in status.json: lo script vecchio, che fa sempre per primo la transizione, non lo scrive.
 export type UpdateBuildProgress = {
     service: string;
@@ -132,6 +132,21 @@ export const getUpdateStatus = async (): Promise<UpdateStatus> => {
     } catch {
         return { ...defaultStatus };
     }
+};
+
+// Oltre questo tempo dall'inizio di una fase un "running" è rimasto lì dopo un arresto brusco:
+// systemd ferma l'aggiornamento dopo 2 ore (TimeoutStartSec in ops/systemd/easylab-update.service).
+const staleRunningMs = 2.5 * 60 * 60 * 1000;
+
+/** Un aggiornamento che sta davvero girando, per i lavori automatici che devono aspettarlo. */
+export const isUpdateInProgress = async (now: Date = new Date()): Promise<boolean> => {
+    const { state, lastUpdateAt } = await getUpdateStatus();
+
+    return (
+        state === "running" &&
+        lastUpdateAt !== null &&
+        now.getTime() - new Date(lastUpdateAt).getTime() < staleRunningMs
+    );
 };
 
 const ensureNotRunning = async () => {

@@ -22,6 +22,7 @@ vi.mock("node:fs", () => ({
 
 import {
     getUpdateStatus,
+    isUpdateInProgress,
     requestUpdate,
     requestUpdateCheck,
     UpdateManagerError,
@@ -265,5 +266,23 @@ describe("requestUpdateCheck", () => {
             expect.anything(),
             expect.anything()
         );
+    });
+});
+
+describe("isUpdateInProgress", () => {
+    const startedAt = "2026-12-29T20:00:00Z";
+    const after = (minutes: number) => new Date(new Date(startedAt).getTime() + minutes * 60 * 1000);
+
+    it("è vero mentre l'aggiornamento gira, non più quando lo stato è rimasto lì dopo un arresto brusco", async () => {
+        readFile.mockResolvedValue(JSON.stringify(storedStatus({ state: "running", lastUpdateAt: startedAt })));
+
+        expect(await isUpdateInProgress(after(10))).toBe(true);
+        expect(await isUpdateInProgress(after(180))).toBe(false);
+    });
+
+    it("è falso ad aggiornamento finito", async () => {
+        readFile.mockResolvedValue(JSON.stringify(storedStatus({ state: "success", lastUpdateAt: startedAt })));
+
+        expect(await isUpdateInProgress(after(1))).toBe(false);
     });
 });

@@ -235,13 +235,16 @@ const finish = async (
     outcome: UpdateScheduleOutcome,
     message: string,
     now: Date,
-    dedupeSuffix: string
+    dedupeSuffix: string,
+    // `finishedAt`: quando è finito davvero, se si scopre più tardi. `quiet`: non c'era più niente da
+    // aggiornare, quindi una notifica basta e l'email no.
+    { finishedAt = now, quiet = false }: { finishedAt?: Date; quiet?: boolean } = {}
 ) => {
     const next: UpdateScheduleState = {
         ...state,
         triggeredAt: null,
         lastOutcome: outcome,
-        lastOutcomeAt: now.toISOString(),
+        lastOutcomeAt: finishedAt.toISOString(),
         lastOutcomeMessage: message,
     };
 
@@ -260,10 +263,10 @@ const finish = async (
         title,
         message,
         link: reportLink,
-        severity: outcome === "success" ? "info" : "warning",
+        severity: outcome === "success" || quiet ? "info" : "warning",
     });
 
-    if (outcome !== "success") {
+    if (outcome !== "success" && !quiet) {
         void sendFailureEmail(title, message);
     }
 };
@@ -297,7 +300,8 @@ const checkOutcome = async (state: UpdateScheduleState, status: UpdateStatus, no
                     ? `Il server è stato aggiornato alla versione ${status.currentVersion}.`
                     : "Il server è stato aggiornato.",
                 now,
-                state.triggeredAt!
+                state.triggeredAt!,
+                { finishedAt: new Date(finishedAt) }
             );
         } else {
             await finish(
@@ -305,7 +309,8 @@ const checkOutcome = async (state: UpdateScheduleState, status: UpdateStatus, no
                 "failed",
                 `L'aggiornamento non è riuscito${status.lastError ? `: ${status.lastError}` : "."}`,
                 now,
-                state.triggeredAt!
+                state.triggeredAt!,
+                { finishedAt: new Date(finishedAt) }
             );
         }
 
@@ -337,6 +342,21 @@ const startScheduled = async (state: UpdateScheduleState, status: UpdateStatus, 
             "L'aggiornamento programmato è stato annullato perché il server non era attivo all'ora fissata (più di un'ora di ritardo). Programmalo di nuovo.",
             now,
             state.scheduledAt!
+        );
+
+        return;
+    }
+
+    // Installata nel frattempo da terminale: ripartire fermerebbe l'app per niente. Con lo stato
+    // mancante ("unknown") si va avanti: se l'updater non c'è, lo dice `checkOutcome`.
+    if (!status.updateAvailable && status.state !== "unknown" && status.state !== "running") {
+        await finish(
+            { ...state, scheduledAt: null, scheduledBy: null },
+            "cancelled",
+            "L'aggiornamento programmato non è partito perché il server ha già l'ultima versione.",
+            now,
+            state.scheduledAt!,
+            { quiet: true }
         );
 
         return;

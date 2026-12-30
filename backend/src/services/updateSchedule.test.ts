@@ -349,6 +349,27 @@ describe("scheduler: esecuzione", () => {
         expect(await getScheduledAt()).not.toBeNull();
     });
 
+    it("se la versione è già installata non riavvia niente: solo una notifica, senza email", async () => {
+        const { runUpdateSchedulerTick, getUpdateSchedule } = await scheduleFor3am();
+        getUpdateStatus.mockResolvedValue({ ...baseStatus, updateAvailable: false });
+
+        await runUpdateSchedulerTick(at(3, 0, 1));
+
+        expect(writeApplyTrigger).not.toHaveBeenCalled();
+        expect(await getUpdateSchedule()).toMatchObject({ scheduledAt: null, lastOutcome: "cancelled" });
+        expect(recordNotification).toHaveBeenCalledWith(expect.objectContaining({ severity: "info" }));
+        expect(sendAlertEmail).not.toHaveBeenCalled();
+    });
+
+    it("senza lo stato dell'host prova lo stesso", async () => {
+        const { runUpdateSchedulerTick } = await scheduleFor3am();
+        getUpdateStatus.mockResolvedValue({ ...baseStatus, state: "unknown", updateAvailable: false });
+
+        await runUpdateSchedulerTick(at(3, 0, 1));
+
+        expect(writeApplyTrigger).toHaveBeenCalledOnce();
+    });
+
     it("un errore nel tick finisce nei log e non ferma il timer", async () => {
         vi.useFakeTimers();
         const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -425,7 +446,11 @@ describe("scheduler: esito", () => {
             expect.objectContaining({ severity: "warning", message: expect.stringContaining("docker build fallita") })
         );
         expect(sendAlertEmail).toHaveBeenCalledOnce();
-        expect(await getUpdateSchedule()).toMatchObject({ lastOutcome: "failed" });
+        // L'ora è quella dell'host, non del giro che se n'è accorto.
+        expect(await getUpdateSchedule()).toMatchObject({
+            lastOutcome: "failed",
+            lastOutcomeAt: at(3, 6, 1).toISOString(),
+        });
     });
 
     it("l'errore dell'invio email non fa fallire il tick", async () => {

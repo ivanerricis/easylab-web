@@ -28,6 +28,8 @@ PREVIOUS_MARKER=""
 PREVIOUS_IMAGES=""
 # Set when a failure must leave the version on offer, so that it can be retried.
 OFFER_TAG=""
+# Set while the containers are being replaced: the backend that reports failures may not be there.
+ALERT_FROM_HOST=""
 
 prepare_update_dirs || {
     rm -f "$LOG_FILE"
@@ -129,7 +131,8 @@ roll_back() {
     # A build that failed half-way may already have moved some image names to the new version: a
     # later `docker compose up` would then start new images with the old code.
     while read -r image_id image_name; do
-        [ -z "$image_id" ] || docker tag "$image_id" "$image_name" >>"$LOG_FILE" 2>&1 || true
+        # With a limit: while the server shuts down Docker may take the call and never answer.
+        [ -z "$image_id" ] || timeout 10 docker tag "$image_id" "$image_name" >>"$LOG_FILE" 2>&1 || true
     done <<<"$PREVIOUS_IMAGES"
 
     if ! git reset --hard "$ROLLBACK_COMMIT" >>"$LOG_FILE" 2>&1; then
@@ -144,16 +147,43 @@ roll_back() {
     fi
 }
 
+# The app sends the email about a failed update, but when the new version does not start there is no
+# app to send it. A one-off container of the image just built does it instead (no migrations: the
+# command replaces the compose one). Best effort: it needs an image that starts and the email settings.
+alert_from_host() {
+    if docker compose ps --format '{{.Service}} {{.Health}}' 2>/dev/null | grep -qx "backend healthy"; then
+        return
+    fi
+    echo "=== email alert ===" >>"$LOG_FILE"
+    timeout 90 docker compose run --rm --no-deps -T backend node send-update-alert.js "$FAILURE_MESSAGE" >>"$LOG_FILE" 2>&1 ||
+        echo "update failure email not sent, see $LOG_FILE" >&2
+}
+
+write_failure() {
+    write_status "failed" "failed" "$INTERRUPTED${FAILURE_MESSAGE:-Aggiornamento fallito (exit $1). Dettagli: journalctl -u easylab-update.service}"
+}
+
 on_exit() {
     local exit_code=$?
     set +e
     stop_build_progress
     if [ "$exit_code" -ne 0 ]; then
-        [ -z "$ROLLBACK_COMMIT" ] || roll_back
-        write_status "failed" "failed" "$INTERRUPTED${FAILURE_MESSAGE:-Aggiornamento fallito (exit $exit_code). Dettagli: journalctl -u easylab-update.service}"
+        # As at the end of this script: a request that arrived meanwhile has been answered.
+        rm -f "$APPLY_TRIGGER"
+        # The outcome first: at shutdown systemd may kill this script before the rollback ends, and
+        # the status would stay on "running". Written again after, with what the rollback did.
+        write_failure "$exit_code"
+        if [ -n "$ROLLBACK_COMMIT" ]; then
+            roll_back
+            write_failure "$exit_code"
+        fi
         if [ -n "$OFFER_TAG" ]; then
             update_status --arg tag "$OFFER_TAG" --arg commit "$(git rev-parse --short "refs/tags/$OFFER_TAG^{commit}")" \
                 '. + { updateAvailable: true, remoteVersion: $tag, remoteCommit: $commit }'
+        fi
+        # Not when interrupted: the server is shutting down.
+        if [ -n "$ALERT_FROM_HOST" ] && [ -z "$INTERRUPTED" ]; then
+            alert_from_host
         fi
     fi
     rm -f "$LOG_FILE"
@@ -287,12 +317,14 @@ FAILURE_MESSAGE="L'avvio della $TARGET_TAG non è riuscito: l'installazione può
 # Not as ${backup_name:+...}: the apostrophe inside it breaks bash's quoting.
 [ -z "$backup_name" ] || FAILURE_MESSAGE="$FAILURE_MESSAGE Backup fatto prima dell'aggiornamento: $backup_name."
 
+ALERT_FROM_HOST=1
 {
     echo "=== docker compose up -d --remove-orphans ==="
     docker compose up -d --remove-orphans
 } >>"$LOG_FILE" 2>&1
 
 rm -f "$FAILED_MARKER"
+ALERT_FROM_HOST=""
 OFFER_TAG=""
 FAILURE_MESSAGE=""
 stop_build_progress
@@ -316,5 +348,10 @@ write_status "running" "" "" "cleanup"
     echo "=== docker builder prune -f --filter until=24h ==="
     docker builder prune -f --filter until=24h || true
 } >>"$LOG_FILE" 2>&1
+
+# A second request that arrived while this one was running has been answered by it: left there, systemd
+# would start the whole update again as soon as this ends. Removed before the outcome is out, because
+# after it a request is a new one.
+rm -f "$APPLY_TRIGGER"
 
 write_status "success" "success" ""

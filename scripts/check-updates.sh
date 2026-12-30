@@ -39,13 +39,18 @@ if [ "$current_state" = "running" ]; then
             ;;
     esac
 
-    now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    stale_error="Aggiornamento interrotto prima della fine (riavvio del server o processo terminato): nessun esito registrato. Verifica lo stato dell'applicazione e, se serve, riprova."
+    # Read again: the update may have ended between the first read and the question to systemd, and
+    # its outcome (written before the unit stops) must not be replaced with "interrupted".
+    if [ "$(jq -r '.state // "idle"' "$STATUS_FILE" 2>/dev/null)" = "running" ]; then
+        # lastUpdateAt stays the start of the phase it stopped in: "now" is only when this run
+        # noticed, up to half an hour later.
+        stopped_in="$(phase_label "$(jq -r '.phase // ""' "$STATUS_FILE" 2>/dev/null)")"
+        stale_error="Aggiornamento interrotto prima della fine (riavvio del server o processo terminato), nella fase «$stopped_in»: nessun esito registrato. Verifica lo stato dell'applicazione e, se serve, riprova."
 
-    update_status \
-        --arg now "$now" \
-        --arg lastError "$stale_error" \
-        '. + { state: "failed", lastUpdateAt: $now, lastUpdateStatus: "failed", lastError: $lastError }'
+        update_status \
+            --arg lastError "$stale_error" \
+            '. + { state: "failed", lastUpdateStatus: "failed", lastError: $lastError }'
+    fi
 fi
 
 # A fetch that hangs (network dropped mid-transfer) would keep the unit, and every later check, stuck.

@@ -51,6 +51,7 @@ COPY migrate.js ./migrate.js
 COPY reset-admin-password.js ./reset-admin-password.js
 COPY restore-backup.js ./restore-backup.js
 COPY create-backup-archive.js ./create-backup-archive.js
+COPY send-update-alert.js ./send-update-alert.js
 COPY --from=builder /app/dist ./dist
 
 # L'immagine node porta gia' l'utente non privilegiato `node` (uid 1000, lo stesso che aveva su

@@ -93,7 +93,11 @@ vi.mock("../db/queries/customerFile", () => ({ resetNasCopyMarks: () => resetNas
 
 const getUpdateStatus = vi.fn<() => Promise<{ state: string }>>(() => Promise.resolve({ state: "idle" }));
 
-vi.mock("./updateManager", () => ({ getUpdateStatus: () => getUpdateStatus() }));
+const isUpdateInProgress = vi.fn(() => Promise.resolve(false));
+vi.mock("./updateManager", () => ({
+    getUpdateStatus: () => getUpdateStatus(),
+    isUpdateInProgress: () => isUpdateInProgress(),
+}));
 
 import {
     BackupManagerError,
@@ -775,6 +779,18 @@ describe("scheduler del backup automatico", () => {
 
         finishManual();
         await manual;
+    });
+
+    it("durante un aggiornamento aspetta, e parte appena è finito", async () => {
+        state = { ...defaultState, autoEnabled: true, nextRunAt: new Date().toISOString() };
+        isUpdateInProgress.mockResolvedValueOnce(true);
+
+        startBackupScheduler();
+        await vi.advanceTimersByTimeAsync(minute);
+        expect(createBackupArchive).not.toHaveBeenCalled();
+
+        await vi.advanceTimersByTimeAsync(minute);
+        expect(createBackupArchive).toHaveBeenCalledOnce();
     });
 
     it("un dump fallito finisce nei log e non ferma lo scheduler", async () => {

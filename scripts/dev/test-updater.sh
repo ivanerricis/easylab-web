@@ -11,7 +11,8 @@
 # o non firmato, aggiornamento al tag, stessa versione, server più avanti dell'ultimo tag, nessun
 # tag valido, ops/allowed_signers mancante, avanzamento, build fallita (rollback del codice),
 # avvio fallito (versione ancora proposta), backup fallito o assente nell'immagine, interruzione
-# con SIGTERM, versione che riscrive lo script in esecuzione.
+# con SIGTERM, versione che riscrive lo script in esecuzione, spegnimento con Docker bloccato, arresto
+# brusco, check in contemporanea, richiesta doppia, email dall'host.
 set -uo pipefail
 
 apt-get update -qq >/dev/null 2>&1 && apt-get install -y -qq git jq openssh-client >/dev/null 2>&1
@@ -27,7 +28,7 @@ ssh-keygen -q -t ed25519 -N "" -f evil >/dev/null
 
 # Un docker e un systemctl finti: lo scenario prova la logica, non ricostruisce container.
 # Cosa far fallire si sceglie con i file in $T/mode: backup, build, up, pull, noimage,
-# slowbuild, progress.
+# slowbuild, slowtag, progress, alert.
 mkdir -p mode image
 touch image/create-backup-archive.js
 cat >bin/docker <<'EOF'
@@ -35,9 +36,12 @@ cat >bin/docker <<'EOF'
 M=/t/mode
 case "$1 $2" in
     "compose run")
+        case "$*" in *send-update-alert.js*) echo "$*" >>/t/alert.log; [ ! -e $M/alert ] || exit 1; exit 0 ;; esac
         # Il comando passato al container gira davvero, in una finta immagine installata.
         while [ "$1" != backend ]; do shift; done
         shift; cd /t/image && exec "$@" ;;
+    "compose ps") [ ! -e $M/healthy ] || echo "backend healthy"; exit 0 ;;
+    "tag "*) [ ! -e $M/slowtag ] || sleep 30 ;;
     "compose config") echo masso-backend; exit 0 ;;
     "image inspect") [ ! -e $M/noimage ] || exit 1; echo sha256:abc; exit 0 ;;
 esac
@@ -165,7 +169,7 @@ git -C $SRV reset -q --hard v1.0.0
 touch $T/mode/progress
 (cd $SRV && bash scripts/update-server.sh >$T/out.log 2>&1) &
 sleep 6
-expect "durante la build la fase � build" "build" "$(status .phase)"
+expect "durante la build la fase è build" "build" "$(status .phase)"
 expect "servizio in costruzione" "frontend" "$(status .build.service)"
 expect "passo n" "5" "$(status .build.step)"
 expect "passo m" "7" "$(status .build.total)"
@@ -174,7 +178,7 @@ wait
 expect "a fine corsa success" "success" "$(status .lastUpdateStatus)"
 expect "build azzerato a fine corsa" "null" "$(status .build)"
 
-echo "K) la build fallisce: il ciclo si ferma e lo stato � failed"
+echo "K) la build fallisce: il ciclo si ferma e lo stato è failed"
 git -C $SRV reset -q --hard v1.0.0
 rm $T/mode/progress; touch $T/mode/build
 expect "update fallisce" 1 "$(run update-server.sh)"
@@ -314,6 +318,59 @@ rm -f $U/easylab-*
 fresh nounits
 expect "senza unità installate esce bene" 0 "$(run update-server.sh)"
 expect "e non ne installa" "" "$(ls -A $U | grep easylab)"
+
+echo "T) spegnimento con Docker che non risponde: l'esito c'è già prima del ritorno alla versione di prima"
+fresh hangtag; touch $T/mode/slowbuild $T/mode/slowtag; cd $SRV
+setsid bash scripts/update-server.sh >$T/out.log 2>&1 &
+upid=$!
+sleep 4; kill -TERM -- -$upid; sleep 2
+expect "stato failed" "failed" "$(status .state)"
+says "messaggio: interrotto" "interrotto"
+kill -KILL -- -$upid; wait $upid 2>/dev/null
+expect "ancora proposto dopo il check" "true v1.2.0" "$(run check-updates.sh >/dev/null; offer)"
+rm -f $T/mode/*
+
+echo "U) fermato di colpo: il check lo dice, con la fase e l'ora in cui si è fermato"
+fresh killed
+mkdir -p $SRV/ops/update-status
+echo '{"state":"running","phase":"build","lastUpdateAt":"2026-01-01T00:00:00Z"}' >$SRV/ops/update-status/status.json
+run check-updates.sh >/dev/null
+expect "esito failed" "failed" "$(status .lastUpdateStatus)"
+says "messaggio con la fase" "ricostruzione e avvio dei container"
+expect "ora dell'arresto, non del controllo" "2026-01-01T00:00:00Z" "$(status .lastUpdateAt)"
+
+echo "V) l'aggiornamento finisce mentre il check lo sta guardando: l'esito resta"
+echo '{"state":"running","phase":"cleanup"}' >$SRV/ops/update-status/status.json
+cp $T/bin/systemctl $T/systemctl.keep
+printf '#!/bin/sh\necho "{\\"state\\":\\"success\\",\\"lastUpdateStatus\\":\\"success\\"}" >%s\necho inactive\nexit 3\n' "$SRV/ops/update-status/status.json" >$T/bin/systemctl
+run check-updates.sh >/dev/null
+expect "resta success" "success" "$(status .lastUpdateStatus)"
+expect "nessun errore" "null" "$(status .lastError)"
+cp $T/systemctl.keep $T/bin/systemctl
+
+echo "W) richiesta doppia: quella arrivata durante l'aggiornamento non lo fa ripartire"
+for mode in ok build; do
+    fresh double$mode; touch $T/mode/progress; [ $mode = ok ] || touch $T/mode/build
+    mkdir -p $SRV/ops/update; (cd $SRV && bash scripts/update-server.sh >$T/out.log 2>&1) &
+    sleep 4; touch $SRV/ops/update/apply.trigger; wait
+    expect "richiesta tolta ($mode)" "no" "$([ -e $SRV/ops/update/apply.trigger ] && echo si || echo no)"
+    rm -f $T/mode/*
+done
+
+echo "X) la versione nuova non si avvia: l'email parte dall'host"
+rm -f $T/alert.log; fresh alert; touch $T/mode/up
+run update-server.sh >/dev/null
+grep -q "a metà" $T/alert.log 2>/dev/null && ok "avviso con la causa" || ko "avviso" "si" "no"
+rm -f $T/alert.log; fresh alerthealthy; touch $T/mode/healthy
+run update-server.sh >/dev/null
+expect "con il backend in piedi ci pensa lui" "no" "$([ -e $T/alert.log ] && echo si || echo no)"
+fresh alertfail; rm $T/mode/healthy; touch $T/mode/alert
+expect "email non inviata: stesso esito" 1 "$(run update-server.sh)"
+expect "stato failed" "failed" "$(status .state)"
+rm -f $T/mode/* $T/alert.log; fresh alertbuild; touch $T/mode/build
+run update-server.sh >/dev/null
+expect "build fallita: l'app è in piedi, niente avviso dall'host" "no" "$([ -e $T/alert.log ] && echo si || echo no)"
+rm -f $T/mode/*
 
 echo
 echo "RISULTATO: $pass ok, $fail falliti"

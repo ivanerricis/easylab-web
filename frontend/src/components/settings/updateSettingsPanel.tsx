@@ -336,14 +336,19 @@ const UpdateSettingsPanel = ({ readOnly = false }: { readOnly?: boolean }) => {
                             <Button
                                 type="button"
                                 variant="outline"
+                                className="max-sm:flex-1"
                                 disabled={isBusy}
+                                aria-busy={isChecking}
                                 onClick={() => void handleCheck()}
                             >
+                                {/* La scritta non cambia durante la verifica: più corta, su telefono faceva
+                                    saltare di riga gli altri pulsanti. Lo dicono l'icona che gira e il toast. */}
                                 <RefreshCw className={cn("size-4", isChecking && "animate-spin")} />
-                                {isChecking ? "Verifica in corso..." : "Verifica aggiornamenti"}
+                                Verifica aggiornamenti
                             </Button>
                             <Button
                                 type="button"
+                                className="max-sm:flex-1"
                                 disabled={isBusy || !status?.updateAvailable}
                                 onClick={() => void handleOpenConfirm()}
                             >
@@ -356,6 +361,7 @@ const UpdateSettingsPanel = ({ readOnly = false }: { readOnly?: boolean }) => {
                                 <Button
                                     type="button"
                                     variant="outline"
+                                    className="max-sm:flex-1"
                                     disabled={isBusy}
                                     onClick={() => setIsScheduleOpen(true)}
                                 >

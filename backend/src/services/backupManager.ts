@@ -33,7 +33,7 @@ import {
     type BackupSettingsState,
 } from "./backupState";
 import { decryptSecret, encryptSecret } from "./secretCrypto";
-import { getUpdateStatus } from "./updateManager";
+import { getUpdateStatus, isUpdateInProgress } from "./updateManager";
 import { resetNasCopyMarks } from "../db/queries/customerFile";
 import { getCompanySettings } from "./companyManager";
 import { sendAlertEmail } from "./alertEmail";
@@ -336,8 +336,8 @@ export const runBackupNow = async (origin: "manual" | "auto", onPhase?: (phase: 
         throw new BackupManagerError("Il dump automatico non e abilitato nelle impostazioni", 400);
     }
 
-    // Solo i backup a mano: uno stato "running" rimasto lì dopo un crash dell'host fermerebbe in
-    // silenzio quelli automatici.
+    // Solo i backup a mano: quelli automatici aspettano nello scheduler, che non si fida di uno
+    // stato "running" rimasto lì dopo un crash dell'host.
     if (origin === "manual" && (await getUpdateStatus()).state === "running") {
         throw new BackupManagerError("È in corso un aggiornamento: fai il backup quando è finito", 409);
     }
@@ -505,6 +505,11 @@ export const startBackupScheduler = () => {
                 const nextRunAt = new Date(state.nextRunAt);
 
                 if (Number.isNaN(nextRunAt.getTime()) || now.getTime() < nextRunAt.getTime()) {
+                    return;
+                }
+
+                // L'aggiornamento riavvia il backend e troncherebbe il backup: si riprova al giro dopo.
+                if (await isUpdateInProgress(now)) {
                     return;
                 }
 

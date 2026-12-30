@@ -47,9 +47,32 @@ prepare_update_dirs() {
         chmod 0755 "$STATUS_DIR"
 }
 
+# The phase in status.json, in words, for the messages shown to the user.
+phase_label() {
+    case "$1" in
+        verify) echo "verifica della versione" ;;
+        backup) echo "backup prima dell'aggiornamento" ;;
+        code) echo "scaricamento del codice" ;;
+        build) echo "ricostruzione e avvio dei container" ;;
+        cleanup) echo "pulizia finale" ;;
+        *) echo "sconosciuta" ;;
+    esac
+}
+
 # Applies a jq program to the current status (or `{}`) and replaces status.json atomically.
-# Arguments are passed to jq as they are: options first, the program last.
+# Arguments are passed to jq as they are: options first, the program last. One writer at a time: the
+# periodic check and the update both read the file, change it and write it back, and without the lock
+# one could put back the "running" the other had just replaced with the outcome. The lock file is
+# root's alone, so the backend container cannot hold it; after 10 seconds it goes on without.
 update_status() {
+    (
+        umask 077
+        { exec 9>"$STATUS_DIR/.lock" && flock -w 10 9; } || true
+        write_status_file "$@"
+    )
+}
+
+write_status_file() {
     local existing="{}" tmp_file
 
     if [ -f "$STATUS_FILE" ]; then

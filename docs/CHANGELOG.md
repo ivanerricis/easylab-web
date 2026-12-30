@@ -24,6 +24,8 @@ data porta alla voce da qui.
 
 ## Dicembre 2026
 
+- [2026-12-30 — Aggiornamenti programmati: esito sempre registrato e avvisi più precisi](changelog/2026-12.md#2026-12-30-aggiornamenti-programmati-esito-sempre-registrato-e-avvisi-piu-precisi)
+- [2026-12-30 — I pulsanti degli aggiornamenti non si spostano durante la verifica](changelog/2026-12.md#2026-12-30-i-pulsanti-degli-aggiornamenti-non-si-spostano-durante-la-verifica)
 - [2026-12-29 — La barra in basso del telefono è traslucida](changelog/2026-12.md#2026-12-29-la-barra-in-basso-del-telefono-e-traslucida)
 - [2026-12-29 — Tutti i componenti seguono l'impostazione degli angoli](changelog/2026-12.md#2026-12-29-tutti-i-componenti-seguono-limpostazione-degli-angoli)
 - [2026-12-29 — Azioni con lo swipe sulle schede del telefono](changelog/2026-12.md#2026-12-29-azioni-con-lo-swipe-sulle-schede-del-telefono)

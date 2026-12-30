@@ -158,7 +158,7 @@ describe("UpdateSettingsPanel", () => {
         await renderPanel();
 
         await click(screen.getByRole("button", { name: "Verifica aggiornamenti" }));
-        expect(screen.getByRole("button", { name: "Verifica in corso..." })).toBeDisabled();
+        expect(screen.getByRole("button", { name: "Verifica aggiornamenti" })).toBeDisabled();
         expect(toast.loading).toHaveBeenCalledWith("Verifica aggiornamenti in corso...");
 
         // Primo giro: la data non è ancora cambiata.
